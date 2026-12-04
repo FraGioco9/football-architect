@@ -1,0 +1,153 @@
+name: CI — General Checks
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: general-ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+env:
+  EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+jobs:
+  source:
+    name: General source and site
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Discover test ownership
+        run: node tools/ci-discovery.mjs
+      - name: Check tracked frontend syntax and generated pages
+        run: |
+          node tools/ci-general.mjs syntax
+          node tools/generate-app-pages.mjs --check
+      - name: General site contracts
+        run: node tools/ci-general.mjs site
+  backend:
+    name: General backend contracts and migrations
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --prefer-offline --no-audit --no-fund
+      - run: npm --prefix backend run typecheck
+      - run: npm --prefix backend run test:contracts
+      - run: node --test backend/tests/import-graph.test.mjs
+      - run: python3 -m unittest discover -s backend/tests -p 'test_*migration.py' -v
+  runtime:
+    name: General local Worker and data integrity
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm --prefix backend ci --prefer-offline --no-audit --no-fund
+      - name: Local API, authorization and data contracts
+        run: node tools/ci-general.mjs runtime
+  engine:
+    name: General match engine
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: match-engine/package-lock.json
+      - run: npm --prefix match-engine ci --prefer-offline --no-audit --no-fund
+      - run: npm --prefix match-engine test
+  browser:
+    name: General desktop browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    container:
+      image: mcr.microsoft.com/playwright:v1.58.2-noble
+      options: --add-host=app.localhost:127.0.0.1
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact source
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_SHA"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.58.2
+      - name: Local navigation, rendering and account access
+        run: node tools/ci-general-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: general-browser-failure
+          path: general-browser-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+  result:
+    name: CI Result
+    needs: [source, backend, runtime, engine, browser]
+    if: ${{ always() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require actual success from every lane
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const needs = JSON.parse(process.env.RESULTS);
+          const expected = ['backend','browser','engine','runtime','source'];
+          assert.deepEqual(Object.keys(needs).sort(), expected);
+          for (const name of expected) assert.equal(needs[name].result, 'success', name);
+          NODE
