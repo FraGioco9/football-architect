@@ -519,3 +519,8 @@ test('#841 Career uses original rating sums across long careers without intermed
  assert.ok(Math.abs(career.averageRating-21.4/3)<1e-9);
  assert.equal(aggregateVerifiedCareerStats([{...rows[0],data:{...rows[0].data,ratingSum:1000}}]),null);
 });
+
+ test('#983 pending Player Stats hides speculative rows, not the table header or verified career',()=>{
+ const css=readFileSync(new URL('../assets/player-detail.css',import.meta.url),'utf8');
+ assert.ok(css.includes('[data-detail-stats][aria-busy="true"] .app-player-stats-loading{display:none!important}'));
+ });

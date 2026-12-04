@@ -757,7 +757,8 @@ try{
    try{
     await page.goto(origin+'/inbox?lang='+language);await entered;
     assert.equal(await page.locator('#inbox-layout').getAttribute('aria-busy'),'true');
-    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
+    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),0,'Unknown inbox rows are not constructed');
+    assert.equal(await page.locator('#inbox-detail .inbox-detail-placeholder').count(),0,'No speculative message detail');
     assert.equal(await page.locator('[data-inbox-page] .app-panel').count(),1);
     assert.equal(await page.locator('#inbox-status').isVisible(),false);
     assert.equal(await page.locator('#inbox-more').isVisible(),false);

@@ -418,11 +418,9 @@ test('#581: first paint and Debug transitions preserve accurately aligned skelet
  assert.match(css,/\.fc-world-history-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/,'reuse two equal final columns');
  assert.match(css,/@media\(max-width:500px\)\{[\s\S]*?\.fc-world-history-row\{grid-template-columns:minmax\(0,1fr\)/,'skeleton and real rows use same mobile layout');
  assert.doesNotMatch(css,/\.fc-world-history \.fc-world-history-status\[hidden\]/,'hidden status does not reserve vertical space');
- assert.match(runtime,/const skeletonMarkup=archive\.innerHTML/);
- assert.match(runtime,/const showSkeleton=\(\)=>/);
- assert.match(runtime,/\.slice\(16\)\)row\.remove\(\)/,'protected Debug skeleton reflects 16 domestic competitions');
- assert.match(runtime,/function pendingDebug\(\)\{[\s\S]*?showSkeleton\(\)/,'Debug progress changes reuse the skeleton');
- assert.doesNotMatch(runtime,/archive\.replaceChildren\(\);\s*setFilterDisabled\(true\);retry\.hidden/,'no blank archive on Debug source transitions');
+ assert.match(runtime,/const showPendingArchive=\(\)=>\{[\s\S]*?archive\.setAttribute\('aria-busy','true'\);\s*archive\.replaceChildren\(\)/);
+ assert.match(runtime,/function pendingDebug\(\)\{[\s\S]*?showPendingArchive\(\)/,'Debug transitions clear speculative rows');
+ assert.ok(css.includes('#world-history-archive[aria-busy="true"]>.fc-world-history-skeleton{display:none!important}'),'legacy parser shell cannot paint an unverified season');
 });
 
 

@@ -407,7 +407,8 @@ try{
      labels:columns.map(col=>col.querySelector('.app-players-sort-label')?.textContent.trim()),
      widths:columns.map(col=>col.getBoundingClientRect().width),
      colCount:table.querySelectorAll('colgroup col').length,
-     loading:count,spans:[...table.querySelectorAll('tbody td[colspan]')].map(cell=>cell.colSpan),
+     loading:count,visibleLoading:[...table.querySelectorAll('.app-players-loading-row')].filter(row=>row.getClientRects().length>0).length,
+     spans:[...table.querySelectorAll('tbody td[colspan]')].map(cell=>cell.colSpan),
      tooltipCount:roster.querySelectorAll('[data-roster-stat-help]').length,
      value:roster.querySelector('[data-club-roster-control] button span')?.textContent.trim(),
      identityWidths:['--app-players-flag-width','--app-players-name-width','--app-players-positions-width'].map(name=>parseFloat(style.getPropertyValue(name)))
@@ -423,7 +424,8 @@ try{
     assert.ok(firstPaintRoster?.visible,'selected Roster scaffold visible before identity read');
     assert.deepEqual(firstPaintRoster.keys,expected,'first-paint '+rosterQuery+' columns match hydrated ordering');
     assert.equal(firstPaintRoster.colCount,expected.length,'colgroup reserves every column before API');
-    assert.equal(firstPaintRoster.loading,5,'five full-height pending rows before API');
+    assert.equal(firstPaintRoster.loading,5,'five latent pending rows before API');
+    assert.equal(firstPaintRoster.visibleLoading,rosterQuery.includes('view=stats')?0:5,'No speculative Stats membership rows');
     assert.ok(firstPaintRoster.spans.every(x=>x===expected.length),'loading colspan matches final table width');
     assert.ok(firstPaintRoster.identityWidths.every((x,i)=>Math.abs(firstPaintRoster.widths[i]-x)<2),
      'fixed Flag/Player/Positions tracks match their actual shared width at '+width+'px');
