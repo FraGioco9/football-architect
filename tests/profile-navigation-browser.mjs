@@ -946,8 +946,8 @@ try{
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
   assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Shared Group/Individual counter keeps the same menu size');
-  await chooseTraining('[data-training-individual-filter]','Position');assert.equal(await row.count(),0);
-  await chooseTraining('[data-training-individual-filter]','Focus');await row.waitFor();assert.equal(reads,1);
+  assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
+  assert.equal(await row.count(),1,'Changing target keeps the player visible without a filter');assert.equal(reads,1);
   const sort=page.locator('[data-individual-sort="age"]');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'descending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'none');
   await target.focus();await target.press('Enter');assert.equal(await target.getAttribute('aria-expanded'),'true');await target.press('Escape');assert.equal(await target.getAttribute('aria-expanded'),'false');
   await page.locator('[data-training-view="group"]').click();
@@ -1086,7 +1086,13 @@ try{
    const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
    const edgeTarget=page.locator('[data-individual-trigger]').first();await edgeTarget.click();
    const edgeMenu=page.locator('[id="'+await edgeTarget.getAttribute('aria-controls')+'"]');await edgeMenu.waitFor();
-   await assertTrainingWidth('Individual dropdown '+width);await edgeTarget.press('Escape');
+   await assertTrainingWidth('Individual dropdown '+width);
+   const targetBox=await edgeTarget.boundingBox(),menuBox=await edgeMenu.boundingBox();
+   assert.ok(Math.abs(targetBox.x+targetBox.width-menuBox.x-menuBox.width)<=2,'Individual menu aligned to generator right edge '+width);
+   if(width>=1024)assert.ok(Math.abs(targetBox.width-menuBox.width)<=1,'Desktop menu and generator equal width '+width);
+   else assert.ok(menuBox.width>=targetBox.width-1,'Narrow layout menu remains readable '+width);
+   assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
+   await edgeTarget.press('Escape');
    assert.ok(individual.headers[1]>=48,'Individual player column '+width);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();

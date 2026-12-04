@@ -29,7 +29,6 @@
 @media(max-width:420px){.training-group{padding:8px}.training-control{padding:4px}}
 
 /* D13-I05: one roster table; overlays never expand its rows. */
-.training-individual-toolbar{display:flex;align-items:center;min-height:36px;margin:10px 0}
 .training-sort{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:inherit;padding:0;max-width:100%;overflow-wrap:anywhere}
 .training-individual-control{width:100%;z-index:auto}
 .training-individual-control:has([aria-expanded=true]){z-index:45}
@@ -59,7 +58,7 @@
 .training-meta{margin-top:var(--fc-space-4,16px);min-height:28px;gap:4px 8px;line-height:1.4}
 .training-meta [data-training-session]{color:var(--text);font-weight:650}
 .training-meta [data-training-readonly]{margin-inline-start:auto}
-.training-toolbar,.training-individual-toolbar{margin:8px 0 4px;min-height:var(--fc-control-height-regular,44px);gap:8px}
+.training-toolbar{margin:8px 0 4px;min-height:var(--fc-control-height-regular,44px);gap:8px}
 .training-status{margin:0 0 4px;min-height:18px;line-height:18px}
 .training-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(420px,calc((100% - var(--fc-space-4,16px))/2))),1fr));gap:var(--fc-space-4,16px)}
 .training-group{padding:var(--fc-space-3,12px);border-radius:var(--fc-radius-panel,14px)}
@@ -89,8 +88,7 @@ button.training-control:disabled{opacity:.55;cursor:default}
 .training-menu-control .language-option[aria-disabled=true]{opacity:.5;cursor:default;background:transparent}
 .training-menu-compact .language-trigger,.training-menu-compact>select{min-height:var(--fc-control-height-compact,32px);height:var(--fc-control-height-compact,32px);padding:4px 6px;gap:3px;font-size:12px}
 .training-menu-compact .language-chevron{width:14px;height:14px}
-.training-individual-toolbar .training-menu-control{width:min(220px,100%)}
-.training-individual-control .language-menu{width:max(100%,184px)}
+.training-individual-control .language-menu{inset-inline-start:auto;inset-inline-end:0;width:100%;min-width:0;max-width:100%}
 .training-menu-inline{flex-direction:column;align-items:stretch}
 .training-menu-inline .language-menu{position:relative;inset:auto;width:100%;max-width:100%;max-height:200px;margin-top:6px;box-shadow:none}
 .training-table{font-size:12px;line-height:1.3}
@@ -127,7 +125,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  .training-grid{grid-template-columns:minmax(0,1fr)}
  .training-group{padding:8px}
  .training-meta{margin-top:12px}
- .training-toolbar,.training-individual-toolbar{margin-bottom:4px}
+ .training-toolbar{margin-bottom:4px}
  .training-table th,.training-table td{padding-inline:4px}
  .training-menu-compact .language-trigger{padding-inline:4px;gap:2px}
  .training-menu-control .language-option{min-height:44px}
@@ -176,8 +174,16 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:clamp(88px,18%,180px);--training-age-col-width:56px;--training-flag-col-width:40px}
-.training-individual-table .training-menu-compact .language-trigger{font-size:13px}
+.training-individual-table{font-size:14px;--training-positions-col-width:clamp(96px,16%,160px);--training-age-col-width:56px;--training-flag-col-width:40px;--training-target-col-width:clamp(210px,32%,312px)}
+.training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
+.training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
+.training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
+.training-individual-menu .language-option{padding-inline-start:14px;min-height:32px;font-size:var(--fc-text-control,13px)}
+.training-individual-menu .language-option[aria-disabled=true]{cursor:default}
+@container(max-width:600px){
+ .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(64px,16%,96px);--training-target-col-width:clamp(148px,38%,210px)}
+ .training-individual-control .language-menu{width:max(100%,184px);max-width:calc(100vw - 48px)}
+}
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
 .training-group .training-move-col .training-heading-text{visibility:hidden}
 @container(max-width:390px){
@@ -190,7 +196,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  .training-individual-table{font-size:12px;--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-target-col-width:clamp(104px,35%,140px)}
  .training-individual-table :is(th,td){padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
- .training-individual-table .training-menu-compact .language-trigger{font-size:12px}
+ .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:4px;gap:3px}
  .training-table thead th{font-size:11px}
 }
 
@@ -205,7 +211,6 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-topline .training-toolbar>button{min-height:var(--fc-control-height-regular,44px)}
 #training-page[data-training-phase=loading] .training-status,.training-status:empty{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .training-status:not(:empty){margin:0 0 8px}
-.training-individual-toolbar{margin:0 0 8px}
 .training-group-head{min-height:28px}
 .training-program{margin:6px 0 8px}
 .training-group-count{line-height:1.2}

@@ -13,7 +13,7 @@ const values={
 };
 const labels={en:['Goalkeepers','Defenders','Midfielders','Forwards'],it:['Portieri','Difensori','Centrocampisti','Attaccanti'],de:['Torhüter','Verteidiger','Mittelfeldspieler','Stürmer'],es:['Porteros','Defensas','Centrocampistas','Delanteros'],fr:['Gardiens','Défenseurs','Milieux','Attaquants']};
 const w=key=>values[locale()][keys.indexOf(key)]??key;
-const individualWords={en:['Individual Training','All','Position','Focus','Mental','No matching players'],it:['Allenamento individuale','Tutti','Posizione','Focus','Mentale','Nessun giocatore corrispondente'],de:['Einzeltraining','Alle','Position','Fokus','Mental','Keine passenden Spieler'],es:['Entrenamiento individual','Todos','Posición','Enfoque','Mental','No hay jugadores coincidentes'],fr:['Entraînement individuel','Tous','Poste','Cible','Mental','Aucun joueur correspondant']};
+const individualWords={en:['Individual Training','Position','Mental'],it:['Allenamento individuale','Posizione','Mentale'],de:['Einzeltraining','Position','Mental'],es:['Entrenamiento individual','Posición','Mental'],fr:['Entraînement individuel','Poste','Mental']};
 const attributeKeys=['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'];
 const attributeWords={
  en:'Speed|Strength|Stamina|Agility|Passing|Technique|Dribbling|Shooting|Crossing|Tackling|Marking|Heading|Vision|Positioning|Decisions|Composure|Reflexes|Handling|Goalkeeping positioning|Aerial',
@@ -24,7 +24,7 @@ const attributeWords={
 };
 const iw=i=>individualWords[locale()][i];
 const attrLabel=key=>attributeWords[locale()].split('|')[attributeKeys.indexOf(key)]??key;
-const targetLabel=(p,target)=>target.mode==='Position'?iw(2)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
+const targetLabel=(p,target)=>target.mode==='Position'?iw(1)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
 const saveWords={
  en:['Unsaved changes','Save','Saving…','Configuration changed','Review changes','Save failed. Your draft is retained.','Retry same Save','Keep my change','Use server value','Continue editing','World changed. Draft discarded.','You have unsaved changes','Departed / new membership','New member','Focus completed','Select group','Group layout','Name','Program','Group','Individual target','Reload to verify access','Changes may have been saved; retry the identical request.','Configuration is not ready.','Resolve every item first.','Discard draft'],
  it:['Modifiche non salvate','Salva','Salvataggio…','Configurazione modificata','Rivedi modifiche','Salvataggio fallito. Bozza conservata.','Riprova stesso salvataggio','Mantieni la mia modifica','Usa valore del server','Continua a modificare','Mondo cambiato. Bozza annullata.','Hai modifiche non salvate','Uscita / nuova appartenenza','Nuovo giocatore','Focus completato','Seleziona gruppo','Struttura gruppi','Nome','Programma','Gruppo','Obiettivo individuale','Ricarica per verificare l’accesso','Il salvataggio potrebbe essere riuscito; riprova la richiesta identica.','Configurazione non pronta.','Risolvi prima ogni elemento.','Annulla bozza'],
@@ -122,7 +122,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',dialogState=null,drag=null,suspended=false;
  let renderedEditable=false;
- let filter='all',sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
+ let sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
  let barAnimation=null;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
@@ -233,9 +233,6 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function renderIndividual(){
   const signal=viewLifetime.signal;
-  const controls=el('div','training-individual-toolbar');
-  const picker=trainingMenu('filter',iw(0),filter,[{options:[['all',iw(1)],['Position',iw(2)],['Focus',iw(3)]].map(([key,label])=>({key,label}))}],key=>{filter=key;render();queueMicrotask(()=>individual.querySelector('[data-training-individual-filter]')?.focus({preventScroll:true}))},{signal,align:'start'});
-  picker.trigger.dataset.trainingIndividualFilter='';controls.append(picker.wrapper);individual.append(controls);
   const table=el('table','training-table training-individual-table');table.setAttribute('aria-label',iw(0));
   const head=el('thead'),header=el('tr');
   for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),'training-name-col'],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['individual',iw(0),'training-target-col']]){
@@ -250,7 +247,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    }header.append(th);
   }
   head.append(header);const tbody=el('tbody');
-  for(const {player:p,individual:target} of trainingIndividualRows(draft,snapshot.roster,filter,sort??'positions',order)){
+  for(const {player:p,individual:target} of trainingIndividualRows(draft,snapshot.roster,'all',sort??'positions',order)){
    const row=el('tr');row.dataset.individualPlayer=String(p.id);
    const flagCell=trainingFlagCell(p);
    const playerCell=trainingPlayerCell(p,simulated);
@@ -263,7 +260,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
     trigger.append(el('span','training-target-label',targetLabel(p,target)),chevron());
     const enabled=[];
     for(const group of individualChoices(p)){
-     const section=el('div','training-choice-group'),label=group.category==='position'?iw(2):group.category==='mental'?iw(4):w(group.category);
+     const section=el('div','training-choice-group'),label=group.category==='position'?iw(1):group.category==='mental'?iw(2):w(group.category);
      section.setAttribute('role','group');section.setAttribute('aria-label',label);const heading=el('div','training-choice-heading',label);heading.setAttribute('aria-hidden','true');section.append(heading);
      for(const choice of group.options){
       const label=choice.target.mode==='Position'?choice.target.position:targetLabel(p,choice.target);
@@ -279,7 +276,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);targetCell.append(value)}
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),targetCell);tbody.append(row);
   }
-  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',iw(5));td.colSpan=5;row.append(td);tbody.append(row)}
+  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=5;row.append(td);tbody.append(row)}
   table.append(head,tbody);individual.append(table);
  }
  // Native dialog gives keyboard focus containment and inert background.
@@ -586,7 +583,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const kindText={name:sw(17),program:sw(18),group:sw(19),member:sw(19),target:sw(20),missing:sw(15),layout:sw(16),occupied:sw(17),departed:sw(12),entrant:sw(13),completed:sw(14)};
    const groupLabel=id=>[...review.latest.configuration.groups,...review.local.groups].find(g=>g.id===id)?.name??id;
    const issueProgramLabel=v=>snapshot.catalog.programs.some(p=>p.id===v)?programLabel(v):groupLabel(v);
-   const describe=v=>v===undefined?'—':Array.isArray(v)?v.map(g=>g.name).join(', '):typeof v==='object'?v.mode==='Position'?iw(2)+' - '+v.position:v.mode==='Focus'?attrLabel(v.attribute):groupName(v)+' · '+programLabel(v.program):issueProgramLabel(v);
+   const describe=v=>v===undefined?'—':Array.isArray(v)?v.map(g=>g.name).join(', '):typeof v==='object'?v.mode==='Position'?iw(1)+' - '+v.position:v.mode==='Focus'?attrLabel(v.attribute):groupName(v)+' · '+programLabel(v.program):issueProgramLabel(v);
    for(const notice of result.notices)panel.append(el('p','training-review-notice',kindText[notice.kind]+' · '+notice.entity));
    for(const issue of result.conflicts){
     const row=el('div','training-review-item');row.append(el('strong','',kindText[issue.kind]+' · '+groupLabel(issue.entity)));
