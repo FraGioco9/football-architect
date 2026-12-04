@@ -111,7 +111,7 @@
       "name": "Oranjeliga",
       "primaryLight": "#A94C10",
       "primaryDark": "#FFAE64",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "NL-2",
