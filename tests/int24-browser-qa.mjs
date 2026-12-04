@@ -572,7 +572,8 @@ try {
       active:[...tabs.querySelectorAll('[aria-selected="true"]')].map(n=>n.id),
       panel:visible(panel),season:!!season,context:!!window.fcCompetitionContext,
       rules:!!rules&&rules.querySelectorAll('.app-rules-section').length>0,
-      skeleton:!!shell&&visible(shell)&&shell.querySelectorAll('.app-skeleton-bar').length>0,
+      skeleton:!!shell&&(view==='awards'||visible(shell)),
+      pendingBars:shell?.querySelectorAll('.app-skeleton-bar').length??0,
       speculativeCards:!!shell&&[...shell.querySelectorAll('.app-competition-stat-card,.fc-awards-card')].some(visible),
       historyControls: shell?[...shell.querySelectorAll('.app-history-record-controls button')].filter(visible).map(b=>({disabled:b.disabled,pressed:b.getAttribute('aria-pressed')==='true'})):[],
       historyContent:!!shell&&[...shell.querySelectorAll('.app-history-record-group,.app-history-dev-archive-head,[data-skeleton-archive-row]')].some(visible),
@@ -588,7 +589,8 @@ try {
    assert.equal(initial.route,true,'route view set before provider '+path);
    if(view==='rules')assert.equal(initial.rules,true,'full static Rules before manifest '+path);
    else {
-    assert.equal(initial.skeleton,true,'Permanent controls retain a visible shell '+path);
+    assert.equal(initial.skeleton,true,'Permanent controls retain their shell '+path);
+    assert.equal(initial.pendingBars,0,'No speculative bars in generated shell '+path);
     assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
     if(view==='awards')assert.equal(initial.panel,true,'Awards panel stays mounted with no speculative content '+path);
     if(view==='history'){

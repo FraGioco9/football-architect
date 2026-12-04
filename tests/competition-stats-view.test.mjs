@@ -114,7 +114,8 @@ test('QA-11: Stats skeleton cards reserve Show all size before hydration in dome
    const page=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
    const template=page.match(new RegExp('<template data-competition-skeleton="stats-'+view+'">([\\s\\S]*?)<\\/template>'))?.[1];
    assert.ok(template,d.slug+' includes '+view+' template');
-   assert.equal((template.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,d.slug+' '+view+' footer count');
+   assert.equal((template.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,0,d.slug+' no speculative footer');
+   assert.equal((template.match(/data-stats-view=/g)||[]).length,3);
   }
  }
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
@@ -201,9 +202,9 @@ test('STATS-FIRST-PAINT: all 18 generated routes contain the full empty Overview
   assert.equal((emptyView.match(/<button[^>]*data-stats-view=/g)||[]).length,3,d.slug+' runtime buttons');
   const skeleton=html.match(/<template data-competition-skeleton="stats-overview">([\s\S]*?)<\/template>/)?.[1];
   assert.ok(emptyView&&skeleton,d.slug+' has static Overview and reusable skeleton');
-  assert.equal((firstPaint.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' first-paint cards');
+  assert.equal((firstPaint.match(/fc-dev-stats-card"/g)||[]).length,0,d.slug+' no first-paint cards');
   assert.equal((emptyView.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' empty Overview cards');
-  assert.equal((skeleton.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' template cards');
+  assert.equal((skeleton.match(/fc-dev-stats-card"/g)||[]).length,0,d.slug+' no template cards');
  }
 });
 test('STATS-SEASON: mismatched season/rules and reused revision cannot restore old statistics',()=>{

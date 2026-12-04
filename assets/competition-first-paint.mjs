@@ -119,29 +119,6 @@ export function viewSkeletonFirstPaint(view){
   const skeleton=panel.querySelector('[data-competition-skeleton-root]');
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
  }
- if(view==='history'){
-  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
-  const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
-  const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
-  const knownSeason=devSeason??progress.currentSeason;
-  const season=Number(knownSeason??1);
-  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
-  const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
-  const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
-  const archive=skeleton?.querySelector('.app-history-dev-archive');
-  if(archive){
-   // Unknown / zero completed-season count is still pending, not a verified empty.
-   const needed=knownCompleted?Math.max(1,completed):1;
-   const sample=archive.querySelector('[data-skeleton-archive-row]');
-   while(sample&&archive.children.length<needed){
-    const row=sample.cloneNode(true);
-    row.dataset.skeletonArchiveRow=String(archive.children.length);
-    archive.append(row);
-   }
-   for(const row of archive.querySelectorAll('[data-skeleton-archive-row]'))
-    row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
-  }
- }
  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
 }
 

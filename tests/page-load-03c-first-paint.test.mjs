@@ -80,7 +80,7 @@ test('QA-11: all generated competition templates expose accessible loading Stats
    assert.ok(!section.includes('data-competition-skeleton-root="stats-'+mode+'" aria-hidden="true"'),definition.slug+' nav accessible');
    assert.equal((section.match(/data-stats-view=/g)||[]).length,3,definition.slug+' nav buttons');
    assert.ok(!section.includes('disabled aria-pressed='),definition.slug+' buttons enabled');
-   assert.ok(section.includes('aria-hidden="true"'),definition.slug+' placeholder values decorative');
+   assert.doesNotMatch(section,/app-skeleton-bar|fc-dev-stats-grid|fc-dev-stats-leader-grid/,definition.slug+' only navigation before data');
   }
  }
 });
@@ -128,7 +128,7 @@ test('QA-11: parser-time Stats shell switches via click and keyboard before hydr
 });
 function inspectHistoryPrepaint({debugEnabled,devSeason,progress}){
  let removed=0,emptyShown=0;
- const rows=Array.from({length:1},(_,i)=>({dataset:{skeletonArchiveRow:String(i)},hidden:false,cloneNode(){return {dataset:{...this.dataset},hidden:false,cloneNode:this.cloneNode}}}));
+ const rows=[];
  const archive={children:rows,querySelector:()=>rows[0],querySelectorAll:()=>[...rows],append:row=>rows.push(row)};
  const skeleton={dataset:{skeletonLastLeagueDay:'56',skeletonLeagueRounds:'30'},remove:()=>{removed++},replaceWith:()=>{},querySelector:sel=>sel==='.app-history-dev-archive'?archive:null};
  const empty={removeAttribute:()=>{emptyShown++}};
@@ -143,14 +143,14 @@ test('PAGE-LOAD-03C: Debug OFF uses the global world, never stale local Season 0
  const actual=inspectHistoryPrepaint({debugEnabled:false,devSeason:0,progress:{currentSeason:2,day:1}});
  assert.equal(actual.removed,0,'pending global History remains in its reserved structure');
  assert.equal(actual.emptyShown,0,'local Season 0 never leaks into public History');
- assert.deepEqual(actual.rows,[false],'global Season 2 reserves one completed season');
+ assert.deepEqual(actual.rows,[],'global Season 2 has no speculative archive');
 });
 
 test('PAGE-LOAD-03C: unknown public clock remains pending; isolated Season 0 may be empty',()=>{
  const unknown=inspectHistoryPrepaint({debugEnabled:false,devSeason:0});
  assert.equal(unknown.removed,0);
  assert.equal(unknown.emptyShown,0,'unknown public season is not confirmed empty');
- assert.deepEqual(unknown.rows,[false],'unknown clock keeps exactly one archive row until completed-season count is known');
+ assert.deepEqual(unknown.rows,[],'unknown clock does not create archive rows');
  const isolated=inspectHistoryPrepaint({debugEnabled:true,devSeason:0});
  assert.equal(isolated.removed,1,'explicit isolated Season 0 has a confirmed static-empty state');
  assert.equal(isolated.emptyShown,1);
@@ -159,7 +159,7 @@ test('PAGE-LOAD-03C: unknown public clock remains pending; isolated Season 0 may
 test('PAGE-LOAD-03C: loading lifecycle shares the same isolated/public History rule',()=>{
  const source=read('assets/standings-loading.js');
  assert.match(source,/if\(view==='history'&&preview&&season===0\)/);
- assert.match(source,/knownSeason=\(preview\?/);
+ assert.doesNotMatch(source,/skeletonArchiveRow|const needed=knownCompleted/);
  assert.doesNotMatch(source,/season===0\|\|root\.fcDebugEnabled===false/);
 });
 

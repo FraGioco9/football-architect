@@ -58,7 +58,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     return ['overview','teams','players'].map(view=>{
      const shell=document.createElement('div');shell.className='app-competition-view-skeleton';
      shell.dataset.competitionSkeletonRoot='stats-'+view;
-     shell.style.display='block';shell.innerHTML=window.fcCompetitionStats.renderSkeleton(view);
+     shell.style.display='block';shell.innerHTML=window.fcCompetitionStats.renderPendingNavigation(view);
      panel.append(shell);
      try{return {view,nav:shell.querySelector('.fc-dev-stats-nav').getClientRects().length>0,
       visibleCards:[...shell.querySelectorAll('.app-competition-stat-card')].filter(n=>n.getClientRects().length).length};}

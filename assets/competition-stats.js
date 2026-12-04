@@ -83,9 +83,12 @@
  function renderEmpty(){
   return '<div id="fc-dev-stats"><div class="fc-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label],i)=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" data-app-i18n="'+key+'" aria-pressed="'+(i===0)+'" tabindex="'+(i===0?'0':'-1')+'">'+label+'</button>').join('')+'</div><div class="fc-dev-stats-content"><div class="app-competition-stat-grid fc-dev-stats-grid">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fc-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span>'+emptyHtml+'</div>').join('')+'</div></div></div>';
  }
+ function renderPendingNavigation(selected='overview'){
+  return '<div class="fc-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label])=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" aria-pressed="'+(id===selected)+'" tabindex="'+(id===selected?'0':'-1')+'" data-app-i18n="'+key+'">'+label+'</button>').join('')+'</div>';
+ }
  function renderSkeleton(selected='overview'){
   const bar='<span class="app-skeleton-bar"></span>';
-  const nav='<div class="fc-dev-stats-nav" role="group" aria-label="Stats" data-app-aria="competitionTabStats">'+views.map(([id,key,label])=>'<button type="button" class="language-trigger" data-stats-view="'+id+'" aria-pressed="'+(id===selected)+'" tabindex="'+(id===selected?'0':'-1')+'" data-app-i18n="'+key+'">'+label+'</button>').join('')+'</div>';
+  const nav=renderPendingNavigation(selected);
   if(selected==='overview')return nav+'<div class="app-competition-stat-grid fc-dev-stats-grid" aria-hidden="true">'+overview.map(([,key,label])=>'<div class="app-competition-stat-card app-competition-stat-card--compact fc-dev-stats-card"><span class="app-competition-stat-label" data-app-i18n="'+key+'">'+label+'</span><strong class="app-competition-stat-value">'+bar+'</strong></div>').join('')+'</div>';
   const player=selected==='players';
   const label='<span class="fc-dev-stats-team-name">'+bar+'</span>';
@@ -303,5 +306,5 @@
   });
   mounted.set(panel,api);api.update(initial);return api;
  }
- return Object.freeze({mount,renderEmpty,renderSkeleton});
+ return Object.freeze({mount,renderEmpty,renderSkeleton,renderPendingNavigation});
 });

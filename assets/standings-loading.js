@@ -51,42 +51,6 @@
         const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
         if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.fcAppRenderLanguage?.();}
       }
-      if(view==='history'&&current?.querySelectorAll){
-        // On refresh, keep the same labels and footer geometry as the selected scope.
-        const scope=panel.dataset.historyRecordScope==='all-time'?'all-time':'season';
-        if(current.dataset.historyScopePreview!==scope){
-          current.dataset.historyScopePreview=scope;
-          const shellGroups=current.querySelectorAll('.app-history-record-group');
-          for(const [index,selector] of ['[data-history-team-records]','[data-history-player-records]'].entries()){
-            const labels=panel.querySelector(selector)?.querySelectorAll('[data-history-scope="'+scope+'"] h5')||[];
-            const headings=shellGroups[index]?.querySelectorAll('h5')||[];
-            headings.forEach((heading,n)=>{
-              if(labels[n]){
-                heading.dataset.appI18n=labels[n].dataset.appI18n;
-                heading.textContent=labels[n].textContent;
-              }
-            });
-          }
-        }
-        const progress=preview?(root.fcFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
-        const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
-        const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
-        const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
-        const archive=current.querySelector('.app-history-dev-archive');
-        if(archive){
-          // A loading shell must never claim zero completed seasons.
-          // Reserve at least one row until authoritative History confirms empty.
-          const needed=knownCompleted?Math.max(1,completed):1;
-          const sample=archive.querySelector('[data-skeleton-archive-row]');
-          while(sample&&archive.querySelectorAll('[data-skeleton-archive-row]').length<needed){
-            const row=sample.cloneNode(true);
-            row.dataset.skeletonArchiveRow=String(archive.querySelectorAll('[data-skeleton-archive-row]').length);
-            archive.append(row);
-          }
-          for(const row of archive.querySelectorAll('[data-skeleton-archive-row]'))
-            row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
-        }
-      }
     }
     const render=()=>{
       if(disposed)return;
