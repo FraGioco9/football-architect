@@ -146,13 +146,12 @@ it('signs an initial AI term atomically with certified synthetic forecast and ac
  const preview=await call('POST','/preview',request);
  expect(preview.status).toBe(200);expect(preview.data).toMatchObject({signable:true,annualSalaryCc:salaryBounds(1,rawDestinationSalaryReferenceBaseCc(payload,10000)!).aiDemand*1000});
  const modern=await call('POST','/preview',{...request,denomination:'cc2'});
- expect(modern.status).toBe(200);
- expect(modern.data).toEqual(preview.data);
- expect(modern.data.ccDenomination).toBe('cc-denomination-v2');
+ expect(modern.status).toBe(422);
+ expect(preview.data.ccDenomination).toBe('cc-denomination-v2');
  expect((await call('POST','/preview',{...request,denomination:'arc2'})).status).toBe(422);
  expect((await call('POST','/preview',{...request,denomination:'arc1'})).status).toBe(422);
  expect((await call('POST','/preview',{...request,denomination:'cc2',annualSalaryCc:1})).status).toBe(422);
- const signedRequest={...request,quoteHash:modern.data.quoteHash};
+ const signedRequest={...request,quoteHash:preview.data.quoteHash};
  // Existing ledger hold, synthetic only: a valid quote must not authorize
  // signing once unidentified reserved funds appear, even with ample cash.
  const holdId='fixture-unidentified-commitment';

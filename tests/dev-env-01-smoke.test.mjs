@@ -144,8 +144,8 @@ test('canonical site/app routing, hard refresh, assets and local API bridge rema
   const world=await get(port,'/api/world','app.localhost:2000');
   assert.equal(world.status,200);assert.equal(JSON.parse(world.body).kind,'local-world');
   assert.equal((await get(port,'/api/world','localhost:2000')).status,200);
-  assert.equal((await get(port,'/api/player/session','localhost:2000')).status,403);
-  assert.equal((await get(port,'/api/player/session','app.localhost:2000')).status,200);
+  assert.equal((await get(port,'/api/account/session','localhost:2000')).status,403);
+  assert.equal((await get(port,'/api/account/session','app.localhost:2000')).status,200);
   assert.equal((await get(port,'/api/world?x=1','app.localhost:2000')).status,403);
   assert.equal((await get(port,'/tools/dev.mjs','app.localhost:2000')).status,404);
   assert.equal((await get(port,'/app/dashboard','app.localhost:2000')).status,404);

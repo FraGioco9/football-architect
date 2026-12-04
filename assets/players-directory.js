@@ -237,7 +237,6 @@
    if(state.view==='attributes')url.searchParams.set('group',state.group);
    if(state.sort){url.searchParams.set('sort',state.sort);url.searchParams.set('order',state.order);}
    for(const key of filterKeys)if(state.filters?.[key])url.searchParams.set(key,state.filters[key]);
-   if(state.filters?.valueMin||state.filters?.valueMax)url.searchParams.set('denomination','cc2');
    if(state.page>1)url.searchParams.set('offset',String((state.page-1)*50));
    if(url.pathname+url.search+url.hash!==location.pathname+location.search+location.hash)
     history[mode](history.state,'',url.pathname+url.search+url.hash);
@@ -588,7 +587,6 @@
   function refresh(){syncControls();paint(current)}
   async function fetchBatch(page){
    const query=new URLSearchParams({offset:String((page-1)*50)});
-    query.set('denomination','cc2');
     // One opt-in projection for all views preserves loaded batches and hidden sorts.
     query.set('contractSummary','1');
    for(const key of filterKeys)if(state.filters?.[key])query.set(key,state.filters[key]);

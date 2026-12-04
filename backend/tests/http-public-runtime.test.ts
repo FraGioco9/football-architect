@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'vitest';
 import worker from '../src/index.ts';
 import type { Env } from '../src/index.ts';
+import {API_ROUTE_INVENTORY} from '../src/api-route-inventory.mjs';
 
 const row = {schema_version:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:0,season_number:0,day:0,phase:'unstarted',password_verifier:'should-not-leak'};
 const env: Env = {DB:{prepare: () => ({first: async <T>() => row as T})}};
@@ -41,7 +42,7 @@ test('anonymous public world does not depend on unified Player configuration or 
  assert.equal(withOldAdminCookie.status,200);
  assert.deepEqual(await plain.json(),await withInvalidPlayerCookie.json());
  assert.deepEqual(await withOldAdminCookie.json(),{world:{schemaVersion:1,generation:row.generation,revision:0,seasonNumber:0,day:0,phase:'unstarted'}});
- assert.equal((await fetch('/api/player/session')).status,503);
+ assert.equal((await fetch('/api/account/session')).status,503);
  assert.equal((await fetch('/api/world')).status,200);
 });
 
@@ -59,4 +60,30 @@ test('#858 public Profile projects only a valid current username and rejects oth
  assert.equal((await fetch('/api/profiles/Agent01',{method:'POST'},testEnv)).status,405);
  assert.equal((await fetch('/api/profiles/ab',undefined,testEnv)).status,404);
  assert.equal((await fetch('/api/profiles/Agent01',undefined,{})).status,503);
+});
+
+test('retired club season overview is not a Worker route and never touches the database',async()=>{
+ const neverDb={DB:{prepare:()=>{throw Error('retired route must not query D1')}}} as unknown as Env;
+ for(const method of ['GET','POST'])for(const path of ['/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/seasons/1/overview?season=2']){
+  const response=await fetch(path,{method},neverDb);
+  assert.equal(response.status,404);
+  assert.deepEqual(await response.json(),{error:{code:'not_found'}});
+ }
+});
+
+test('canonical API inventory has real Worker dispatch and denies unsupported methods',async()=>{
+ for(const route of API_ROUTE_INVENTORY){
+  // DELETE is unsupported on all listed resources; route method guard runs
+  // before authenticated or sporting reads, without performing a mutation.
+  const response=await fetch(route.example,{method:'DELETE'});
+  assert.equal(response.status,405,route.path);
+ }
+});
+
+test('public World rejects query selectors before database reads',async()=>{
+ const neverDb={DB:{prepare:()=>{throw Error('invalid world query must not read database')}}} as unknown as Env;
+ for(const path of ['/api/world?extra=1','/api/world?season=1','/api/world?denomination=cc2']){
+  const response=await fetch(path,undefined,neverDb);assert.equal(response.status,422,path);
+  assert.deepEqual(await response.json(),{error:{code:'invalid_public_request'}});
+ }
 });

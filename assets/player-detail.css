@@ -752,3 +752,6 @@ html:not([data-player-detail-view="contract"]) .app-player-detail-contract{displ
 .app-player-detail-history[data-player-history-empty="true"] .app-player-history-note{
  box-sizing:border-box;width:100%;min-height:0;margin:0;padding:16px 12px;text-align:center;font-size:13px;line-height:1.5
 }
+
+html[data-player-detail-view="progression"] .app-player-detail-overview{display:none}
+html:not([data-player-detail-view="progression"]) .app-player-detail-progression{display:none}

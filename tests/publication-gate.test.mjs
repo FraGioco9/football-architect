@@ -207,8 +207,8 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
    assert.match(publish,/c\.d1_databases\[0\]\.database_name!=='football-conductor-dev'/);
    assert.doesNotMatch(source,/6a6c7803-56d3-4e7f-bd01-752d06a32341|football-architect-dev/);
    assert.match(publish,/c\.assets\?\.run_worker_first!==true/);
-   assert.match(publish,/\/api\/environment \/api\/world \/api\/players \/account\/login \/players/);
-   assert.match(publish,/\/api\/player\/session \/api\/player\/permissions/);
+   assert.match(publish,/\/api\/dev\/environment \/api\/world \/api\/players \/account\/login \/players/);
+   assert.match(publish,/\/api\/account\/session \/api\/account\/permissions/);
    assert.doesNotMatch(source,/--prod\b|--target=production|\bwrangler\s+d1\b|d1\s+execute\b|d1\s+migrations\s+apply\b|db\.prepare\(/i);
   }else{
    assert.doesNotMatch(source,/\b(deploy|publish|upload-pages-artifact|actions\/deploy-pages)\b/i,
@@ -264,8 +264,8 @@ test("PUBLIC-03: same-origin Worker serves native login, world and public assets
  assert.match(workflow,/c\.workers_dev!==false\|\|c\.preview_urls!==false/);
  assert.doesNotMatch(builder,/name:t\.origin===|football-architect-preview/);
  assert.match(launcher,/SHARED_PREVIEW_TARGET='https:\/\/app\.preview\.footballconductor\.com'/);
- assert.match(workflow,/\/api\/environment \/api\/world \/api\/players \/account\/login \/players/);
- assert.match(workflow,/\/api\/player\/session \/api\/player\/permissions/);
+ assert.match(workflow,/\/api\/dev\/environment \/api\/world \/api\/players \/account\/login \/players/);
+ assert.match(workflow,/\/api\/account\/session \/api\/account\/permissions/);
  assert.match(workflow,/c\.assets\?\.run_worker_first!==true/);
 });
 

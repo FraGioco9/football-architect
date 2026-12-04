@@ -2,6 +2,7 @@
 (()=>{'use strict';
  if(window.fcMountPlayerDetail)return;
  const mounted=new WeakMap();
+ let consumedProgressionReload=false;
  function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
  if(!root)return null;
  const preview=root.dataset.playerDetailMode==='preview',panel=root.querySelector('[data-player-detail]');
@@ -58,6 +59,8 @@
  const statsHost=preview?null:panel.querySelector('[data-detail-stats]');
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
+ const progressionHost=preview?null:panel.querySelector('[data-detail-progression]');
+ let progressionController=null,progressionPromise=null,profileWorldLease=null,profileFence=0;
  const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
  let disposeHistoryScroll=historyScroll?.fcDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
@@ -108,7 +111,7 @@
  const numeric=value=>typeof value==='string'&&/^[1-9][0-9]*$/.test(value)&&Number.isSafeInteger(Number(value));
  const draftPattern=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  const params=new URLSearchParams(location.search);
- let view=params.get('view')==='info'?'info':(!preview&&params.get('view')==='contract'?'contract':!preview&&params.get('view')==='stats'?'stats':!preview&&params.get('view')==='matches'?'matches':!preview&&params.get('view')==='history'?'history':'overview');
+ let view=params.get('view')==='info'?'info':(!preview&&params.get('view')==='contract'?'contract':!preview&&params.get('view')==='stats'?'stats':!preview&&params.get('view')==='matches'?'matches':!preview&&params.get('view')==='history'?'history':!preview&&params.get('view')==='progression'?'progression':'overview');
  const context={draftId:params.get('draftId'),index:params.get('index'),returnView:params.get('returnView'),returnGroup:params.get('returnGroup'),returnPage:params.get('returnPage'),returnScroll:params.get('returnScroll'),returnSort:params.get('returnSort'),returnOrder:params.get('returnOrder')};
  const idMatch=!preview&&/^\/players\/([1-9][0-9]*)$/.exec(location.pathname);
  const id=idMatch&&numeric(idMatch[1])?Number(idMatch[1]):null;
@@ -132,6 +135,8 @@
   LW:['speed dribbling agility technique','crossing shooting passing vision'],
   ST:['shooting positioning composure heading','speed strength technique agility']
  });
+ const defaultProgressionKeys=p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean);
+ const supportingProgressionKeys=p=>(roleAttributeProfiles[p?.primary_position]?.[1]||'').split(' ').filter(Boolean);
  const attrGroups=['technical','mental','physical','goalkeeping'];
  let player=null,state='loading',request=0,selectedPosition=null,clubCatalog=null,clubCatalogPromise=null,clubCatalogResolved=false,previewCommitted=false;
  function previewReturnUrl(){
@@ -548,6 +553,25 @@
    historyHost.setAttribute('aria-busy','false');
   }).finally(()=>{historyControllerPromise=null});
  }
+ function syncProgression(){
+  if(!progressionHost||!id||!active())return;
+  if(progressionController){progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});return;}
+  if(!['overview','progression'].includes(view)||progressionPromise)return;
+  progressionPromise=import('/assets/player-progression-host.mjs').then(module=>{
+   if(!active())return;
+   progressionController=module.mountProgressionHost({host:progressionHost,overviewHost:panel,id,locale:language,
+    attributeLabel:key=>(attrLabels[language()]||attrLabels.en).split('|')[attrKeys.indexOf(key)]||key,
+    groupLabel:key=>tr().groups[attrGroups.indexOf(key)]||key,
+    keyAttributes:defaultProgressionKeys,supportingAttributes:supportingProgressionKeys,
+    refreshProfile:()=>{if(active()&&state==='ready'&&view==='overview')void load();}});
+   progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});
+  }).catch(()=>{
+   if(!active())return;
+   const note=progressionHost.querySelector('.app-progression-message');
+   if(note)note.textContent=({it:'Progressione non disponibile',de:'Entwicklung nicht verfügbar',es:'Progresión no disponible',fr:'Progression indisponible'}[language()]||'Progression unavailable');
+   progressionHost.setAttribute('aria-busy','false');
+  }).finally(()=>{progressionPromise=null;});
+ }
  function formatCareerMilestone(value,locale,seasonLabel){
   const valid=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
   if(!value||typeof value!=='object')return {summary:'—',timestamp:null};
@@ -598,6 +622,10 @@
    if(!tab.disabled)tab.tabIndex=selected?0:-1;
   });
   syncViewEdges();
+  // Publish the exact same role-derived defaults to the local fictional renderer.
+  // Before profile hydration this stays empty, rather than inventing a position.
+  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionProfileState!==state)root.dataset.progressionProfileState=state;if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;const supporting=supportingProgressionKeys(player).join(' ');if(root.dataset.progressionSupportingKeys!==supporting)root.dataset.progressionSupportingKeys=supporting;}
+  syncProgression();
   syncStatsScoreLabel();
   if(view==='stats')void ensurePlayerStats();else statsController?.render();
   if(view==='matches')void ensurePlayerMatches();else matchesController?.render();
@@ -650,7 +678,7 @@
   const permissionCache=window.fcAdminPermissionsCache?.create(window);
   let rights=permissionCache?.read();
   if(!Array.isArray(rights)){
-   const perms=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+   const perms=await fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
    if(!perms.ok){if(perms.status===401||perms.status===403)permissionCache?.clear();throw Error('denied');}
    rights=(await perms.json()).permissions||[];permissionCache?.write(rights);
   }
@@ -660,7 +688,7 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'cc2'})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
   if(draft.ccDenomination!=='cc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
@@ -679,7 +707,7 @@
   const ticket=++request;
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
-  player=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
+  player=null;selectedPosition=null;state='loading';profileWorldLease=null;previewCommitted=false;resetPortrait();
    contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
@@ -697,12 +725,24 @@
   render();
   try{
    if(preview&&!validPreview)throw Error('expired');
-   if(!preview&&(!id||params.size>0&&[...params.keys()].some(k=>!['view','group'].includes(k))))throw Error('not-found');
+   if(!preview&&(!id||[...new URLSearchParams(location.search).keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
+    // For Progression consumers acquire the shared world once before the
+    // initial profile GET, rather than issuing a duplicate GET on readiness.
+    // Profile remains readable when the world is unavailable or DEV is active.
+    const canonical=globalThis.fcWorldState;
+    if(['overview','progression'].includes(view)&&canonical?.get?.().source==='authoritative'&&canonical.get().worldStatus==='pending'){
+     try{await canonical.waitForWorld({signal});}catch{}
+    }
+    if(!active()||ticket!==request)throw Error('error');
+    const before=canonical?.get?.(),fence=profileFence;
+    const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
     if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
-    return await res.json();
+    const data=await res.json();
+    const after=globalThis.fcWorldState?.get?.();
+    if(before?.source==='authoritative'&&before.worldStatus==='ready'&&after?.source==='authoritative'&&after.worldStatus==='ready'&&before.sourceRevision===after.sourceRevision&&before.readRevision===after.readRevision&&fence===profileFence&&globalThis.fcWorldClockAdapter?.sameWorld(before.world,after.world)&&ticket===request)profileWorldLease=JSON.stringify([after.sourceRevision,after.world.generation,after.world.revision,after.world.seasonNumber,after.world.day,after.world.phase]);
+    return data;
    })();
    if(!active()||ticket!==request)return;
    const data=response?.player;
@@ -732,10 +772,11 @@
  function syncViewParam(url,target){
   if(target==='overview')url.searchParams.delete('view');
   else url.searchParams.set('view',target);
+  if(target!=='progression')for(const key of ['period','season','attributes'])url.searchParams.delete(key);
  }
  function setView(next){
   if(!active())return;
-  if(!['overview','info',...(preview?[]:['contract','stats','matches','history'])].includes(next)||next===view)return;
+  if(!['overview','info',...(preview?[]:['contract','stats','matches','history','progression'])].includes(next)||next===view)return;
   view=next;
   const url=new URL(location.href);
   syncViewParam(url,next);
@@ -761,14 +802,17 @@
   if(url.pathname+url.search+url.hash!==current)
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
- window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':'overview');normalizeViewUrl();render();},{signal});
- window.addEventListener('pageshow',e=>{if(active()&&e.persisted&&(preview||view==='contract'))void load();},{signal});
+ window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':!preview&&new URLSearchParams(location.search).get('view')==='progression'?'progression':'overview');normalizeViewUrl();render();},{signal});
+ const invalidateProfileLease=()=>{profileFence++;profileWorldLease=null;};
+ window.addEventListener('fc:source-change',invalidateProfileLease,{signal});
+ window.addEventListener('fc:world-invalidated',invalidateProfileLease,{signal});
+ window.addEventListener('pageshow',e=>{if(e.persisted)invalidateProfileLease();if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
  const observer=new MutationObserver(render);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
   if(signal.aborted)return;
   lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();disposeHistoryScroll?.();
-  statsController?.dispose();matchesController?.dispose();historyController?.dispose();
+  statsController?.dispose();matchesController?.dispose();historyController?.dispose();progressionController?.dispose();
   contractTimeTrigger?.removeAttribute('aria-describedby');
   window.clearTimeout(contractTimeClose);contractTimeTooltip?.remove();
   contractTimeTooltip=contractTimeTrigger=contractTimeClose=null;
@@ -776,6 +820,17 @@
   mounted.delete(root);
  }
  mounted.set(root,dispose);
+ // A true document refresh restores Progression defaults. Direct deep links,
+ // same-document navigation and Back/Forward retain their requested state.
+ if(!preview&&!consumedProgressionReload){
+  consumedProgressionReload=true;
+  const entry=window.performance?.getEntriesByType?.('navigation')?.[0];
+  if(entry?.type==='reload'&&view==='progression'&&new URL(entry.name,location.href).pathname===location.pathname){
+   const url=new URL(location.href);
+   for(const key of ['period','season','attributes'])url.searchParams.delete(key);
+   if(url.href!==location.href)history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  }
+ }
  normalizeViewUrl();render();
  if(!disposeTabs&&mountTabs)disposeTabs=mountTabs(viewBar,preview,{warm:true});
  if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);

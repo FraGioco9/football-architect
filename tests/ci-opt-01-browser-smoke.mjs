@@ -8,6 +8,7 @@ import {verifyCompetitionPublishedNetwork} from './competition-published-734-bro
 import {verifyClubBfcacheNetwork} from './club-api-bfcache-browser.mjs';
 import {verifySharedShellNetwork} from './shared-shell-734-browser.mjs';
 import {verifyPlayerTransport734} from './player-transport-734-browser.mjs';
+import {verifyPlayerProgression} from './player-progression-browser.mjs';
 import {createBrowserTiming} from '../tools/ci-browser-timing.mjs';
 
 export async function runArea(browser,area,engine='chromium',{afterInt24=false}={}){
@@ -32,8 +33,8 @@ export async function runArea(browser,area,engine='chromium',{afterInt24=false}=
    // The Admin denial scenario is specifically a signed-out visitor, not
    // an unavailable backend or an authenticated user without Admin rights.
    if(area==='admin'){
-    await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
-    await page.route('**/api/player/session',r=>r.fulfill({status:401,json:{}}));
+    await page.route('**/api/account/permissions',r=>r.fulfill({status:401,json:{}}));
+    await page.route('**/api/account/session',r=>r.fulfill({status:401,json:{}}));
    }
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));
@@ -61,6 +62,7 @@ export async function runArea(browser,area,engine='chromium',{afterInt24=false}=
  timing.mark('pairwise-complete');
  if(area==='guide'){const start=timing.now();checks+=await verifySharedShellNetwork(browser,{engine});timing.sample('shared-shell-network',timing.now()-start)}
  if(area==='guide'){const start=timing.now();checks+=await verifyPlayerTransport734(browser,{engine});timing.sample('player-transport-734',timing.now()-start)}
+ if(area==='guide'){const start=timing.now();checks+=await verifyPlayerProgression(browser,{engine});timing.sample('player-progression',timing.now()-start)}
  if(area==='clubs'){const start=timing.now();checks+=await verifyClubBfcacheNetwork(browser,{engine});timing.sample('club-bfcache-network',timing.now()-start)}
  if(area==='competitions'){
   if(afterInt24)console.log('CI-OPT-07: Chromium compact-network and player-stats already covered by completed INT24 on this HEAD');

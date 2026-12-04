@@ -12,6 +12,8 @@ import {FORECAST_EXPOSURES} from '../src/player-market-value-forecast-data.mjs';
 import {parsePublicPlayerQuery,isAllowedPublicPlayersPath} from '../src/public-players-filters.mjs';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
 import type {Database} from '../src/database.ts';
+import {seedUnifiedAdminHttp} from './fixtures/unified-admin-http.ts';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 
 const generation='550e8400-e29b-41d4-a716-446655440000';
 const attrs=Object.fromEntries(PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS.map((key,i)=>[key,i+1]));
@@ -324,10 +326,9 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
     assert.equal(cc.ccDenomination,'cc-denomination-v2');
     assert.equal(cc.count,canonical.count);
     assert.deepEqual(cc.players,canonical.players.map(({marketValueBaseCc,...rest})=>({...rest,market_value_cc:marketValueBaseCc===null?null:marketValueBaseCc*1000})));
-    assert.deepEqual(await call('/api/players?denomination=cc2&sort=market_value_cc&order='+order+'&offset='+offset),cc);
    }
   }
-  for(const query of ['?denomination=arc2','?sort=market_value_arc','?denomination=cc2&denomination=arc2']){
+  for(const query of ['?denomination=cc2','?denomination=arc2','?sort=market_value_arc','?denomination=cc2&denomination=arc2']){
    assert.equal((await worker.fetch(new Request('https://example.invalid/api/players'+query),{DB:db} as Env)).status,422);
   }
   const converted=await call('/api/players?valueMin='+bound*1000+'&valueMax='+bound*1000+'&position=CM&sort=market_value_cc');
@@ -345,7 +346,7 @@ test('#763 indexed valuation: actual local D1 global ordering, range, parity and
   assert.equal(Object.hasOwn(httpDetail.player,'marketValueBaseCc'),false);
   assert.equal(Object.hasOwn(httpDetail.player,'market_value_arc'),false);
   const explicit=await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=cc2'),{DB:db} as Env);
-  assert.equal(explicit.status,200);assert.deepEqual(await explicit.json(),httpDetail);
+  assert.equal(explicit.status,422);
   assert.equal((await worker.fetch(new Request('https://example.invalid/api/players/'+id+'?denomination=arc2'),{DB:db} as Env)).status,422);
   const empty=await readPublicPlayers(db,4,{sort:'market_value_cc'});
   assert.deepEqual(empty.players,[]);
@@ -408,6 +409,9 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  await db.prepare("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',103,'fixture','committed',?,?,?)").bind(batch,world.generation,now,now+3600,now).run();
  let populated=0;
  const timings:unknown[]=[];
+ const adminOrigin='http://app.localhost:2000',adminId='api-bounds-'+batch,adminEmail=adminId+'@example.invalid';
+ const adminToken='a'.repeat(32)+'b'.repeat(32),adminNow=Math.floor(Date.now()/1000);
+ let adminFixture:Awaited<ReturnType<typeof seedUnifiedAdminHttp>>|null=null;
  try{
   for(const population of [6400,8001,10000,30000]){
    for(let offset=populated;offset<population;offset+=1000){
@@ -419,6 +423,53 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
    }
    populated=population;
    assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1);
+   if(population===6400){
+    // The Admin catalogue has an explicit 100-row recent-list contract,
+    // not an unbounded 6,400-player payload. Measure the actual authenticated HTTP response.
+    await db.prepare('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)').bind(adminId,adminEmail,'fixture-no-login',adminNow-100).run();
+    adminFixture=await seedUnifiedAdminHttp(db,adminId,adminEmail,adminNow,adminToken);
+   }
+   if(population===6400||population===30000){
+    assert.ok(adminFixture);
+    const path='/api/admin/players',local={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:adminOrigin} as Env;
+    const response=await worker.fetch(new Request(adminOrigin+path,{headers:{Cookie:adminFixture.cookie}}),local);
+    assert.equal(response.status,200);
+    await measureApiResponse(response,path,false,'local-D1-admin-catalogue-'+population,true);
+    const listing=await response.json() as {count:number;players:Array<Record<string,unknown>>;worldGeneration:string};
+    assert.equal(listing.count,population);
+    assert.equal(listing.players.length,100);
+    assert.equal(listing.worldGeneration,world.generation);
+    assert.ok(listing.players.every(row=>!Object.hasOwn(row,'retirement_seed')&&!Object.hasOwn(row,'retirement_age')));
+    assert.equal((await worker.fetch(new Request(adminOrigin+path),local)).status,401);
+    assert.equal((await worker.fetch(new Request(adminOrigin+path+'?offset=0',{headers:{Cookie:adminFixture.cookie}}),local)).status,422);
+   }
+   if(population===6400){
+    // Paired public HTTP reads on the same synthetic population. Compare actual
+    // serialized CC payload bytes and warm elapsed time without flaky timing gates.
+    for(const query of ['?offset=0','?offset=50','?offset=0&sort=market_value_cc&order=desc']){
+     const sample=async(summary:boolean)=>{
+      const url='https://example.invalid/api/players'+query+(summary?'&contractSummary=1':'');
+      const started=performance.now(),response=await worker.fetch(new Request(url),{DB:db} as Env);
+      assert.equal(response.status,200,url);
+      const body=await response.text(),ms=performance.now()-started;
+      return {data:JSON.parse(body) as {count:number;players:Array<Record<string,unknown>>},bytes:new TextEncoder().encode(body).length,ms};
+     };
+     const pairs=[];
+     for(let iteration=0;iteration<3;iteration++){
+      const first=iteration%2===0?await sample(false):await sample(true);
+      const second=iteration%2===0?await sample(true):await sample(false);
+      const base=iteration%2===0?first:second,summary=iteration%2===0?second:first;
+      assert.equal(base.data.count,population);
+      assert.equal(summary.data.players.length,50);
+      assert.ok(summary.data.players.every(row=>Object.hasOwn(row,'contract')));
+      assert.ok(base.data.players.every(row=>!Object.hasOwn(row,'contract')));
+      assert.deepEqual({...summary.data,players:summary.data.players.map(({contract,...row})=>row)},base.data);
+      assert.ok(summary.bytes>base.bytes);
+      pairs.push({baseMs:base.ms,summaryMs:summary.ms,baseBytes:base.bytes,summaryBytes:summary.bytes});
+     }
+     console.log('DIRECTORY_CONTRACT_SUMMARY_LOCAL_D1 '+JSON.stringify({population,query,pairs}));
+    }
+   }
    const scenarios=['?sort=market_value_cc&order=desc','?sort=market_value_cc&order=asc','?sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?position=CM&sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?valueMin=100000&valueMax=5000000&sort=age&order=asc'];
    for(const query of scenarios){
     const filters=parsePublicPlayerQuery(query).filters;
@@ -452,6 +503,15 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
  }finally{
   await db.prepare('DELETE FROM generated_players WHERE batch_id=?').bind(batch).run();
   await db.prepare('DELETE FROM player_generation_drafts WHERE id=?').bind(batch).run();
+  if(adminFixture){
+   await db.batch([
+    db.prepare('DELETE FROM player_sessions WHERE account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM account_permissions WHERE account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM player_admin_operator_links WHERE player_account_id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM player_accounts WHERE id=?').bind(adminFixture.playerId),
+    db.prepare('DELETE FROM admin_accounts WHERE id=?').bind(adminId)
+   ]);
+  }
  }
 },120000);
 
@@ -470,8 +530,12 @@ test('#931 contract summary is explicit, globally sortable and does not change l
  assert.match(page.sql,/summary\.salary_base_cc IS NULL ASC,summary\.salary_base_cc COLLATE NOCASE DESC, id ASC LIMIT/);
  assert.deepEqual(page.params,[50,0]);
  assert.doesNotMatch(JSON.stringify(data.players[0]),/summary_term_id|summary_mandate_id|paid_cc|account_id/);
- const legacy=await readPublicPlayers(mockDb('IT-1',row).db,1);
+ const base=mockDb('IT-1',row),legacy=await readPublicPlayers(base.db,1);
  assert.equal(Object.hasOwn(legacy.players[0],'contract'),false);
+ const basePage=base.calls.find(c=>c.sql.includes('LIMIT ? OFFSET ?'))!;
+ assert.doesNotMatch(basePage.sql,/summary_player_id|player_agent_mandates/);
+ assert.match(page.sql,/summary_player_id|player_agent_mandates/);
+ assert.deepEqual(base.calls.find(c=>c.sql.includes('COUNT(*)'))?.sql,calls.find(c=>c.sql.includes('COUNT(*)'))?.sql);
  const free={...row,summary_term_id:null,summary_start_tick:null,summary_end_tick:null,summary_salary_base_cc:null,summary_pending:null};
  const unassigned=await readPublicPlayers(mockDb(null,free).db,1,{contractSummary:true});
  assert.deepEqual(unassigned.players[0].contract,{status:'free_agent',expiresSeason:null,currentSeasonalSalaryBaseCc:null,representation:{kind:'human',username:'Agent01'}});

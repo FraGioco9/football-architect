@@ -6,7 +6,7 @@ const require=createRequire(import.meta.url);
 const {createAdminController:rawCreateAdminController,canRunCommand}=require('../assets/admin-settings.js');
 // Legacy world-command fixtures use the new unified-permission endpoint.
 const createAdminController=(request,changed)=>rawCreateAdminController(
- (path,options)=>path==='/api/player/permissions'
+ (path,options)=>path==='/api/account/permissions'
   ?Promise.resolve({permissions:['admin.access','admin.world.read','admin.world.write']})
   :request(path,options),changed);
 const world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
@@ -27,7 +27,7 @@ test('late world read cannot restore authority after a revoked session',async()=
   if(options?.body){writes++;throw Error('unexpected mutation');}
   if(revoked)throw error(401,'unauthorized');
   if(path.endsWith('/session'))return session;
-  if(path==='/api/player/permissions')return {permissions:['admin.access','admin.world.read','admin.world.write']};
+  if(path==='/api/account/permissions')return {permissions:['admin.access','admin.world.read','admin.world.write']};
   if(path.endsWith('/world')){started.resolve();return pending.promise;}
   return {world,mode:'uninitialized',events:[]};
  },()=>{});
@@ -81,7 +81,7 @@ test('unified account without both Admin read grants never reads or mutates the 
   const c=rawCreateAdminController(async path=>{
    calls.push(path);
    if(path==='/api/admin/session')return session;
-   if(path==='/api/player/permissions')return {permissions};
+   if(path==='/api/account/permissions')return {permissions};
    throw Error('unexpected privileged request');
   },()=>{});
   await c.refresh();await c.prepare();await c.command('advance');
@@ -89,7 +89,7 @@ test('unified account without both Admin read grants never reads or mutates the 
   assert.equal(c.state().actor,null);
   assert.equal(c.state().world,null);
   assert.deepEqual(c.state().permissions,[]);
-  assert.deepEqual(calls,['/api/admin/session','/api/player/permissions']);
+  assert.deepEqual(calls,['/api/admin/session','/api/account/permissions']);
  }
 });
 test('permission lookup failure clears a previously authorized Admin snapshot',async()=>{
@@ -97,7 +97,7 @@ test('permission lookup failure clears a previously authorized Admin snapshot',a
  const c=rawCreateAdminController(async(path,options)=>{
   if(options?.body){writes++;throw Error('unexpected mutation');}
   if(path==='/api/admin/session')return session;
-  if(path==='/api/player/permissions'){
+  if(path==='/api/account/permissions'){
    if(denied)throw error(503,'permissions_unavailable');
    return {permissions:['admin.access','admin.world.read','admin.world.write']};
   }

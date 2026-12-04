@@ -7,7 +7,7 @@ async function available(){
  if(checked!==null)return checked;
  checked=(async()=>{
   try{
-   const r=await fetch('/api/local-dev/inbox',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
+   const r=await fetch('/api/dev/inbox',{cache:'no-store',credentials:'same-origin',headers:{Accept:'application/json'}});
    if(!r.ok||r.headers.get('Content-Type')?.includes('text/html'))return false;
    const value=await r.json();return value?.localOnly===true&&Array.isArray(value.messages);
   }catch{return false}
@@ -18,7 +18,7 @@ window.fcLocalDevInbox={
  async show(anchor){
   if(!anchor||!await available()||anchor.parentElement?.querySelector('[data-local-dev-inbox]'))return;
   const link=document.createElement('a');
-  link.href='/api/local-dev/inbox';
+  link.href='/api/dev/inbox';
   link.dataset.localDevInbox='';
   const locale=window.fcAccountUI?.language||'en';
   link.textContent=labels[locale]||labels.en;

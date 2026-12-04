@@ -54,7 +54,7 @@ it('S0-05: retired competition Overview and Teams paths return the real 404 with
  const root=await call('/competitions/it-1?season=1');expect(root.status).toBe(308);expect(root.headers.get('location')).toBe('/competitions/it-1/standings?season=1');
 });
 it('API requests never fall through to assets, even for browser navigation',async()=>{
- const before=seen.length;const r=await call('/api/player/session',{headers:{'Sec-Fetch-Mode':'navigate'}});expect(r.status).toBe(503);expect(seen.length).toBe(before);
+ const before=seen.length;const r=await call('/api/account/session',{headers:{'Sec-Fetch-Mode':'navigate'}});expect(r.status).toBe(503);expect(seen.length).toBe(before);
  expect((await call('/api/unknown')).status).toBe(503);expect(seen.length).toBe(before);
 });
 it('rejects unsafe paths, non-Preview host/config and writes; supports HEAD without an HTML body',async()=>{
@@ -115,7 +115,7 @@ it('custom Preview keeps a single configured origin and rejects cross-host reque
  expect((await preview.fetch(new Request(custom+'/account/login/'),env)).headers.get('location')).toBe('/account/login');
  for(const host of ['https://preview.football-architect.workers.dev','https://app.footballconductor.com',custom+'.evil.invalid']){
   expect((await preview.fetch(new Request(host+'/account/login'),env)).status).toBe(503);
-  expect((await preview.fetch(new Request(host+'/api/player/session',{method:'POST'}),env)).status).toBe(503);
+  expect((await preview.fetch(new Request(host+'/api/account/session',{method:'POST'}),env)).status).toBe(503);
  }
 });
 it('retention cron accepts only the approved app origin and the dev-preview pool',async()=>{
@@ -142,7 +142,7 @@ it('split Preview isolates the public site from application and API authority',a
   expect(r.status).toBe(200);expect(seen.at(-1)?.headers.get('cookie')).toBeNull();expect(seen.at(-1)?.headers.get('authorization')).toBeNull();
  }
  const before=seen.length;
- for(const method of ['GET','HEAD','POST','OPTIONS'])expect((await request(site,'/api/player/session',{method})).status).toBe(404);
+ for(const method of ['GET','HEAD','POST','OPTIONS'])expect((await request(site,'/api/account/session',{method})).status).toBe(404);
  expect((await request(site,'/account/login',{method:'POST'})).status).toBe(405);
  expect((await request(site,'/backend/wrangler.toml')).status).toBe(404);
  expect((await request(site,'/unknown')).status).toBe(404);
@@ -161,7 +161,7 @@ it('rejects legacy and arbitrary configured origins even when the request matche
  for(const legacy of ['https://preview.football-architect.workers.dev','https://football-architect-preview.example.workers.dev','https://preview.footballconductor.com','https://app.footballconductor.com']){
   const env={...config,PLAYER_ORIGIN:legacy};
   expect((await preview.fetch(new Request(legacy+'/account/login'),env)).status).toBe(503);
-  expect((await preview.fetch(new Request(legacy+'/api/player/session'),env)).status).toBe(503);
+  expect((await preview.fetch(new Request(legacy+'/api/account/session'),env)).status).toBe(503);
  }
 });
 

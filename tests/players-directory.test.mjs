@@ -236,7 +236,7 @@ test('Players view and group slugs are explicit even for both default selections
  assert.equal(run({view:'attributes',group:'technical',page:2,filters:{nationality:'ITA',foot:'right'}},'?page=1'),'/players?view=attributes&group=technical&nationality=ITA&foot=right&offset=50');
  assert.equal(run({view:'overview',group:'technical',page:3},'?page=3'),'/players?view=overview&offset=100');
  assert.equal(run({view:'overview',group:'technical',page:1},'?page=2'),'/players?view=overview','obsolete page URL is scrubbed');
- assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100'}},'?valueMin=100'),'/players?view=overview&valueMin=100&denomination=cc2');
+ assert.equal(run({view:'overview',group:'technical',page:1,filters:{valueMin:'100'}},'?valueMin=100'),'/players?view=overview&valueMin=100');
 });
 test('Players primary view controls are larger than the compact attribute subgroup controls',()=>{
  const css=read('assets/app.css');

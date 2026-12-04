@@ -19,14 +19,14 @@ try{
   try{
    await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage();timing.sample('context-page-ready',timing.now()-contextStart);const errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/api/player/**',r=>{
+   await page.route('**/api/account/**',r=>{
     const path=new URL(r.request().url()).pathname;
     const body=path.endsWith('/session')?{authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[]}:path.endsWith('/sessions')?{sessions:[]}:{};
     return r.fulfill({status:path.endsWith('/session')||path.endsWith('/sessions')?200:503,contentType:'application/json',body:JSON.stringify(body)});
    });
    for(const route of ['register','recover','verify-email','account','login']){
     // Only account home gets a restored session; login remains visible.
-    if(route==='login')await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
+    if(route==='login')await page.route('**/api/account/session',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
     const routeStart=timing.now();
     await page.goto('http://app.localhost:2000/account/'+(route==='account'?'':route+'/'));
     await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');

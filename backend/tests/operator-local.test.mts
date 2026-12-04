@@ -180,7 +180,7 @@ function global:Read-Host([string]$Prompt){
 function global:Invoke-RestMethod {
  param([string]$Uri,[string]$Method='Get',[string]$ContentType,[hashtable]$Headers,[string]$Body,$WebSession,$MaximumRedirection,$TimeoutSec)
  if($Uri -ceq 'http://app.localhost:2000/api/admin/session'){return @{csrfToken='synthetic-csrf'}}
- if($Uri -cne 'http://app.localhost:2000/api/admin/dev-operator'){throw 'unexpected target'}
+ if($Uri -cne 'http://app.localhost:2000/api/dev/operator'){throw 'unexpected target'}
  if($Headers['Origin'] -cne 'http://app.localhost:2000' -or $Headers['X-CSRF-Token'] -cne 'synthetic-csrf' -or $MaximumRedirection -ne 0){throw 'unexpected headers'}
  if($Method -ne 'Post'){
   $global:FA791TestState.Gets++

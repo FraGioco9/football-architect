@@ -12,7 +12,7 @@ try{
   const context=await browser.newContext({viewport:{width,height}});
   try{
    await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme)},{language,theme});
-   const page=await context.newPage();await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
+   const page=await context.newPage();await page.route('**/api/account/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    for(const route of ['register','login']){
     await page.goto('http://app.localhost:2000/account/'+route);await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
     const pane=page.locator('.fc-shell-content-scroll');
@@ -41,7 +41,7 @@ try{
     sessionStorage.setItem('football-conductor:login-return','/calendar?season=2&calendarView=week');
    },{language});
    const page=await context.newPage();
-   await page.route('**/api/player/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
+   await page.route('**/api/account/**',r=>r.fulfill({status:401,body:'{}',contentType:'application/json'}));
    await page.goto('http://app.localhost:2000/account/'+route);
    await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true');
    assert.equal(await page.locator('#account-go-back,#account-language-trigger').count(),0);
