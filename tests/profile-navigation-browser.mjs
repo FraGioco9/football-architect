@@ -1407,7 +1407,13 @@ try{
   if(await page.evaluate(()=>matchMedia('(hover:none) and (pointer:coarse)').matches)){assert.equal(await mobileList.getAttribute('data-training-menu-closing'),'');assert.equal(await mobileList.evaluate(n=>n.inert),true)}
   await mobileTarget.tap();await mobileList.waitFor();assert.equal(await mobileTarget.getAttribute('aria-expanded'),'true');
   assert.equal(await mobileList.evaluate(n=>n.inert),false);await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&!n.hidden&&n.getAnimations().every(a=>a.playState!=='running')},await mobileList.getAttribute('id'));
-  const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();assert.doesNotMatch(await mobileChoice.innerText(),/\(\d+\)/);const choiceName=await mobileChoice.innerText();await mobileChoice.tap();assert.equal(await mobileTarget.locator('.training-target-label').innerText(),choiceName);
+  const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();
+  // Menu option and trigger can have different layout-generated trailing
+  // newlines in WebKit. Preserve exact semantic text and the no-count check.
+  const choiceName=(await mobileChoice.innerText()).trim();
+  assert.ok(choiceName);assert.doesNotMatch(choiceName,/\(\d+\)/);
+  await mobileChoice.tap();
+  assert.equal((await mobileTarget.locator('.training-target-label').innerText()).trim(),choiceName);
   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
   // Observe real animation calls without depending on test-runner timing.
@@ -1444,14 +1450,14 @@ try{
   const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
   await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
   await add.tap();await name.fill('');await page.locator('[data-training-name-submit]').tap();
-  await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.locator('[role="alert"]').innerText(),'Enter a valid group name');
+  await dialog.locator('[role="alert"]').waitFor();assert.equal((await dialog.locator('[role="alert"]').innerText()).trim(),'Enter a valid group name');
   await name.fill('Goalkeepers');await page.locator('[data-training-name-submit]').tap();await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.evaluate(el=>el.open),true);
-  assert.equal(await dialog.locator('.training-name-footer>[role="alert"]').innerText(),'A group with this name already exists.');
+  assert.equal((await dialog.locator('.training-name-footer>[role="alert"]').innerText()).trim(),'A group with this name already exists.');
   await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').tap();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
   const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
   await checkMobileInfo(custom.locator('[data-training-info]'));
   await custom.locator('[data-training-delete]').tap();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
-  assert.equal(await dialog.locator('.training-delete-name').innerText(),'Debug extra group');
+  assert.equal((await dialog.locator('.training-delete-name').innerText()).trim(),'Debug extra group');
   assert.equal(await dialog.locator('.training-dialog-message').count(),0,'Empty group confirmation has no redundant question');
   await dialog.locator('[data-training-dialog-cancel]').tap();await dialog.waitFor({state:'detached'});
   assert.equal(await custom.count(),1);
@@ -1501,7 +1507,7 @@ try{
   assert.equal(await name.evaluate(n=>document.activeElement===n),false,'Clicking the label does not focus input');
   await name.fill('Occupied renamed');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});
   const renamed=page.locator('[data-training-group="'+groupId+'"]');
-  assert.equal(await renamed.locator('h2').innerText(),'Occupied renamed');assert.equal(await renamed.locator('[data-player-id="900000001"]').count(),1);
+  assert.equal((await renamed.locator('h2').innerText()).trim(),'Occupied renamed');assert.equal(await renamed.locator('[data-player-id="900000001"]').count(),1);
   assert.ok(Math.abs(await scrollPane.evaluate(n=>n.scrollTop)-beforeRename)<=1,'Rename retains scroll position');
   await renamed.locator('[data-training-delete]').click();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
   assert.match(await dialog.innerText(),/Players will return to their default groups/);
