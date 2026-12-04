@@ -109,7 +109,15 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await trigger.focus();await trigger.press('ArrowDown');await menu.waitFor({state:'visible'});
    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
    assert.equal(await menu.locator('[aria-selected="true"]').getAttribute('data-menu-value'),'last_28');
-   await menu.locator('[aria-selected="true"]').press('Escape');
+   const selectedPeriod=menu.locator('[aria-selected="true"]');
+   assert.equal(await selectedPeriod.evaluate(e=>document.activeElement===e),true);
+   assert.equal(await selectedPeriod.evaluate(e=>getComputedStyle(e).outlineOffset),'-2px');
+   await selectedPeriod.press('ArrowDown');
+   assert.equal(await selectedPeriod.getAttribute('aria-selected'),'true','keyboard navigation does not change committed selection');
+   const activeOption=menu.locator('[role="option"]:focus');
+   assert.equal(await activeOption.count(),1);
+   assert.equal(await activeOption.evaluate(e=>getComputedStyle(e).outlineOffset),'-2px');
+   await activeOption.press('Escape');
    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
    assert.equal(await menu.isVisible(),false);
    assert.equal(await trigger.evaluate(e=>document.activeElement===e),true);
@@ -188,6 +196,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    });
    assert.ok(centers.delta<=1.5,JSON.stringify(centers));
    assert.equal(centers.triggerFont,centers.optionFont);
+   const highlightGeometry=await seasonMenu.evaluate(menu=>{
+    const option=menu.querySelector('[aria-selected="true"]'),m=menu.getBoundingClientRect(),o=option.getBoundingClientRect(),s=getComputedStyle(option);
+    return {left:o.left-m.left,right:m.right-o.right,top:o.top-m.top,radius:parseFloat(s.borderTopLeftRadius),bg:s.backgroundColor,padding:getComputedStyle(menu).paddingInlineStart};
+   });
+   assert.equal(highlightGeometry.padding,'5px');
+   assert.ok(highlightGeometry.left>=5&&highlightGeometry.right>=5&&highlightGeometry.top>=5,JSON.stringify(highlightGeometry));
+   assert.ok(highlightGeometry.radius>0);
+   assert.notEqual(highlightGeometry.bg,'rgba(0, 0, 0, 0)');
    const beforeDefault=requests.length;
    await seasonMenu.locator('[data-menu-value="1"]').click();
    assert.equal(new URL(page.url()).searchParams.has('season'),false);

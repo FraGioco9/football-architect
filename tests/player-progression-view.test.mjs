@@ -337,3 +337,12 @@ test('D12 training sources collapse to one label without changing match or natur
  }
  assert.equal(progressionWords('en').sporting_experience,'Match Experience');
 });
+
+test('D12 narrow season menu keeps inset highlight and the same numeric text track',()=>{
+ const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
+ assert.match(css,/--season-width:64px/);
+ assert.match(css,/--season-menu-inset:5px/);
+ assert.match(css,/padding:var\(--season-menu-inset\)/);
+ assert.match(css,/grid-template-columns:var\(--season-label-width\)/);
+ assert.match(css,/\.app-progression-filter \.language-option:focus-visible\{[^}]*outline-offset:-2px/);
+});
