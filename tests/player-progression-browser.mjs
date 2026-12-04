@@ -59,6 +59,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await tip.getAttribute('data-open'),'true');
    assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 60$/);
    assert.equal(await tip.locator('.app-progression-tip-time').isVisible(),false);
+   assert.equal(await tip.locator('.app-progression-tip-date').count(),0);
    await plot.press('ArrowRight');await plot.press('ArrowRight');
    assert.match(await tip.locator('.app-progression-tip-title').innerText(),/60 → 61 \(\+1\)/);
    assert.match(await tip.locator('.app-progression-tip-time').innerText(),/^03\/12\/2026, \d{2}:\d{2}:\d{2}$/);
@@ -178,10 +179,22 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await seasonMenu.locator('[data-menu-value="1"]').innerText(),'1');
    assert.equal(await seasonMenu.locator('[data-menu-value="1"]').getAttribute('aria-selected'),'true');
    assert.match(await seasonTrigger.innerText(),/1$/);
+   const alignment=await seasonTrigger.evaluate(el=>{const s=el.querySelector('[data-progression-value]'),icon=el.querySelector('.language-chevron'),a=s.getBoundingClientRect(),b=icon.getBoundingClientRect();return {text:getComputedStyle(s).textAlign,vertical:Math.abs(a.top+a.height/2-b.top-b.height/2)};});
+   assert.equal(alignment.text,'center');assert.ok(alignment.vertical<=1);
    const beforeDefault=requests.length;
    await seasonMenu.locator('[data-menu-value="1"]').click();
    assert.equal(new URL(page.url()).searchParams.has('season'),false);
    assert.equal(requests.length,beforeDefault,'selecting visible default does not read again');
+   await panel.locator('.app-progression-actions button').first().click();
+   const legend=panel.locator('.app-progression-legend'),legendWrap=panel.locator('.app-progression-legend-wrap');
+   assert.equal(await panel.locator('.app-progression-legend-scroll').count(),0);
+   assert.equal(await legend.evaluate(e=>getComputedStyle(e).scrollbarWidth),'none');
+   await legend.focus();await legend.press('Home');
+   assert.equal(await legendWrap.getAttribute('data-fade-left'),'false');
+   assert.equal(await legendWrap.getAttribute('data-fade-right'),'true');
+   await legend.press('End');
+   assert.equal(await legendWrap.getAttribute('data-fade-left'),'true');
+   assert.equal(await legendWrap.getAttribute('data-fade-right'),'false');
    const finalGeometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(finalGeometry.scroll<=finalGeometry.width+2,JSON.stringify(finalGeometry));
    // Exercise actual renderer lifetime without disturbing the live controller.

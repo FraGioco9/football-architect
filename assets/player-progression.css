@@ -5,9 +5,11 @@
 .app-progression-controls{position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) 64px;flex:0 0 264px;min-width:0;align-items:center;gap:8px;min-height:44px;margin:0}
 .app-progression-controls:not([data-period="season"]):not(:has([data-progression-filter="season"]:not(.is-reserved))){grid-template-columns:minmax(0,1fr)}
 .app-progression-controls:not([data-period="season"]) .app-progression-filter.is-reserved{display:none}
-.app-progression-filter[data-progression-filter="season"] .language-trigger{padding-inline:10px;gap:6px;min-width:0;font-variant-numeric:tabular-nums}
+.app-progression-filter[data-progression-filter="season"] .language-trigger{display:grid;grid-template-columns:minmax(0,1fr) 16px;justify-items:center;align-items:center;padding-inline:7px;gap:4px;min-width:0;font-variant-numeric:tabular-nums}
+.app-progression-filter[data-progression-filter="season"] .language-trigger>span{width:100%;text-align:center;line-height:1.3}
+.app-progression-filter[data-progression-filter="season"] .language-chevron{width:16px;height:16px;justify-self:center;align-self:center}
 .app-progression-filter[data-progression-filter="season"] .language-menu{min-width:64px}
-.app-progression-filter[data-progression-filter="season"] .language-option{justify-content:center}
+.app-progression-filter[data-progression-filter="season"] .language-option{display:grid;place-items:center;text-align:center;padding-inline:6px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
 .app-progression-filter.language-control{position:relative;min-width:0;max-width:100%;font-size:13px}
 .app-progression-filter.is-reserved{visibility:hidden;pointer-events:none}
 .app-progression-filter .language-trigger{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-width:0;min-height:44px;height:44px;white-space:nowrap;font:inherit}
@@ -19,11 +21,15 @@
 .app-progression-filter .language-trigger:disabled{opacity:.45;cursor:default;pointer-events:none}
 .app-player-detail-progression :is(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .app-player-detail-progression button:disabled{opacity:.55;cursor:default}
-.app-progression-legend-wrap{display:flex;align-items:center;gap:4px;flex:1 1 0;min-width:0;min-height:44px}
+.app-progression-legend-wrap{display:flex;align-items:center;flex:1 1 0;min-width:0;min-height:44px}
 .app-progression-legend{display:flex;align-items:center;gap:6px;flex:1 1 0;min-width:0;height:44px;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;padding:3px 2px;scrollbar-width:none}
 .app-progression-legend::-webkit-scrollbar{display:none}
-.app-progression-legend-scroll{appearance:none;display:grid;place-items:center;flex:0 0 24px;width:24px;height:32px;padding:0;border:1px solid var(--border);border-radius:var(--fc-radius-control);color:var(--text);background:var(--surface);font-size:20px;line-height:1;cursor:pointer}
-.app-progression-legend-scroll:disabled{opacity:.35}
+.app-progression-legend-wrap[data-fade-left="true"] .app-progression-legend{--legend-left:transparent;--legend-left-stop:22px}
+.app-progression-legend-wrap[data-fade-right="true"] .app-progression-legend{--legend-right:transparent;--legend-right-stop:calc(100% - 22px)}
+.app-progression-legend-wrap:is([data-fade-left="true"],[data-fade-right="true"]) .app-progression-legend{
+ -webkit-mask-image:linear-gradient(to right,var(--legend-left,#000) 0,#000 var(--legend-left-stop,0px),#000 var(--legend-right-stop,100%),var(--legend-right,#000) 100%);
+ mask-image:linear-gradient(to right,var(--legend-left,#000) 0,#000 var(--legend-left-stop,0px),#000 var(--legend-right-stop,100%),var(--legend-right,#000) 100%);
+}
 .app-progression-legend-item{display:flex;flex:none;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 8px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
 .app-progression-legend-item:hover{background:var(--fc-field-hover-bg,var(--surface))}
 .app-progression-legend-item>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
@@ -61,7 +67,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 @media(prefers-reduced-motion:reduce){.app-progression-tooltip,.app-progression-tooltip[data-open="true"],.app-progression-overview-tip,.app-progression-overview-tip[data-open="true"]{transition:none;transform:none}}
 .app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
-.app-progression-tip-date,.app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
+.app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
 .app-progression-attributes-panel{margin-top:8px;padding:12px}
 .app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:36px}
 .app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}

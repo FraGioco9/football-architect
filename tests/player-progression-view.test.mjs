@@ -241,7 +241,7 @@ test('D12 verified boundaries always produce inspectable points, including a fla
  const points=progressionInspectionPoints(m,c);
  assert.deepEqual(points.filter(p=>p.kind!=='event').map(p=>[p.kind,p.attribute,p.x,p.y]),[['start','passing',2,60],['start','vision',2,60],['end','passing',5,63],['end','vision',5,60]]);
  assert.deepEqual(points.filter(p=>p.kind==='event').map(p=>p.id),m.markers.map(p=>p.id));
- assert.equal(progressionPointDescription(points[0],()=> 'Passing','en')[2],'','unknown boundary UTC stays unknown');
+ assert.equal(progressionPointDescription(points[0],()=> 'Passing','en')[1],'','unknown boundary UTC stays unknown');
  const one={...c,coverage:{status:'available',start:boundary(2,'instant'),end:boundary(2,'instant')},events:[],endAttributes:vector(60)};
  const single=progressionInspectionPoints(buildProgressionChart(one,['passing']),one);
  assert.deepEqual(single.map(p=>[p.kind,p.x,p.y]),[['both',2,60]]);
@@ -265,8 +265,8 @@ test('D12 local tooltip timestamps omit timezone and retain seconds for events a
  assert.match(expected,/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}$/);
  for(const locale of ['en','it','de','es','fr']){
   const marker={attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']};
-  assert.equal(progressionMarkerDescription(marker,()=> 'Passing',locale).split('\n')[2],expected);
-  assert.equal(progressionPointDescription({...marker,kind:'end',y:62},()=> 'Passing',locale)[2],expected);
+  assert.equal(progressionMarkerDescription(marker,()=> 'Passing',locale).split('\n')[1],expected);
+  assert.equal(progressionPointDescription({...marker,kind:'end',y:62},()=> 'Passing',locale)[1],expected);
  }
 });
 
@@ -312,4 +312,18 @@ test('D12 identical rendered snapshots preserve tooltip state; actual data chang
  copy.response.events[0].committedAt='2026-12-03T14:33:18.000Z';
  assert.notEqual(key(copy),key(data));
  assert.notEqual(progressionRenderKey(data,'it',k=>k,k=>k),key(data));
+});
+
+import {progressionLegendEdges} from '../assets/player-progression-view.mjs';
+test('D12 compact tooltip shows attribute value, actual time and sources only',()=>{
+ const marker={attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']};
+ const stamp=progressionLocalTimestamp(time);
+ for(const locale of ['en','it','de','es','fr']){
+  assert.deepEqual(progressionPointDescription({...marker,kind:'event'},()=> 'Passing',locale),['Passing: 60 → 62 (+2)',stamp,progressionWords(locale).natural_development]);
+  for(const kind of ['start','end','both'])assert.deepEqual(progressionPointDescription({...marker,kind,y:62,committedAt:null},()=> 'Passing',locale),['Passing: 62','','']);
+ }
+ assert.equal(progressionWords('en').last_7,'Last 7d');assert.equal(progressionWords('en').last_28,'Last 28d');
+});
+test('D12 legend fade only shows directions that can still scroll',()=>{
+ for(const [left,width,total,before,after] of [[0,300,200,false,false],[0,300,600,false,true],[150,300,600,true,true],[300,300,600,true,false],[-10,300,600,false,true],[320,300,600,true,false]])assert.deepEqual(progressionLegendEdges(left,width,total),{before,after});
 });

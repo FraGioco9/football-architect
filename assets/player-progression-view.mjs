@@ -4,10 +4,10 @@
 import {PROGRESSION_GROUPS,PROGRESSION_KEYS,PROGRESSION_PERIODS,buildProgressionChart,selectedProgressionAttributes,toggleProgressionAttribute,toggleProgressionGroup} from './player-progression-model.mjs';
 
 const strings={
- en:['Progression','Period','Season','All Time','Last 7','Last 28','Last 24h','Default season','Attributes','All','Clear','Loading progression…','Select attributes','No covered career interval','Progression history unavailable','Incomplete coverage','Unable to load progression','Retry','No recorded increases','Previous event','Next event','Close','Day','Natural Development','Group Training','Individual Training','Sporting Experience','Initial value','Event details','Use left and right arrows to inspect changes, Enter to pin, Escape to close.'],
- it:['Progressione','Periodo','Stagione','Tutta la carriera','Ultimi 7','Ultimi 28','Ultime 24h','Stagione predefinita','Attributi','Tutti','Deseleziona','Caricamento progressione…','Seleziona attributi','Nessun intervallo di carriera coperto','Storico della progressione non disponibile','Copertura incompleta','Impossibile caricare la progressione','Riprova','Nessun incremento registrato','Evento precedente','Evento successivo','Chiudi','Giorno','Sviluppo naturale','Allenamento di gruppo','Allenamento individuale','Esperienza sportiva','Valore iniziale','Dettagli evento','Usa le frecce sinistra e destra per esplorare gli incrementi, Invio per fissare, Esc per chiudere.'],
- de:['Entwicklung','Zeitraum','Saison','Gesamte Karriere','Letzte 7','Letzte 28','Letzte 24 Std.','Standardsaison','Attribute','Alle','Auswahl löschen','Entwicklung wird geladen…','Attribute auswählen','Kein abgedeckter Karrierezeitraum','Entwicklungsverlauf nicht verfügbar','Unvollständige Abdeckung','Entwicklung konnte nicht geladen werden','Erneut versuchen','Keine erfassten Steigerungen','Vorheriges Ereignis','Nächstes Ereignis','Schließen','Tag','Natürliche Entwicklung','Gruppentraining','Einzeltraining','Spielerfahrung','Ausgangswert','Ereignisdetails','Mit Pfeiltasten Änderungen ansehen, mit Enter fixieren, mit Escape schließen.'],
- es:['Progresión','Periodo','Temporada','Toda la carrera','Últimos 7','Últimos 28','Últimas 24 h','Temporada predeterminada','Atributos','Todos','Deseleccionar','Cargando progresión…','Selecciona atributos','No hay intervalo de carrera cubierto','Historial de progresión no disponible','Cobertura incompleta','No se pudo cargar la progresión','Reintentar','Sin aumentos registrados','Evento anterior','Evento siguiente','Cerrar','Día','Desarrollo natural','Entrenamiento grupal','Entrenamiento individual','Experiencia deportiva','Valor inicial','Detalles del evento','Usa las flechas para explorar los cambios, Intro para fijar y Escape para cerrar.'],
+ en:['Progression','Period','Season','All Time','Last 7d','Last 28d','Last 24h','Default season','Attributes','All','Clear','Loading progression…','Select attributes','No covered career interval','Progression history unavailable','Incomplete coverage','Unable to load progression','Retry','No recorded increases','Previous event','Next event','Close','Day','Natural Development','Group Training','Individual Training','Sporting Experience','Initial value','Event details','Use left and right arrows to inspect changes, Enter to pin, Escape to close.'],
+ it:['Progressione','Periodo','Stagione','Tutta la carriera','Ultimi 7g','Ultimi 28g','Ultime 24h','Stagione predefinita','Attributi','Tutti','Deseleziona','Caricamento progressione…','Seleziona attributi','Nessun intervallo di carriera coperto','Storico della progressione non disponibile','Copertura incompleta','Impossibile caricare la progressione','Riprova','Nessun incremento registrato','Evento precedente','Evento successivo','Chiudi','Giorno','Sviluppo naturale','Allenamento di gruppo','Allenamento individuale','Esperienza sportiva','Valore iniziale','Dettagli evento','Usa le frecce sinistra e destra per esplorare gli incrementi, Invio per fissare, Esc per chiudere.'],
+ de:['Entwicklung','Zeitraum','Saison','Gesamte Karriere','Letzte 7 T','Letzte 28 T','Letzte 24 Std.','Standardsaison','Attribute','Alle','Auswahl löschen','Entwicklung wird geladen…','Attribute auswählen','Kein abgedeckter Karrierezeitraum','Entwicklungsverlauf nicht verfügbar','Unvollständige Abdeckung','Entwicklung konnte nicht geladen werden','Erneut versuchen','Keine erfassten Steigerungen','Vorheriges Ereignis','Nächstes Ereignis','Schließen','Tag','Natürliche Entwicklung','Gruppentraining','Einzeltraining','Spielerfahrung','Ausgangswert','Ereignisdetails','Mit Pfeiltasten Änderungen ansehen, mit Enter fixieren, mit Escape schließen.'],
+ es:['Progresión','Periodo','Temporada','Toda la carrera','Últimos 7d','Últimos 28d','Últimas 24 h','Temporada predeterminada','Atributos','Todos','Deseleccionar','Cargando progresión…','Selecciona atributos','No hay intervalo de carrera cubierto','Historial de progresión no disponible','Cobertura incompleta','No se pudo cargar la progresión','Reintentar','Sin aumentos registrados','Evento anterior','Evento siguiente','Cerrar','Día','Desarrollo natural','Entrenamiento grupal','Entrenamiento individual','Experiencia deportiva','Valor inicial','Detalles del evento','Usa las flechas para explorar los cambios, Intro para fijar y Escape para cerrar.'],
  fr:['Progression','Période','Saison','Toute la carrière','7 derniers jours','28 derniers jours','24 dernières h','Saison par défaut','Attributs','Tous','Tout désélectionner','Chargement de la progression…','Sélectionnez des attributs','Aucune période de carrière couverte','Historique de progression indisponible','Couverture incomplète','Impossible de charger la progression','Réessayer','Aucune hausse enregistrée','Événement précédent','Événement suivant','Fermer','Jour','Développement naturel','Entraînement collectif','Entraînement individuel','Expérience sportive','Valeur initiale','Détails de l’événement','Utilisez les flèches pour explorer les changements, Entrée pour épingler, Échap pour fermer.']
 };
 const wordKeys=['title','period','season','all_time','last_7','last_28','last_24h','defaultSeason','attributes','all','clear','loading','no_selection','empty','unavailable','partial','error','retry','unchanged','previous','next','close','day','natural_development','group_training','individual_training','sporting_experience','baseline','details','instructions'];
@@ -56,7 +56,7 @@ export function progressionLocalTimestamp(value){
 export function progressionMarkerDescription(marker,label,locale){
  const w=progressionWords(locale);
  const timestamp=progressionLocalTimestamp(marker.committedAt);
- return [label(marker.attribute)+': '+marker.before+' → '+marker.after+' (+'+marker.delta+')',w.season+' '+marker.season+' · '+w.day+' '+marker.day,timestamp,marker.sources.map(s=>w[s]).join(' · ')].join('\n');
+ return [label(marker.attribute)+': '+marker.before+' → '+marker.after+' (+'+marker.delta+')',timestamp,marker.sources.map(s=>w[s]).join(' · ')].join('\n');
 }
 // Boundary observations are inspectable, not synthetic increments.
 export function progressionInspectionPoints(model,response){
@@ -71,13 +71,10 @@ export function progressionInspectionPoints(model,response){
  }
  return [...starts,...model.markers.map(m=>({...m,kind:'event'})),...ends];
 }
-const boundaryCopy={en:['Initial value','Final value','Value'],it:['Valore iniziale','Valore finale','Valore'],de:['Ausgangswert','Endwert','Wert'],es:['Valor inicial','Valor final','Valor'],fr:['Valeur initiale','Valeur finale','Valeur']};
 export function progressionPointDescription(point,label,locale){
  if(point.kind==='event')return progressionMarkerDescription(point,label,locale).split('\n');
- const w=progressionWords(locale),copy=boundaryCopy[locale]??boundaryCopy.en;
- const date=w.season+' '+point.season+' · '+w.day+' '+point.day;
  const time=point.committedAt?progressionLocalTimestamp(point.committedAt):'';
- return [label(point.attribute)+': '+point.y,copy[point.kind==='start'?0:point.kind==='end'?1:2]+' · '+date,time,''];
+ return [label(point.attribute)+': '+point.y,time,''];
 }
 // A passive floating card stays inside the chart and avoids its anchor
 // wherever there is room. Position is in frame-local CSS pixels.
@@ -119,6 +116,12 @@ export function progressionRenderKey(data,locale,attributeLabel,groupLabel){
   response&&[response.view,response.interval,response.coverage,response.availableSeasons,response.startAttributes,response.endAttributes,response.events],
   PROGRESSION_KEYS.map(attributeLabel),Object.keys(PROGRESSION_GROUPS).map(groupLabel)]);
 }
+// Directional cues follow the actual scroll extent, including clamped
+// positions during Safari overscroll.
+export function progressionLegendEdges(scrollLeft,clientWidth,scrollWidth){
+ const max=Math.max(0,scrollWidth-clientWidth),left=Math.max(0,Math.min(max,scrollLeft));
+ return {before:left>1,after:max-left>1};
+}
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
  const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
@@ -138,18 +141,27 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  if(!period||!season)throw Error('missing_progression_filters');
  const legend=node('div',{class:'app-progression-legend',tabindex:'0'});
  const legendWrap=node('div',{class:'app-progression-legend-wrap'});
- const previous=button('‹',()=>legend.scrollBy({left:-Math.max(100,legend.clientWidth*.75),behavior:'auto'}),{class:'app-progression-legend-scroll'});
- const forward=button('›',()=>legend.scrollBy({left:Math.max(100,legend.clientWidth*.75),behavior:'auto'}),{class:'app-progression-legend-scroll'});
- previous.hidden=true;forward.hidden=true;
- legendWrap.append(previous,legend,forward);
+ legendWrap.append(legend);
  const toolbar=node('div',{class:'app-progression-toolbar'});toolbar.append(legendWrap,controls);
  function syncLegend(){
-  const overflow=legend.scrollWidth>legend.clientWidth+1;
-  legendWrap.dataset.overflow=String(overflow);
-  previous.hidden=!overflow;forward.hidden=!overflow;
-  previous.disabled=legend.scrollLeft<=1;forward.disabled=legend.scrollLeft+legend.clientWidth>=legend.scrollWidth-1;
+  const edges=progressionLegendEdges(legend.scrollLeft,legend.clientWidth,legend.scrollWidth);
+  legendWrap.dataset.fadeLeft=String(edges.before);
+  legendWrap.dataset.fadeRight=String(edges.after);
  }
- legend.addEventListener('scroll',syncLegend,{signal});
+ legend.addEventListener('scroll',syncLegend,{signal,passive:true});
+ legend.addEventListener('wheel',e=>{
+  if(e.ctrlKey||e.shiftKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;
+  const scale=e.deltaMode===1?16:e.deltaMode===2?legend.clientWidth:1;
+  const before=legend.scrollLeft;
+  legend.scrollLeft+=e.deltaY*scale;
+  if(legend.scrollLeft!==before){e.preventDefault();syncLegend();}
+ },{signal,passive:false});
+ legend.addEventListener('keydown',e=>{
+  if(e.target!==legend||!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();
+  legend.scrollLeft=e.key==='Home'?0:e.key==='End'?legend.scrollWidth:legend.scrollLeft+(e.key==='ArrowLeft'?-1:1)*Math.max(80,legend.clientWidth*.6);
+  syncLegend();
+ },{signal});
  const legendObserver=typeof ResizeObserver==='function'?new ResizeObserver(syncLegend):null;
  legendObserver?.observe(legend);
  function highlight(key){
@@ -172,8 +184,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const status=node('span');message.prepend(status);
  const tip=node('div',{class:'app-progression-tooltip',role:'tooltip','aria-hidden':'true','data-open':'false'});tip.inert=true;tip.hidden=true;
  const details=node('div',{class:'app-progression-details','aria-live':'polite','aria-atomic':'true'});
- const tipTitle=node('strong',{class:'app-progression-tip-title'}),tipDate=node('span',{class:'app-progression-tip-date'}),tipTime=node('span',{class:'app-progression-tip-time'}),tipSources=node('span',{class:'app-progression-tip-sources'});
- details.append(tipTitle,tipDate,tipTime,tipSources);
+ const tipTitle=node('strong',{class:'app-progression-tip-title'}),tipTime=node('span',{class:'app-progression-tip-time'}),tipSources=node('span',{class:'app-progression-tip-sources'});
+ details.append(tipTitle,tipTime,tipSources);
  tip.append(details);
  frame.append(plot,message,tip);
  const actions=node('div',{class:'app-progression-actions'}),heading=node('strong'),all=button('',()=>change({...data.state,selection:[...PROGRESSION_KEYS]},'selection')),clear=button('',()=>change({...data.state,selection:[]},'selection'));
@@ -197,8 +209,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    const offset=dot.left<viewport.left+8?dot.left-viewport.left-8:dot.right>viewport.right-8?dot.right-viewport.right+8:0;
    if(offset){plot.scrollLeft+=offset;expectedScrollLeft=plot.scrollLeft;}
   }
-  const [title,date,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
-  tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
+  const [title,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
+  tipTitle.textContent=title;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
   // Float in front of the plotted series, preferably above the dot.
   // A passive overlay never captures marker taps or mouse movement.
   tip.hidden=false;
@@ -272,7 +284,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   periodPicker.sync(PROGRESSION_PERIODS.map(k=>[k,w[k]]),data.state.period,w.period);
   const seasonOptions=progressionSeasonChoices(data,w);
   seasonPicker.sync(seasonOptions.choices,seasonOptions.value,w.season,{reserved:data.state.period!=='season',disabled:seasonOptions.choices.length===0});
-  legend.setAttribute('aria-label',w.attributes);previous.setAttribute('aria-label',w.previous);forward.setAttribute('aria-label',w.next);
+  legend.setAttribute('aria-label',w.attributes);
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
   all.disabled=selected.length===PROGRESSION_KEYS.length;clear.disabled=selected.length===0;
   legend.replaceChildren(...selected.map(key=>{
