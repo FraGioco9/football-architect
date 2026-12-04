@@ -87,7 +87,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-bulk>.app-progression-text-action{grid-area:1/1}
 .app-progression-bulk>.app-progression-text-action[hidden]{display:inline-flex!important;visibility:hidden;pointer-events:none}
 .app-progression-text-action[aria-pressed="true"]{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:620px){.app-progression-actions{flex-wrap:wrap}.app-progression-actions strong{flex:1 0 100%}}
+@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
 .app-progression-text-action:not(:disabled):hover,.app-progression-text-action:not(:disabled):focus-visible{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .app-progression-text-action:disabled{opacity:.45;cursor:default}
 .app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
@@ -123,7 +123,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
 @media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}
 @media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
-@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-actions{gap:6px}.app-progression-text-action{min-height:44px}}
+@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-text-action{min-height:44px}}
 @media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:12px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend-item{min-height:32px} .app-progression-tooltip{max-inline-size:min(208px,calc(100% - 16px))}}
 
 /* D12 Overview: reserve the arrow on the left of the existing numeric

@@ -295,6 +295,18 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const selectAll=panel.locator('[data-progression-action="all"]'),clearAll=panel.locator('[data-progression-action="clear"]');
    assert.equal(await selectAll.isEnabled(),true);
    assert.equal(await clearAll.isVisible(),false);
+   const actionRowGeometry=()=>panel.locator('.app-progression-actions').evaluate(bar=>{
+    const nodes=[bar.querySelector('strong'),...bar.querySelectorAll('[data-progression-action="key"],[data-progression-action="supporting"]'),bar.querySelector('.app-progression-bulk')];
+    const rects=nodes.map(n=>n.getBoundingClientRect()),bounds=bar.getBoundingClientRect();
+    return {singleRow:rects.every(r=>Math.abs((r.top+r.bottom)/2-(rects[0].top+rects[0].bottom)/2)<=1),fits:rects.every((r,i)=>r.left>=bounds.left-1&&r.right<=bounds.right+1&&(!i||r.left>=rects[i-1].right-1)),nowrap:getComputedStyle(bar).flexWrap==='nowrap'};
+   });
+   assert.deepEqual(await actionRowGeometry(),{singleRow:true,fits:true,nowrap:true});
+   if(width<500){
+    const viewport=page.viewportSize();
+    await page.setViewportSize({...viewport,width:320});
+    assert.deepEqual(await actionRowGeometry(),{singleRow:true,fits:true,nowrap:true});
+    await page.setViewportSize(viewport);
+   }
    const bulkRect=await selectAll.boundingBox();
    const actionStyle=await selectAll.evaluate(e=>{const s=getComputedStyle(e);return {border:s.borderTopWidth,background:s.backgroundColor};});
    assert.equal(actionStyle.border,'0px');assert.match(actionStyle.background,/^(?:transparent|rgba\(0, 0, 0, 0\))$/);
@@ -307,6 +319,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await selectAll.isVisible(),false);
    assert.equal(await clearAll.isEnabled(),true);
    const clearRect=await clearAll.boundingBox();assert.ok(Math.abs(clearRect.width-bulkRect.width)<=1);
+   assert.deepEqual(await actionRowGeometry(),{singleRow:true,fits:true,nowrap:true});
    await clearAll.click();assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),0);
    await selectAll.click();
    assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),20);
