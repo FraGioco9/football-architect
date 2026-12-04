@@ -75,12 +75,22 @@ async function boot(){
   location.reload();return true;
  };
  const update=patch=>change(key,JSON.stringify(normalizeTrainingDebugSettings({...settings,...patch})));
- createDebugWidget({page:'training',controls:[
+ const saveBar=host.querySelector('[data-training-draft-status]');
+ const widget=createDebugWidget({page:'training',avoidRect:()=>saveBar&&!saveBar.hidden?saveBar.getBoundingClientRect():null,controls:[
   {type:'switch',id:'debug-enabled',label:'Debug',checked:()=>enabled,onChange:value=>change(flag,value?'on':'off')},
   {type:'range',id:'training-count',label:'Players',min:0,max:40,step:1,value:()=>settings.count,disabled:()=>!enabled,onChange:count=>update({count})},
   {type:'select',id:'training-mode',label:'Training state',stringValue:true,options:modes,optionLabel:v=>({'editable':'Editable','read-only':'Read only','reconciliation':'Requires reconciliation','denied':'Access denied','unavailable':'Unavailable'})[v],value:()=>settings.mode,disabled:()=>!enabled,onChange:mode=>update({mode})},
   {type:'select',id:'training-session',label:'Session',stringValue:true,options:sessions,optionLabel:v=>({available:'Available',frozen:'Frozen',break:'Break',not_scheduled:'Not scheduled',pending_next_season:'Pending next season'})[v],value:()=>settings.session,disabled:()=>!enabled,onChange:session=>update({session})},
   {type:'button',id:'training-reset',label:'Reset Training fixture',onChange:()=>enabled?change(key,JSON.stringify(defaults)):false}
  ]});
+ // Save bar is rebuilt from the current draft; react to its visibility,
+ // content/size and its entry animation, not to arbitrary timers or clicks.
+ if(widget&&saveBar){
+  const reposition=()=>widget.reposition();
+  new ResizeObserver(reposition).observe(saveBar);
+  new MutationObserver(reposition).observe(saveBar,{attributes:true,attributeFilter:['hidden'],childList:true});
+  saveBar.addEventListener('animationend',reposition);
+  reposition();
+ }
 }
 if(typeof document!=='undefined')void boot();

@@ -16,6 +16,7 @@ import { fileURLToPath } from "node:url";
 import { createPreviewStandings, createPreviewClubHistory } from "../tools/dev-standings-preview-data.mjs";
 import { createPreviewServer, allowsNavigationPreview } from "../tools/dev-standings-preview.mjs";
 import { createTrainingDebugTransport, normalizeTrainingDebugSettings } from "../tools/dev-training-preview.mjs";
+import { resolveDebugWidgetPosition } from "../tools/dev-debug-widget.mjs";
 import { isAllowlistedPublicPath, planPublicFiles, stagePublicArtifact,
   assertPublicArtifact } from "../tools/publication-guard.mjs";
 
@@ -1096,4 +1097,17 @@ test("Training Debug entrypoint is restricted to local app DEV and absent from p
   assert.equal((await get(asset,{host})).status,404);
  },{subdomains:true,devPreview:false});
  assert.ok(!planPublicFiles(ROOT_PATH).some(p=>p.includes('dev-training-preview')));
+});
+
+test("Training Debug widget avoids Save without changing ordinary widget placement",()=>{
+ const rect={left:40,right:350,top:720,bottom:828,width:310,height:108};
+ const normal=resolveDebugWidgetPosition(326,780,390,844);
+ assert.deepEqual(normal,{x:326,y:780});
+ const safe=resolveDebugWidgetPosition(326,780,390,844,rect);
+ assert.deepEqual(safe,{x:326,y:664});
+ assert.ok(safe.y+48<=rect.top-8);
+ assert.deepEqual(resolveDebugWidgetPosition(12,40,390,844,rect),{x:12,y:40});
+ assert.deepEqual(resolveDebugWidgetPosition(400,900,390,844,null),{x:334,y:788});
+ const desktop={left:500,right:900,top:600,bottom:700,width:400,height:100};
+ assert.deepEqual(resolveDebugWidgetPosition(1380,740,1440,800,desktop),{x:1380,y:740});
 });

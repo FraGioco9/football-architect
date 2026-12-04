@@ -1024,6 +1024,15 @@ try{
   assert.equal(writes,0);assert.equal(reads,1);
   const program=page.locator('[data-training-program="forwards"]');
   await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
+  // A real click must work at the default mobile widget position.
+  // Wait for the entry animation/observer to reconcile the obstacle.
+  await page.waitForFunction(()=>{
+   const widget=document.querySelector('.fc-dev-widget'),bar=document.querySelector('[data-training-draft-status]');
+   if(!widget||!bar||bar.hidden)return false;
+   const a=widget.getBoundingClientRect(),b=bar.getBoundingClientRect();
+   return a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;
+  });
+  assert.equal(await page.locator('.fc-dev-widget').isVisible(),true);
   await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
   assert.equal(reads,1);assert.equal(writes,0);assert.match(await program.innerText(),/Finishing/);
   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
