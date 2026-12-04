@@ -66,9 +66,9 @@
 .training-group-head{min-height:32px;gap:8px;align-items:center}
 .training-group-head h2{line-height:1.3;font-weight:700}
 .training-group-actions{margin-inline-start:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
-.training-program{margin:8px 0 12px;min-height:var(--fc-control-height-regular,44px);gap:8px}
+.training-program{--training-program-control-height:28px;margin:8px 0 12px;min-height:var(--training-program-control-height);gap:8px}
 .training-program .training-menu-control{flex:1;min-width:0}
-.training-program-value{min-height:var(--fc-control-height-regular,44px)}
+.training-program-value{min-height:var(--training-program-control-height)}
 .training-program .training-placeholder{width:min(150px,65%)}
 .training-control{box-sizing:border-box;min-height:var(--fc-control-height-compact,32px);padding:5px 10px;border-radius:var(--fc-radius-control,10px);font-size:12px;line-height:1.3}
 button.training-control{cursor:pointer;font-weight:650}
@@ -244,7 +244,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 
 /* Consistent vector icons; one pointer-based drag interaction for mouse,
    pen and touch. Drag ghost never intercepts the destination hit-test. */
-.training-help .training-info-button{display:grid;place-items:center;width:28px;height:28px;min-height:28px;padding:0;background:var(--surface);color:var(--muted)}
+.training-help .training-info-button{display:grid;place-items:center;box-sizing:border-box;width:var(--training-program-control-height);height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding:0;background:var(--surface);color:var(--muted)}
 .training-info-button svg{display:block;flex:none;width:16px;height:16px}
 .training-help .training-info-button:hover,.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
 .training-grip{border:0;background:transparent;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -357,3 +357,6 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-draft-status>.training-save-actions[data-saving-label]::after{padding-inline:6px 22px}
 }
 @media(max-width:360px){.training-draft-status>.training-save-label-count{flex:1 1 112px}}
+
+/* Group program generator and information button share one height. */
+.training-program .training-program-menu :is(.language-trigger,select){box-sizing:border-box;height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding-block:2px}
