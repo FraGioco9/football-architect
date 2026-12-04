@@ -394,7 +394,7 @@ test('match page uses a minimal published context instead of full club or compet
   homeParticipant:{clubId:'IT-1'},awayParticipant:{clubId:'IT-2'}});
  assert.deepEqual(context.clubs.map(c=>c.countryId+'-'+c.clubId),['IT-1','IT-2']);
  assert.equal(context.competitions[0].id,'IT-1');
- assert.equal(context.competitions[0].primaryHex,'#155F50');
+ assert.equal(context.competitions[0].primaryHex,'#087047');
  assert.ok(context.clubs.every(c=>c.primaryName&&c.abbr&&c.stadiumName));
  assert.equal(matchPublicContext({competitionId:'ZZ-1'}),null);
 });
