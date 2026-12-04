@@ -1095,6 +1095,11 @@ try{
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
    const programHeights=await page.locator('.training-program:has([data-training-program])').evaluateAll(rows=>rows.map(row=>[row.querySelector('[data-training-program]').getBoundingClientRect().height,row.querySelector('[data-training-info]').getBoundingClientRect().height]));
    assert.ok(programHeights.length>0&&programHeights.every(([program,info])=>Math.abs(program-info)<=1&&info===28),'Program and info controls share the same height '+width);
+   const programTrigger=page.locator('[data-training-program]').first();await programTrigger.click();
+   const programOptions=page.locator('[id="'+await programTrigger.getAttribute('aria-controls')+'"]').locator('[role=option]');
+   assert.ok(await programOptions.count()>0);
+   assert.ok(await programOptions.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).minHeight)===28&&n.getBoundingClientRect().height>=27)),'Program option compact height '+width);
+   await programTrigger.press('Escape');
    const edgeInfo=page.locator('[data-training-info]').last();
    await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();
    await assertTrainingWidth('Group tooltip '+width);
