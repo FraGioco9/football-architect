@@ -13,7 +13,7 @@ test('#579 History is contracts-only in generated public page; preview disabled'
  assert.match(html,/data-detail-view="history"[^>]*aria-controls="player-detail-history-panel"/);
  assert.match(html,/get\("view"\)==="history"/);
  assert.match(html,/data-detail-panel="history" data-detail-history/);
- assert.equal((html.match(/class="app-player-history-row app-player-history-loading"/g)||[]).length,2);
+ assert.equal((html.match(/class="app-player-history-row app-player-history-loading"/g)||[]).length,0);
  assert.match(html,/data-player-contract-rows/);
  assert.doesNotMatch(html,/data-player-contracts-title|>Signed contracts<\/h2>/);
  assert.match(html,/data-player-contract-heading="0">Club/);
@@ -21,14 +21,7 @@ test('#579 History is contracts-only in generated public page; preview disabled'
  assert.match(html,/data-player-contract-heading="2">Duration/);
  assert.match(html,/data-player-contract-heading="3">Signed on/);
  assert.doesNotMatch(html,/app-player-contracts-col-event|data-player-contract-heading="4"/);
- const loading=[...html.matchAll(/<tr class="app-player-history-row app-player-history-loading"[^>]*>(.*?)<\/tr>/g)];
- for(const [,row] of loading){
-  assert.equal((row.match(/<(?:th|td)(?:\s|>)/g)||[]).length,4);
-  assert.equal((row.match(/class="app-player-contracts-season"/g)||[]).length,1);
-  assert.equal((row.match(/width:64px;height:12px/g)||[]).length,1);
-  assert.match(row,/<span class="app-player-history-identity"><span class="app-player-history-crest" aria-hidden="true"><\/span><span class="app-skeleton-bar" style="width:105px;height:12px"/);
-  assert.doesNotMatch(row,/fc-crest-loading|app-world-club-crest-placeholder/);
- }
+ assert.match(html,/<tbody data-player-contract-rows><\/tbody>/);
  assert.doesNotMatch(html,/data-player-history-(?:rows|title|heading|description|current)/);
  assert.doesNotMatch(html,/data-detail-view="history"[^>]*disabled/);
  const preview=renderPlayerDetailPage(read('admin/players/preview/index.html'),'preview');
@@ -94,7 +87,9 @@ test('#915 S0-34 History distinguishes unsupported, empty and failed reads in al
  };
  const view=createPlayerHistoryView({host,id:12,locale:()=>locale,
   fetchContracts:()=>{if(status==='error')throw Error('offline');return {schemaVersion:1,playerId:12,status,contracts:[]};}});
+ rows.children=[{}];note.hidden=false;note.textContent='stale';
  view.render();assert.equal(attrs['aria-busy'],'true');
+ assert.deepEqual(rows.children,[]);assert.equal(note.hidden,true);assert.equal(note.textContent,'');
  assert.equal(attrs['data-player-history-empty'],'false','loading preserves the table shell');
  await view.load();
  assert.equal(attrs['aria-busy'],'false');

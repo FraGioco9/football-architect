@@ -14,10 +14,12 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    clubId:'IT-1',opponentId:'IT-2',side:'home',venue:'home',
    result:{homeGoals:1,awayGoals:0},performance:{minutes:90,goals:0,assists:0,yellowCards:0,redCards:0,cleanSheets:null,rating:7.2}
   }));
+  let releaseInitial;
+  const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   try{
    await page.route('**/api/world',route=>route.fulfill({json:{world}}));
    await page.route('**/api/players/7',route=>route.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
-   await page.route('**/api/players/7/matches?*',route=>{
+   await page.route('**/api/players/7/matches?*',async route=>{
     const url=new URL(route.request().url()),query=url.searchParams;
     assert.equal(query.get('limit'),'20','the real frontend requests only one visible batch');
     const season=query.get('season'),competition=query.get('competition');
@@ -27,12 +29,17 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
     assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset%20===0);
     const selected=items.filter(item=>season===null||item.season===Number(season));
     urls.push(url.pathname+url.search);
+    if(urls.length===1)await initialGate;
     return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,
      status:selected.length?'available':'empty',world,total:selected.length,filters:{seasons:[2,1],competitions:['IT-1']},
      items:selected.slice(offset,offset+20),nextCursor:offset+20<selected.length?'after-'+(offset+20):null}});
    });
    const response=await page.goto('http://app.localhost:2000/players/7?view=matches',{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200);
+   await page.locator('[data-detail-matches][aria-busy="true"]').waitFor({state:'visible',timeout:15000});
+   assert.equal(await page.locator('[data-player-matches-rows] tr').count(),0,'no speculative matches before evidence');
+   assert.equal(await page.locator('[data-player-matches-note]').isVisible(),false);
+   releaseInitial();
    await page.locator('[data-player-matches-rows] [data-player-match-id]').first().waitFor({state:'attached',timeout:15000});
    await page.waitForFunction(()=>document.querySelector('[data-detail-matches]')?.getAttribute('aria-busy')==='false');
    assert.equal(urls.length,1,'first render requests only one page for '+total+' appearances');
@@ -71,7 +78,7 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    if(filtered.length<=40)assert.equal(await more.isVisible(),false);
    assert.deepEqual(errors,[],'no unhandled browser errors');
    measurements.push({appearances:total,httpGetCount:urls.length,distinctApiRoutes:new Set(urls.map(url=>url.split('?')[0])).size});
-  }finally{await context.close()}
+  }finally{releaseInitial();await context.close()}
  }
  // S0-32/33/34: compare actual settled empty messages at identical viewport widths.
  // Intercept the public APIs only; no season preparation or database operations.

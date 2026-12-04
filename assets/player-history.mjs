@@ -113,7 +113,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
   headings.forEach((node,i)=>{node.textContent=w.contractHead[i]});
   host.setAttribute('aria-busy',String(state==='loading'));
   host.setAttribute('data-player-history-empty',String(state==='ready'&&model?.status==='empty'&&model.contracts.length===0));
-  if(state==='loading')return; // Retain parser-time skeleton until response state is known.
+  if(state==='loading'){rows.replaceChildren();note.textContent='';note.hidden=true;return;} // No unverified contract rows.
   if(state==='error'||!model){
    rows.replaceChildren();note.textContent=w.contractUnavailable;note.hidden=false;return;
   }
