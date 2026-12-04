@@ -100,9 +100,11 @@ export function inventory(root,ref='HEAD'){
 }
 // Exact lexical symbol inventory for coordinated producer/consumer changes.
 // Only emit matched identifiers and tracked paths, never surrounding source text.
-// SVG/JSON/data and historical prose remain covered by the broad path inventory.
+// Non-code identifiers are reported in a separate review scope, never auto-renamed.
 const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[A-Za-z0-9_-]+|--fa-[A-Za-z0-9_-]+|\\bfa[-:][A-Za-z0-9_:-]+|\\bFA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__';
 const symbolPathspecs=['js','mjs','cjs','ts','mts','cts','css','html','yml','yaml','py','ps1','sh'].map(ext=>':(glob)**/*.'+ext);
+// Keep historical data/documentation candidates separate from live frontend guards.
+const nonCodePathspecs=['svg','xml','json','jsonl','sql','toml','md','csv','txt'].map(ext=>':(glob)**/*.'+ext);
 export function summarizeIdentifierMatches(output,head,trackedPaths){
  const known=new Set(trackedPaths),symbols=new Map();
  let pos=0;
@@ -121,13 +123,19 @@ export function summarizeIdentifierMatches(output,head,trackedPaths){
   return {identifier,occurrences:matches.reduce((n,item)=>n+item.occurrences,0),matches};
  });
 }
-export function identifierInventory(root,ref='HEAD'){
+function scopedIdentifierInventory(root,ref,pathspecs){
  const head=run(root,['rev-parse','--verify',ref+'^{commit}']).trim();
  if(!/^[a-f0-9]{40}$/.test(head))throw Error('Expected exact commit');
  const paths=split(run(root,['ls-tree','-r','--name-only','-z',head]));
- const result=spawnSync('git',['-C',root,'grep','-I','-o','-z','-E','-e',symbolPattern,head,'--',...symbolPathspecs],{encoding:'utf8',maxBuffer:32*1024*1024});
+ const result=spawnSync('git',['-C',root,'grep','-I','-o','-z','-E','-e',symbolPattern,head,'--',...pathspecs],{encoding:'utf8',maxBuffer:32*1024*1024});
  if(result.error||![0,1].includes(result.status))throw Error('Identifier inventory failed');
  return {head,trackedPaths:paths.length,identifiers:summarizeIdentifierMatches(result.stdout,head,paths),classification:'Lexical review candidates, not authorized substitutions or defect counts.'};
+}
+export function identifierInventory(root,ref='HEAD'){
+ return scopedIdentifierInventory(root,ref,symbolPathspecs);
+}
+export function nonCodeIdentifierInventory(root,ref='HEAD'){
+ return scopedIdentifierInventory(root,ref,nonCodePathspecs);
 }
 // Compact, independently indexed chunks with a digest of the complete record list.
 // A missing or clipped log record must be detected, never silently accepted.

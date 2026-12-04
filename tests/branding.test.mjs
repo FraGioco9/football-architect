@@ -81,17 +81,21 @@ test("desktop horizontal logo fits its SVG viewBox without clipping", () => {
 // Report the complete read-only tracked-path inventory on the existing native CI lane.
 // This diagnostic neither rewrites source nor treats retained legacy evidence as an error.
 if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout namespace inventory',async()=>{
- const {inventory,identifierInventory,auditRecordChunks}=await import('../tools/brand-namespace-audit.mjs');
+ const {inventory,identifierInventory,nonCodeIdentifierInventory,auditRecordChunks}=await import('../tools/brand-namespace-audit.mjs');
  const result=inventory(process.cwd(),'HEAD');
  const symbols=identifierInventory(process.cwd(),result.head);
+ const nonCode=nonCodeIdentifierInventory(process.cwd(),result.head);
  assert.ok(/^[a-f0-9]{40}$/.test(result.head)&&result.trackedPaths>0);
  assert.equal(symbols.head,result.head);
  assert.equal(symbols.trackedPaths,result.trackedPaths);
+ assert.equal(nonCode.head,result.head);
+ assert.equal(nonCode.trackedPaths,result.trackedPaths);
  const groups=result.groups.map(group=>({name:'rule:'+group.rule,records:group.matches.map(item=>item.path).sort()}));
  groups.push({name:'filenames',records:[...result.filenames].sort()});
  for(const item of symbols.identifiers)groups.push({name:'symbol:'+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
+ for(const item of nonCode.identifiers)groups.push({name:'noncode-symbol:'+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
  let chunks=0;
- console.log('BRAND_AUDIT_V2_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths,rules:result.groups.length,identifiers:symbols.identifiers.length,groups:groups.length}));
+ console.log('BRAND_AUDIT_V2_BEGIN '+JSON.stringify({head:result.head,trackedPaths:result.trackedPaths,rules:result.groups.length,identifiers:symbols.identifiers.length,nonCodeIdentifiers:nonCode.identifiers.length,groups:groups.length}));
  for(const group of groups){
   for(const chunk of auditRecordChunks(group.name,group.records)){
    console.log('BRAND_AUDIT_V2_ITEM '+JSON.stringify(chunk));
@@ -258,4 +262,52 @@ test('B08c competition identity markers are coordinated across history and playe
   assert.ok(source.includes(canonical),path+' canonical marker');
   assert.ok(!source.includes(old),path+' retired marker');
  }
+});
+
+test('non-code namespace inventory is exact-commit, separate from frontend guards',async()=>{
+ const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,mkdirSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-noncode-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ const marker='fa'+'-fixture-marker';
+ try{
+  git('init','-q');
+  mkdirSync(join(root,'docs'));
+  mkdirSync(join(root,'backend'));
+  for(const [name,body] of [
+   ['source.js',marker],
+   ['logo.svg','<svg id="'+marker+'" href="#'+marker+'"/>'],
+   ['data.json',JSON.stringify({id:marker})],
+   ['backend/old.sql','-- '+marker],
+   ['docs/old.md',marker],
+   ['data.xml','<tag id="'+marker+'"/>'],
+   ['data.jsonl',JSON.stringify({id:marker})],
+   ['settings.toml','id="'+marker+'"'],
+   ['data.csv','id\n'+marker],
+   ['notes.txt',marker],
+   ['binary.svg',Buffer.from([0,...Buffer.from(marker)])],
+   ['canonical.svg','fc-fixture-marker']
+  ])writeFileSync(join(root,name),body);
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  const head=git('rev-parse','HEAD').trim();
+  writeFileSync(join(root,'logo.svg'),'fc-fixture-marker');
+  writeFileSync(join(root,'untracked.json'),JSON.stringify({id:marker}));
+  const code=identifierInventory(root,head),nonCode=nonCodeIdentifierInventory(root,head);
+  assert.equal(code.head,head);
+  assert.equal(nonCode.head,head);
+  assert.equal(code.trackedPaths,12);
+  assert.equal(nonCode.trackedPaths,12);
+  assert.deepEqual(code.identifiers.map(item=>[item.identifier,item.occurrences]),[[marker,1]]);
+  assert.deepEqual(code.identifiers[0].matches.map(item=>item.path),['source.js']);
+  assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences]),[[marker,10]]);
+  assert.deepEqual(nonCode.identifiers[0].matches.map(item=>[item.path,item.occurrences]),[
+   ['backend/old.sql',1],['data.csv',1],['data.json',1],['data.jsonl',1],['data.xml',1],['docs/old.md',1],['logo.svg',2],['notes.txt',1],['settings.toml',1]
+  ]);
+  assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='docs/old.md').area,'documentation-review');
+  assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='backend/old.sql').area,'backend-review');
+ }finally{rmSync(root,{recursive:true,force:true});}
 });
