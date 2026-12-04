@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import type {Database,Statement,SqlResult} from '../src/database.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../src/ordered-renewal-receipt.ts';
+import {prepareOrderedBoundaryReceipt as prepareBoundary,readOrderedBoundaryReceipt as readBoundary,type BoundaryReceipt} from '../src/ordered-season-boundary-receipt.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
 const generation='00000000-0000-4000-8000-000000000001';
 const terms={durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:1};
@@ -59,4 +60,64 @@ run('v3 normalization preserves exact original renewal and cancellation identiti
  f.ins('UPDATE pc_contract_term_events SET effective_tick=9 WHERE operation_order=3');
  await assert.rejects(f.db.batch(proofs[2].guards));await assert.rejects(normalize(f.db,generation,3));
  await assert.rejects(normalize(f.db,generation,5));
+});
+
+const boundary=(termClosures:BoundaryReceipt['termClosures']=[[1,1,'retirement','primary'],[2,1,'future_retirement','event']],mandateClosures:BoundaryReceipt['mandateClosures']=[[1,1]]):BoundaryReceipt=>({schema:'contract-boundary-facts-v1',request:{generation,operationKey:'boundary-56',boundaryTick:56,qualificationDigest:'d'.repeat(64)},operationOrder:3,worldRevision:57,recordedAtMs:2000,termClosures,mandateClosures});
+async function installBoundary(f:ReturnType<typeof fixture>,p=boundary()){
+ // Synthetic future precontract; this fixture proves only the boundary's own facts.
+ f.ins('UPDATE player_signed_contracts SET scheduled_end_tick=112,duration_seasons=2 WHERE id=1');
+ f.ins("INSERT INTO player_signed_contracts VALUES(2,?,1,'IT-2',1,0,NULL,1001,'synthetic-precontract',112,1,168,100,40,100,200,'contract-draft-v1',1,NULL,NULL,NULL)",generation);
+ f.s.exec(`ALTER TABLE player_signed_contracts ADD COLUMN clock_end_tick INTEGER;
+ ALTER TABLE player_signed_contracts ADD COLUMN clock_end_order INTEGER;
+ ALTER TABLE player_signed_contracts ADD COLUMN clock_end_kind TEXT;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN end_tick INTEGER;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN end_order INTEGER;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN kind TEXT;
+ ALTER TABLE player_agent_mandates ADD COLUMN id INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN player_id INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_tick INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_order INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_kind TEXT;
+ ALTER TABLE player_agent_mandates ADD COLUMN end_tick INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN start_tick INTEGER;`);
+ const a=await prepareBoundary(f.db,p);
+ f.ins('INSERT INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)',generation,p.operationOrder,p.request.operationKey,a.requestHash,p.request.boundaryTick,p.worldRevision,p.recordedAtMs,'season_boundary',a.resultJson,a.resultDigest);
+ f.ins('INSERT INTO pc_clock_fact_completions VALUES(?,3)',generation);f.ins('INSERT INTO pc_clock_fact_obligations VALUES(?,3)',generation);
+ f.ins("UPDATE player_signed_contracts SET clock_end_event_order=3,clock_end_tick=56,clock_end_order=0,clock_end_kind='retirement' WHERE id=1");
+ f.ins("INSERT INTO pc_contract_term_events VALUES(?,3,2,'future_retirement',56,0,NULL,NULL)",generation);
+ f.ins("INSERT INTO player_agent_mandates(world_generation,clock_start_order,clock_end_event_order,id,player_id,clock_end_tick,clock_end_order,clock_end_kind,end_tick,start_tick) VALUES(?,0,3,1,1,56,0,'retirement',NULL,0)",generation);
+ return a;
+}
+run('boundary receipt binds exact multi-term and mandate fact set and normalizes common order',async f=>{
+ const p=boundary(),a=await installBoundary(f,p);await f.db.batch(a.guards);
+ const e=await readBoundary(f.db,generation,3);assert.deepEqual(e.receipt,p);
+ assert.deepEqual(e.events,[{playerId:1,event:{kind:'close',termId:1,reason:'retirement',tick:56,order:3}},{playerId:1,event:{kind:'close',termId:2,reason:'future_retirement',tick:56,order:3}}]);
+ assert.equal(e.requestHash,a.requestHash);assert.equal(e.resultDigest,a.resultDigest);
+});
+run('boundary proof rejects missing, extra, wrong-player or wrong-coordinate facts',async f=>{
+ const a=await installBoundary(f);const fail=()=>assert.rejects(f.db.batch(a.guards));
+ f.ins('UPDATE pc_contract_term_events SET effective_tick=57 WHERE operation_order=3');await fail();f.ins('UPDATE pc_contract_term_events SET effective_tick=56 WHERE operation_order=3');
+ f.ins('UPDATE player_signed_contracts SET start_tick=1 WHERE id=2');await fail();f.ins('UPDATE player_signed_contracts SET start_tick=112 WHERE id=2');
+ f.ins('UPDATE player_agent_mandates SET player_id=2');await fail();f.ins('UPDATE player_agent_mandates SET player_id=1');
+ f.ins('UPDATE player_signed_contracts SET clock_end_order=3 WHERE id=1');await fail();f.ins('UPDATE player_signed_contracts SET clock_end_order=0 WHERE id=1');
+ f.ins("INSERT INTO pc_contract_term_events VALUES(?,3,1,'retirement',56,0,NULL,NULL)",generation);await fail();f.ins('DELETE FROM pc_contract_term_events WHERE operation_order=3 AND contract_id=1');
+ f.ins('DELETE FROM pc_clock_fact_completions WHERE operation_order=3');await fail();f.ins('INSERT INTO pc_clock_fact_completions VALUES(?,3)',generation);
+ await f.db.batch(a.guards);
+ f.ins('DELETE FROM pc_contract_term_events WHERE operation_order=3');await assert.rejects(readBoundary(f.db,generation,3));
+});
+run('boundary schema rejects duplicates, unordered facts, invalid tick, and unknown schema',async f=>{
+ const p=boundary();for(const bad of [{...p,termClosures:[p.termClosures[0],p.termClosures[0]]},{...p,termClosures:[...p.termClosures].reverse()},{...p,mandateClosures:[[1,1],[1,2]]},{...p,request:{...p.request,boundaryTick:55}},{...p,schema:'legacy'},{...p,termClosures:[[1,1,'expiry','override']]}])await assert.rejects(prepareBoundary(f.db,bad));
+ await installBoundary(f);f.ins('UPDATE player_contract_clock_operations SET request_hash=? WHERE operation_order=3','f'.repeat(64));await assert.rejects(readBoundary(f.db,generation,3));
+});
+
+run('boundary override binds original renewal end and rejects unlisted legacy duplicate',async f=>{
+ const p=boundary([[1,1,'retirement','override'],[2,1,'future_retirement','event']]);
+ const a=await installBoundary(f,p);
+ f.ins("UPDATE player_signed_contracts SET clock_end_event_order=1,clock_end_tick=112,clock_end_order=0,clock_end_kind='renewal' WHERE id=1");
+ f.ins("INSERT INTO player_contract_clock_renewal_overrides(generation,event_order,contract_id,end_tick,end_order,kind) VALUES(?,3,1,56,0,'retirement')",generation);
+ await f.db.batch(a.guards);
+ assert.deepEqual((await readBoundary(f.db,generation,3)).receipt,p);
+ f.ins('UPDATE player_signed_contracts SET clock_end_tick=55 WHERE id=1');await assert.rejects(f.db.batch(a.guards));
+ f.ins('UPDATE player_signed_contracts SET clock_end_tick=112 WHERE id=1');
+ f.ins("UPDATE player_signed_contracts SET clock_end_event_order=3,clock_end_kind='retirement',clock_end_tick=56 WHERE id=1");await assert.rejects(f.db.batch(a.guards));
 });
