@@ -2,7 +2,7 @@
 import {PROGRESSION_KEYS,progressionArrowBand,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
 import {createProgressionChartView,createProgressionPointerMotion} from './player-progression-view.mjs';
 import {createProgressionReadSession,fetchProgressionJson,revalidateProgressionWorld} from './player-progression-read.mjs';
-export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,refreshProfile=()=>{}}){
+export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,supportingAttributes=()=>[],refreshProfile=()=>{}}){
  const lifetime=new AbortController(),signal=lifetime.signal;
  const canonical=globalThis.fcWorldState,adapter=globalThis.fcWorldClockAdapter;
  let presentation=parseProgressionState(location.search),visible=false,player=null,profileState='loading';
@@ -39,7 +39,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
   if(disposed||!visible)return;
   if(result&&!session.isCurrent(result)){response=null;result=null;status='loading';readKey=null;}
   const s=getState();
-  view.render({state:presentation,keyAttributes:keyAttributes(player),response,status,availableSeasons,worldSeason:s?.source==='authoritative'&&s.worldStatus==='ready'?s.world.seasonNumber:null});
+  view.render({state:presentation,keyAttributes:keyAttributes(player),supportingAttributes:supportingAttributes(player),response,status,availableSeasons,worldSeason:s?.source==='authoritative'&&s.worldStatus==='ready'?s.world.seasonNumber:null});
  }
  function clear(){ticket++;overviewTicket++;session.invalidate();readKey=null;response=null;result=null;status='loading';availableSeasons=[];overviewKey=null;overviewResult=null;arrows.clear();}
  function load(){

@@ -136,6 +136,7 @@
   ST:['shooting positioning composure heading','speed strength technique agility']
  });
  const defaultProgressionKeys=p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean);
+ const supportingProgressionKeys=p=>(roleAttributeProfiles[p?.primary_position]?.[1]||'').split(' ').filter(Boolean);
  const attrGroups=['technical','mental','physical','goalkeeping'];
  let player=null,state='loading',request=0,selectedPosition=null,clubCatalog=null,clubCatalogPromise=null,clubCatalogResolved=false,previewCommitted=false;
  function previewReturnUrl(){
@@ -561,7 +562,7 @@
    progressionController=module.mountProgressionHost({host:progressionHost,overviewHost:panel,id,locale:language,
     attributeLabel:key=>(attrLabels[language()]||attrLabels.en).split('|')[attrKeys.indexOf(key)]||key,
     groupLabel:key=>tr().groups[attrGroups.indexOf(key)]||key,
-    keyAttributes:defaultProgressionKeys,
+    keyAttributes:defaultProgressionKeys,supportingAttributes:supportingProgressionKeys,
     refreshProfile:()=>{if(active()&&state==='ready'&&view==='overview')void load();}});
    progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});
   }).catch(()=>{
@@ -623,7 +624,7 @@
   syncViewEdges();
   // Publish the exact same role-derived defaults to the local fictional renderer.
   // Before profile hydration this stays empty, rather than inventing a position.
-  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionProfileState!==state)root.dataset.progressionProfileState=state;if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;}
+  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionProfileState!==state)root.dataset.progressionProfileState=state;if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;const supporting=supportingProgressionKeys(player).join(' ');if(root.dataset.progressionSupportingKeys!==supporting)root.dataset.progressionSupportingKeys=supporting;}
   syncProgression();
   syncStatsScoreLabel();
   if(view==='stats')void ensurePlayerStats();else statsController?.render();

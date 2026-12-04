@@ -191,7 +191,8 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   const lang=locale(),fallback=defaults.source==='fictional-st';
   mounted.wrapper.dataset.localProgressionDefaultSource=defaults.source;
   mounted.wrapper.setAttribute('aria-label',(labels[lang]||labels.en)+(fallback?' '+(fallbackCopy[lang]||fallbackCopy.en):''));
-  mounted.view.render({state,keyAttributes:defaults.keys,...result,worldSeason:season});
+  const supporting=defaults.source==='pending-profile'?[]:fallback?['speed','strength','technique','agility']:(player.dataset.progressionSupportingKeys??'').split(' ').filter(k=>PROGRESSION_KEYS.includes(k));
+  mounted.view.render({state,keyAttributes:defaults.keys,supportingAttributes:supporting,...result,worldSeason:season});
  }
  const controls=[{type:'select',id:'progression-scenario',label:'Progression scenario',scope:'general',
   stringValue:true,syncValue:true,options:PROGRESSION_DEBUG_SCENARIOS,optionLabel:value=>({growth:'Growth',flat:'No increases',partial:'Partial history',empty:'No covered interval',unavailable:'Unavailable',error:'Read error',loading:'Loading'})[value],
@@ -200,7 +201,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(started)return;started=true;
   const refresh=()=>queueMicrotask(sync);
   for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:navigation-change','popstate','pageshow'])window.addEventListener(event,refresh);
-  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-player-detail-view','lang','data-progression-default-keys','data-progression-profile-state']});
+  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-player-detail-view','lang','data-progression-default-keys','data-progression-profile-state','data-progression-supporting-keys']});
   window.addEventListener('pagehide',()=>{unmount();unmountOverview();});
   sync();
  }};

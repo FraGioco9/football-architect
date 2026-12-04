@@ -11,7 +11,8 @@ const strings={
  fr:['Progression','Période','Saison','Toute la carrière','7 derniers jours','28 derniers jours','24 dernières h','Saison par défaut','Attributs','Tout sélectionner','Tout désélectionner','Chargement de la progression…','Sélectionnez des attributs','Aucune période de carrière couverte','Historique de progression indisponible','Couverture incomplète','Impossible de charger la progression','Réessayer','Aucune hausse enregistrée','Événement précédent','Événement suivant','Fermer','Jour','Développement naturel','Entraînement','Entraînement','Expérience en match','Valeur initiale','Détails de l’événement','Utilisez les flèches pour explorer les changements, Entrée pour épingler, Échap pour fermer.']
 };
 const wordKeys=['title','period','season','all_time','last_7','last_28','last_24h','defaultSeason','attributes','all','clear','loading','no_selection','empty','unavailable','partial','error','retry','unchanged','previous','next','close','day','natural_development','group_training','individual_training','sporting_experience','baseline','details','instructions'];
-export function progressionWords(locale){return Object.fromEntries(wordKeys.map((k,i)=>[k,(strings[locale]??strings.en)[i]]));}
+const tierWords={en:['Key attributes','Supporting'],it:['Attributi chiave','Supporto'],de:['Kernattribute','Ergänzende'],es:['Atributos clave','Apoyo'],fr:['Attributs clés','Soutien']};
+export function progressionWords(locale){const [keyAttributes,supporting]=tierWords[locale]??tierWords.en;return {...Object.fromEntries(wordKeys.map((k,i)=>[k,(strings[locale]??strings.en)[i]])),keyAttributes,supporting};}
 const palette=['#2679b8','#ad6400','#7953b7','#b83e52','#087f84','#98582d','#5558af','#887326','#158353','#ad4589','#42718a','#687c21','#9d4b14','#4b639b','#6846b2','#087b9c','#98625b','#676767','#557c35','#a64f9d'];
 const dark=['#70b7f4','#f2bf63','#c3a0f4','#f28e9c','#6dd4d8','#dfab81','#a5adf3','#dfcc78','#73d6a2','#ee9bcf','#8bc2df','#c0d26c','#efac74','#a0b7ed','#bea4f8','#7dcbe5','#d8a19a','#c4c4c4','#aad47f','#df9ce4'];
 export function progressionSeriesStyle(key){
@@ -67,7 +68,18 @@ export function progressionInspectionPoints(model,response){
  for(const line of model.series){
   const first=line.points[0],last=line.points.at(-1),single=first.x===last.x&&first.y===last.y;
   starts.push(boundary(line,single?'both':'start',first,start));
-  if(!single)ends.push(boundary(line,'end',last,end));
+  if(!single){
+   const final=boundary(line,'end',last,end);
+   // A final observation adds no information if it follows the same
+   // attribute increase by at most one hour. Unknown UTC is not invented:
+   // only an exact plotted coincidence is redundant in that case.
+   const redundant=model.markers.some(m=>{
+    if(m.attribute!==final.attribute||m.y!==final.y)return false;
+    if(final.committedAt&&m.committedAt){const elapsed=Date.parse(final.committedAt)-Date.parse(m.committedAt);return elapsed>=0&&elapsed<=3600000;}
+    return m.x===final.x;
+   });
+   if(!redundant)ends.push(final);
+  }
  }
  return [...starts,...model.markers.map(m=>({...m,kind:'event'})),...ends];
 }
@@ -135,7 +147,7 @@ export function createProgressionPointerMotion(signal){
 // Identical debug fixtures are often rebuilt during clock/widget notifications.
 export function progressionRenderKey(data,locale,attributeLabel,groupLabel){
  const response=data.response;
- return JSON.stringify([locale,data.status,data.state,data.keyAttributes,data.availableSeasons,data.worldSeason,
+ return JSON.stringify([locale,data.status,data.state,data.keyAttributes,data.supportingAttributes,data.availableSeasons,data.worldSeason,
   response&&[response.view,response.interval,response.coverage,response.availableSeasons,response.startAttributes,response.endAttributes,response.events],
   PROGRESSION_KEYS.map(attributeLabel),Object.keys(PROGRESSION_GROUPS).map(groupLabel)]);
 }
@@ -194,10 +206,12 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    el.classList.toggle('is-highlighted',!!key&&match);
   }
  }
+ let restoringFocus=false;
  function bindHighlight(b,key){
-  b.addEventListener('pointerenter',()=>highlight(key));
+  const hover=e=>{if(moved(e))highlight(key);};
+  b.addEventListener('pointerenter',hover);b.addEventListener('pointermove',hover);
   b.addEventListener('pointerleave',()=>highlight(null));
-  b.addEventListener('focus',()=>highlight(key));
+  b.addEventListener('focus',()=>{if(!restoringFocus)highlight(key);});
   b.addEventListener('blur',()=>highlight(null));
  }
  const frame=node('div',{class:'app-progression-frame'});
@@ -209,12 +223,15 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const details=node('div',{class:'app-progression-details','aria-live':'polite','aria-atomic':'true'});
  tip.append(details);
  frame.append(plot,message,tip);
- const actions=node('div',{class:'app-progression-actions'}),heading=node('strong'),all=button('',()=>change({...data.state,selection:[...PROGRESSION_KEYS]},'selection'),{class:'app-progression-text-action','data-progression-action':'all'}),clear=button('',()=>change({...data.state,selection:[]},'selection'),{class:'app-progression-text-action','data-progression-action':'clear'});
- actions.append(heading,all,clear);
+ const actions=node('div',{class:'app-progression-actions'}),heading=node('strong');
+ const preset=(name,keys)=>button('',()=>change({...data.state,selection:keys()},'selection'),{class:'app-progression-text-action','data-progression-action':name});
+ const keyFilter=preset('key',()=>data.keyAttributes),supportFilter=preset('supporting',()=>data.supportingAttributes);
+ const bulk=node('span',{class:'app-progression-bulk'}),all=preset('all',()=>[...PROGRESSION_KEYS]),clear=preset('clear',()=>[]);
+ bulk.append(all,clear);actions.append(heading,keyFilter,supportFilter,bulk);
  const groups=node('div',{class:'app-progression-groups'});
  const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
  host.replaceChildren(toolbar,frame,attributesPanel);
- let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[],worldSeason:null};
+ let data={state:{period:'season',season:null,selection:null},keyAttributes:[],supportingAttributes:[],response:null,status:'loading',availableSeasons:[],worldSeason:null};
  let markers=[],inspection=progressionPointGroups([]),activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null,drawSize=null,expectedScrollLeft=null,renderKey=null;
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
@@ -326,7 +343,12 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   legend.setAttribute('aria-label',w.attributes);
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
   const loading=data.status==='loading';
-  all.disabled=loading||selected.length===PROGRESSION_KEYS.length;clear.disabled=loading||selected.length===0;
+  const full=selected.length===PROGRESSION_KEYS.length;
+  all.hidden=full;clear.hidden=!full;all.disabled=loading||full;clear.disabled=loading||!full;
+  for(const [control,keys,label] of [[keyFilter,data.keyAttributes,w.keyAttributes],[supportFilter,data.supportingAttributes,w.supporting]]){
+   control.textContent=label;control.disabled=loading||!keys.length;
+   control.setAttribute('aria-pressed',String(!loading&&keys.length>0&&keys.length===selected.length&&keys.every(k=>selected.includes(k))));
+  }
   const legendOffset=legend.scrollLeft;
   legend.replaceChildren(...selected.map(key=>{
    const b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),{class:'app-progression-legend-item','data-progression-legend-key':key,'aria-label':attributeLabel(key)+' · '+w.clear});
@@ -422,7 +444,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';}}
   fillControls(w,selected);
   const restoreFocus=rowKey?groups.querySelector('[data-progression-attribute="'+rowKey+'"]'):groupKey?groups.querySelector('[data-progression-group="'+groupKey+'"]'):legendKey?(legend.querySelector('[data-progression-legend-key="'+legendKey+'"]')??legend):null;
-  if(restoreFocus&&!restoreFocus.disabled)restoreFocus.focus({preventScroll:true});
+  restoringFocus=true;
+  try{if(restoreFocus&&!restoreFocus.disabled)restoreFocus.focus({preventScroll:true});}finally{restoringFocus=false;}
   tip.setAttribute('aria-label',w.details);
   retry.textContent=w.retry;retry.hidden=data.status!=='error';
   plot.setAttribute('aria-label',w.title+' · '+w[data.state.period]+' · '+w.instructions);

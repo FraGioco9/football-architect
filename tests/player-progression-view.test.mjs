@@ -88,7 +88,7 @@ test('D12 unknown is not a flat zero-change line; real baseline is a point',()=>
 import {progressionWords,progressionSeriesStyle,progressionXTicks,progressionMarkerDescription} from '../assets/player-progression-view.mjs';
 test('D12 localizes renderer controls and actual sources in all supported languages',()=>{
  for(const locale of ['en','it','de','es','fr']){
-  const w=progressionWords(locale);assert.equal(Object.keys(w).length,30);
+  const w=progressionWords(locale);assert.equal(Object.keys(w).length,32);
   assert.ok(Object.values(w).every(v=>typeof v==='string'&&v.length));
   const label=progressionMarkerDescription({attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']},()=> 'Passing',locale);
   assert.match(label,/Passing: 62 \(\+2\)/);assert.ok(label.includes(w.natural_development));
@@ -369,7 +369,8 @@ test('D12 bulk attribute actions use the same compact text style before and afte
  const html=readFileSync(new URL('../players/_shared/index.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
  assert.match(html,/class="app-progression-text-action" data-progression-action="all" disabled>Select all<\/button>/);
- assert.match(html,/class="app-progression-text-action" data-progression-action="clear" disabled>Clear<\/button>/);
+ assert.match(html,/class="app-progression-text-action" data-progression-action="clear" hidden disabled>Clear<\/button>/);
+ assert.match(html,/data-progression-action="key"/);assert.match(html,/data-progression-action="supporting"/);
  assert.match(css,/\.app-progression-text-action\{[^}]*border:0;[^}]*background:transparent/);
  assert.equal(progressionWords('en').all,'Select all');
 });
@@ -413,4 +414,17 @@ test('D12 exact coincident coordinates share one inspection group, distinct coor
  assert.deepEqual(descriptions.map(d=>d.titles),[['passing: 63 (+3)','vision: 63 (+2)'],['heading: 63 (+1)']]);
  assert.equal(descriptions[0].time,descriptions[1].time);
  assert.notEqual(descriptions[0].sources,descriptions[1].sources);
+});
+
+test('D12 final marker within one hour of same-attribute increase is redundant',()=>{
+ const c=chart();c.coverage.end={...c.coverage.end,atUtc:new Date(Date.parse(time)+3600000).toISOString()};
+ const points=progressionInspectionPoints(buildProgressionChart(c,['passing','vision']),c);
+ assert.equal(points.filter(p=>p.kind==='end'&&p.attribute==='passing').length,0);
+ assert.equal(points.filter(p=>p.kind==='end'&&p.attribute==='vision').length,1);
+ c.coverage.end.atUtc=new Date(Date.parse(time)+3600001).toISOString();
+ assert.equal(progressionInspectionPoints(buildProgressionChart(c,['passing']),c).filter(p=>p.kind==='end').length,1);
+ c.coverage.end.atUtc=null;
+ assert.equal(progressionInspectionPoints(buildProgressionChart(c,['passing']),c).filter(p=>p.kind==='end').length,1);
+ c.coverage.end=boundary(3,'after_events');
+ assert.equal(progressionInspectionPoints(buildProgressionChart(c,['passing']),c).filter(p=>p.kind==='end').length,0);
 });
