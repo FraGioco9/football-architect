@@ -34,8 +34,8 @@ jobs:
       - name: Actual synthetic 256-club progression rehearsal (local D1 only)
         working-directory: backend
         env:
-          FA_RUN_DAILY_PROGRESSION_SCALE: '1'
-          FA_DAILY_SCALE_CLUBS: '256'
+          FC_RUN_DAILY_PROGRESSION_SCALE: '1'
+          FC_DAILY_SCALE_CLUBS: '256'
           WRANGLER_SEND_METRICS: 'false'
         shell: bash
         run: |

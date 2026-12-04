@@ -197,7 +197,7 @@ function global:Invoke-RestMethod {
 }
 function Check([bool]$Condition,[string]$Message){if(-not $Condition){throw $Message}}
 $session=New-Object Microsoft.PowerShell.Commands.WebRequestSession
-$path=$env:FA_TEST_OPERATOR_SCRIPT
+$path=$env:FC_TEST_OPERATOR_SCRIPT
 & $path -Action status -Session $session -ApprovedCommit $global:FA791TestState.HeadSha | Out-Null
 Check ($global:FA791TestState.Posts -eq 0 -and $global:FA791TestState.Gets -eq 1) 'status did not use only read transport'
 foreach($season in @(1,2)){foreach($day in @(28,56)){
@@ -229,7 +229,7 @@ Remove-Variable -Name FA791TestState -Scope Global
 Write-Output 'PowerShell client contract PASS'
 `;
  const result=spawnSync('pwsh',['-NoLogo','-NoProfile','-NonInteractive','-Command',command],{
-  cwd:new URL('../../',import.meta.url),env:{...process.env,FA_TEST_OPERATOR_SCRIPT:fileURLToPathForPowerShellTest(scriptPath)},encoding:'utf8',timeout:30000
+  cwd:new URL('../../',import.meta.url),env:{...process.env,FC_TEST_OPERATOR_SCRIPT:fileURLToPathForPowerShellTest(scriptPath)},encoding:'utf8',timeout:30000
  });
  if((result.error as NodeJS.ErrnoException|undefined)?.code==='ENOENT'&&!process.env.CI){t.skip('PowerShell 7 not installed on this local machine');return}
  assert.equal(result.status,0,result.error?.message+'\n'+result.stdout+'\n'+result.stderr);

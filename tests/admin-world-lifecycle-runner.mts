@@ -17,6 +17,7 @@ import {verifyAdminWorldLifecycle} from './admin-world-lifecycle-browser.mjs';
 import {verifyRealContractRoster} from './perf-api-01-real-contract-roster.mjs';
 import {preflightAnonymousLocalApi,collectAnonymousBrowser} from '../tools/perf-api-01-requests.mjs';
 
+if(process.env.FA_LOCAL_API_AUDIT!==undefined)throw Error('Retired API audit setting; use FC_LOCAL_API_AUDIT');
 const require=createRequire(new URL('../backend/package.json',import.meta.url));
 const playwright=await import(process.env.FC_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
 const state=await mkdtemp(join(tmpdir(),'fc-admin-browser-'));
@@ -31,7 +32,7 @@ const priorTarget=process.env.FC_ADMIN_API_TARGET;
 // Use the standard pull_request event file rather than changing the repository
 // workflow just to pass one opt-in flag. The event is tied to this exact checkout.
 async function auditRequested(){
- if(process.env.FA_LOCAL_API_AUDIT==='1')return true; // Explicit local-only opt-in.
+ if(process.env.FC_LOCAL_API_AUDIT==='1')return true; // Explicit local-only opt-in.
  if(process.env.GITHUB_EVENT_NAME!=='pull_request'||!process.env.GITHUB_EVENT_PATH)return false;
  try{
   const event=JSON.parse(await readFile(process.env.GITHUB_EVENT_PATH,'utf8'));

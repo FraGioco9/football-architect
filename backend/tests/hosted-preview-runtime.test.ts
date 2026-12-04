@@ -173,3 +173,20 @@ it('rejects both retired and canonical private DEV paths before touching the hos
  }
  expect(seen.length).toBe(before);
 });
+
+it('C03-R: denies both private LAB namespaces and the local LAB document on both hosted origins before any asset lookup',async()=>{
+ const before=seen.length;
+ const prefixes=['/__fa_match_engine__','/__fc_match_engine__','/dev/match-engine'];
+ for(const host of [origin,'https://preview.footballconductor.com'])
+  for(const prefix of prefixes)
+   for(const suffix of ['', '/', '/index.html','/core.mjs','/rapier.es.js','/unknown.html'])
+    for(const method of ['GET','HEAD']){
+     const path=prefix+suffix+'?source=lab';
+     const response=await preview.fetch(new Request(host+path,{method,headers:{Accept:'text/html'}}),config);
+     expect(response.status,method+' '+host+path).toBe(404);
+     expect(response.headers.get('location')).toBeNull();
+     expect(response.headers.get('content-type')).toContain('application/json');
+     if(method==='GET')expect(await response.json()).toEqual({error:{code:'not_found'}});
+     expect(seen.length).toBe(before);
+    }
+});

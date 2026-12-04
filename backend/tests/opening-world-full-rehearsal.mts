@@ -49,7 +49,8 @@ import {readAdminEconomyReconciliation,readAdminEconomySummary} from '../src/adm
 import {marketValueIndexReadiness,marketValueIndexVersion,marketValueIndexUpdate,refreshMarketValueIndexBatch} from '../src/player-market-value-index.ts';
 import type {AdminSession} from '../src/auth.ts';
 
-if(process.env.FA_RUN_OPENING_WORLD_FULL_REHEARSAL!=='1')throw Error('Explicit Opening World rehearsal authorization required');
+if(process.env.FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==undefined)throw Error('Retired rehearsal setting; use FC_RUN_OPENING_WORLD_FULL_REHEARSAL');
+if(process.env.FC_RUN_OPENING_WORLD_FULL_REHEARSAL!=='1')throw Error('Explicit Opening World rehearsal authorization required');
 
 /** Measure the actual canonical calls inside the isolated adapter, without changing
  * SQL, bypassing guards or accessing a network binding. Prepared guards not
