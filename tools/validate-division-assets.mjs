@@ -11,7 +11,7 @@ const APPROVED_SHA256="5850305468a3e61a1f5a88a2d427f3f86fdb9cd4a0e7063ab61a64ced
 const fail=message=>{throw Error("Division assets invalid: "+message);};
 // Original approved ZIP names are digest labels, not published URL paths.
 const approvedArchivePath=(division,variant)=>{
- const slug=division.id.toLowerCase()+"-"+division.name.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+ const slug=division.id.toLowerCase()+"-"+(division.id==="ENG-1"?"Crown League":division.name).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
  return 'assets/divisions/'+slug+'/'+variant+'.svg';
 };
 export const divisionAssetPath=(division,variant)=>{

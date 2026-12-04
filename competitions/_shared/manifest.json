@@ -875,7 +875,7 @@
       "countryId": "ENG",
       "countryName": "England",
       "tier": 1,
-      "name": "Crown League",
+      "name": "Sword League",
       "capacity": 16,
       "primaryHex": "#214D75",
       "secondaryHex": "#243039",
@@ -4148,7 +4148,7 @@
     },
     {
       "id": "ENG-1",
-      "name": "Crown League",
+      "name": "Sword League",
       "countryId": "ENG",
       "countryName": "England",
       "flagAsset": "assets/flags/gb-eng.svg",

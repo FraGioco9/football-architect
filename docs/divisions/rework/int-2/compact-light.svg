@@ -1,0 +1,13 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g id="Symbol" transform="translate(512 512)">
+    <path id="Module-01" class="Primary" fill="#235D83" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(0)"/>
+    <path id="Module-02" class="Secondary" fill="#243039" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(45)"/>
+    <path id="Module-03" class="Primary" fill="#235D83" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(90)"/>
+    <path id="Module-04" class="Secondary" fill="#243039" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(135)"/>
+    <path id="Module-05" class="Primary" fill="#235D83" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(180)"/>
+    <path id="Module-06" class="Secondary" fill="#243039" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(225)"/>
+    <path id="Module-07" class="Primary" fill="#235D83" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(270)"/>
+    <path id="Module-08" class="Secondary" fill="#243039" d="M 0 -460.8 C 34 -418 75 -380 129 -348 L 62 -188 L -62 -188 L -129 -348 C -75 -380 -34 -418 0 -460.8 Z" transform="rotate(315)"/>
+  </g>
+</svg>
