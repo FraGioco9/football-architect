@@ -568,7 +568,7 @@
       const phase=definition.rules.phases.find(p=>p.type==='knockout'&&
         p.ties.some(tie=>tie.id===tieId));
       const tie=phase?.ties.find(t=>t.id===tieId);
-      const existing=Array.from(card.querySelectorAll('.fa-bracket-match-link'));
+      const existing=Array.from(card.querySelectorAll('.fc-bracket-match-link'));
       const expected=new Set();
       if(authorized&&tie)for(let leg=1;leg<=tie.legs;leg++){
         const match=publishedLookup.bySlot[[phase.id,tieId,leg].join(':')];
@@ -582,7 +582,7 @@
           let anchor=existing.find(a=>a.dataset.fcMatchLeg===String(leg)&&
             a.dataset.fcMatchRow===String(row));
           if(!anchor){
-            anchor=document.createElement('a');anchor.className='fa-bracket-match-link';
+            anchor=document.createElement('a');anchor.className='fc-bracket-match-link';
             anchor.dataset.fcMatchLeg=String(leg);
             anchor.dataset.fcMatchRow=String(row);
             card.append(anchor);

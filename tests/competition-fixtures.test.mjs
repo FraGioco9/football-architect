@@ -1025,8 +1025,8 @@ test('#605 published Postseason bracket gives each leg its own official match li
  const bracket=node();
  const cards=phases.flatMap(phase=>phase.ties.map(tie=>{
   const card=node();card.className='fa-bracket-card';card.dataset.bracketTie=tie.id;
-  card.querySelectorAll=selector=>selector==='.fa-bracket-match-link'
-   ?card.children.filter(child=>child.className==='fa-bracket-match-link'):[];
+  card.querySelectorAll=selector=>selector==='.fc-bracket-match-link'
+   ?card.children.filter(child=>child.className==='fc-bracket-match-link'):[];
   return {phase,tie,card};
  }));
  bracket.querySelectorAll=selector=>selector==='[data-bracket-tie]'?cards.map(x=>x.card):[];
@@ -1051,7 +1051,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(requests,1,'Postseason reuses the published competition lookup');
  assert.equal(cards.length,3,'two two-leg semifinal cards and the single final');
- const hrefs=cards.flatMap(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ const hrefs=cards.flatMap(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .filter(x=>x.dataset.fcMatchRow==='1').map(x=>x.href));
  assert.deepEqual(hrefs,slots.map(x=>'/matches/'+x.matchId),
   'separate first/second-leg score-column targets and the full final exist without squads');
@@ -1065,39 +1065,39 @@ test('#605 published Postseason bracket gives each leg its own official match li
  assert.ok(pendingLinks.every(a=>/^\/matches\/[1-9][0-9]*$/.test(a.href)));
  r.route.set({view:'postseason'});
  assert.ok(cards.every(({card})=>card.classList.contains('is-match-link')));
- assert.ok(cards.every(({card})=>card.dataset.faMatchLegs===undefined&&card.querySelectorAll('.fa-bracket-match-link').every(link=>link.dataset.faMatchLeg===undefined&&link.dataset.faMatchRow===undefined)),'retired knockout dataset markers are never written');
+ assert.ok(cards.every(({card})=>card.dataset.faMatchLegs===undefined&&card.querySelectorAll('.fc-bracket-match-link').every(link=>link.dataset.faMatchLeg===undefined&&link.dataset.faMatchRow===undefined)),'retired knockout dataset markers are never written');
  assert.ok(cards.filter(x=>x.tie.legs===1).every(x=>x.card.dataset.fcMatchLegs==='1'));
  assert.ok(cards.filter(x=>x.tie.legs===2).every(x=>x.card.dataset.fcMatchLegs==='2'));
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
    .filter(link=>link.dataset.fcMatchRow==='1')
    .every(link=>/^Open match: /.test(link.attrs['aria-label']))));
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .every(link=>link.attrs.title===undefined)),
   'leg labels remain accessible without hover title tooltips');
  r.document.documentElement.lang='it';
  r.events['fc:competition-route-change']();
  await Promise.resolve();
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
    .filter(link=>link.dataset.fcMatchRow==='1')
    .every(link=>/^Apri partita: /.test(link.attrs['aria-label']))),
   'postseason links update accessible names for the selected locale');
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .every(link=>link.attrs.title===undefined)),
   'first/second-leg links do not show title tooltips after language updates');
  const final=cards.find(x=>x.tie.legs===1);
- assert.equal(final.card.querySelectorAll('.fa-bracket-match-link').length,2,
+ assert.equal(final.card.querySelectorAll('.fc-bracket-match-link').length,2,
   'the single final has two real native score-box links');
  const semis=cards.filter(x=>x.tie.legs===2);
- assert.ok(semis.every(x=>x.card.querySelectorAll('.fa-bracket-match-link').length===4),
+ assert.ok(semis.every(x=>x.card.querySelectorAll('.fc-bracket-match-link').length===4),
   'both legs have two score-box targets each, even with TBD clubs');
- assert.ok(semis.every(x=>x.card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(semis.every(x=>x.card.querySelectorAll('.fc-bracket-match-link')
    .filter(a=>a.dataset.fcMatchRow==='1').map(a=>a.dataset.fcMatchLeg).join(',')==='1,2'),'leg identities remain distinct');
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .filter(link=>link.dataset.fcMatchRow==='2')
   .every(link=>link.attrs.tabindex==='-1'&&link.attrs['aria-hidden']==='true'&&
     link.attrs['aria-label']===undefined)),
   'second row anchors are pointer-only without duplicate keyboard focus');
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .filter(link=>link.dataset.fcMatchRow==='1')
   .every(link=>link.attrs.tabindex===undefined&&link.attrs['aria-hidden']===undefined)),
   'each leg preserves exactly one accessible keyboard anchor');
@@ -1105,7 +1105,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  // no numeric link or hover/click affordance may be exposed.
  r.document.documentElement.dataset.faStandingsLoading='true';
  r.events['fc:published-match-links-change']();
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link').length===0),
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link').length===0),
   'loading removes first/second legs and final native links');
  assert.ok(cards.every(({card})=>!card.classList.contains('is-match-link')),
   'loading removes bracket hover and full-card navigation');
@@ -1118,7 +1118,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  r.document.documentElement.dataset.faStandingsLoading='false';
  r.route.set({view:'postseason'});
  r.events['fc:published-match-links-change']();
- assert.deepEqual(cards.flatMap(({card})=>card.querySelectorAll('.fa-bracket-match-link')
+ assert.deepEqual(cards.flatMap(({card})=>card.querySelectorAll('.fc-bracket-match-link')
   .filter(x=>x.dataset.fcMatchRow==='1').map(x=>x.href)),hrefs,
   'published knockout leg/final links reappear after hydration');
  r.route.set({view:'fixtures',matchday:'playoffs'});
@@ -1127,39 +1127,39 @@ test('#605 published Postseason bracket gives each leg its own official match li
   'Fixtures score links reappear after hydration');
  r.route.set({view:'postseason'});
  r.publishSource({...source,source:'dev'});
- assert.ok(cards.every(({card})=>card.querySelectorAll('.fa-bracket-match-link').length===0),
+ assert.ok(cards.every(({card})=>card.querySelectorAll('.fc-bracket-match-link').length===0),
   'DEV source removes all published bracket links');
  assert.ok(cards.every(({card})=>!card.classList.contains('is-match-link')));
  const css=read('assets/app.css');
  assert.match(read('assets/competition-fixtures.js'),/attributeFilter:\['lang','data-fa-standings-loading'\]/);
- assert.match(css,/html\[data-fa-standings-loading="true"\] :is\(\.app-fixture-score-link,\.app-fixture-native-link,\.fa-bracket-match-link\)\{pointer-events:none\}/);
+ assert.match(css,/html\[data-fa-standings-loading="true"\] :is\(\.app-fixture-score-link,\.app-fixture-native-link,\.fc-bracket-match-link\)\{pointer-events:none\}/);
  assert.match(css,/\.fa-bracket-tie\{--fc-bracket-score-inset:18px;min-width:0;height:138px;/,
   'outer tie size remains fixed');
  assert.match(css,/\.fa-bracket-card\{--fc-bracket-score-width:26px;box-sizing:border-box;height:120px;/,
   'large cards retain their original 120px height');
  assert.match(css,/\.fa-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fc-bracket-score-width\);block-size:28px;border:1px solid/,
   'fixed result boxes exist before score hydration');
- assert.match(css,/\.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
+ assert.match(css,/\.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
   'first-leg hit area aligns with the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
   'single-leg hit area aligns with the rightmost score column');
- assert.match(css,/\.fa-bracket-match-link\{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto\}/,
+ assert.match(css,/\.fc-bracket-match-link\{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto\}/,
   'real anchors own score-box hit areas, not Safari-fragile pseudo elements');
- assert.match(css,/\.fa-bracket-match-link\[data-fc-match-row="1"\]\{inset-block-start:calc\(25% - 14px\)\}/);
- assert.match(css,/\.fa-bracket-match-link\[data-fc-match-row="2"\]\{inset-block-start:calc\(75% - 14px\)\}/);
- assert.doesNotMatch(css,/\.fa-bracket-match-link::(?:before|after)/,
+ assert.match(css,/\.fc-bracket-match-link\[data-fc-match-row="1"\]\{inset-block-start:calc\(25% - 14px\)\}/);
+ assert.match(css,/\.fc-bracket-match-link\[data-fc-match-row="2"\]\{inset-block-start:calc\(75% - 14px\)\}/);
+ assert.doesNotMatch(css,/\.fc-bracket-match-link::(?:before|after)/,
   'no pseudo-element-only click targets remain');
- assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fa-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline:0;width:auto\}/,
+ assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline:0;width:auto\}/,
   'single-leg links cannot cover the whole card');
  assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]\{cursor:pointer\}/,
   'single-leg cards are not whole-card click targets');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
   'single-leg hover highlights only the result boxes');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
   'first-leg hover highlights the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fa-bracket-match-link\[data-fc-match-leg="2"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(3\)/,
+ assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="2"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(3\)/,
   'return-leg hover highlights the second score column');
- assert.doesNotMatch(css,/\.fa-bracket-match-link\[data-fc-match-leg="[12]"\]\{[^}]*width:50%/,
+ assert.doesNotMatch(css,/\.fc-bracket-match-link\[data-fc-match-leg="[12]"\]\{[^}]*width:50%/,
   'half-card hit areas cannot open the wrong score');
  assert.doesNotMatch(css,/\.calendar-match-link/);
  const calendarCode=read('assets/authoritative-calendar.mjs');

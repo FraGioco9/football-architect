@@ -163,6 +163,13 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.ok(read('assets/dashboard-overview.mjs').includes("className='"+canonical+"'"),canonical+' renderer');
  }
 
+ // Postseason runtime-only match links; the generated bracket shell stays separate.
+ const retiredBracketLink='fa'+'-bracket-match-link',canonicalBracketLink='fc-bracket-match-link';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredBracketLink||value.identifier.startsWith(retiredBracketLink+':')),false,retiredBracketLink+' must not remain in tracked sources');
+ assert.ok(read('assets/app.css').includes('.'+canonicalBracketLink+'{'),canonicalBracketLink+' CSS');
+ assert.ok(read('assets/competition-fixtures.js').includes("anchor.className='"+canonicalBracketLink+"'"),canonicalBracketLink+' renderer');
+ assert.ok(read('assets/competition-fixtures.js').includes("querySelectorAll('."+canonicalBracketLink+"')"),canonicalBracketLink+' consumer');
+
  // Awards runtime pitch and icon presentation; generated card shell is separate.
  for(const suffix of ['pitch','pitch-line','pitch-player','symbol']){
   const retired='fa'+'-awards-'+suffix,canonical='fc-awards-'+suffix;
