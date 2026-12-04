@@ -312,6 +312,23 @@ test('#578 toggling Stats keeps the same chevron node as Club History',async()=>
   }
   empty.dispose();
   assert.equal(host.attrs['data-player-stats-empty'],'false');
+  // An old official response must never replace a newly selected Debug season.
+  let resolveOld,oldSignal,calls=0;
+  const changed=make((id,signal)=>{
+   if(++calls===1){oldSignal=signal;return new Promise(resolve=>{resolveOld=resolve});}
+   return Promise.resolve(projectDebugPlayerStats(id,{career_status:'active',careerMilestones:{turnedPro:{season:0}}},{season:3,day:1}));
+  });
+  const oldRead=changed.load();
+  await Promise.resolve();
+  changed.invalidate();
+  assert.equal(oldSignal.aborted,true);
+  assert.equal(host.attrs['aria-busy'],'true');
+  await changed.load();
+  const seasonRows=()=>tbody.children.filter(row=>row.dataset.playerStatsSeason).map(row=>row.dataset.playerStatsSeason);
+  assert.deepEqual(seasonRows(),['3','2','1']);
+  resolveOld(payload);await oldRead;
+  assert.deepEqual(seasonRows(),['3','2','1'],'stale official completion cannot overwrite Debug rows');
+  changed.dispose();
   for(const fetchStats of [async()=>({playerId:42,status:'unavailable',seasons:[]}),
    async()=>{throw Error('offline')},async()=>({playerId:42,status:'available',seasons:[]})]){
    const next=make(fetchStats);await next.load();
