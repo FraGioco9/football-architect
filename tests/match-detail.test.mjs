@@ -31,8 +31,14 @@ test('#577 scoreboard is the first independently reusable match section',()=>{
   const svg=read(logo);
   assert.match(svg,/<svg[\s>]/);
   assert.match(svg,/<path\b/);
-  assert.match(svg,/\.s0\s*\{\s*fill:/);
-  assert.match(svg,/\.s1\s*\{\s*fill:/);
+  const meta=JSON.parse(svg.match(/<metadata>([\s\S]*?)<\/metadata>/)[1]);
+  assert.equal(meta.competitionId,competition.id);
+  assert.equal(meta.variant,'compact');
+  assert.equal(meta.theme,'light');
+  assert.deepEqual(meta.palette.light,{primary:competition.primaryHex,secondary:competition.secondaryHex});
+  const fills=new Set([...svg.matchAll(/<path\b[^>]*\bfill="([^"]+)"/g)].map(m=>m[1]));
+  assert.deepEqual([...fills].sort(),[competition.primaryHex,competition.secondaryHex].sort());
+  assert.doesNotMatch(svg,/<(?:script|image|text|foreignObject)\b/i);
  }
  const html=read('matches/_shared/index.html'),template=read('templates/match-detail-content.html');
  for(const section of [html,template]){

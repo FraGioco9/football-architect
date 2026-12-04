@@ -38,16 +38,19 @@
  // Official competition names are the same published identities used in Matches.
  const compLabel=(id,w)=>competitionNames.get(id)||
   (id==='int-1'?w.sovereign:id==='int-2'?w.federation:id.split('-')[0]+' · '+(id.endsWith('-1')?w.first:w.second));
- // International cups have no approved artwork yet; use the established neutral mark.
+ // Only use the neutral mark when canonical competition artwork is unavailable.
  const neutralCupMark='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>';
  function competitionMark(id){
   const slot=make('span','fc-world-history-logo');slot.setAttribute('aria-hidden','true');
   const fallback=()=>{slot.classList.add('app-competition-logo-placeholder');slot.innerHTML=neutralCupMark};
-  const url=competitionLogos.get(id);
-  if(!url){fallback();return slot}
+  const urls=competitionLogos.get(id);
+  if(!urls){fallback();return slot}
   const img=make('img');img.alt='';img.loading='lazy';img.decoding='async';
   img.addEventListener('error',fallback,{once:true});
-  img.src=url;slot.append(img);return slot;
+  img.setAttribute('data-competition-logo-light',urls.light);
+  img.setAttribute('data-competition-logo-dark',urls.dark);
+  img.src=document.documentElement.dataset.theme==='dark'?urls.dark:urls.light;
+  slot.append(img);return slot;
  }
  const safeDebugPayload=p=>p&&p.schemaVersion===1&&p.providerId==='dev-world-history'&&
   p.provenance?.kind==='fictional'&&p.provenance?.sourceRef==='dev-fictional-preview'&&
@@ -254,8 +257,8 @@
     if(definition?.id!==id||typeof definition.name!=='string'||!definition.name.trim())
      throw Error('Invalid published competition identity');
     names.set(id,definition.name);
-    const logo=competitionLogoUrl(id,'compact');
-    if(logo)logos.set(id,logo);
+    const light=competitionLogoUrl(id,'compact','light'),dark=competitionLogoUrl(id,'compact','dark');
+    if(light&&dark)logos.set(id,{light,dark});
    }
    competitionNames=names;competitionLogos=logos;
    labels();if(payload)render();

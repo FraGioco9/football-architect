@@ -7,7 +7,7 @@
  'use strict';
  // Classic-script companion to public-image-urls.mjs. Keep the explicit
  // theme-aware IDs synchronized with the public asset allowlist (contract test).
- const themedCompetitionIds=Object.freeze(["int-1","int-2","IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1","DE-2","PT-1"]);
+ const themedCompetitionIds=Object.freeze(["int-1","int-2","IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1","DE-2","PT-1","NL-1","NL-2","PT-2","BR-1","BR-2"]);
  const competitionLogoUrl=(id,theme="light")=>typeof id==="string"&&/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(id)
   ?"/assets/competitions/"+id+"/compact"+(theme==="dark"&&themedCompetitionIds.includes(id)?"-dark":"")+".svg":null;
  const competitionLogoMarkup=(id,large)=>{

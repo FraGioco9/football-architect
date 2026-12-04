@@ -105,8 +105,10 @@ test("#605: shipped Club Fixtures includes the published match-reference module 
 test("PUBLIC-01: only explicit public assets are eligible; demo fixture is excluded",()=>{
  const files=planPublicFiles();
   const divisionAssets=files.filter(p=>p.startsWith("assets/competitions/"));
-  assert.equal(divisionAssets.length,32);
-  assert.ok(divisionAssets.every(p=>p.endsWith("/primary.svg")||p.endsWith("/compact.svg")));
+  const competitionIds=[...["IT","ENG","ES","DE","FR","PT","NL","BR"].flatMap(c=>[c+"-1",c+"-2"]),"int-1","int-2"];
+  const expected=competitionIds.flatMap(id=>["primary.svg","primary-dark.svg","compact.svg","compact-dark.svg"].map(file=>"assets/competitions/"+id+"/"+file));
+  assert.equal(expected.length,72);
+  assert.deepEqual(divisionAssets.sort(),expected.sort(),"only the exact 72 canonical runtime variants may be public");
   assert.ok(!files.includes("assets/division-logos.js"));
  assert.ok(files.includes("assets/theme.js"),"runtime theme bootstrap must be public");
  assert.equal(files.filter(p=>/^competitions\/(?:it|eng|es|de|fr|pt|nl|br)-[12]\/index\.html$/.test(p)).length,16);
