@@ -89,7 +89,7 @@
       "name": "Ligue des Régions",
       "primaryLight": "#6651A1",
       "primaryDark": "#C0ACF3",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "PT-1",
