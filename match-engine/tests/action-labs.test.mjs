@@ -2212,7 +2212,9 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const e=f.nativePairedFootEvidence?.[shotSide+'-10'];
       contacts.push({tick:f.physicsTick,heading:o.requested.heading,playerVelocity:{x:actor.vx,y:actor.vy},
        incoming:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,outgoing:f.ball.velocity,
-       shoe:e?.exclusiveFootPosition??null,applied:o.appliedCarryAction,impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
+       shoe:e?.exclusiveFootPosition??null,ballPosition:f.ball.position,playerPosition:{x:actor.x,y:actor.y},
+       cycle:f.smallSidedMovementDecisions?.find(d=>d.id===actor.id)?.carryCycle??null,
+       applied:o.appliedCarryAction,impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
        rejection:f.physicalRejectionAudit?.noActionReason??null});
      }
      if(i===299)first=f.carryTurnEpisode;
