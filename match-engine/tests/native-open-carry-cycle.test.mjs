@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1592,5 +1592,42 @@ test('#893 fast transverse momentum may be reduced gradually only by a legal rea
    assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,...extra}),impulse);
   }
   assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,impulse:null}),null);
+ }
+});
+
+test('#893 a witnessed fast opposed acquisition tracks a moving receiving lane without new contact authority',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1])for(const side of [-1,1]){
+  const transform=(x,y)=>({x:dir*x,y:dir*side*y});
+  const team=dir===1?'home':'away',configuration=nativeReferenceCarryKinematics(phase);
+  const player={team,...transform(0,0),vx:dir*3.93,vy:0,facingRad:dir===1?0:Math.PI};
+  const ball=transform(.50,.08),velocity=transform(4.0,1.4),unit=transform(-1,0);
+  const witnessTick=268,previousCycle={phase,stage:'release',witnessTick};
+  const cycle=planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous:previousCycle,witnessTick,opposedRecovery:true});
+  assert.equal(cycle.stage,'acquire');
+  const args={player,ball,velocity,unit,configuration,cycle,previousCycle,witnessTick};
+  const recovered=planFastOpposedCarryRecovery(args);
+  assert.ok(recovered?.fastOpposedRecovery);
+  assert.equal(recovered.strikeReady,false);
+  assert.equal(recovered.stage,'acquire');
+  assert.equal(recovered.rearRecovery,true);
+  assert.ok(recovered.requestedSpeedMps<=configuration.maxSpeedMps);
+  assert.ok(dir*recovered.target.x>0,'follow the departing ball');
+  assert.ok(dir*side*recovered.target.y<0,'open the receiving-side lane away from the sphere');
+  const actual=planNativeOpenCarryMotion({player,ball,velocity,previousCycle,witnessTick,carryIntent:{phase,heading:unit,stop:false}});
+  assert.equal(actual.cycle.fastOpposedRecovery,true);
+  assert.equal(actual.cycle.witnessTick,witnessTick);
+  assert.equal(actual.cycle.strikeReady,false);
+  assert.deepEqual(actual.target,recovered.target);
+  const extendedBall=transform(.98,.30);
+  const extendedCycle={...cycle,target:extendedBall};
+  const next=planFastOpposedCarryRecovery({...args,ball:extendedBall,cycle:extendedCycle,previousCycle:{...actual.cycle,witnessTick}});
+  assert.ok(next?.fastOpposedRecovery);
+  assert.equal(next.turnSide,recovered.turnSide);
+  for(const changed of [{previousCycle:null},{witnessTick:269},{cycle:{...cycle,witnessTick:269}},
+   {cycle:{...cycle,stage:'strike'}},{velocity:transform(2,0)},{velocity:transform(-4,0)},
+   {ball:extendedBall},{ball:transform(1.40,0)},{ball:transform(-.4,.05)}]){
+   assert.equal(planFastOpposedCarryRecovery({...args,...changed}),null);
+  }
+  assert.deepEqual(ball,transform(.50,.08));
  }
 });

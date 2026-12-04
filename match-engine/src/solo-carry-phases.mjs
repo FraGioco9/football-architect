@@ -512,6 +512,49 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
+// A fast opposed roll is a moving receiving-lane problem, not a chase
+// toward the present ball centre. Only an already witnessed opposed
+// acquisition may request this movement. No new strike or witness.
+export function planFastOpposedCarryRecovery({player,ball,velocity,unit,configuration,cycle,previousCycle,witnessTick}={}){
+ const speed=Math.hypot(velocity.x,velocity.y),forward=velocity.x*unit.x+velocity.y*unit.y;
+ const priorWitness=previousCycle?.witnessTick;
+ if(speed<=2.5||forward>=-Math.max(.12,.12*speed)||cycle.stage!=='acquire'||
+  !Number.isSafeInteger(priorWitness)||priorWitness<=0||cycle.witnessTick!==priorWitness||
+  witnessTick!=null&&witnessTick!==priorWitness)return null;
+ const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+ const ahead=dx*unit.x+dy*unit.y,lateral=-dx*unit.y+dy*unit.x;
+ const continuing=previousCycle.fastOpposedRecovery===true&&
+  previousCycle.turnBearing?.x*unit.x+previousCycle.turnBearing?.y*unit.y>=1-1e-6;
+ if(gap>(continuing?1.35:.85)||gap<=1e-8||
+  ahead>=.34&&Math.abs(lateral)<=.20||!continuing&&ahead>=.12)return null;
+ const transverse=-velocity.x*unit.y+velocity.y*unit.x;
+ const side=continuing&&[1,-1].includes(previousCycle.turnSide)?previousCycle.turnSide:
+  Math.abs(lateral)>.035?-Math.sign(lateral):Math.abs(transverse)>.035?-Math.sign(transverse):1;
+ const lane=planExplicitCarryTurnRecovery({player,ball,velocity,unit,configuration,
+  previous:{witnessTick:priorWitness,turnRecovery:true,turnBearing:unit,turnSide:side}});
+ if(!lane)return null;
+ const braking=configuration.brakingMps2;
+ const rx=lane.target.x-player.x,ry=lane.target.y-player.y,remaining=Math.hypot(rx,ry);
+ const relativeSpeed=Math.sqrt(2*braking*remaining);
+ let vx=remaining>1e-8?rx/remaining*relativeSpeed:0,vy=remaining>1e-8?ry/remaining*relativeSpeed:0;
+ // Bound closing motion relative to the ball by the existing rear margin.
+ const nx=dx/gap,ny=dy/gap,closing=vx*nx+vy*ny;
+ const safeClosing=Math.sqrt(2*braking*Math.max(0,gap-.30));
+ if(closing>safeClosing){vx-=nx*(closing-safeClosing);vy-=ny*(closing-safeClosing);}
+ vx+=velocity.x;vy+=velocity.y;
+ const desired=Math.hypot(vx,vy),bounded=Math.min(configuration.maxSpeedMps,desired);
+ const distance=bounded**2/(2*braking);
+ const moving={x:player.x+(desired>1e-8?vx/desired*distance:0),
+  y:player.y+(desired>1e-8?vy/desired*distance:0)};
+ // Continuous blend over the existing .55m/s separation scale.
+ const w=Math.min(1,(speed-2.5)/.55);
+ const target=Object.freeze({x:cycle.target.x+(moving.x-cycle.target.x)*w,
+  y:cycle.target.y+(moving.y-cycle.target.y)*w});
+ return Object.freeze({...lane,target,fastOpposedRecovery:true,stage:'acquire',
+  strikeReady:false,rearRecovery:true,recoverySide:side,opposedRecoveryBearing:Object.freeze({...unit}),
+  requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*braking*Math.hypot(target.x-player.x,target.y-player.y)))});
+}
+
 // Prepare a transverse push using only the ordinary witnessed rolling
 // approach. Rotate the existing waypoint around the runner (same stopping
 // distance); make space on the incoming side, then close toward the ball.
@@ -695,6 +738,12 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
+   const fastRecovery=opposedRecovery?planFastOpposedCarryRecovery({player,ball,velocity,unit,configuration,cycle,previousCycle,witnessTick}):null;
+   if(fastRecovery){
+    const target=nativeCarryPursuitTarget({target:fastRecovery.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,...fastRecovery,target})});
+   }
    // Ordinary carry acquisition/release/interception. When acquiring
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
