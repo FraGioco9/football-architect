@@ -38,7 +38,7 @@ test('image-only V4.2 exporter preserves canonical identity and contains no QA o
 });
 
 test('generic exporter produces independent prompts without overwriting old exports',async()=>{
- const dir=await mkdtemp(join(tmpdir(),'fa-portrait-export-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-portrait-export-'));
  try{
   const rows=[fixture(),fixture(19,'Example Goalkeeper')];
   const created=await exportImageOnlyPortraitPrompts(rows,dir);
@@ -55,7 +55,7 @@ test('portrait exporter rejects unverified, corrupt and repeated player inputs',
  await assert.rejects(()=>createImageOnlyPortraitPrompt({...fixture(),initial_verified:false}),/invalid_or_unverified_initial_player/);
  await assert.rejects(()=>createImageOnlyPortraitPrompt({...fixture(),attributes:{...fixture().attributes,strength:'90'}}),/invalid_v4_athletic_strength/);
  await assert.rejects(()=>createImageOnlyPortraitPrompt({...fixture(),name:'Invalid\nNAME'}),/invalid_or_unverified_initial_player/);
- const dir=await mkdtemp(join(tmpdir(),'fa-portrait-export-invalid-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-portrait-export-invalid-'));
  try{
   await assert.rejects(()=>exportImageOnlyPortraitPrompts([fixture(),fixture()],dir),/duplicate_player_export_id/);
   assert.deepEqual(await readdir(dir),[]);

@@ -36,7 +36,7 @@ function measureBaselines(selectors){
 test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh and crest fallback',{timeout:300000},async()=>{
  const profile=createChromeProfile('site-club-chrome');
  const browser=chrome();
- const dir=await mkdtemp(join(tmpdir(),'fa-club-browser-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-club-browser-'));
  const artifact=join(dir,'public');const allowed=new Set(stagePublicArtifact(repositoryRoot,artifact));
  assert.equal(mime['.mjs'],'text/javascript','Club public ES modules must be served with a JavaScript MIME type');
  assert.ok(allowed.has('assets/club-public-read-cache.mjs'),'shared Club HTTP cache module must be published');
@@ -121,8 +121,8 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       pending.set(id,{ok,fail,timer});socket.send(JSON.stringify({id,method,params}));
     }));
     await cmd('Page.enable');
-    await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(window,'faRoutesRegistry',{configurable:true,set(api){window.__faRoutesBootstrap={clubModel:!!window.fcClubModel,competitionRoute:!!window.faCompetitionRoute};Object.defineProperty(window,'faRoutesRegistry',{value:api,writable:true,configurable:true});}});`});
-    await cmd("Page.addScriptToEvaluateOnNewDocument",{source:`window.__faRuntimeErrors=[];window.addEventListener('error',e=>window.__faRuntimeErrors.push(String(e.message||e.error||'window error')));window.addEventListener('unhandledrejection',e=>window.__faRuntimeErrors.push(String(e.reason?.stack||e.reason||'unhandled rejection')));`});
+    await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`Object.defineProperty(window,'fcRoutesRegistry',{configurable:true,set(api){window.__fcRoutesBootstrap={clubModel:!!window.fcClubModel,competitionRoute:!!window.fcCompetitionRoute};Object.defineProperty(window,'fcRoutesRegistry',{value:api,writable:true,configurable:true});}});`});
+    await cmd("Page.addScriptToEvaluateOnNewDocument",{source:`window.__fcRuntimeErrors=[];window.addEventListener('error',e=>window.__fcRuntimeErrors.push(String(e.message||e.error||'window error')));window.addEventListener('unhandledrejection',e=>window.__fcRuntimeErrors.push(String(e.reason?.stack||e.reason||'unhandled rejection')));`});
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:`window.__navFragmentFrames=[];const sample=()=>{const pane=document.querySelector('.fc-shell-content-scroll');let target;try{target=document.getElementById(decodeURIComponent(location.hash.slice(1)))}catch{}if(pane&&target&&getComputedStyle(pane).visibility==='visible'){const padding=parseFloat(getComputedStyle(pane).scrollPaddingTop)||0;const expected=Math.max(0,Math.min(pane.scrollHeight-pane.clientHeight,pane.scrollTop+target.getBoundingClientRect().top-pane.getBoundingClientRect().top-pane.clientTop-padding));window.__navFragmentFrames.push({actual:pane.scrollTop,expected,aligned:Math.abs(pane.scrollTop-expected)<2&&window.scrollY===0})}if(window.__navFragmentFrames.length<120)requestAnimationFrame(sample)};requestAnimationFrame(sample);`});
     // Fixture uses explicit DEV choice; an existing OFF remains unchanged.
     await cmd('Page.addScriptToEvaluateOnNewDocument',{source:"if(location.origin==="+JSON.stringify(devOrigin)+"&&sessionStorage.getItem('football-conductor:debug-enabled')===null)sessionStorage.setItem('football-conductor:debug-enabled','on')"});
@@ -277,7 +277,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       }
       holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());
       await wait("document.readyState==='complete'");await wait(fragmentAligned);
-     }catch(error){const diagnostic=await run("JSON.stringify({href:location.href,state:document.readyState,pending:document.documentElement.dataset.nav01Fragment,visibility:getComputedStyle(document.querySelector('.fc-shell-content-scroll')).visibility,frames:window.__navFragmentFrames,errors:window.__faRuntimeErrors,bootstrap:!!window.fcSidebarAlignFragment,tail:!!document.querySelector('[data-nav01-fragment-align]')})");throw new Error(JSON.stringify(context)+' '+error.message+' '+diagnostic,{cause:error});}finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
+     }catch(error){const diagnostic=await run("JSON.stringify({href:location.href,state:document.readyState,pending:document.documentElement.dataset.nav01Fragment,visibility:getComputedStyle(document.querySelector('.fc-shell-content-scroll')).visibility,frames:window.__navFragmentFrames,errors:window.__fcRuntimeErrors,bootstrap:!!window.fcSidebarAlignFragment,tail:!!document.querySelector('[data-nav01-fragment-align]')})");throw new Error(JSON.stringify(context)+' '+error.message+' '+diagnostic,{cause:error});}finally{holdDeferred=false;deferredResponses.splice(0).forEach(send=>send());}
     };
     for(const width of [1440,390])for(const theme of ['dark','light']){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
@@ -591,7 +591,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
          '<td class="club-history-total-label"><span class="club-history-total-value">Total</span></td><td></td>'+
          ['30','18','10','12','104','52','+52',''].map(x=>'<td><span class="club-history-stat-value">'+x+'</span></td>').join('')+'</tr>'+
         '<tr class="club-history-competition-row" data-club-history-detail="777-${width}" hidden>'+
-         '<td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings?season=777"><span class="club-history-competition-text">Very Long International Competition Championship Name For Mobile</span></a></span></th>'+
+         '<td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings?season=777"><span class="club-history-competition-text">Very Long International Competition Championship Name For Mobile</span></a></span></th>'+
          '<td>Quarter-finals, second leg</td>'+
          ['30','18','7','5','54','29','+25','61'].map(x=>'<td><span class="club-history-stat-value">'+x+'</span></td>').join('')+'</tr></tbody></table>';
        // Give each viewport an independent synthetic season key: the real
@@ -779,7 +779,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
        const compBox=compCell.getBoundingClientRect();
        const competitionName=row.querySelector('.club-history-competition-text');
        const competitionIdentity=row.querySelector('.club-history-competition-identity');
-       const competitionLogo=row.querySelector('.fa-competition-mark');
+       const competitionLogo=row.querySelector('.fc-competition-mark');
        const competitionRange=document.createRange();competitionRange.selectNodeContents(competitionName);
        const competitionStart=competitionIdentity.getBoundingClientRect().left-compBox.left;
        const competitionTextInset=competitionRange.getBoundingClientRect().left-competitionIdentity.getBoundingClientRect().left;
@@ -859,10 +859,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       probe.id='club-history-link-hitbox-probe';
       const width=Math.min(380,window.innerWidth-24);
       probe.style.cssText='position:fixed;top:96px;left:12px;z-index:2147483647;background:var(--surface);width:'+width+'px';
-      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings" target="_blank"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
+      probe.innerHTML='<table class="club-history-table" style="width:100%;min-width:0"><colgroup><col style="width:44px"><col></colgroup><tbody><tr class="club-history-competition-row"><td></td><th scope="row" class="club-history-competition-value"><span class="club-history-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span><a class="club-history-competition-link" href="/competitions/it-1/standings" target="_blank"><span class="club-history-competition-text">League gyp</span></a></span></th></tr></tbody></table>';
       document.body.append(probe);
       const link=probe.querySelector('a'),cell=probe.querySelector('th'),label=probe.querySelector('.club-history-competition-text');
-      const mark=probe.querySelector('.fa-competition-mark');
+      const mark=probe.querySelector('.fc-competition-mark');
       window.__historyProbeClickCount=0;
       // This detached geometry probe must not trigger the real persistent router;
       // target=_blank retains link hit-testing while its own handler cancels navigation.
@@ -924,7 +924,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
         '<td class="app-player-stats-competition"><span class="app-player-stats-total-value">Total</span></td>'+
         '<td class="app-player-stats-club"></td>'+metrics()+'</tr>'+
         '<tr class="app-player-stats-competition-row"><td></td><th class="app-player-stats-competition">'+
-        '<span class="app-player-stats-competition-identity"><span class="fa-competition-mark" aria-hidden="true"></span>'+
+        '<span class="app-player-stats-competition-identity"><span class="fc-competition-mark" aria-hidden="true"></span>'+
         '<a class="app-player-stats-link app-player-stats-competition-link" href="/competitions/it-1/standings">'+
         '<span class="app-player-stats-competition-name">League gyp</span></a></span></th>'+
         '<td class="app-player-stats-club"><span class="app-player-stats-club-identity">'+
@@ -1039,7 +1039,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
        const link=probe.querySelector('.app-player-stats-club-link'),name=link.querySelector('.app-player-stats-club-name');
        const competitionLink=probe.querySelector('.app-player-stats-competition-link');
        const competitionIdentity=probe.querySelector('.app-player-stats-competition-identity');
-       const competitionMark=probe.querySelector('.app-player-stats-competition-identity .fa-competition-mark');
+       const competitionMark=probe.querySelector('.app-player-stats-competition-identity .fc-competition-mark');
        const bounds=rect(name),compBounds=rect(competitionLink);
        const compCell=rect(competitionLink.closest('th')),clubCell=rect(link.closest('td'));
        const competitionStyle=getComputedStyle(competitionLink);
@@ -1538,7 +1538,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     for(const width of [1440,768,390,320]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
      devManifestDelay=150;
-     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-season','2');sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');sessionStorage.removeItem('football-conductor:calendar-dev-world-day');window.dispatchEvent(new Event('fa:fictional-standings-change'))");
+     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-season','2');sessionStorage.setItem('football-conductor:standings-dev-matchdays','15');sessionStorage.removeItem('football-conductor:calendar-dev-world-day');window.dispatchEvent(new Event('fc:fictional-standings-change'))");
      await run("document.querySelector('.club-tabs a[href$=\"/roster\"]').click();document.querySelector('.club-tabs a[href$=\"/overview\"]').click();window.__summaryTab=document.activeElement");
      await wait("document.querySelector('[data-club-position]')?.textContent==="+JSON.stringify(englishOrdinal(index+1)));
      devManifestDelay=0;
@@ -1654,7 +1654,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      assert.equal(await run("(()=>{const root=document.querySelector('.fc-shell-content-scroll');return root.scrollWidth<=root.clientWidth+1})()"),true,'Live Competition summary fits at '+width);
      await run("document.querySelector('.club-competition-match-name').textContent='Ausgeschieden in der Qualifikationsrunde gegen Sportgemeinschaft Reinickendorf'");
      const beforeTransition=await run("(()=>{const panel=document.querySelector('.club-competition').getBoundingClientRect(),layout=document.querySelector('.club-overview-layout').getBoundingClientRect();return {height:panel.height,offset:panel.top-layout.top}})()");
-     await run("document.querySelector('.club-competition-next a').focus();sessionStorage.setItem('football-conductor:standings-dev-preview','off');window.dispatchEvent(new Event('fa:fictional-standings-change'))");
+     await run("document.querySelector('.club-competition-next a').focus();sessionStorage.setItem('football-conductor:standings-dev-preview','off');window.dispatchEvent(new Event('fc:fictional-standings-change'))");
      await wait("document.querySelector('[data-club-position]')?.textContent==='—'");
      assert.equal(await run("document.querySelector('.club-competition-next a')"),null,'Disabling DEV removes future fixtures');
      const afterTransition=await run("(()=>{const panel=document.querySelector('.club-competition').getBoundingClientRect(),layout=document.querySelector('.club-overview-layout').getBoundingClientRect();return {height:panel.height,offset:panel.top-layout.top}})()");
@@ -1668,7 +1668,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     for(const width of [1440,768,390,320]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
      await visit('/clubs/fr/1/overview',devOrigin);
-     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-season','1');sessionStorage.setItem('football-conductor:standings-dev-matchdays','0');sessionStorage.removeItem('football-conductor:calendar-dev-world-day');window.dispatchEvent(new Event('fa:fictional-standings-change'))");
+     await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');sessionStorage.setItem('football-conductor:standings-dev-season','1');sessionStorage.setItem('football-conductor:standings-dev-matchdays','0');sessionStorage.removeItem('football-conductor:calendar-dev-world-day');window.dispatchEvent(new Event('fc:fictional-standings-change'))");
      await wait("document.querySelector('.club-competition-match-name')!==null");
      await run("document.querySelector('.club-competition-match-name').scrollIntoView({block:'center',behavior:'instant'})");
      await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:0,y:0});
@@ -1692,7 +1692,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.equal(await run("document.querySelector('.club-competition-next a').getAttribute('href')"),'/competitions/it-1/fixtures?matchday=17');
     assert.equal(await run("document.querySelector('.club-competition-name a').getAttribute('href')"),'/competitions/it-1/standings');
     await run("document.querySelector('.club-competition-name a').click()");
-    await wait("location.pathname==='/competitions/it-1/standings'&&window.fcCompetitionContext?.selectedSeason===3&&window.fcCompetitionContext?.seasonData?.season===3&&document.documentElement.dataset.faStandingsLoading==='false'");
+    await wait("location.pathname==='/competitions/it-1/standings'&&window.fcCompetitionContext?.selectedSeason===3&&window.fcCompetitionContext?.seasonData?.season===3&&document.documentElement.dataset.fcStandingsLoading==='false'");
     assert.deepEqual(await run("[...document.querySelectorAll('#app-standings-body tr[data-world-club]')].map(row=>[row.dataset.worldClub,Number(row.children[9].textContent)])"),advanced.rows.map(row=>[row.club.countryId+'-'+row.club.clubId,row.pts]),'Club -> Standings preserves the displayed season and full table');
     await visit('/clubs/it/1/overview',devOrigin);
     await wait("document.querySelector('.club-competition-name a')?.getAttribute('href')==='/competitions/it-1/standings'");
@@ -1703,7 +1703,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     await visit('/clubs/br/40/history',devOrigin);
     await wait("document.querySelector('.fc-dev-widget')!==null");
     await visit('/clubs/it/1/overview');
-    await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');window.dispatchEvent(new Event('fa:fictional-standings-change'))");
+    await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');window.dispatchEvent(new Event('fc:fictional-standings-change'))");
     const publicSummary=await run("(()=>{const panel=document.querySelector('.club-competition');return {positions:[...panel.querySelectorAll('[data-club-position]')].map(el=>el.textContent.trim()),nextLinks:panel.querySelectorAll('.club-competition-next a').length,verifiedEntries:panel.querySelectorAll('.club-competition-entry[data-club-competition-id]').length,seasonOneLink:!!panel.querySelector('a[href^=\"/competitions/it-1/standings?season=1\"]'),loading:!!panel.querySelector('.club-fp-bar'),unavailable:!!panel.querySelector('.club-competition-empty')}})()");
     assert.deepEqual(publicSummary.positions.filter(value=>value!=='—'),[],'Public club cannot reuse fictional standings');
     assert.equal(publicSummary.nextLinks,0,'Public club must not leak a fictional next fixture');
@@ -1730,26 +1730,26 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     const browserCases=baseline.competitionBrowser.filter(row=>!ordinarySet.has(row)||selected.has(row));
 
     const currentUrl=()=>run('location.pathname+location.search+location.hash');
-    const competitionReady="document.readyState==='complete'&&!!window.faCompetitionRoute";
+    const competitionReady="document.readyState==='complete'&&!!window.fcCompetitionRoute";
     for(const width of [1440,390]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width<620});
      for(const row of browserCases){
       await cmd('Page.navigate',{url:origin+row.input});await wait(competitionReady);
       // Legacy leg URLs are accepted, but public Fixtures links are now phase-only.
       const groupedLeg=row.matchday==='quarterfinals:2';
-      if(groupedLeg)await wait("!!window.fcFixtures&&window.faCompetitionRoute.get().matchday==='quarterfinals:1'");
+      if(groupedLeg)await wait("!!window.fcFixtures&&window.fcCompetitionRoute.get().matchday==='quarterfinals:1'");
       const expected=new URL(groupedLeg?row.expected.replace('quarterfinals%3A2','quarterfinals'):row.expected,origin);
       const incoming=new URL(row.input,origin);
       // #531: preserve unrelated query parameters and fragments across legacy redirects.
       for(const [key,value] of incoming.searchParams)if(!['view','season','matchday','calendarReturn'].includes(key))expected.searchParams.append(key,value);
       if(incoming.hash)expected.hash=incoming.hash;
       assert.equal(await currentUrl(),expected.pathname+expected.search+expected.hash,'A03-04C direct '+width+' '+row.input);
-      assert.deepEqual(await run('window.__faRoutesBootstrap'),{clubModel:false,competitionRoute:false},'Core precedes deferred consumers');
-      assert.equal(await run('Object.isFrozen(window.faRoutesRegistry)&&Object.isFrozen(window.faRoutesRegistry.countries)'),true);
-      assert.equal(await run("window.faRoutesRegistry.buildRoute({kind:'club',country:'br',id:40,view:'history'})"),'/clubs/br/40/history');
+      assert.deepEqual(await run('window.__fcRoutesBootstrap'),{clubModel:false,competitionRoute:false},'Core precedes deferred consumers');
+      assert.equal(await run('Object.isFrozen(window.fcRoutesRegistry)&&Object.isFrozen(window.fcRoutesRegistry.countries)'),true);
+      assert.equal(await run("window.fcRoutesRegistry.buildRoute({kind:'club',country:'br',id:40,view:'history'})"),'/clubs/br/40/history');
 
-      assert.equal(await run('window.faCompetitionRoute.get().view'),row.view);
-      assert.equal(await run('window.faCompetitionRoute.get().matchday'),groupedLeg?'quarterfinals:1':row.matchday);
+      assert.equal(await run('window.fcCompetitionRoute.get().view'),row.view);
+      assert.equal(await run('window.fcCompetitionRoute.get().matchday'),groupedLeg?'quarterfinals:1':row.matchday);
       assert.equal(await run("document.querySelectorAll('.app-competition-tabs [role=tab][aria-selected=true]').length"),1);
      }
     }
@@ -1774,7 +1774,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await run("document.getElementById('competition-tab-stats').click()");
      assert.equal(await currentUrl(),'/competitions/it-1/stats?season=1');
      await run('history.back()');await wait("location.pathname==='/competitions/it-1/fixtures'");
-     assert.equal(await run('window.faCompetitionRoute.get().matchday'),12);
+     assert.equal(await run('window.fcCompetitionRoute.get().matchday'),12);
      await run('history.forward()');await wait("location.pathname==='/competitions/it-1/stats'");
      await cmd('Page.reload');await wait(competitionReady);
      await run("document.getElementById('competition-tab-fixtures').click()");
@@ -1783,10 +1783,10 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     console.log('A03-04C BROWSER PASS: 25 direct routes at 1440/390; club cleanup/refresh and temporal navigation at 320/390/768/1440, Dark/Light, EN/DE/ES/FR/IT');
     for(const path of ['/calendar','/clubs','/competitions','/clubs/it/1/overview']){
      await cmd('Page.navigate',{url:origin+path});
-     await wait("document.readyState==='complete'&&!!window.faRoutesRegistry");
-     assert.deepEqual(await run('window.__faRoutesBootstrap'),{clubModel:false,competitionRoute:false},path);
-     assert.equal(await run("window.faRoutesRegistry.parseRoute('/clubs/it/01/overview')"),null);
-     assert.equal(await run("window.faRoutesRegistry.canonicalizeRoute('/clubs/it/1/')"),'/clubs/it/1/overview');
+     await wait("document.readyState==='complete'&&!!window.fcRoutesRegistry");
+     assert.deepEqual(await run('window.__fcRoutesBootstrap'),{clubModel:false,competitionRoute:false},path);
+     assert.equal(await run("window.fcRoutesRegistry.parseRoute('/clubs/it/01/overview')"),null);
+     assert.equal(await run("window.fcRoutesRegistry.canonicalizeRoute('/clubs/it/1/')"),'/clubs/it/1/overview');
     }
     console.log('A03-04D BROWSER PASS: immutable staged registry available before deferred consumers on competition, club, directory and calendar pages');
     // A03-04E: follow canonical links produced by migrated browser renderers.
@@ -1807,7 +1807,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
     assert.deepEqual(clubDestinations,Array.from({length:16},(_,i)=>'/clubs/it/'+(i+1)+'/overview').sort());
     await run("document.querySelector('.app-world-standing-club-link[href=\"/clubs/it/1/overview\"]').click()");
     await wait("location.pathname==='/clubs/it/1/overview'&&document.documentElement.dataset.clubReady==='true'");
-    await run('history.back()');await wait("location.pathname==='/competitions/it-1/standings'&&!!window.faCompetitionRoute");
+    await run('history.back()');await wait("location.pathname==='/competitions/it-1/standings'&&!!window.fcCompetitionRoute");
     assert.equal(await currentUrl(),'/competitions/it-1/standings?season=1');
     await cmd('Page.removeScriptToEvaluateOnNewDocument',{identifier:clubStandingsBootstrap.identifier});
     console.log('A03-04E BROWSER PASS: migrated router/club/directory/standings links preserve canonical destinations, temporal query and history; legacy calendar links and cup historical links covered by executable VM fixtures');
@@ -1856,7 +1856,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
 
 test('CLUB-FIXTURES browser: canonical reads, delayed tabs, controls, responsive and history',{timeout:120000},async()=>{
  const {published}=await import('./canonical-state-browser.mjs');
- const browser=chrome(),dir=await mkdtemp(join(tmpdir(),'fa-club-fixtures-'));
+ const browser=chrome(),dir=await mkdtemp(join(tmpdir(),'fc-club-fixtures-'));
  let world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:4,seasonNumber:1,day:16,phase:'active'};
  let hold=false,failHistory=false,failCompetition=false,failFixtures=false,useDev=false;const held=[];let fixtureReads=0,competitionReads=0,compactReads=0,legacyCatalogueReads=0,matchCollectionReads=0;
  const payloadFor=season=>{

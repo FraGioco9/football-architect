@@ -62,7 +62,7 @@ test("COMPETITIONS-06 generates 16 complete routes with inline Compact logos",()
  for(const {division,file} of routes){
   const html=read(file);
   assert.equal((html.match(/shadowrootmode="open"/g)||[]).length,1,file);
-  assert.ok(html.includes('<meta name="fa-division" content="'+division.id+'">'),file);
+  assert.ok(html.includes('<meta name="fc-division" content="'+division.id+'">'),file);
   assert.ok(html.includes('<title>'+division.name.replaceAll("&","&amp;")+' — Football Conductor</title>'),file);
   assert.ok(html.includes('src="/assets/competition-page.js" defer'),file);
   assert.ok(html.includes('data-division-variant="compact"'),file);
@@ -372,7 +372,7 @@ function renderedClubIdentity(club,fixture=false){
  assert.ok(start>=0&&end>start);
  const key=ruleEngine.clubKey(club);
  const render=runInNewContext(source.slice(start,end)+';'+name,{
-  document:{createElement:element},window:{faRoutesRegistry:routeRegistry},
+  document:{createElement:element},window:{fcRoutesRegistry:routeRegistry},
   decorateStanding(){},createCrestHost:()=>element('span'),element,word:()=>element('span'),rules:ruleEngine,clubs:new Map([[key,club]])
  });
  return walk(fixture?render(key,true):render(club)).filter(node=>node.tagName==='a');
@@ -454,7 +454,7 @@ test('every competition serves a sporting-value-free desktop and mobile standing
  const ids=['br','de','eng','es','fr','it','nl','pt'].flatMap(c=>[c+'-1',c+'-2']).concat(['int-1','int-2']);
  for(const id of ids){
   const html=read('competitions/'+id+'/index.html');
-  assert.ok(html.includes('dataset.faStandingsLoading="true"'),id+' initializes before paint');
+  assert.ok(html.includes('dataset.fcStandingsLoading="true"'),id+' initializes before paint');
   const skeleton=html.match(/<div class="app-standings-skeleton" aria-hidden="true">([\s\S]*?)<!-- standings-skeleton-end -->/)?.[1];
   assert.ok(skeleton,id+' includes static skeleton');
   const capacity=id.startsWith('int-')?24:16;
@@ -472,11 +472,11 @@ test('standings loading keeps aria-busy synchronized with initial DEV hydration'
  const attributes={},dataset={fcDevStandingsPending:'true'};let notify;
  const window={document:{documentElement:{dataset},getElementById:()=>({dataset:{fcHistoryContentReady:'true'},setAttribute:(key,value)=>attributes[key]=value})},MutationObserver:class{constructor(callback){notify=callback;}observe(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
- window.faStandingsLoading.set('bootstrap',false);
- assert.equal(dataset.faStandingsLoading,'true');assert.equal(attributes['aria-busy'],'true');
+ window.fcStandingsLoading.set('bootstrap',false);
+ assert.equal(dataset.fcStandingsLoading,'true');assert.equal(attributes['aria-busy'],'true');
  delete dataset.fcDevStandingsPending;notify();
- assert.equal(dataset.faStandingsLoading,'false');assert.equal(attributes['aria-busy'],'false');
- const finish=window.faStandingsLoading.begin();
+ assert.equal(dataset.fcStandingsLoading,'false');assert.equal(attributes['aria-busy'],'false');
+ const finish=window.fcStandingsLoading.begin();
  assert.equal(attributes['aria-busy'],'true');finish();assert.equal(attributes['aria-busy'],'false');
 });
 

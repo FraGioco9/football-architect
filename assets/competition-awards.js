@@ -42,7 +42,7 @@ const iconPaths={
  xi:["M6.5 12l5-4v16","M17.5 12l5-4v16"]
 };
 const createIcon=id=>{
- const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",id==="glove"||id==="defender"?"0 0 512 512":id==="midfielder"?"0 0 512 512":id==="forward"?"-5.2 3.2 64 64":id==="assists"?"0 0.85 32 32":"0 0 32 32");svg.setAttribute("focusable","false");svg.setAttribute("aria-hidden","true");svg.classList.add("fa-awards-symbol");
+ const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",id==="glove"||id==="defender"?"0 0 512 512":id==="midfielder"?"0 0 512 512":id==="forward"?"-5.2 3.2 64 64":id==="assists"?"0 0.85 32 32":"0 0 32 32");svg.setAttribute("focusable","false");svg.setAttribute("aria-hidden","true");svg.classList.add("fc-awards-symbol");
  for(const d of iconPaths[id]){const path=document.createElementNS(svgNS,"path");path.setAttribute("d",d);svg.append(path)}
  return svg;
 };
@@ -89,29 +89,29 @@ function render(context){
  panel.dataset.fcContentRevision=String(context.revision??'');
  const preseason=inauguralPreseason(context);
  const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null),preseason]);
- const current=panel.querySelector?.(":scope > .fa-awards");
+ const current=panel.querySelector?.(":scope > .fc-awards");
  if(current&&presentation===lastPresentation){
   // A first-paint shell may coexist with already-hydrated cards on route changes.
   panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
   window.fcAppRenderLanguage?.();return;
  }
- const wrap=el("div","fa-awards");
+ const wrap=el("div","fc-awards");
  const sectionNames={honours:[null,null],excellence:["Individual Excellence","awardsExcellence"],performance:["Performance & Position Awards","awardsPerformance"],xi:["Team of the Season","awardsXi"]};
  let lastSection=null,grid;
  for(const [index,award] of visible.entries()){
   const id=award.section;
   if(id!==lastSection){
-   const section=el("section","fa-awards-section fa-awards-"+id);
+   const section=el("section","fc-awards-section fc-awards-"+id);
    const [name,key]=sectionNames[id];
-   if(name){const titleId="fa-awards-title-"+id+"-"+index;const label=el("h3","fa-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
-   grid=el("div","fa-awards-grid");section.append(grid);wrap.append(section);lastSection=id;
+   if(name){const titleId="fc-awards-title-"+id+"-"+index;const label=el("h3","fc-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
+   grid=el("div","fc-awards-grid");section.append(grid);wrap.append(section);lastSection=id;
   }
-  const card=el("article","fa-awards-card fa-awards-card-"+award.id);card.dataset.awardId=award.id;
-  const medallion=el("span","fa-awards-medallion");medallion.setAttribute("aria-hidden","true");medallion.append(createIcon(award.id));
-  const title=el("h4","fa-awards-card-title",award.title,award.key);
+  const card=el("article","fc-awards-card fc-awards-card-"+award.id);card.dataset.awardId=award.id;
+  const medallion=el("span","fc-awards-medallion");medallion.setAttribute("aria-hidden","true");medallion.append(createIcon(award.id));
+  const title=el("h4","fc-awards-card-title",award.title,award.key);
   const supplied=awardState.recipients[index];
   const recipients=Array.isArray(supplied)&&supplied.length&&supplied.every(item=>item&&typeof item.name==="string"&&item.name.trim())?supplied:null;
-  const chip=recipients?el("span","fa-awards-chip",recipients.map(item=>item.name).join(" · ")):el("span","fa-awards-chip","PENDING","awardsPending");
+  const chip=recipients?el("span","fc-awards-chip",recipients.map(item=>item.name).join(" · ")):el("span","fc-awards-chip","PENDING","awardsPending");
   if(preseason&&!recipients){
    chip.dataset.awardPreseasonPlaceholder='true';
    chip.setAttribute('aria-hidden','true');
@@ -120,8 +120,8 @@ function render(context){
   card.append(medallion,title,chip);
   // S0-13: an empty formation conveys no sporting information before kickoff.
   if(id==="xi"&&(!preseason||recipients)){
-   const pitch=el("div","fa-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
-   for(const count of [1,4,3,3]){const line=el("div","fa-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fa-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
+   const pitch=el("div","fc-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
+   for(const count of [1,4,3,3]){const line=el("div","fc-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fc-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
    card.insertBefore(pitch,chip);
   }
   grid.append(card);

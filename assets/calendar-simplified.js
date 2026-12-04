@@ -43,7 +43,7 @@
  const getSelectedSeason=()=>selectedSeason;
  window.fcCalendarSelectedSeason=getSelectedSeason;
  const validSeason=n=>Number.isInteger(n)&&n>=1&&n<=(dev?Math.max(1,readDebugSeason()):999999999);
- function syncCalendarLink(){if(!active())return;const mode=document.documentElement.dataset.calendarView==="week"?"week":"season";const route="/calendar?calendarView="+mode;document.getElementById("app-nav-calendar")?.setAttribute("href",window.faAppHref?.(route)||route)}
+ function syncCalendarLink(){if(!active())return;const mode=document.documentElement.dataset.calendarView==="week"?"week":"season";const route="/calendar?calendarView="+mode;document.getElementById("app-nav-calendar")?.setAttribute("href",window.fcAppHref?.(route)||route)}
  function calendarQuery(season,source,{keepExplicit=false}={}){
   const view=document.documentElement.dataset.calendarView==='week'?'week':'season';
   const query=new URLSearchParams(source);
@@ -69,7 +69,7 @@
   if(!explicitSelection)params.delete('season');
   const pending=!dev&&current===null&&(source?.worldStatus===undefined||source.worldStatus==='pending');
   if(pending){trigger.disabled=true;return;}
-  const choice=window.faRoutesRegistry.resolveSeasonQuery(params,current??limit);
+  const choice=window.fcRoutesRegistry.resolveSeasonQuery(params,current??limit);
   selectedSeason=choice.season??Math.max(1,limit);
   const canonical=new URL(location.href);
   canonical.search=calendarQuery(selectedSeason,params,{keepExplicit:choice.explicit});

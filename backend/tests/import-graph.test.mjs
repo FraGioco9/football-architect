@@ -5,7 +5,7 @@ import {join,dirname} from 'node:path';
 import {tmpdir} from 'node:os';
 import {auditImportGraph} from '../tools/audit-import-graph.mjs';
 function fixture(files,fn){
- const root=mkdtempSync(join(tmpdir(),'fa-be01-imports-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-be01-imports-'));
  try{
   for(const [name,body] of Object.entries(files)){
    const path=join(root,name);mkdirSync(dirname(path),{recursive:true});writeFileSync(path,body);

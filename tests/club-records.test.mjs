@@ -96,7 +96,7 @@ test('five locales and first paint reserve official MVP records even for legacy 
  const loading=render({historySnapshot:{source:'loading'}});
  assert.equal((loading.match(/class="app-competition-stat-value"><span class="app-skeleton-bar"/g)||[]).length,12);
  assert.equal((loading.match(/class="app-history-player-name club-record-name-placeholder"/g)||[]).length,6);
- assert.equal((loading.match(/class="fa-dev-stats-player-portrait club-record-portrait-placeholder"/g)||[]).length,6);
+ assert.equal((loading.match(/class="fc-dev-stats-player-portrait club-record-portrait-placeholder"/g)||[]).length,6);
  assert.match(render({search:'?scope=all-time',historySnapshot:{source:'loading'}}),/data-record-period="verified"/);
  assert.doesNotMatch(render({historySnapshot:{source:'dev'}}),/club-records-note|Verified club records are unavailable/);
 });

@@ -14,10 +14,10 @@ assert.notEqual(rawBaseline,current,"CSS parity must compare a changed styleshee
 // HEAD markup uses FC identifiers; adapt only the reviewed, one-to-one
 // identifier migrations in main's stylesheet before loading it with HEAD HTML.
 // Keep every declaration, selector structure, rule order and pixel threshold.
-const renamedCssIdentifiers=new Set([".fa-career-shell",".fa-shell-sidebar",".fa-shell-sidebar-head",".fa-shell-nav",".fa-shell-link",".fa-icon",".fa-shell-workspace",".fa-shell-content-scroll",".fa-shell-topbar",".fa-shell-club",".fa-shell-primary",".fa-shell-nav-group",".fa-shell-nav-secondary",".fa-shell-nav-group-title",".fa-shell-nav-group-items","--fa-flag-width","--fa-flag-height","--fa-crest-shield-shape","--fa-crest-shield-fill","--fa-record-heading","--fa-crest-skeleton-fill","--fa-bracket-score-inset","--fa-bracket-score-width","--fa-bracket-crest-size","--fa-table-fade-left","--fa-table-fade-right","--fa-space-4","--fa-radius-panel","--fa-text-panel-heading","--fa-control-height-regular","--fa-radius-control","--fa-space-3","--fa-tab-width-regular","--fa-control-height-compact","--fa-field-transition","--fa-field-hover-bg","--fa-field-hover-border","--fa-field-focus-border","--fa-dropdown-shadow","--fa-shell-border","--fa-shell-accent",".fa-shell-time",".fa-shell-date-short",".fa-shell-date-full",".fa-shell-search",".fa-dev-stats-empty",".fa-dev-stats-nav",".fa-dev-stats-grid",".fa-dev-stats-card",".fa-dev-stats-section",".fa-dev-stats-leader-grid","--fa-stats-row-height",".fa-dev-stats-leader-card",".fa-dev-stats-top",".fa-dev-stats-player-empty",".fa-dev-stats-rank",".fa-dev-stats-expand",".fa-dev-stats-expand-placeholder",".fa-dev-stats-dialog","fa-stats-dialog-in",".fa-dev-stats-closing","fa-stats-dialog-out","fa-stats-backdrop-in","fa-stats-backdrop-out",".fa-dev-stats-dialog-header",".fa-dev-stats-dialog-close",".fa-dev-stats-team-name",".fa-dev-stats-player-portrait",".fa-dev-stats-player-label",".fa-dev-stats-club-link","--fa-stats-skeleton-value-width",".fa-dev-stats-team-card","--fa-stats-skeleton-player-name","--fa-stats-skeleton-club-name"]);
+const renamedCssIdentifiers=new Set([".fa-bracket-board",".fa-bracket-card",".fa-bracket-identity",".fa-bracket-layout",".fa-bracket-links",".fa-bracket-resolution",".fa-bracket-round",".fa-bracket-row",".fa-bracket-score",".fa-bracket-single",".fa-bracket-team",".fa-bracket-tie",".fa-bracket-ties",".fa-crest-loading",".fa-positions-cell",".fa-positions-layout",".fa-positions-visible",".fa-positions-more",".fa-positions-popup",".fa-career-shell",".fa-shell-sidebar",".fa-shell-sidebar-head",".fa-shell-nav",".fa-shell-link",".fa-icon",".fa-player-full-name",".fa-player-short-name",".fa-shell-workspace",".fa-shell-content-scroll",".fa-shell-topbar",".fa-shell-club",".fa-shell-primary",".fa-shell-nav-group",".fa-shell-nav-secondary",".fa-shell-nav-group-title",".fa-shell-nav-group-items","--fa-flag-width","--fa-flag-height","--fa-crest-shield-shape","--fa-crest-shield-fill","--fa-record-heading","--fa-crest-skeleton-fill","--fa-bracket-score-inset","--fa-bracket-score-width","--fa-bracket-crest-size","--fa-table-fade-left","--fa-table-fade-right","--fa-space-4","--fa-radius-panel","--fa-text-panel-heading","--fa-control-height-regular","--fa-radius-control","--fa-space-3","--fa-tab-width-regular","--fa-control-height-compact","--fa-field-transition","--fa-field-hover-bg","--fa-field-hover-border","--fa-field-focus-border","--fa-dropdown-shadow","--fa-shell-border","--fa-shell-accent",".fa-shell-time",".fa-shell-date-short",".fa-shell-date-full",".fa-shell-search",".fa-dev-stats-empty",".fa-dev-stats-nav",".fa-dev-stats-grid",".fa-dev-stats-card",".fa-dev-stats-section",".fa-dev-stats-leader-grid","--fa-stats-row-height",".fa-dev-stats-leader-card",".fa-dev-stats-top",".fa-dev-stats-player-empty",".fa-dev-stats-rank",".fa-dev-stats-expand",".fa-dev-stats-expand-placeholder",".fa-dev-stats-dialog","fa-stats-dialog-in",".fa-dev-stats-closing","fa-stats-dialog-out","fa-stats-backdrop-in","fa-stats-backdrop-out",".fa-dev-stats-dialog-header",".fa-dev-stats-dialog-close",".fa-dev-stats-team-name",".fa-dev-stats-player-portrait",".fa-dev-stats-player-label",".fa-dev-stats-club-link","--fa-stats-skeleton-value-width",".fa-dev-stats-team-card","--fa-stats-skeleton-player-name","--fa-stats-skeleton-club-name"]);
 // Reviewed attribute renames must also follow HEAD markup. Keep unrelated
-// legacy data attributes (e.g. data-fa-standings-loading) unchanged.
-const renamedDataAttributes=["data-fa-fixture-hover-suspended","data-fa-content-state","data-fa-competition-prepaint","data-fa-history-loading","data-fa-history-static","data-fa-compact","data-fa-match-leg","data-fa-match-legs","data-fa-match-row"];
+// legacy data attributes unchanged.
+const renamedDataAttributes=["data-fa-standings-loading","data-fa-fixture-hover-suspended","data-fa-content-state","data-fa-competition-prepaint","data-fa-history-loading","data-fa-history-static","data-fa-compact","data-fa-match-leg","data-fa-match-legs","data-fa-match-row"];
 for(const name of renamedDataAttributes)renamedCssIdentifiers.add(name);
 const baseline=rawBaseline.replace(/(?:data-fa-[\w-]+|--fa-[\w-]+|\.fa-[\w-]+|\bfa-stats-(?:dialog|backdrop)-(?:in|out)\b)/g,
  token=>renamedCssIdentifiers.has(token)?token.replace('fa-','fc-'):token);
@@ -80,7 +80,7 @@ try{
     // Wait for the desktop table itself on both stylesheets before sampling.
     if(route==='/competitions/it-1/standings')await page.waitForFunction(()=>{
      const state=document.documentElement.dataset;
-     if(state.faStandingsLoading!=='false'||
+     if(state.fcStandingsLoading!=='false'||
         ['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'].some(key=>state[key]==='true'))return false;
      const table=document.querySelector('#competition-panel-standings > .app-world-standings .app-world-standing-table');
      if(!table)return false;
@@ -98,14 +98,14 @@ try{
       const panel=document.getElementById("competition-panel-standings");
       const wrapper=panel?.querySelector(":scope > .app-world-standings");
       const table=wrapper?.querySelector(".app-world-standing-table");
-      const keys=["faStandingsLoading","fcDevStandingsPending","fcDebugPending","fcDevSeasonTransition","fcCompetitionPrepaint"];
+      const keys=["fcStandingsLoading","fcDevStandingsPending","fcDebugPending","fcDevSeasonTransition","fcCompetitionPrepaint"];
       const describe=el=>el?{visibility:getComputedStyle(el).visibility,display:getComputedStyle(el).display,hidden:el.hidden}:null;
       return {flags:Object.fromEntries(keys.map(key=>[key,root.dataset[key]??null])),panel:describe(panel),wrapper:describe(wrapper),table:describe(table)};
      };
      const beforeStandings=standings?snapshotStandings():null;
      if(standings){
       const root=document.documentElement;
-      root.dataset.faStandingsLoading='false';
+      root.dataset.fcStandingsLoading='false';
       for(const key of ['fcDevStandingsPending','fcDebugPending','fcDevSeasonTransition'])delete root.dataset[key];
      }
      // Freeze the two loading-sensitive control states in the same frame

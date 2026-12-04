@@ -93,7 +93,7 @@ test("#605: shipped Club Fixtures includes the published match-reference module 
  for(const path of ["assets/club-fixtures-source.mjs","assets/published-match-links.mjs","assets/match-references.mjs","assets/club-competition-catalogue.mjs"]){
   assert.ok(files.includes(path),"required browser import missing from public artifact: "+path);
  }
- const root=mkdtempSync(join(tmpdir(),"fa-605-fixtures-artifact-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-605-fixtures-artifact-"));
  try{
   const destination=join(root,"public");
   stagePublicArtifact(repositoryRoot,destination);
@@ -124,7 +124,7 @@ test("PUBLIC-01: only explicit public assets are eligible; demo fixture is exclu
 });
 test("PUBLIC-02: reject repository-root hosting and injected test files",()=>{
  assert.throws(()=>assertPublicArtifact(repositoryRoot),/Repository root/);
- const root=mkdtempSync(join(tmpdir(),"fa-public-gate-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-public-gate-"));
  try{
   const destination=join(root,"public");
   const files=stagePublicArtifact(repositoryRoot,destination);
@@ -270,7 +270,7 @@ test("PUBLIC-03: same-origin Worker serves native login, world and public assets
 });
 
 test('A03-04D: public staging includes only the pure classic route core, never its Node facade',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-routes-public-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-routes-public-'));
  try{
   const target=join(root,'public'),files=stagePublicArtifact(repositoryRoot,target);
   assert.ok(files.includes('assets/routes-registry.js'));
@@ -305,7 +305,7 @@ test('#733: DEV reuses exactly the 26 already approved V4.2 WebPs; Production st
   .map(id=>'assets/players/portraits/'+id+'.webp').sort();
  const dev=planPublicFiles(repositoryRoot,{target:'dev-preview'}).filter(p=>p.startsWith('assets/players/portraits/'));
  assert.deepEqual(dev,expected);
- const root=mkdtempSync(join(tmpdir(),'fa-733-dev-preview-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-733-dev-preview-'));
  try {
   const destination=join(root,'public');
   const files=stagePublicArtifact(repositoryRoot,destination,{target:'dev-preview'});
@@ -316,7 +316,7 @@ test('#733: DEV reuses exactly the 26 already approved V4.2 WebPs; Production st
 });
 
 test('#733: prior DEV approval is byte-bound and not transferable to arbitrary files',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-733-tamper-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-733-tamper-'));
  try {
   const path='assets/players/portraits/44.webp';
   mkdirSync(join(root,'assets/players/portraits'),{recursive:true});
@@ -328,7 +328,7 @@ test('#733: prior DEV approval is byte-bound and not transferable to arbitrary f
 });
 
 test('#733: independently pinned V4.2 manifests are target-bound and hash-verified',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-733-release-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-733-release-'));
  const sha=data=>createHash('sha256').update(data).digest('hex');
  const image=Buffer.from('RIFF0000WEBPVP8Lsynthetic');
  const portrait='assets/players/portraits/44.webp';

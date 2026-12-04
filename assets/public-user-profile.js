@@ -56,7 +56,7 @@
    if(url.href!==location.href){
     history.replaceState(history.state,'',url);
     pathname=url.pathname;
-    window.dispatchEvent(new Event('fa:profile-route-change'));
+    window.dispatchEvent(new Event('fc:profile-route-change'));
    }
   }catch{if(!current())return;state='error';}
   finally{if(controller?.signal===signal)controller=null;}

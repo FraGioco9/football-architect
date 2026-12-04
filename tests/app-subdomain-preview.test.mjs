@@ -26,7 +26,7 @@ test('opt-in subdomain preview separates site/app roots, links and Host gates',a
 });
 test('subdomain runtime helpers preserve port, query and fragment',()=>{
  const source=readFileSync(new URL('../assets/app.js',import.meta.url),'utf8');
- const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.faAppHref'));
+ const code=source.slice(source.indexOf('  function appHref('),source.indexOf('  window.fcAppHref'));
  const context={window:{location:{hostname:'app.localhost',protocol:'http:'}},document:{documentElement:{dataset:{fcDevAppOrigin:'http://app.localhost:2000',fcDevSiteOrigin:'http://localhost:2000'}}}};
  runInNewContext(code,context);
  assert.equal(context.appHref('/competitions/it-1/fixtures?season=2#x/'),'/competitions/it-1/fixtures?season=2#x/');
@@ -96,7 +96,7 @@ test('local Match Detail returns its skeleton before a blocked official match lo
    assert.equal(response.status,200);
    assert.match(response.body,/data-match-detail data-match-load="loading"/);
    assert.match(response.body,/data-scoreboard-theme="neutral"/);
-   assert.doesNotMatch(response.body,/data-fa-match-first-paint|fa-match-initial-data/);
+   assert.doesNotMatch(response.body,/data-(?:fa|fc)-match-first-paint|(?:fa|fc)-match-initial-data/);
   }
   assert.deepEqual(calls,[],'No match read may delay the HTML response');
  }finally{server.closeAllConnections();await new Promise(r=>server.close(r))}

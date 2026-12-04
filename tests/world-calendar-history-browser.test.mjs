@@ -36,7 +36,7 @@ test('CAL-IMP-04 isolated Chrome Back Forward restores navigation context',{time
   publicServer.listen(0,'127.0.0.1');devServer.listen(0,'127.0.0.1');
   await Promise.all([once(publicServer,'listening'),once(devServer,'listening')]);
   const origin='http://127.0.0.1:'+publicServer.address().port,devOrigin='http://127.0.0.1:'+devServer.address().port;
-  const profile=await mkdtemp(join(tmpdir(),'fa-calendar-browser-'));
+  const profile=await mkdtemp(join(tmpdir(),'fc-calendar-browser-'));
   const proc=spawn(binary,['--headless=new','--no-sandbox','--disable-gpu','--disable-dev-shm-usage','--no-proxy-server','--disable-background-networking','--disable-extensions','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','pipe']});
   let stderr='',socket;proc.stderr.on('data',b=>stderr+=b.toString());
   try{

@@ -46,7 +46,7 @@ try{
  const cmd=(method,params={})=>new Promise((ok,fail)=>{const id=++serial,timer=setTimeout(()=>{waiting.delete(id);fail(Error("CDP timeout: "+method))},30000);waiting.set(id,{ok,fail,timer});ws.send(JSON.stringify({id,method,params}))});
  const evaluate=async expression=>{const r=await cmd("Runtime.evaluate",{expression,returnByValue:true});if(r.exceptionDetails)throw Error(r.exceptionDetails.text);return r.result.value};
  await cmd("Page.enable");await cmd("Runtime.enable");await cmd("Network.enable");
- const preload='(()=>{window.__faPerf={first:null,complete:null,mobile:null};const watch=()=>{const p=window.__faPerf,n=document.querySelectorAll("#app-standings-body tr[data-world-club]").length,m=document.querySelectorAll("#app-standings-compact-list li").length;if(n&&!p.first)p.first=performance.now();if(n===16&&!p.complete)p.complete=performance.now();if(m===16&&!p.mobile)p.mobile=performance.now()};const obs=new MutationObserver(watch);document.addEventListener("DOMContentLoaded",()=>{obs.observe(document.body,{childList:true,subtree:true});watch()},{once:true})})()';
+ const preload='(()=>{window.__fcPerf={first:null,complete:null,mobile:null};const watch=()=>{const p=window.__fcPerf,n=document.querySelectorAll("#app-standings-body tr[data-world-club]").length,m=document.querySelectorAll("#app-standings-compact-list li").length;if(n&&!p.first)p.first=performance.now();if(n===16&&!p.complete)p.complete=performance.now();if(m===16&&!p.mobile)p.mobile=performance.now()};const obs=new MutationObserver(watch);document.addEventListener("DOMContentLoaded",()=>{obs.observe(document.body,{childList:true,subtree:true});watch()},{once:true})})()';
  await cmd("Page.addScriptToEvaluateOnNewDocument",{source:preload});
  for(const [viewport,width,height,mobile] of [["desktop",1440,900,false],["mobile390",390,844,true],["mobile320",320,700,true]]){
   await cmd("Emulation.setDeviceMetricsOverride",{width,height,screenWidth:width,screenHeight:height,deviceScaleFactor:1,mobile});
@@ -56,7 +56,7 @@ try{
     await cmd("Page.navigate",{url:site.origin+"/competitions/de-1/standings"});
     let value;
     for(let attempt=0;attempt<180;attempt++){
-     value=await evaluate('(()=>({ready:document.readyState,count:document.querySelectorAll("#app-standings-body tr[data-world-club]").length,mobileCount:document.querySelectorAll("#app-standings-compact-list li").length,perf:window.__faPerf,paint:performance.getEntriesByType("paint").find(x=>x.name==="first-contentful-paint")?.startTime??null}))()');
+     value=await evaluate('(()=>({ready:document.readyState,count:document.querySelectorAll("#app-standings-body tr[data-world-club]").length,mobileCount:document.querySelectorAll("#app-standings-compact-list li").length,perf:window.__fcPerf,paint:performance.getEntriesByType("paint").find(x=>x.name==="first-contentful-paint")?.startTime??null}))()');
      if(value?.ready==="complete"&&value.count===16&&value.mobileCount===16&&value.paint!==null)break;
      await delay(100);
     }

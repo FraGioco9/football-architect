@@ -9,7 +9,7 @@ import {
 import {COUNTRIES,generateTrial,summarize,selectDualNameOrigins} from '../tools/players-generation-trial.mjs';
 
 function withFixture(fn){
- const root=mkdtempSync(join(tmpdir(),'fa-name-pools-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-name-pools-'));
  const write=(path,data)=>{
   const full=join(root,path);mkdirSync(join(full,'..'),{recursive:true});
   writeFileSync(full,JSON.stringify(data)+'\n');return full;

@@ -87,7 +87,7 @@
     // Keep the resting geometry identical under both old and new CSS. FE-01
     // visual parity compares HEAD scripts under two stylesheet baselines.
     if (skip.style) {
-      skip.style.cssText = "position:fixed;inset-inline-start:12px;top:8px;z-index:2147482000;transform:translateY(-160%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--fa-radius-control,10px);padding:10px 14px;text-decoration:none;font-size:14px;font-weight:700";
+      skip.style.cssText = "position:fixed;inset-inline-start:12px;top:8px;z-index:2147482000;transform:translateY(-160%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:var(--fc-radius-control,10px);padding:10px 14px;text-decoration:none;font-size:14px;font-weight:700";
       skip.addEventListener("focus", () => { skip.style.transform = "none"; });
       skip.addEventListener("blur", () => { skip.style.transform = "translateY(-160%)"; });
     }
