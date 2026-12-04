@@ -94,6 +94,15 @@ function trainingPositionsCell(player){
  const cell=el('td','training-positions-col');const label=el('span','training-positions-text',value);cell.append(label);return cell;
 }
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
+// CSS selects exactly one empty cell at the same breakpoint as the flag.
+// A desktop colspan in a phone table would create an anonymous extra column.
+function trainingEmptyRow(columnCount){
+ const row=el('tr','training-empty-row');
+ for(const [cls,span] of [['training-empty-wide',columnCount],['training-empty-phone',columnCount-1]]){
+  const cell=el('td','training-empty '+cls,w('empty'));cell.colSpan=span;row.append(cell);
+ }
+ return row;
+}
 const button=(text,action)=>{const n=el('button','app-link training-control',text);n.type='button';n.onclick=action;return n};
 function chevron(){
  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
@@ -303,7 +312,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const spacer=el('td','training-spacer-col');spacer.setAttribute('aria-hidden','true');
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),spacer,targetCell);tbody.append(row);
   }
-  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=6;row.append(td);tbody.append(row)}
+  if(!tbody.children.length)tbody.append(trainingEmptyRow(6));
   table.append(head,tbody);individual.append(table);
  }
  // Native dialog gives keyboard focus containment and inert background.
@@ -507,7 +516,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    row.append(moveCell);
    tbody.append(row);
   }
-  if(!players.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=cols.length;row.append(td);tbody.append(row)}
+  if(!players.length)tbody.append(trainingEmptyRow(cols.length));
   table.append(thead,tbody);card.append(table);
   return card;
  }
