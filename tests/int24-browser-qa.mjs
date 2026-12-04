@@ -574,6 +574,7 @@ try {
       rules:!!rules&&rules.querySelectorAll('.app-rules-section').length>0,
       skeleton:!!shell&&visible(shell)&&shell.querySelectorAll('.app-skeleton-bar').length>0,
       speculativeCards:!!shell&&[...shell.querySelectorAll('.app-competition-stat-card,.fc-awards-card')].some(visible),
+      historyContent:!!shell&&[...shell.querySelectorAll('.app-history-record-controls,.app-history-dev-section,.app-history-dev-archive-head,[data-skeleton-archive-row]')].some(visible),
       route:document.documentElement.dataset.competitionView===view};
    },view);
    assert.ok(initial.title,'known competition title before manifest '+path);
@@ -586,8 +587,9 @@ try {
    assert.equal(initial.route,true,'route view set before provider '+path);
    if(view==='rules')assert.equal(initial.rules,true,'full static Rules before manifest '+path);
    else {
-    assert.equal(initial.skeleton,true,'reserved shell instead of blank view '+path);
+    assert.equal(initial.skeleton,view!=='history','History leaves only permanent navigation while other shells remain mounted '+path);
     assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
+    if(view==='history')assert.equal(initial.historyContent,false,'No speculative headings, scope controls or archive rows '+path);
    }
    release();
    await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.fcCompetitionRoute?.get,slug);

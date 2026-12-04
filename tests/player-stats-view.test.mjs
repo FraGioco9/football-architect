@@ -520,7 +520,7 @@ test('#841 Career uses original rating sums across long careers without intermed
  assert.equal(aggregateVerifiedCareerStats([{...rows[0],data:{...rows[0].data,ratingSum:1000}}]),null);
 });
 
- test('#983 pending Player Stats hides speculative rows, not the table header or verified career',()=>{
+ test('#983 pending Player Stats hides the entire conditional table, not verified career or errors',()=>{
  const css=readFileSync(new URL('../assets/player-detail.css',import.meta.url),'utf8');
- assert.ok(css.includes('[data-detail-stats][aria-busy="true"] .app-player-stats-loading{display:none!important}'));
+ assert.ok(css.includes('[data-detail-stats][aria-busy="true"] .app-player-stats-table-wrap{display:none!important}'));
  });

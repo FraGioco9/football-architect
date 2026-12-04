@@ -115,6 +115,10 @@ try{
    assert.equal(pending.tabs.find(tab=>tab.selected==='page').href,'/clubs/'+country+'/'+id+'/'+view);
    assert.equal(pending.falseEmpty,false);
    assert.equal(pending.error,false);assert.equal(pending.ready,false);assert.equal(pending.visible,true);
+   if(view==='records'){
+    assert.equal(await page.locator('.club-first-paint-records').getAttribute('aria-busy'),'true');
+    assert.equal(await page.locator('.club-first-paint-records > :visible').count(),0,'No speculative scope controls, headings or cards before the club catalog');
+   }
    await page.evaluate(()=>window.clubFirstPaintNodes={
     header:document.querySelector('#club-page > .club-header'),
     title:document.querySelector('#club-title'),

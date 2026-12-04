@@ -217,13 +217,13 @@ test('QA-05: no generated History panel contains Hall of Champions, mobile cards
  }
 });
 
- test('#983 Dashboard and player append pending paths preserve stable controls without visible loading text',()=>{
+ test('#983 Dashboard stays silent and player append retains the explicit disabled Loading state',()=>{
  const dashboard=read('assets/dashboard-overview.mjs'),css=read('assets/dashboard-overview.css'),players=read('assets/players-directory.js');
  assert.ok(dashboard.includes("else pendingClock();"));
  assert.ok(dashboard.includes("world=null;verified=null;pendingClock()"));
  assert.ok(dashboard.includes("for(const el of Object.values(lists)){el.replaceChildren();el.setAttribute('aria-busy','true')}"));
  assert.ok(!dashboard.includes("write('note','world',t('loading'))"));
  assert.ok(css.includes('.fc-dashboard-list[aria-busy="true"]>.fc-dashboard-placeholder{display:none!important}'));
- assert.ok(players.includes('loadMore.hidden=false;loadMore.disabled=true;loadMore.textContent=t.loadMore;return;'));
+ assert.ok(players.includes('loadMore.hidden=false;loadMore.disabled=true;loadMore.textContent=t.loadingMore;return;'));
  assert.ok(players.includes('announceAppend(locale().appendLoading)'));
  });
