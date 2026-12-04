@@ -124,6 +124,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await page.locator('[data-progression-arrow="vision"] button').count(),0);
    assert.equal(requests.length,2,'verified Last 28 chart should supply Overview without another progression request');
    await arrow.click();assert.match(await arrow.getAttribute('aria-label'),/60 → 64 \(\+4\)/);
+   const overviewTip=page.locator('#player-progression-overview-tooltip');
+   await overviewTip.waitFor({state:'visible'});
+   assert.equal(await overviewTip.innerText(),'+4');
+   await arrow.press('Escape');await overviewTip.waitFor({state:'hidden'});
    const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(geometry.scroll<=geometry.width+2,JSON.stringify(geometry));
    await page.locator('[data-detail-view="progression"]').click();

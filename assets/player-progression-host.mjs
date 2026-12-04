@@ -174,10 +174,12 @@ export function createProgressionOverview({host,locale,attributeLabel,slotAttrib
    svg.setAttribute('viewBox','0 0 16 16');svg.setAttribute('aria-hidden','true');
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
    path.setAttribute('d','M2 8H13M9 4L13 8L9 12');path.setAttribute('transform','rotate(-'+band.angle+' 8 8)');svg.append(path);b.append(svg);slot.append(b);
-   b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(b,description);});
+   // Keep the full accessible name, but display only the numeric gain.
+   const tooltipText='+'+delta;
+   b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(b,tooltipText);});
    b.addEventListener('pointerleave',()=>{if(!pinned)hide();});
-   b.addEventListener('focus',()=>show(b,description));b.addEventListener('blur',hide);
-   b.addEventListener('click',()=>{if(anchor===b&&pinned)hide();else show(b,description,true);});
+   b.addEventListener('focus',()=>show(b,tooltipText));b.addEventListener('blur',hide);
+   b.addEventListener('click',()=>{if(anchor===b&&pinned)hide();else show(b,tooltipText,true);});
    b.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hide();}});
   }
  }
