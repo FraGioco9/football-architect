@@ -2228,7 +2228,7 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const heading=o.requested.heading;
       const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
-       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,
+       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,fastRecovery:cycle?.fastOpposedRecovery===true,
        shoeBodyGapM:(()=>{
         const shoes=f.nativePairedFootEvidence?.[shotSide+'-10']?.locomotionTrace?.after;
         return shoes?Math.max(...['left','right'].map(k=>Math.hypot(shoes[k].x-actor.x,shoes[k].y-actor.y))):null;
@@ -2270,6 +2270,7 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      return {firstOverrunTick:behind[0]?.tick??null,overrunTicks:behind.length,
       maxRearDistanceM:Math.max(0,...behind.map(x=>-x.lead)),nearRestRunnerTicks:stalled.length,
       firstNearRestTick:stalled[0]?.tick??null,stageTicks:stages,
+      fastRecoveryTicks:ticks.filter(x=>x.fastRecovery).length,
       maxShoeBodyGapM:Math.max(0,...ticks.map(x=>x.shoeBodyGapM??0)),
       shoeBodyGapOverOneMeterTicks:ticks.filter(x=>x.shoeBodyGapM!==null&&x.shoeBodyGapM>1).length,
       finalBodyFacingErrorDeg:last.bodyFacingErrorDeg,
@@ -2287,5 +2288,12 @@ test('#893 three requested paces expose measured turn approach, braking and ball
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));
+  // V30 established actual Moderate redirections on both requests.
+  // Protect that observed baseline while the faster recovery changes.
+  if(phase==='moderate')for(const row of rows){
+   assert.ok(row.first.redirectS!==null&&row.second.redirectS!==null,'Moderate must retain both observed redirections');
+   assert.ok(row.contacts.some(c=>c.tick>=121&&c.tick<=300&&c.applied===true),'Moderate first request needs a real carry action');
+   assert.ok(row.contacts.some(c=>c.tick>=301&&c.tick<=420&&c.applied===true),'Moderate second request needs a real carry action');
+  }
  }
 });
