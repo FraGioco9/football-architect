@@ -274,7 +274,7 @@ for(const [engine,driver] of Object.entries(engines)){
        dy:art.y+art.height/2-box.y-box.height/2}:null};
     });
     const first=await sample();
-    assert.equal(first.surface,'#155F50',JSON.stringify({engine,theme,device,first}));
+    assert.equal(first.surface,'#087047',JSON.stringify({engine,theme,device,first}));
     assert.equal(first.mode,theme,JSON.stringify({engine,theme,device,first}));
     assert.equal(first.height,48);
     assert.equal(await page.locator('[data-match-card], .app-match-context, [data-match-visual-title]').count(),0);
@@ -520,11 +520,11 @@ for(const [engine,driver] of Object.entries(engines)){
     const light=theme==='light';
     assert.ok(first.barColour&&!['transparent','rgba(0, 0, 0, 0)'].includes(first.barColour));
     if(!light){
-     assert.equal(first.barColour,'rgb(21, 95, 80)');
+     assert.equal(first.barColour,'rgb(8, 112, 71)');
      assert.equal(first.tile.borderColour,'rgb(36, 48, 57)');
     }else{
      assert.notEqual(first.barColour,'rgb(36, 48, 57)');
-     assert.equal(first.tile.borderColour,'rgb(21, 95, 80)');
+     assert.equal(first.tile.borderColour,'rgb(8, 112, 71)');
     }
     // Render the real official SVG inside the reserved tile to verify the
     // final 44px artwork is precisely centred without changing box geometry.

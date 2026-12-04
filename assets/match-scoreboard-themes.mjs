@@ -27,14 +27,22 @@ export const scoreboardThemes=Object.freeze({
  'int-2':{surface:'neutral',ink:'ivory',accent:'ivory',logoVariant:null}
 });
 const approvedPrimary=Object.freeze({
- 'BR-1':'#225B4C','BR-2':'#4B7651',
- 'DE-1':'#4A5063','DE-2':'#6A6571',
- 'ENG-1':'#214D75','ENG-2':'#4A6480',
- 'ES-1':'#913D48','ES-2':'#9C594A',
- 'FR-1':'#414E87','FR-2':'#66628D',
- 'IT-1':'#155F50','IT-2':'#41746A',
- 'NL-1':'#8B5129','NL-2':'#88683C',
- 'PT-1':'#745064','PT-2':'#675F7D'
+  "IT-1": "#087047",
+  "IT-2": "#006C69",
+  "ENG-1": "#A52644",
+  "ENG-2": "#762947",
+  "ES-1": "#B13927",
+  "ES-2": "#8E3C35",
+  "DE-1": "#444D59",
+  "DE-2": "#64696A",
+  "FR-1": "#393F98",
+  "FR-2": "#6651A1",
+  "PT-1": "#752D81",
+  "PT-2": "#895177",
+  "NL-1": "#A94C10",
+  "NL-2": "#8C5536",
+  "BR-1": "#365E26",
+  "BR-2": "#626D22"
 });
 const validHex=/^#[0-9A-F]{6}$/;
 const neutral=Object.freeze({backgroundHex:'#243039',foregroundHex:'#F5F1E8',accentHex:'#F5F1E8',logoAsset:null,kind:'neutral'});

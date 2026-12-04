@@ -94,11 +94,11 @@
  };
 
  const extra={
-  en:{views:['Overview','Info','Stats','Matches','History','Progression'],positions:'Positions',info:'Info',attributes:'Attributes',primary:'Primary position',secondary:'Secondary positions',club:'Club',positionLabel:'Playable positions',legend:'Legend',core:'Key attributes',support:'Supporting attributes'},
-  it:{views:['Panoramica','Info','Statistiche','Partite','Storia','Progressione'],positions:'Posizioni',info:'Info',attributes:'Attributi',primary:'Posizione principale',secondary:'Posizioni secondarie',club:'Club',positionLabel:'Posizioni utilizzabili',legend:'Legenda',core:'Attributi fondamentali',support:'Attributi di supporto'},
-  de:{views:['Übersicht','Info','Statistik','Spiele','Historie','Entwicklung'],positions:'Positionen',info:'Info',attributes:'Attribute',primary:'Hauptposition',secondary:'Nebenpositionen',club:'Verein',positionLabel:'Spielbare Positionen',legend:'Legende',core:'Kernattribute',support:'Ergänzende Attribute'},
-  es:{views:['Resumen','Info','Estadísticas','Partidos','Historial','Progresión'],positions:'Posiciones',info:'Info',attributes:'Atributos',primary:'Posición principal',secondary:'Posiciones secundarias',club:'Club',positionLabel:'Posiciones posibles',legend:'Leyenda',core:'Atributos esenciales',support:'Atributos de apoyo'},
-  fr:{views:['Vue d’ensemble','Info','Statistiques','Matchs','Historique','Progression'],positions:'Postes',info:'Info',attributes:'Attributs',primary:'Poste principal',secondary:'Postes secondaires',club:'Club',positionLabel:'Postes jouables',legend:'Légende',core:'Attributs essentiels',support:'Attributs de soutien'}
+  en:{views:{overview:'Overview',info:'Info',stats:'Stats',matches:'Matches',history:'History',progression:'Progression'},positions:'Positions',info:'Info',attributes:'Attributes',primary:'Primary position',secondary:'Secondary positions',club:'Club',positionLabel:'Playable positions',legend:'Legend',core:'Key attributes',support:'Supporting attributes'},
+  it:{views:{overview:'Panoramica',info:'Info',stats:'Statistiche',matches:'Partite',history:'Storia',progression:'Progressione'},positions:'Posizioni',info:'Info',attributes:'Attributi',primary:'Posizione principale',secondary:'Posizioni secondarie',club:'Club',positionLabel:'Posizioni utilizzabili',legend:'Legenda',core:'Attributi fondamentali',support:'Attributi di supporto'},
+  de:{views:{overview:'Übersicht',info:'Info',stats:'Statistik',matches:'Spiele',history:'Historie',progression:'Entwicklung'},positions:'Positionen',info:'Info',attributes:'Attribute',primary:'Hauptposition',secondary:'Nebenpositionen',club:'Verein',positionLabel:'Spielbare Positionen',legend:'Legende',core:'Kernattribute',support:'Ergänzende Attribute'},
+  es:{views:{overview:'Resumen',info:'Info',stats:'Estadísticas',matches:'Partidos',history:'Historial',progression:'Progresión'},positions:'Posiciones',info:'Info',attributes:'Atributos',primary:'Posición principal',secondary:'Posiciones secundarias',club:'Club',positionLabel:'Posiciones posibles',legend:'Leyenda',core:'Atributos esenciales',support:'Atributos de apoyo'},
+  fr:{views:{overview:'Vue d’ensemble',info:'Info',stats:'Statistiques',matches:'Matchs',history:'Historique',progression:'Progression'},positions:'Postes',info:'Info',attributes:'Attributs',primary:'Poste principal',secondary:'Postes secondaires',club:'Club',positionLabel:'Postes jouables',legend:'Légende',core:'Attributs essentiels',support:'Attributs de soutien'}
  };
  const language=()=>document.documentElement.lang.toLowerCase().slice(0,2);
  const tr=()=>copies[language()]||copies.en;
@@ -615,9 +615,9 @@
    back.href=state==='expired'||state==='denied'?'/admin/players':validPreview?previewReturnUrl():'/admin/players';
   }
   document.documentElement.dataset.playerDetailView=view;
-  views.forEach((tab,i)=>{
+  views.forEach(tab=>{
    const selected=tab.dataset.detailView===view;
-   tab.textContent=tab.dataset.detailView==='contract'?contractWords()[0]:e.views[preview||i<2?i:i-1];tab.classList.toggle('is-active',selected);
+   tab.textContent=tab.dataset.detailView==='contract'?contractWords()[0]:e.views[tab.dataset.detailView];tab.classList.toggle('is-active',selected);
    tab.setAttribute('aria-selected',String(selected));
    if(!tab.disabled)tab.tabIndex=selected?0:-1;
   });

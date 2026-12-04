@@ -31,8 +31,15 @@ test('#577 scoreboard is the first independently reusable match section',()=>{
   const svg=read(logo);
   assert.match(svg,/<svg[\s>]/);
   assert.match(svg,/<path\b/);
-  assert.match(svg,/\.s0\s*\{\s*fill:/);
-  assert.match(svg,/\.s1\s*\{\s*fill:/);
+  const meta=JSON.parse(svg.match(/<metadata>([\s\S]*?)<\/metadata>/)[1]);
+  assert.equal(meta.competitionId,competition.id);
+  assert.equal(meta.variant,'compact');
+  assert.equal(meta.theme,'light');
+  assert.deepEqual(meta.palette.light,{primary:competition.primaryHex,secondary:competition.secondaryHex});
+  // SVG permits the canonical fill on the path or its enclosing Symbol group.
+  const fills=new Set([...svg.matchAll(/<(?:g|path)\b[^>]*\bfill="([^"]+)"/g)].map(m=>m[1]));
+  assert.deepEqual([...fills].sort(),[competition.primaryHex,competition.secondaryHex].sort());
+  assert.doesNotMatch(svg,/<(?:script|image|text|foreignObject)\b/i);
  }
  const html=read('matches/_shared/index.html'),template=read('templates/match-detail-content.html');
  for(const section of [html,template]){
@@ -394,7 +401,7 @@ test('match page uses a minimal published context instead of full club or compet
   homeParticipant:{clubId:'IT-1'},awayParticipant:{clubId:'IT-2'}});
  assert.deepEqual(context.clubs.map(c=>c.countryId+'-'+c.clubId),['IT-1','IT-2']);
  assert.equal(context.competitions[0].id,'IT-1');
- assert.equal(context.competitions[0].primaryHex,'#155F50');
+ assert.equal(context.competitions[0].primaryHex,'#087047');
  assert.ok(context.clubs.every(c=>c.primaryName&&c.abbr&&c.stadiumName));
  assert.equal(matchPublicContext({competitionId:'ZZ-1'}),null);
 });

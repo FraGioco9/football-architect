@@ -521,19 +521,31 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       }
     }
     // DIV-ASSET-07: artwork must render from the HTML with all page scripts disabled.
-    // Declarative shadow DOM prevents the original .s0/.s1 rules crossing logo boundaries.
+    // Declarative shadow DOM contains both theme variants, without external fetches.
     const divisions=JSON.parse(await readFile(join(root,"data/divisions.json"),"utf8"));
+    const cups=JSON.parse(await readFile(join(root,"data/international-competitions.json"),"utf8"));
+    const catalogue=[...["IT","ENG","ES","DE","FR","PT","NL","BR"].flatMap(c=>divisions.filter(d=>d.countryId===c)),...cups];
+    const palettes=new Map();
+    for(const d of catalogue){
+      const svg=await readFile(join(root,"assets/competitions",d.id,"compact.svg"),"utf8");
+      const meta=JSON.parse(svg.match(/<metadata>([\s\S]*?)<\/metadata>/)[1]);
+      assert.equal(meta.competitionId,d.id);
+      palettes.set(d.id,meta.palette);
+    }
     await cmd("Emulation.setScriptExecutionDisabled",{value:true});
     for(const theme of ["dark","light"]){
-      for(const route of ["/competitions/",...divisions.map(d=>"/competitions/"+d.id.toLowerCase()+"/")]){
+      for(const route of ["/competitions/",...catalogue.map(d=>"/competitions/"+d.id.toLowerCase()+"/")]){
         const index=route==="/competitions/";
         await visit(route,"true");
         await run("document.documentElement.dataset.theme='"+theme+"'");
-        const logos=await run("(()=>{const attack=document.createElement('style');attack.textContent='.s0,.s1{fill:magenta!important}';document.head.append(attack);return [...document.querySelectorAll('[data-division-variant]')].map(host=>{const svg=host.shadowRoot?.querySelector('svg'),rect=svg?.getBoundingClientRect(),box=svg?.viewBox.baseVal;return {variant:host.dataset.divisionVariant,hidden:host.getAttribute('aria-hidden'),viewBox:svg?.getAttribute('viewBox'),ratio:box?box.width/box.height:null,scaleX:svg?.getScreenCTM().a,scaleY:svg?.getScreenCTM().d,align:svg?.preserveAspectRatio.baseVal.align,meet:svg?.preserveAspectRatio.baseVal.meetOrSlice,width:rect?.width,height:rect?.height,hostWidth:host.getBoundingClientRect().width,hostHeight:host.getBoundingClientRect().height,paint:[...new Set([...svg.querySelectorAll('path')].map(p=>getComputedStyle(p).fill))],background:getComputedStyle(host).backgroundColor,border:getComputedStyle(host).borderWidth,requests:performance.getEntriesByType('resource').filter(r=>/assets\\/divisions\\//.test(r.name)).length}})})()");
-        assert.equal(logos.length,index?16:1,route+" initial logo count");
-        const selected=index?["IT","ENG","ES","DE","FR","PT","NL","BR"].flatMap(c=>divisions.filter(d=>d.countryId===c)):divisions.filter(d=>route.includes('/'+d.id.toLowerCase()+'/'));
+        const logos=await run("(()=>{const attack=document.createElement('style');attack.textContent='[data-division-variant] path,.s0,.s1{fill:magenta!important}';document.head.append(attack);return [...document.querySelectorAll('[data-division-variant]')].map(host=>{const spans=[...host.shadowRoot.querySelectorAll('.fc-logo-light,.fc-logo-dark')],visible=spans.filter(s=>getComputedStyle(s).display!=='none'),svg=visible[0]?.querySelector('svg'),rect=svg?.getBoundingClientRect(),box=svg?.viewBox.baseVal;return {themeCount:spans.length,visibleCount:visible.length,activeTheme:visible[0]?.className,variant:host.dataset.divisionVariant,hidden:host.getAttribute('aria-hidden'),viewBox:svg?.getAttribute('viewBox'),ratio:box?box.width/box.height:null,scaleX:svg?.getScreenCTM().a,scaleY:svg?.getScreenCTM().d,align:svg?.preserveAspectRatio.baseVal.align,meet:svg?.preserveAspectRatio.baseVal.meetOrSlice,width:rect?.width,height:rect?.height,hostWidth:host.getBoundingClientRect().width,hostHeight:host.getBoundingClientRect().height,paint:[...new Set([...svg?.querySelectorAll('path')||[]].map(p=>getComputedStyle(p).fill))],background:getComputedStyle(host).backgroundColor,border:getComputedStyle(host).borderWidth,requests:performance.getEntriesByType('resource').filter(r=>/assets\\/competitions\\//.test(r.name)).length}})})()");
+        assert.equal(logos.length,index?18:1,route+" initial logo count");
+        const selected=index?catalogue:catalogue.filter(d=>route.includes('/'+d.id.toLowerCase()+'/'));
         for(let i=0;i<logos.length;i++){
           const logo=logos[i],d=selected[i];
+          assert.equal(logo.themeCount,2,d.id);
+          assert.equal(logo.visibleCount,1,d.id);
+          assert.equal(logo.activeTheme,"fc-logo-"+theme,d.id);
           assert.equal(logo.variant,"compact");
           assert.equal(logo.hidden,"true");
           assert.ok(logo.width>0&&logo.height>0&&logo.ratio>0);
@@ -545,8 +557,9 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
           assert.equal(logo.border,"0px");
           assert.equal(logo.requests,0,"no logo resource fetches");
           const rgb=hex=>"rgb("+[1,3,5].map(n=>parseInt(hex.slice(n,n+2),16)).join(", ")+")";
-          const colors=[d.primaryHex,d.secondaryHex,d.ivoryHex].map(rgb);
-          for(const paint of logo.paint)assert.ok(colors.includes(paint),d.id+" original CSS is isolated: "+paint);
+          const palette=palettes.get(d.id)[theme];
+          const colors=[palette.primary,palette.secondary].map(rgb).sort();
+          assert.deepEqual([...logo.paint].sort(),colors,d.id+" "+theme+" exact canonical inks are isolated");
         }
         await snap("DIV-ASSET-07 "+theme+" "+route,320,700);
       }
