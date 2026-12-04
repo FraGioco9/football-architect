@@ -1189,7 +1189,14 @@ try{
     const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
     if(!rects.length)throw Error(label+' empty heading '+node.innerText);
     for(const rect of rects){
-     if(rect.left<Math.max(box.left,cell.left)-1||rect.right>Math.min(box.right,cell.right)+1||rect.top<cell.top-1||rect.bottom>cell.bottom+1)throw Error(label+' clipped heading '+node.innerText);
+     // Player alone may extend into the immediately preceding flag header.
+     const borrowed=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col');
+     const leftLimit=borrowed?th.previousElementSibling.getBoundingClientRect().left:cell.left;
+     if(rect.left<Math.max(box.left,leftLimit)-1||rect.right>Math.min(box.right,cell.right)+1||rect.top<cell.top-1||rect.bottom>cell.bottom+1)throw Error(label+' clipped heading '+node.innerText);
+     if(borrowed){
+      const flagSort=th.previousElementSibling.querySelector('.training-sort');
+      if(flagSort)if(rect.left<flagSort.getBoundingClientRect().right-1)throw Error(label+' Player overlaps nationality sort');
+     }
      const arrow=th.querySelector('.training-sort-chevron');
      if(arrow&&getComputedStyle(arrow).visibility==='visible'){
       const a=arrow.getBoundingClientRect();
