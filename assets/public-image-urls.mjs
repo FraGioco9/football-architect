@@ -4,7 +4,7 @@
  */
 const club=/^(IT|ENG|ES|DE|FR|PT|NL|BR)-([1-9]|[1-3][0-9]|40)$/;
 // Theme-aware replacements are explicit, not inferred from arbitrary files.
-export const themedCompetitionIds=Object.freeze(["int-1","int-2","IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1"]);
+export const themedCompetitionIds=Object.freeze(["int-1","int-2","IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2"]);
 const themedCompetition=new Set(themedCompetitionIds);
 const publishedCompetition=/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/;
 export function clubCrestUrl(id,published){

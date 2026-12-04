@@ -47,7 +47,8 @@
       "name": "Shield League",
       "primaryLight": "#762947",
       "primaryDark": "#D79AB5",
-      "masterAvailable": false
+      "masterAvailable": true,
+      "concept": "Shield"
     },
     {
       "id": "ES-1",

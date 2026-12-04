@@ -25,10 +25,6 @@ const ORIGINAL_PINS=Object.freeze({
     "compact": "499464b643c1f01652e4e19fcb1982e4f5b4c585",
     "primary": "f2e96f85a72642f9d67d4ae5ef6e6859858cc97a"
   },
-  "ENG-2": {
-    "compact": "ba597428bdddaf5847d97c077bde02a6deab54dc",
-    "primary": "d589fc75573537692dacfa894db19dbc657a8232"
-  },
   "NL-1": {
     "compact": "bfa3c84266feadea77a0f212b41c51422405ce5f",
     "primary": "01c42b08ceb82334d7d3fba17dd2488d5c92a511"
@@ -47,6 +43,12 @@ const ORIGINAL_PINS=Object.freeze({
   }
 });
 const NEW_PINS=Object.freeze({
+  "ENG-2": {
+    "primary": "e3bf5721761b8be7c932838b70d8f0fc2696f640",
+    "primary-dark": "ad33ccb46454e9f73741951ba179ad23d27f6403",
+    "compact": "bc6bcf9bc746cb667d2b5e72d11c56e2b69a7049",
+    "compact-dark": "a50996a9fd49ea7835f9ca1306c2bd1182344b68"
+  },
   "ENG-1": {
     "primary": "9d5e6040e443115d9a51517be478e17271823f21",
     "primary-dark": "95bcb6a93c9e1ad54e9901c0633cfb14a9fcec09",
@@ -180,6 +182,8 @@ export function validateModernSvg(raw,id,variant,theme){
  if(id==="FR-1")graph=graph.replace(/(<path) id="Symbol-(?:Primary|Secondary)"/g,"$1").replace(/(<g) id="Wordmark-(?:Primary|Secondary)"/g,"$1");
  // Strip only ENG-1 IDs from its exact blob-pinned projection.
  if(id==="ENG-1")graph=graph.replace(/(<path) id="(?:Blade|BladeAccent|Crossguard|GripLower|GripUpper|Pommel)"/g,"$1").replace(/(<g) id="(?:SWORD|LEAGUE)"/g,"$1");
+ // Strip only ENG-2 Symbol path IDs from the exact blob-pinned projection.
+ if(id==="ENG-2")graph=graph.replace(/(<path) id="Symbol(?:Primary|Secondary)"/g,"$1");
  // The legacy restricted parser is reused only to validate a style-based
  // projection. Return explicit fills: two SVG styles in one shadow root
  // would otherwise allow the Dark .s0/.s1 rules to recolor Light.
