@@ -2225,10 +2225,18 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       // Negative rolling-frame lead means the runner is ahead of the ball.
       // Near-rest has no meaningful bearing. These are observations only.
       const lead=ballSpeed>.12?(dx*f.ball.velocity.x+dy*f.ball.velocity.y)/ballSpeed:null;
+      // Positive closing speed consumes the rolling-frame lead. Keep
+      // radial closing separate: a lateral bypass can have different signs.
+      const relativeRollingClosingMps=ballSpeed>.12?
+       ((actor.vx-f.ball.velocity.x)*f.ball.velocity.x+(actor.vy-f.ball.velocity.y)*f.ball.velocity.y)/ballSpeed:null;
+      const gap=Math.hypot(dx,dy);
+      const relativeRadialClosingMps=gap>1e-8?
+       ((actor.vx-f.ball.velocity.x)*dx+(actor.vy-f.ball.velocity.y)*dy)/gap:null;
       const heading=o.requested.heading;
       const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
-       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,fastRecovery:cycle?.fastOpposedRecovery===true,
+       gap,lead,runnerSpeed,ballSpeed,relativeRollingClosingMps,relativeRadialClosingMps,
+       fastRecovery:cycle?.fastOpposedRecovery===true,
        shoeBodyGapM:(()=>{
         const shoes=f.nativePairedFootEvidence?.[shotSide+'-10']?.locomotionTrace?.after;
         return shoes?Math.max(...['left','right'].map(k=>Math.hypot(shoes[k].x-actor.x,shoes[k].y-actor.y))):null;
@@ -2258,7 +2266,7 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      assert.ok(e.peakOldLinePlayerM>=0&&e.peakOldLineBallM>=0);
      return {entryMps:e.entryPlayerSpeedMps,minMps:e.minPlayerSpeedMps,bodyDriftM:e.peakOldLinePlayerM,ballDriftM:e.peakOldLineBallM,peakGapM:e.peakGapM,redirectS:e.firstRedirectTick===null?null:(e.firstRedirectTick-e.requestTick+1)/60};
     };
-    const diagnose=(from,to)=>{
+    const diagnose=(from,to,redirectTick)=>{
      const ticks=trajectory.filter(x=>x.tick>=from&&x.tick<=to);
      const behind=ticks.filter(x=>x.lead!==null&&x.lead<0);
      const stalled=ticks.filter(x=>x.runnerSpeed<=.12);
@@ -2267,7 +2275,16 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      const last=ticks.at(-1);
      assert.equal(ticks.length,to-from+1);
      assert.ok(ticks.every(x=>Number.isFinite(x.gap)&&Number.isFinite(x.runnerSpeed)&&Number.isFinite(x.ballSpeed)));
+     const beforeRedirect=redirectTick==null?ticks:ticks.filter(x=>x.tick<redirectTick);
+     const firstOverrunIndex=ticks.findIndex(x=>x.lead!==null&&x.lead<0);
+     const precedingOverrun=firstOverrunIndex>0?ticks[firstOverrunIndex-1]:null;
      return {firstOverrunTick:behind[0]?.tick??null,overrunTicks:behind.length,
+      overrunTicksBeforeRedirect:beforeRedirect.filter(x=>x.lead!==null&&x.lead<0).length,
+      maxRollingClosingBeforeRedirectMps:Math.max(0,...beforeRedirect.map(x=>x.relativeRollingClosingMps??0)),
+      maxRadialClosingBeforeRedirectMps:Math.max(0,...beforeRedirect.map(x=>x.relativeRadialClosingMps??0)),
+      precedingOverrun:precedingOverrun?{tick:precedingOverrun.tick,lead:precedingOverrun.lead,
+       rollingClosingMps:precedingOverrun.relativeRollingClosingMps,
+       radialClosingMps:precedingOverrun.relativeRadialClosingMps}:null,
       maxRearDistanceM:Math.max(0,...behind.map(x=>-x.lead)),nearRestRunnerTicks:stalled.length,
       firstNearRestTick:stalled[0]?.tick??null,stageTicks:stages,
       fastRecoveryTicks:ticks.filter(x=>x.fastRecovery).length,
@@ -2277,7 +2294,14 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg,
       finalGapM:last.gap,samples:ticks.filter(x=>x.sample).map(({sample,...x})=>x)};
     };
-    const firstTrajectory=diagnose(121,300),secondTrajectory=diagnose(301,420);
+    const firstTrajectory=diagnose(121,300,first?.firstRedirectTick),
+     secondTrajectory=diagnose(301,420,episode?.firstRedirectTick);
+    // V31 exact-head evidence: no shoe/body gap exceeded one metre.
+    // This is a regression sentinel for the stride reference, not a
+    // calibrated contact reach or an owner-accepted visual threshold.
+    for(const diagnostic of [firstTrajectory,secondTrajectory]){
+     assert.equal(diagnostic.shoeBodyGapOverOneMeterTicks,0,phase+' '+shotSide+' shoe/body separation regression');
+    }
     for(const [episode,diagnostic] of [['first',firstTrajectory],['second',secondTrajectory]]){
      const {samples,...summary}=diagnostic;
      console.log('ME-893 TURN EPISODE '+JSON.stringify({phase,shotSide,episode,...summary}));
@@ -2288,12 +2312,12 @@ test('#893 three requested paces expose measured turn approach, braking and ball
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));
-  // V30 established actual Moderate redirections on both requests.
-  // Protect that observed baseline while the faster recovery changes.
-  if(phase==='moderate')for(const row of rows){
-   assert.ok(row.first.redirectS!==null&&row.second.redirectS!==null,'Moderate must retain both observed redirections');
-   assert.ok(row.contacts.some(c=>c.tick>=121&&c.tick<=300&&c.applied===true),'Moderate first request needs a real carry action');
-   assert.ok(row.contacts.some(c=>c.tick>=301&&c.tick<=420&&c.applied===true),'Moderate second request needs a real carry action');
+  // V31 established both authenticated redirections at every pace on
+  // both rotations. Keep this baseline while improving relative braking.
+  for(const row of rows){
+   assert.ok(row.first.redirectS!==null&&row.second.redirectS!==null,phase+' must retain both observed redirections');
+   assert.ok(row.contacts.some(c=>c.tick>=121&&c.tick<=300&&c.applied===true),phase+' first request needs a real carry action');
+   assert.ok(row.contacts.some(c=>c.tick>=301&&c.tick<=420&&c.applied===true),phase+' second request needs a real carry action');
   }
  }
 });
