@@ -1234,7 +1234,7 @@ test('D12 local Debug always has useful defaults without guessing a real player 
 
 test("Training Debug fixture stays local; settings and Save replay never require a backend",async()=>{
  assert.deepEqual(normalizeTrainingDebugSettings({count:41,mode:'bad',session:'bad'}),{count:25,mode:'editable',session:'available'});
- const path='/api/player/clubs/IT-1/training';
+ const path='/api/clubs/IT-1/training';
  const fixture=createTrainingDebugTransport('IT-1',{count:25,mode:'editable',session:'frozen'});
  const response=await fixture(path);const p=await response.json();
  assert.equal(p.roster.length,25);assert.equal(new Set(p.roster.map(x=>x.id)).size,25);assert.equal(p.catalog.programs.length,23);assert.equal(p.configuration.assignments.length,25);assert.equal(p.session.status,'frozen');

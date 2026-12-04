@@ -4,7 +4,7 @@ import {describeApiUrl,describeDataUrl,PERF_CAPTURE_SCHEMA_VERSION,TRACKED_STATI
 
 test('API audit redacts secret values and ignores static assets',()=>{
  assert.equal(describeApiUrl('http://app.localhost:2000/assets/main.js'),null);
- assert.equal(describeApiUrl('/api/player/session'),null);
+ assert.equal(describeApiUrl('/api/account/session'),null);
  const item=describeApiUrl('http://app.localhost:2000/api/players?season=2&token=private-secret&offset=40&q=Alice');
  assert.deepEqual(item,{path:'/api/players',queryKeys:['offset','q','season','token'],comparisonKey:'/api/players?offset=40&season=2'});
  assert.equal(JSON.stringify(item).includes('private-secret'),false);
@@ -185,14 +185,14 @@ test('PERF-API-657 measures explicitly scoped module transport separately from A
 test('PERF-API-657 rejects failed transport, 5xx and unexpected 4xx rather than reporting savings',()=>{
  const ok=(path,status,kind='api')=>({method:'GET',resourceKind:kind,path,status});
  assert.equal(hasFailedTrackedRead([]),false);
- assert.equal(hasFailedTrackedRead([ok('/api/world',200),ok('/api/player/permissions',401),
+ assert.equal(hasFailedTrackedRead([ok('/api/world',200),ok('/api/account/permissions',401),
   ok('/api/admin/session',401),ok('/api/matches/seasons/1/competitions/it-1',404),
   ok('/api/matches/seasons/2/competitions/int-2',404)]),false,
   'only documented anonymous 401 and unpublished match collections 404 are valid');
  for(const sample of [
   ok('/competitions/_shared/compact.json',404,'catalog'),
   ok('/assets/competition-model.js',404,'module'),
-  ok('/api/world',401),ok('/api/clubs/IT-1/history',404),
+  ok('/api/world',401),ok('/api/player/permissions',401),ok('/api/account/permissions',404),ok('/api/clubs/IT-1/history',404),
   ok('/api/matches/seasons/1/competitions/it-1',403),
   {...ok('/api/matches/seasons/1/competitions/it-1',404),method:'POST'},
   ok('/api/world',503),{...ok('/api/world',200),failed:true},

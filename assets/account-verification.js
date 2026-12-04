@@ -19,7 +19,7 @@ const status=document.getElementById('status'),url=new URL(location.href),token=
 history.replaceState(null,'',location.pathname);
 if(!token||!/^[a-f0-9]{64}$/.test(token)){ui.feedback(status,t[4]);return;}
 ui.feedback(status,t[2],'pending');
-fetch('/api/player/verify-email',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
+fetch('/api/account/verify-email',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({token})})
 .then(async r=>{
  const result=r.ok?await r.json().catch(()=>null):null;
  ui.feedback(status,r.ok?(result?.remainingConfirmation?remaining[locale]:t[3]):r.status===400||r.status===422?t[4]:t[5],r.ok?'success':'error');

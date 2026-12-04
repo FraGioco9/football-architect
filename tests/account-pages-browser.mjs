@@ -23,9 +23,9 @@ try{
   try{
    await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/api/player/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+   await page.route('**/api/account/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
    let payload;
-   await page.route('**/api/player/register',r=>{payload=r.request().postDataJSON();return r.fulfill({status:409,contentType:'application/json',body:'{"error":{"code":"username_unavailable"}}'});});
+   await page.route('**/api/account/register',r=>{payload=r.request().postDataJSON();return r.fulfill({status:409,contentType:'application/json',body:'{"error":{"code":"username_unavailable"}}'});});
    await page.goto('http://app.localhost:2000/account/register/');
    assert.equal(await page.locator('#nationality-search').count(),0,'Nationality menu has no search field');
    assert.equal(await page.locator('html').getAttribute('lang'),language);
@@ -58,19 +58,19 @@ try{
  try{
   await context.addInitScript(()=>{if(location.hostname==='localhost')localStorage.setItem('football-conductor:language','fr');});
   const page=await context.newPage();let siteApi=0;
-  await page.route('**/api/player/**',r=>{if(new URL(r.request().url()).hostname==='localhost')siteApi++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
+  await page.route('**/api/account/**',r=>{if(new URL(r.request().url()).hostname==='localhost')siteApi++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
   await page.goto('http://localhost:2000/account/login/');
   await page.waitForURL(url=>url.hostname==='app.localhost'&&url.pathname==='/account/login');
   assert.equal(await page.locator('html').getAttribute('lang'),'fr');assert.equal(siteApi,0);checks++;
   let verified=0;
-  await page.route('**/api/player/verify-email',r=>{verified++;return r.fulfill({status:200,body:'{"verified":true}',contentType:'application/json'});});
+  await page.route('**/api/account/verify-email',r=>{verified++;return r.fulfill({status:200,body:'{"verified":true}',contentType:'application/json'});});
   await page.goto('http://app.localhost:2000/account/verify-email/?token='+'a'.repeat(64));
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('vérifié'));
   assert.equal(await page.locator('#account-language-trigger').count(),0);
   assert.equal(new URL(page.url()).searchParams.has('token'),false);assert.equal(verified,1);checks++;
   const resetHandshake=requestHandshake('password-reset/request');
   let release;
-  await page.route('**/api/player/password-reset/request',r=>new Promise(resolve=>{release=async()=>{await r.fulfill({status:503,body:'{}',contentType:'application/json'});resolve();};resetHandshake.arrive();}));
+  await page.route('**/api/account/password-reset/request',r=>new Promise(resolve=>{release=async()=>{await r.fulfill({status:503,body:'{}',contentType:'application/json'});resolve();};resetHandshake.arrive();}));
   await page.goto('http://app.localhost:2000/account/recover/?lang=en');
   await page.locator('[name=email]').fill('synthetic@example.invalid');
   await page.locator('#request-button').click();await page.waitForFunction(()=>document.getElementById('request-button').disabled);
@@ -79,7 +79,7 @@ try{
   await page.waitForFunction(()=>!document.getElementById('request-button').disabled);
   assert.equal(await page.locator('#request-button').textContent(),'Invia email di recupero');checks++;
   await page.goto('http://app.localhost:2000/account/register/?lang=it');
-  await page.route('**/api/player/register',r=>r.fulfill({status:202,contentType:'application/json',body:'{"accepted":true,"verificationRequired":true}'}));
+  await page.route('**/api/account/register',r=>r.fulfill({status:202,contentType:'application/json',body:'{"accepted":true,"verificationRequired":true}'}));
   await chooseMenu(page,'nationality','IT');
   await page.locator('[name=username]').fill('Another_Player');
   await page.locator('[name=email]').fill('synthetic@example.invalid');

@@ -20,8 +20,8 @@ function project(row:Row){
   payload:offer?{clubKey:payload.clubKey,invitationId:payload.invitationId}:{clubKey:payload.clubKey},createdAt:row.created_at,readAt:row.read_at};
 }
 export function inboxRoute(path:string){
- if(path==='/api/player/inbox')return {method:'GET',id:null,write:false};
- const match=/^\/api\/player\/inbox\/([0-9a-f-]{36})(\/read)?$/.exec(path);
+ if(path==='/api/account/inbox')return {method:'GET',id:null,write:false};
+ const match=/^\/api\/account\/inbox\/([0-9a-f-]{36})(\/read)?$/.exec(path);
  if(!match||!uuid.test(match[1]))return null;
  return {method:match[2]?'POST':'GET',id:match[1],write:!!match[2]};
 }

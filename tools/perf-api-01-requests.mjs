@@ -153,7 +153,7 @@ export function hasFailedTrackedRead(requests){
    !Number.isInteger(row?.status)||row.status<100)return true;
   if(row.status<400)return false;
   if(row.resourceKind!=='api'||row.method!=='GET')return true;
-  if(row.status===401&&['/api/player/permissions','/api/admin/session'].includes(row.path))return false;
+  if(row.status===401&&['/api/account/permissions','/api/admin/session'].includes(row.path))return false;
   if(row.status===404&&OPTIONAL_PUBLISHED_MATCHES.test(row.path))return false;
   return true;
  });
@@ -181,7 +181,7 @@ export async function waitForApiCompletion(readEntries,{timeoutMs=7000,quietMs=6
  }
  return false;
 }
-// A static UI-only preview answers /api/player/permissions with 404. That is
+// A static UI-only preview answers /api/account/permissions with 404. That is
 // not the app's anonymous API contract and must not become a performance baseline.
 export function validateSamplerBackend({worldStatus,permissionsStatus}){
  if(worldStatus!==200)return 'Public world API did not return 200 (received '+worldStatus+')';
@@ -192,7 +192,7 @@ export function validateSamplerBackend({worldStatus,permissionsStatus}){
 export async function preflightAnonymousLocalApi(base){
  let world,permissions;
  try{
-  [world,permissions]=await Promise.all(['/api/world','/api/player/permissions'].map(async path=>{
+  [world,permissions]=await Promise.all(['/api/world','/api/account/permissions'].map(async path=>{
    const response=await fetch(base+path,{redirect:'error',signal:AbortSignal.timeout(5000),
     headers:{Accept:'application/json'}});
    return response;

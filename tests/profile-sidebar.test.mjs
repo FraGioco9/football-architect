@@ -108,7 +108,7 @@ test('public permissions navigation releases unused 401/503 response bodies with
   mount(win);
   assert.equal(typeof listeners.get('fc:inbox-session-invalidated'),'function');
   await new Promise(resolve=>setImmediate(resolve));
-  assert.deepEqual(calls,['/api/player/permissions'],'one authorization lookup only');
+  assert.deepEqual(calls,['/api/account/permissions'],'one authorization lookup only');
   assert.deepEqual(cleaned,[status],'failed response body is released promptly');
   assert.deepEqual(events,status===401?['fc:navigation-change']:[],'Only a changed anonymous hint notifies the canonical role shell');
   const cached=publicPermissionsCache({...win,performance:{getEntriesByType:()=>[{type:'navigate'}]}}).read();

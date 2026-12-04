@@ -421,4 +421,37 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }
 
-@media(hover:none) and (pointer:coarse){.training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}}
+.training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}
+
+/* D13 interaction motion, desktop and touch. No geometry changes on buttons:
+   the hovered/pressed surface, focus and disabled feedback use site timing. */
+#training-page :is(button,.app-link,.language-option,select),
+.training-dialog :is(button,input,.app-link){
+ transition:var(--fc-field-transition,border-color 160ms ease,box-shadow 180ms ease,background-color 160ms ease),color 160ms ease,opacity 160ms ease,filter 120ms ease;
+}
+@media(hover:hover){
+ #training-page button.training-control:enabled:not(.app-link-primary):not(.training-grip):hover,
+ .training-dialog button.training-control:enabled:not(.app-link-primary):hover{
+  background:var(--fc-field-hover-bg,var(--surface-raised,var(--surface)));
+  border-color:var(--fc-field-hover-border,var(--focus));color:var(--text);
+ }
+ #training-page button.training-grip:enabled:hover{color:var(--text)}
+}
+#training-page :is(button:enabled,.language-option:not([aria-disabled=true])):active,
+.training-dialog button:enabled:active{filter:brightness(.91)}
+.training-menu-list[data-training-menu-motion]{animation:none!important}
+.training-menu-list[data-training-menu-closing]{pointer-events:none}
+.training-menu-control:has(.training-menu-list[data-training-menu-closing]){z-index:45}
+.training-group:has(.training-menu-list[data-training-menu-closing]),
+.training-group:has(.training-help-popup[data-training-tooltip-closing]){position:relative;z-index:5}
+.training-help-popup{transition:opacity 140ms ease-in,transform 140ms ease-in,visibility 0s linear 140ms}
+.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,transform 160ms ease-out,visibility 0s}
+@media(hover:none) and (pointer:coarse){
+ .training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
+ .training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
+}
+@media(prefers-reduced-motion:reduce){
+ #training-page :is(button,.app-link,.language-option,select),
+ .training-dialog :is(button,input,.app-link),.training-help-popup,
+ .training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
+}

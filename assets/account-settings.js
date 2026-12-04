@@ -135,7 +135,7 @@ function redirectToLogin(preserveReturn=false){
 }
 function unauthenticated(message){csrf='';protectedPanel.hidden=true;login.hidden=false;ui.feedback(status,message);}
 async function init(){try{
- const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
+ const r=await fetch('/api/account/session',{credentials:'same-origin',cache:'no-store'});if(r.status===401){redirectToLogin(fromNavigation);return;}if(!r.ok){unauthenticated(t[8]);return;}
  const value=await r.json();if(!value?.authenticated||typeof value.csrfToken!=='string'||!value.actor||typeof value.actor.email!=='string'){redirectToLogin(fromNavigation);return;}
  if(fromNavigation)window.fcLoginReturn.clear();
  fromNavigation=false;
@@ -149,8 +149,8 @@ async function init(){try{
  protectedPanel.setAttribute('aria-busy','false');protectedPanel.inert=false;
 }catch{unauthenticated(t[8])}}
 async function execute(button,fn){if(button.disabled)return;button.disabled=true;ui.feedback(status,'');try{await fn()}catch(error){if(error?.status===401){redirectToLogin();return;}ui.feedback(status,({profile_unavailable:settings[11],invalid_credentials:settings[12],admin_transfer_required:settings[13]})[error?.code]||t[8]);}finally{button.disabled=false}}
-document.getElementById('change-form').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;execute(form.querySelector('[type="submit"]'),async()=>{const fd=new FormData(form);await post('/api/player/account/change-password',{currentPassword:String(fd.get('currentPassword')),newPassword:String(fd.get('newPassword'))});form.reset();unauthenticated(t[7]);redirectToLogin()})});
-document.getElementById('logout-button').addEventListener('click',e=>execute(e.currentTarget,async()=>{await post('/api/player/logout',{});unauthenticated(t[6]);redirectToLogin()}));
+document.getElementById('change-form').addEventListener('submit',e=>{e.preventDefault();const form=e.currentTarget;execute(form.querySelector('[type="submit"]'),async()=>{const fd=new FormData(form);await post('/api/account/change-password',{currentPassword:String(fd.get('currentPassword')),newPassword:String(fd.get('newPassword'))});form.reset();unauthenticated(t[7]);redirectToLogin()})});
+document.getElementById('logout-button').addEventListener('click',e=>execute(e.currentTarget,async()=>{await post('/api/account/logout',{});unauthenticated(t[6]);redirectToLogin()}));
 const tabs=[...document.querySelectorAll('.app-profile [role="tab"]')];
 function selectTab(selected){
  if(selected.id==='security-tab'&&!saveProfile.disabled)closeEditor(false);
@@ -182,7 +182,7 @@ editForm.addEventListener('submit',event=>{
  if(!activePencil)return;
  execute(saveProfile,async()=>{
   const name=activePencil.dataset.profileEdit;
-  const result=await post('/api/player/account/profile',{[name]:editForm.elements[name].value});
+  const result=await post('/api/account/profile',{[name]:editForm.elements[name].value});
   profile=result.profile;renderProfile(ui.language);populateProfileForm();
   closeEditor(!document.getElementById('profile-panel').hidden);ui.feedback(status,settings[9],'success');
  });
@@ -217,7 +217,7 @@ const emailForm=document.getElementById('change-email-form');
 emailForm.addEventListener('submit',event=>{
  event.preventDefault();
  execute(emailForm.querySelector('[type="submit"]'),async()=>{
-  await post('/api/player/account/change-email',Object.fromEntries(new FormData(emailForm)));
+  await post('/api/account/change-email',Object.fromEntries(new FormData(emailForm)));
   closeSecurityEditor(document.getElementById('change-email-title'),!document.getElementById('security-panel').hidden);
   ui.feedback(status,settings[10],'success');
  });

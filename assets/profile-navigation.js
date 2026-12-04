@@ -211,7 +211,7 @@
    if(cached!==null){show(canAccessAdmin(cached));if(anonymousHint()||!win.fcClubTrainingNavigation?.needsProbe())return}
    const controller=new win.AbortController(),timer=win.setTimeout(()=>controller.abort(),8000);
    try{
-    const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+    const response=await win.fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
     const value=response.ok?await response.json():null;
     // The anonymous 401 response has no useful body for this UI. Explicitly
     // release it instead of leaving an unread fetch stream pending.

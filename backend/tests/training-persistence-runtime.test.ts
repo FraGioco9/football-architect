@@ -220,7 +220,7 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  expect(JSON.stringify(first)).not.toMatch(/development_aptitude|retirement_age|affiliationEpisode|contractId|rosterHash|worldRevision|threshold|freeze_hash|weights|actor_id/);
  expect(await readPrivateTraining(db,session,f.club,now)).toEqual(first);
  expect(await count('club_training_revisions',f)).toBe(1);
- const origin='http://localhost:2000',url=origin+'/api/player/clubs/'+f.club+'/training';
+ const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training';
  const config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
  const get=(cookie?:string,path=url)=>handlePlayer(new Request(path,{headers:{Origin:origin,...(cookie?{Cookie:cookie}:{})}}),config);
  const anonymous=await get();
@@ -230,7 +230,7 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  expect(await response.json()).toEqual(first);
  expect(response.headers.get('X-CSRF-Token')).toBe(await playerCsrfFor(token));
  expect(anonymous.headers.get('X-CSRF-Token')).toBeNull();
- const wrong=await get('fa_player_local='+token,origin+'/api/player/clubs/INVALID/training');
+ const wrong=await get('fa_player_local='+token,origin+'/api/clubs/INVALID/training');
  expect(wrong.status).toBe(400);expect(await wrong.json()).toEqual({error:{code:'invalid_club_key'}});
  await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
  const denied=await get('fa_player_local='+token);
@@ -321,7 +321,7 @@ it('D13 POST HTTP requires same origin, CSRF, strict JSON and key; no-store on s
   .bind(digest,f.session.actor.id,csrfDigest,now-100,now-10,now+3600).run();
  const session={actor:f.session.actor,digest,csrfDigest},before=await readPrivateTraining(db,session,f.club,now);
  const key=crypto.randomUUID(),input=saveInput(before,key,'Passing'),body={expectedVersion:input.expectedVersion,configuration:input.configuration};
- const origin='http://localhost:2000',url=origin+'/api/player/clubs/'+f.club+'/training',config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training',config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
  const post=(overrides:Record<string,string>={},payload=JSON.stringify(body))=>handlePlayer(new Request(url,{method:'POST',
   headers:{Origin:origin,Cookie:'fa_player_local='+token,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key,...overrides},body:payload}),config);
  for(const [headers,status] of [[{'X-CSRF-Token':'bad'},403],[{Origin:'https://other.invalid'},403],[{'Idempotency-Key':'bad'},400],[{'Content-Type':'text/plain'},415]] as const){

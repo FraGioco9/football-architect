@@ -27,7 +27,7 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    let adminCalls=0;
    await page.route('**/api/admin/**',async route=>{adminCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'});});
-   await page.route('**/api/player/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'}));
+   await page.route('**/api/account/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'}));
    await page.route('**/api/world',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":{"code":"world_unavailable"}}'}));
    const routeStart=timing.now();
    await page.goto('http://localhost:2000/settings');
@@ -68,7 +68,7 @@ try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/api/player/permissions',route=>{
+   await page.route('**/api/account/permissions',route=>{
     permissionReads++;
     return route.fulfill({status:revoked?401:grant==='unavailable'?503:200,contentType:'application/json',body:JSON.stringify({permissions:revoked?[]:permissions})});
    });
@@ -163,7 +163,7 @@ try{
   try{
    const page=await context.newPage(),errors=[];let adminCalls=0,permissionReads=0,previewCalls=0,commitCalls=0,sessionReads=0;
    page.on('pageerror',error=>errors.push(error.message));
-   await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
+   await page.route('**/api/account/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
    await page.route('**/api/admin/**',route=>{adminCalls++;return route.fulfill({status:503,body:'not allowed'})});
    // An isolated API fixture; the real Worker/D1 transactions are tested separately.
    await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true,audit:true})}));
@@ -190,7 +190,7 @@ try{
    await page.route('**/api/admin/players/draft',route=>{
     assert.equal(route.request().method(),'POST','Admin draft read must be CSRF-protected');
     assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');
-    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111',denomination:'cc2'});
+    assert.deepEqual(route.request().postDataJSON(),{draftId:'11111111-1111-4111-8111-111111111111'});
     assert.ok(currentOptions,'Preview must have been generated before it can be read');
     const candidates=[0,1].map(i=>({preview_id:'trial-000'+(i+1),
      display_name:'Luca '+(i?'Bianchi':'Rossi'),nationality:'ITA',age:18,initial_age:18,
@@ -507,7 +507,7 @@ try{
   try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:20,seasonNumber:1,day:15,phase:'active'},stale=false,writes=0,pendingActions=[];
    const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.route('**/api/admin/**',async route=>{
     const path=new URL(route.request().url()).pathname;let payload;
@@ -561,8 +561,8 @@ try{
    const page=await context.newPage();
    let permissionReads=0,sessionReads=0;
    const unauthorized={status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'};
-   await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill(unauthorized)});
-   await page.route('**/api/player/session',route=>{sessionReads++;return route.fulfill(unauthorized)});
+   await page.route('**/api/account/permissions',route=>{permissionReads++;return route.fulfill(unauthorized)});
+   await page.route('**/api/account/session',route=>{sessionReads++;return route.fulfill(unauthorized)});
    await page.route('**/api/world',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.goto('http://app.localhost:2000/dashboard',{waitUntil:'networkidle'});
    assert.equal(permissionReads,1,'First public page checks Admin link visibility once');
@@ -592,11 +592,11 @@ try{
    let initial=true,hold=false,permissionReads=0,writes=0;
    const initialGate=new Promise(resolve=>releaseInitial=resolve),pageGate=new Promise(resolve=>releasePage=resolve);
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:200,contentType:'application/json',
+   await page.route('**/api/account/permissions',r=>{permissionReads++;return r.fulfill({status:200,contentType:'application/json',
     body:JSON.stringify({permissions:['admin.access','admin.world.read']})})});
    await page.route('**/api/admin/contracts*',async r=>{
     if(r.request().method()!=='GET'){writes++;return r.fulfill({status:405,contentType:'application/json',body:'{}'})}
-    const query=new URL(r.request().url()).searchParams;assert.equal(query.get('denomination'),'cc2');
+    const query=new URL(r.request().url()).searchParams;assert.equal(query.get('denomination'),null);
      const n=Number(query.get('page'));
     if(initial){initial=false;await initialGate}
     if(n===2&&hold){hold=false;await pageGate}
@@ -659,7 +659,7 @@ try{
    let previews=0,previewFailure='',listFailure=false,signable=false,signed=false,signCalls=0,signKey='';
    const quoteHash='a'.repeat(64);
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',async r=>{await permissionGate;return r.fulfill({json:{permissions:['admin.access','admin.world.read','admin.world.write']}})});
+   await page.route('**/api/account/permissions',async r=>{await permissionGate;return r.fulfill({json:{permissions:['admin.access','admin.world.read','admin.world.write']}})});
    await page.route('**/api/admin/session',r=>r.fulfill({json:{csrfToken:'test-csrf'}}));
    await page.route(/\/api\/admin\/contracts(?:\/(?:preview|sign)|\?[^#]*)?$/,async r=>{
     const request=r.request();
@@ -674,12 +674,12 @@ try{
     if(new URL(request.url()).pathname.endsWith('/preview')){
      previews++;assert.equal(request.method(),'POST');
      assert.equal(request.headers()['x-csrf-token'],'test-csrf');
-     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0,denomination:'cc2'});
+     assert.deepEqual(request.postDataJSON(),{playerId:2,clubKey:'IT-1',durationSeasons:2,expectedGeneration:generation,expectedRevision:0});
      await previewGate;
      if(previewFailure)return r.fulfill({status:previewFailure==='contract_club_ineligible'?422:409,json:{error:{code:previewFailure}}});
      return r.fulfill({json:{ccDenomination:'cc-denomination-v2',playerId:2,clubKey:'IT-1',durationSeasons:2,startTick:0,endTick:112,representation:'ai',minimumCc:40000,annualSalaryCc:signable?125000:null,signable,...(signable?{quoteHash}:{})}})
     }
-    assert.equal(request.method(),'GET');assert.equal(new URL(request.url()).searchParams.get('denomination'),'cc2');
+    assert.equal(request.method(),'GET');assert.equal(new URL(request.url()).searchParams.get('denomination'),null);
      await listGate;
     if(listFailure)return r.fulfill({status:503,json:{error:{code:'admin_unavailable'}}});
     return r.fulfill({json:{ccDenomination:'cc-denomination-v2',count:2,page:1,pageSize:50,totalPages:1,worldGeneration:generation,worldRevision:signed?1:0,
@@ -784,7 +784,7 @@ try{
    const page=await context.newPage(),errors=[];
    page.on('pageerror',error=>errors.push(error.message));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read']})}));
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read']})}));
    await page.route('**/api/admin/world',r=>{
     assert.equal(r.request().method(),'GET');
     return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({world:{seasonNumber:3}})});
@@ -823,7 +823,7 @@ try{
     accountEmail:i===0?'holder@example.invalid':null,updatedAt:null,version:0
    }));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',
     body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
    await page.route('**/api/admin/club-licenses**',route=>{
     const url=new URL(route.request().url());
@@ -935,7 +935,7 @@ try{
    const clubs=Array.from({length:320},(_,i)=>({clubKey:'FA-'+(i+1),name:'Club '+(i+1),
     accountId:null,accountEmail:null,updatedAt:null,version:0}));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',async r=>{
+   await page.route('**/api/account/permissions',async r=>{
     permissionReads++;
     if(hold&&authGate)await authGate;
     return r.fulfill({status:authorized?200:401,contentType:'application/json',
@@ -985,7 +985,7 @@ try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};const paydayRequests=[],listRequests=[];let ledgerFailure=false,ledgerStale=false;
    const cursor='1770000000:11111111-1111-4111-8111-111111111111';
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
+   await page.route('**/api/account/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
    await page.route('**/api/world',route=>ok(route,{},503));
    await page.route('**/api/admin/**',route=>{
     const p=new URL(route.request().url()).pathname;
@@ -996,7 +996,7 @@ try{
     if(p==='/api/admin/reset/preview'){previewCalls++;assert.equal(route.request().headers()['x-csrf-token'],'fixture-csrf');return ok(route,{world,scopes:['sporting'],counts:{seasons:1},blockers:['preview_only','economic_generation_guard','contract_schema_incomplete','contract_generation_guard','sporting_history_protected','reset_prerequisites'],executable:false},write?(previewFails?503:200):403)}
     if(p.startsWith('/api/admin/economy/')){
      financeReads++;if(!finance)return ok(route,{},403);
-      assert.equal(new URL(route.request().url()).searchParams.get('denomination'),'cc2');
+      assert.equal(new URL(route.request().url()).searchParams.get('denomination'),null);
      const q=new URL(route.request().url()).searchParams;
      const checkpoint=String(world.revision).padStart(63,'0')+(funded?'1':'0'),domainCheckpoint='b'.repeat(64);
      if(p.endsWith('/summary')){
@@ -1206,7 +1206,7 @@ try{
    let denied=false,held=false,release=()=>{},requests=[];
    const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:3,day:28,phase:'active'};
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/matches?*',async r=>{
     assert.equal(r.request().method(),'GET');
@@ -1291,7 +1291,7 @@ try{
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:49,day:56,phase:'closed'},approved=false,ready=false,writes=0;
    const hash='a'.repeat(64),ok=(r,data,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read','admin.world.write']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read','admin.world.write']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/**',r=>{
     const p=new URL(r.request().url()).pathname;
@@ -1337,7 +1337,7 @@ try{
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    let release,gate=new Promise(resolve=>{release=resolve}),calls=0,status=200;
    const fixture={checkedAt:1770000000,services:{environment:'local',databasePool:'unmarked',apiResponse:'received',databaseAccess:'read_verified'},world:{seasonNumber:0,day:0,phase:'unstarted',revision:0,calendarPublished:false,sportingDaysProcessed:null,lastSportingRecordedAt:null},processing:{mode:'season-zero',completed:0,remaining:2,nextEvent:null,blocked:false,lastCompleted:null}};
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/monitoring',async r=>{assert.equal(r.request().method(),'GET');calls++;if(gate)await gate;return ok(r,status===200?fixture:{error:{code:'fixture'}},status)});
    await page.goto('http://app.localhost:2000/admin/monitoring',{waitUntil:'domcontentloaded'});
@@ -1372,7 +1372,7 @@ try{
    const page=await context.newPage(),errors=[],reads=[];let denied=false,hold=true,gate=new Promise(resolve=>{release=resolve});
    page.on('pageerror',e=>errors.push(e.message));
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/audit*',async r=>{
     assert.equal(r.request().method(),'GET');

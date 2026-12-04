@@ -4,7 +4,7 @@
   // Match the Settings language combobox interaction and shared CSS classes.
   if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0,lastPointer=null,keyboardPaint=false,motion=null,motionTimer=null,closing=false;
-    const touchMotion=()=>scrollSafeHighlight&&window.matchMedia?.('(hover:none) and (pointer:coarse)').matches&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof menu.animate==='function';
+    const trainingMotion=()=>scrollSafeHighlight&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof menu.animate==='function';
     const isOpen=()=>!menu.hidden&&!closing;
     function stopMotion(){clearTimeout(motionTimer);motionTimer=null;if(motion){motion.onfinish=null;motion.cancel();motion=null}}
     function finishClose(){stopMotion();closing=false;menu.hidden=true;if(scrollSafeHighlight){menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}}
@@ -54,7 +54,7 @@
     }
     function close(focus=false,immediate=false){
       if(closing&&!immediate)return;
-      const fade=!immediate&&isOpen()&&touchMotion();
+      const fade=!immediate&&isOpen()&&trainingMotion();
       const opacity=fade?Number(getComputedStyle(menu).opacity):1;
       trigger.setAttribute('aria-expanded','false');if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;lastPointer=null;keyboardPaint=false;}
       if(fade){closing=true;menu.inert=true;menu.setAttribute('aria-hidden','true');menu.dataset.trainingMenuClosing='';animateMenu(Number.isFinite(opacity)?opacity:1,0,140,finishClose)}else finishClose();
@@ -66,7 +66,7 @@
       if(trigger.disabled)return;
       if(search){search.value='';filter();}
       const choices=visible();active=Math.max(0,choices.findIndex(option=>option.dataset.menuValue===trigger.value));
-      const fade=touchMotion(),opacity=closing?Number(getComputedStyle(menu).opacity):0;
+      const fade=trainingMotion(),opacity=closing?Number(getComputedStyle(menu).opacity):0;
       stopMotion();closing=false;if(scrollSafeHighlight){menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}
       menu.hidden=false;trigger.setAttribute('aria-expanded','true');if(!scrollSafeHighlight||search||document.activeElement===trigger)(search||trigger).focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});position();highlight(true,!scrollSafeHighlight);
       if(fade)animateMenu(Number.isFinite(opacity)?opacity:0,1,160,()=>{ /* keep marker to prevent CSS entry replay */ });

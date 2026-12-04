@@ -144,7 +144,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  let sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
  let barAnimation=null,mobileFrame=null,mobileWidth=-1;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null,savedCount=null,savedTimer=null;
- const endpoint='/api/player/clubs/'+clubKey+'/training';
+ const endpoint='/api/clubs/'+clubKey+'/training';
  // Clone only the generated neutral shell, never an authorized DOM.
  const neutral={grid:[...grid.children].map(n=>n.cloneNode(true)),toolbar:[...toolbar.children].map(n=>n.cloneNode(true)),individual:[...individual.children].map(n=>n.cloneNode(true))};
  function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
@@ -321,10 +321,11 @@ export function mountTrainingPage({transport,simulated=false}={}){
   };
   if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){state.finish();return}
   const touch=matchMedia('(hover:none) and (pointer:coarse)').matches;
-  const opacity=touch?Number(getComputedStyle(state.panel).opacity):1;
-  if(touch&&typeof state.panel.animate==='function'){
+  const style=getComputedStyle(state.panel),opacity=Number(style.opacity),transform=style.transform;
+  if(typeof state.panel.animate==='function'){
    state.dialog.dataset.trainingDialogMotion='';state.dialog.classList.add('is-closing');
-   const animation=state.panel.animate([{opacity:Number.isFinite(opacity)?opacity:1},{opacity:0}],{duration:140,easing:'ease-in',fill:'both'});
+   const frames=touch?[{opacity:Number.isFinite(opacity)?opacity:1},{opacity:0}]:[{opacity:Number.isFinite(opacity)?opacity:1,transform},{opacity:0,transform:'translateY(4px) scale(.985)'}];
+   const animation=state.panel.animate(frames,{duration:140,easing:'ease-in',fill:'both'});
    animation.onfinish=()=>state.finish();state.timer=setTimeout(state.finish,220);return;
   }
   state.dialog.classList.add('is-closing');
@@ -411,7 +412,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   clearTimeout(infoCloseTimers.get(popup));infoCloseTimers.delete(popup);
   control.setAttribute('aria-expanded',String(expanded));popup.setAttribute('aria-hidden',String(!expanded));
   if(expanded){delete popup.dataset.trainingTooltipClosing;return}
-  if(matchMedia('(hover:none) and (pointer:coarse)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
    popup.dataset.trainingTooltipClosing='';
    infoCloseTimers.set(popup,setTimeout(()=>{infoCloseTimers.delete(popup);if(control.getAttribute('aria-expanded')==='false')delete popup.dataset.trainingTooltipClosing},160));
   }

@@ -107,8 +107,8 @@ test('CC transport projects only explicit fields, preserves evidence and rejects
  assert.throws(()=>projectCcPlayers({...base,arcDenomination:'arc-denomination-v2'}));
  assert.throws(()=>projectCcPlayers({...base,players:[{marketValueBaseCc:1,market_value_cc:1000}]}));
  const {parsePublicPlayerQuery}=await import('../backend/src/public-players-filters.mjs');
- assert.deepEqual(parsePublicPlayerQuery('?denomination=cc2&sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_cc',order:'desc',valueMin:1001},denomination:'cc2'});
- for(const q of ['?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?denomination=arc2','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
+ assert.deepEqual(parsePublicPlayerQuery('?sort=market_value_cc&valueMin=1001'),{page:1,filters:{sort:'market_value_cc',order:'desc',valueMin:1001}});
+ for(const q of ['?denomination=cc2','?denomination=cc2&denomination=arc2','?denomination=cc2&sort=market_value_arc','?denomination=arc2','?denomination=%63c2'])assert.throws(()=>parsePublicPlayerQuery(q));
 });
 
 test('#891 CC denomination contract is frozen with the approved factor',()=>{

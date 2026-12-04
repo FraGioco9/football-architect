@@ -31,12 +31,12 @@ window.addEventListener('pageshow',event=>{if(event.persisted){returning=false;s
   window.sessionStorage.removeItem(key);
   if(skip)return;
  }catch{/* storage disabled: perform the normal session check */}
- try{const r=await fetch('/api/player/session',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const value=await r.json();if(!submitting&&value?.authenticated===true&&typeof value?.actor?.id==='string')returnAfterLogin();}catch{/* Restore failures leave the login available. */}})();
+ try{const r=await fetch('/api/account/session',{credentials:'same-origin',cache:'no-store'});if(!r.ok)return;const value=await r.json();if(!submitting&&value?.authenticated===true&&typeof value?.actor?.id==='string')returnAfterLogin();}catch{/* Restore failures leave the login available. */}})();
 form.addEventListener('submit',async e=>{
  e.preventDefault();if(submitting)return;submitting=true;button.disabled=true;button.textContent=t[4];ui.feedback(message,'');
  const values=new FormData(form),password=String(values.get('password')||'');
  try{
-  const r=await fetch('/api/player/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(values.get('email')||''),password})});
+  const r=await fetch('/api/account/login',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:String(values.get('email')||''),password})});
   if(!r.ok){ui.feedback(message,r.status===401?t[5]:r.status===429?t[7]:t[6]);return;}
   window.fcInboxNavigation?.invalidate();
   window.fcClubTrainingNavigation?.invalidate();

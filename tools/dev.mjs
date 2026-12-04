@@ -139,7 +139,7 @@ export function startLocalDev({proc=process,spawnChild=spawn,interfaces=networkI
  }else{
   proc.stdout.write('Local Worker/D1: http://127.0.0.1:8787 (GET /api/world through app.localhost:2000)\n');
   proc.stdout.write('Player registration: http://app.localhost:2000/account/register\n');
-  proc.stdout.write('Dev inbox: http://app.localhost:2000/api/local-dev/inbox\n');
+  proc.stdout.write('Dev inbox: http://app.localhost:2000/api/dev/inbox\n');
   proc.stdout.write('Stop with Ctrl+C. No remote D1, shared Preview account pool, deploy or emails.\n');
  }
  return {children,stop};

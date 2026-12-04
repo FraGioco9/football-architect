@@ -1,6 +1,8 @@
 // Server-only opt-in bridge to the single shared nonproduction account/world DB.
 import {request as httpsRequest} from 'node:https';
 import {isIP} from 'node:net';
+import {accountClubRoleMethod} from '../backend/src/account-club-role-routes.mjs';
+import {isTrainingTransportPath} from '../backend/src/api-route-inventory.mjs';
 import {isPublicMatchId,referenceFromPublicMatch} from '../assets/match-references.mjs';
 // Keep ordinary private responses tightly bounded. Player previews contain up to
 // 1000 full player records, so only these exact protected routes get a larger cap.
@@ -8,9 +10,8 @@ import {isPublicMatchId,referenceFromPublicMatch} from '../assets/match-referenc
 // ordinary proxy requests short, but do not abandon a committed day at 15 s.
 export const upstreamTimeoutMs=(path,method)=>
  path==='/api/admin/seasons/advance'&&method==='POST'?120000:15000;
-export const protectedResponseLimit=(path,publicRead=false)=>publicRead?524288:
- (path==='/api/admin/players'||path==='/api/admin/players/preview'||path==='/api/admin/players/draft')?2097152:
- path==='/api/admin/club-licenses'?262144:65536;
+import {protectedResponseLimit} from '../backend/src/api-response-bounds.mjs';
+export {protectedResponseLimit};
 const fail=res=>{res.writeHead(503,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"error":{"code":"environment_unavailable"}}');return true};
 const forbidden=res=>{res.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end('{"error":{"code":"forbidden"}}');return true};
 export function sendSharedHttps(url,{method='GET',headers={},body=Buffer.alloc(0),limit=65536,timeoutMs=15000}={}){
@@ -57,7 +58,7 @@ function validResponse(response,limit){
 export async function readSharedPublicWorld(target,{send=sendSharedHttps,timeoutMs=2500}={}){
  try{
   const url=targetOrigin(target),marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),{headers:marker,limit:1024,timeoutMs}),1024);
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),{headers:marker,limit:1024,timeoutMs}),1024);
   if(handshake.status!==200)return null;
   const env=JSON.parse(handshake.body.toString('utf8'));
   if(!env||env.schemaVersion!==1||env.pool!=='dev-preview'||env.origin!==url.origin||env.sharedWorld!==true||env.separateSignIn!==true)return null;
@@ -76,14 +77,14 @@ export async function verifySharedPreviewReadiness(target,{send=sendSharedHttps,
    if(reply.status!==200)return null;
    return JSON.parse(reply.body.toString('utf8'));
   };
-  const env=await probe('/api/environment',1024);
+  const env=await probe('/api/dev/environment',1024);
   if(!env||env.schemaVersion!==1||env.pool!=='dev-preview'||env.origin!==url.origin||
      env.sharedWorld!==true||env.separateSignIn!==true)
    return {ready:false,reason:'environment_handshake_unavailable'};
   const world=await probe('/api/world',4096);
   if(!world||!world.world||typeof world.world!=='object'||typeof world.world.generation!=='string')
    return {ready:false,reason:'world_api_unavailable'};
-  const directory=await probe('/api/players?page=1',524288);
+  const directory=await probe('/api/players?offset=0',524288);
   if(!directory||!Number.isSafeInteger(directory.count)||directory.count<0||
      directory.page!==1||!Array.isArray(directory.players)||
      directory.players.length!==Math.min(directory.count,50)||
@@ -103,7 +104,7 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
  try{session=publicRead?'':localCookie(req.headers.cookie)}catch{return forbidden(res)}
  try{
   const marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),{headers:{...marker},limit:1024}),1024);
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),{headers:{...marker},limit:1024}),1024);
   if(handshake.status!==200)throw Error('handshake rejected');
   const context=JSON.parse(handshake.body.toString('utf8'));
   if(!context||context.schemaVersion!==1||context.pool!=='dev-preview'||context.origin!==url.origin||context.sharedWorld!==true||context.separateSignIn!==true)throw Error('wrong environment');
@@ -118,12 +119,13 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
   const result=validResponse(await send(new URL(path,url),{method:req.method,headers,body,limit:maxResponseBytes,timeoutMs:upstreamTimeoutMs(path,req.method)}),maxResponseBytes);
   JSON.parse(result.body.toString('utf8'));
   const out={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
-  if(!publicRead&&/^\/api\/player\/inbox(?:[/?]|$)/.test(path))Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
+  if(!publicRead&&(/^\/api\/account\/inbox(?:[/?]|$)/.test(path)||accountClubRoleMethod(path)||isTrainingTransportPath(path)))Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
   if(!publicRead){
    const cookie=responseCookie(result.headers['set-cookie']);if(cookie)out['set-cookie']=cookie;
    for(const key of ['retry-after','allow'])if(typeof result.headers[key]==='string')out[key]=result.headers[key];
+   if(isTrainingTransportPath(path)&&typeof result.headers['x-csrf-token']==='string')out['X-CSRF-Token']=result.headers['x-csrf-token'];
   }
-  if(publicRead&&/^\/api\/players\/[1-9][0-9]*(?:\?denomination=cc2)?$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
+  if(publicRead&&/^\/api\/players\/[1-9][0-9]*$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
   res.writeHead(result.status,out);res.end(result.body);return true;
  }catch{return fail(res)}
 }
@@ -136,7 +138,7 @@ export async function readSharedPublicMatch(target,matchId,{send=sendSharedHttps
  if(!isPublicMatchId(matchId))return null;
  try{
   const url=targetOrigin(target),marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),
    {headers:marker,limit:1024,timeoutMs}),1024);
   if(handshake.status!==200)return null;
   const env=JSON.parse(handshake.body.toString('utf8'));

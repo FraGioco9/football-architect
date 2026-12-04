@@ -19,7 +19,7 @@ export function messageText(message,lang){
 export function inboxFailureKind(error){
  if(error?.status===401)return 'auth';
  if(error?.code==='inbox_schema_unavailable')return 'schema';
- if(error?.status===404&&error?.path==='/api/player/inbox')return 'api';
+ if(error?.status===404&&error?.path==='/api/account/inbox')return 'api';
  return 'error';
 }
 export function inboxNotice(phase,detailState,lang){
@@ -132,7 +132,7 @@ export function mountInbox(root,win=window){
   const valid=()=>!disposed&&!suspended&&moreController===extra&&!extra.signal.aborted&&epoch===requestEpoch&&selectedFilter===filter.value;
   try{
    const params=new URLSearchParams({filter:selectedFilter,limit:'25',cursor});
-   const data=await request('/api/player/inbox?'+params,{signal:extra.signal});
+   const data=await request('/api/account/inbox?'+params,{signal:extra.signal});
    if(!valid())return;
    if(!Array.isArray(data.messages))throw Error('Invalid inbox list');
    for(const message of data.messages)messageText(message,lang());
@@ -162,10 +162,10 @@ export function mountInbox(root,win=window){
  async function open(id,job,mark=true){
   current=null;detailState=id?'loading':'select';render();if(!id)return;
   try{
-   const data=await request('/api/player/inbox/'+id,job);if(!live(job))return;
+   const data=await request('/api/account/inbox/'+id,job);if(!live(job))return;
    applyMessage(data.message);detailState='ready';render();
    if(mark&&current.readAt===null){
-    const changed=await request('/api/player/inbox/'+id+'/read',job,{read:true});if(!live(job))return;
+    const changed=await request('/api/account/inbox/'+id+'/read',job,{read:true});if(!live(job))return;
     applyMessage(changed.message);count(changed.unreadCount);
    }
   }catch(error){if(!live(job))return;if(error?.status===404){current=null;detailState='missing'}else throw error}
@@ -174,9 +174,9 @@ export function mountInbox(root,win=window){
   const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{resetList();skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');filter.disabled=refresh.disabled=true;read.hidden=true}
   render();
   try{
-   if(authenticate||!session){const value=await request('/api/player/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value);win.fcClubTrainingNavigation?.accept(value)}
+   if(authenticate||!session){const value=await request('/api/account/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value);win.fcClubTrainingNavigation?.accept(value)}
    const params=new URLSearchParams({filter:filter.value,limit:'25'});
-   const data=await request('/api/player/inbox?'+params,job);if(!live(job))return;
+   const data=await request('/api/account/inbox?'+params,job);if(!live(job))return;
    if(!Array.isArray(data.messages))throw Error('Invalid inbox list');
    for(const m of data.messages)messageText(m,lang());
    rows=appendInboxRows([],data.messages);nextCursor=data.nextCursor??null;phase='ready';count(data.unreadCount);
@@ -199,7 +199,7 @@ export function mountInbox(root,win=window){
  on(list,'scroll',()=>{if(list.clientHeight>0){listScroll=list.scrollTop;scheduleMore();}});
  on(retryMore,'click',()=>{void loadMore(true)});
  on(win,'resize',scheduleMore);
- on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/player/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);if(filter.value==='unread'&&!want){void load({mark:false});return}busy=false;render()}catch(error){failure(error,job)}});
+ on(read,'click',async()=>{if(!current||busy||!session)return;const job=start(),id=current.id,want=current.readAt===null;busy=true;render();try{const changed=await request('/api/account/inbox/'+id+'/read',job,{read:want});if(!live(job))return;applyMessage(changed.message);count(changed.unreadCount);if(filter.value==='unread'&&!want){void load({mark:false});return}busy=false;render()}catch(error){failure(error,job)}});
  on(win,'popstate',()=>{void navigate(selectedMessage(url()),false)});
  on(win,'fc:inbox-session-invalidated',()=>{controller?.abort();epoch++;clearPrivate();if(!suspended){void load({authenticate:true,mark:false})}});
  on(win,'pagehide',()=>{suspended=true;controller?.abort();epoch++;phase='loading';clearPrivate();status.textContent='';status.hidden=true});

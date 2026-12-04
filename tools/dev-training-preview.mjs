@@ -22,7 +22,7 @@ export function normalizeTrainingDebugSettings(value){
 }
 export function createTrainingDebugTransport(clubKey,settings={}){
  if(!/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(clubKey))throw Error('Invalid synthetic club');
- const options=normalizeTrainingDebugSettings(settings),endpoint='/api/player/clubs/'+clubKey+'/training',csrf='debug-training-only';
+ const options=normalizeTrainingDebugSettings(settings),endpoint='/api/clubs/'+clubKey+'/training',csrf='debug-training-only';
  const roster=Array.from({length:options.count},(_,i)=>{
   const primaryPosition=roles[i%roles.length];
   const secondaryPositions=primaryPosition==='GK'?[]:primaryPosition==='ST'?['RW']:primaryPosition==='CB'?['DM']:['CM'].filter(p=>p!==primaryPosition);

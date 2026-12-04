@@ -239,14 +239,14 @@
   try{
    let p=permissionCache?.read();
    if(p===null||p===undefined){
-    const permitted=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+    const permitted=await fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
     if(!permitted.ok){if(permitted.status===401){permissionCache?.write([]);window.fcInboxNavigation?.clear()}throw new Error('permission_denied');}
     const data=await permitted.json();window.fcInboxNavigation?.accept(data);p=Array.isArray(data.permissions)?data.permissions:[];
     permissionCache?.write(p);
    }
    // Cached UI permissions never replace backend authorization below.
    if(!['admin.access','admin.world.read','admin.world.write'].every(x=>p.includes(x)))throw new Error('permission_denied');
-   const info=await authorizedPost('/api/admin/players/draft',{draftId:id,denomination:'cc2'});
+   const info=await authorizedPost('/api/admin/players/draft',{draftId:id});
    if(info?.ccDenomination!=='cc-denomination-v2'||info.draftId!==id||!Array.isArray(info.candidates)||info.candidates.length!==info.summary?.count||!info.options||!['preview','committed'].includes(info.status))
     throw new Error('invalid_draft');
    // Announce access only after the protected draft API has confirmed it.
