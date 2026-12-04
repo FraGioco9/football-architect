@@ -10,6 +10,8 @@ import {readOrderedContractEvidence as read} from '../src/ordered-contract-evide
 import {prepareOrderedStructuralWriteCandidate as prepareWrite,type StructuralRequest} from '../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
 import {prepareOrderedOperationPrefix} from '../src/ordered-operation-prefix.ts';
+import {prepareOrderedPlayerHistory} from '../src/ordered-player-history.ts';
+import {prepareOrderedCutoffChain} from '../src/ordered-cutoff-chain.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
 
@@ -135,6 +137,11 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  const prefixScope={generation:gen,revision:34,seasonNumber:1,day:33,phase:'active' as const,watermark:9};
  const prefix=await prepareOrderedOperationPrefix(db,prefixScope);
  await db.batch(prefix.guards);
+ const cutoffChain=await prepareOrderedCutoffChain(db,prefix);
+ expect(cutoffChain.cutoffs).toHaveLength(33);
+ expect(cutoffChain.cutoffs.map(c=>c[1])).toEqual(Array(33).fill(0));
+ expect(cutoffChain.cutoffs[32].slice(0,3)).toEqual([32,0,34]);
+ await db.batch(cutoffChain.guards);
  expect(prefix.operations).toHaveLength(9);
  expect(prefix.operations.map(o=>o.version)).toEqual(Array(9).fill('v2'));
  expect(prefix.operations.filter(o=>o.version!=='boundary-v1').map(o=>o.acquiredMandateId)).toEqual([null,null,null,null,null,null,null,evidence[7].acquiredMandateId,evidence[8].acquiredMandateId]);
@@ -142,6 +149,25 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  expect(evidence[8].closedMandateId).toBe(evidence[7].acquiredMandateId);
  expect(evidence[8].acquiredMandateId).not.toBe(evidence[7].acquiredMandateId);
  expect((await prepareOrderedOperationPrefix(db,prefixScope)).digest).toBe(prefix.digest);
+ // Independently enumerate each actual signed-term/mandate set and replay the
+ // certified global receipt stream, including the historic sealed day.
+ for(const playerId of [1,2,3,4]){
+  const projected=await prepareOrderedPlayerHistory(db,prefix,playerId);
+  const old=await read(db,playerId,current);
+  expect(projected.current).toEqual(old.current);
+  expect(projected.future).toEqual(old.future);
+  expect(projected.mandate).toEqual(old.mandate);
+  await db.batch(projected.guards);
+ }
+ const sealedHistory=await prepareOrderedPlayerHistory(db,prefix,3,sealed);
+ expect(sealedHistory.current).toEqual(historical.current);
+ expect(sealedHistory.mandate).toEqual(historical.mandate);
+ expect(sealedHistory.watermark).toBe(0);
+ await db.batch(sealedHistory.guards);
+ // Player 5 intentionally has a synthetic legacy closure after epoch tick 0.
+ // It cannot be silently incorporated as certified pre-epoch history.
+ await expect(prepareOrderedPlayerHistory(db,prefix,5)).rejects.toThrow();
+ await expect(prepareOrderedPlayerHistory(db,prefix,99)).rejects.toThrow();
  for(const bad of [{...prefixScope,watermark:8},{...prefixScope,watermark:10},{...prefixScope,revision:35},{...prefixScope,watermark:129}])await expect(prepareOrderedOperationPrefix(db,bad)).rejects.toThrow();
  expect(await facts()).toEqual(persisted);
  await expect(normalize(db,gen,10)).rejects.toThrow();

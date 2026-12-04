@@ -133,8 +133,8 @@ function prefixWorld(f:ReturnType<typeof fixture>,season=2,day=1){
  f.ins('INSERT INTO player_contract_clock_epochs VALUES(?,0,1,?)',generation,'a'.repeat(64));
  return {generation,revision:1000,seasonNumber:season,day,phase:'active' as const};
 }
-async function emptyBoundary(f:ReturnType<typeof fixture>,order:number,tick:number){
- const p:BoundaryReceipt={schema:'contract-boundary-facts-v1',request:{generation,operationKey:'boundary-'+tick,boundaryTick:tick,qualificationDigest:'d'.repeat(64)},operationOrder:order,worldRevision:tick,recordedAtMs:2000+order,termClosures:[],mandateClosures:[]};
+async function emptyBoundary(f:ReturnType<typeof fixture>,order:number,tick:number,revision=tick){
+ const p:BoundaryReceipt={schema:'contract-boundary-facts-v1',request:{generation,operationKey:'boundary-'+tick,boundaryTick:tick,qualificationDigest:'d'.repeat(64)},operationOrder:order,worldRevision:revision,recordedAtMs:2000+order,termClosures:[],mandateClosures:[]};
  const a=await prepareBoundary(f.db,p);
  f.ins('INSERT INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)',generation,order,p.request.operationKey,a.requestHash,tick,p.worldRevision,p.recordedAtMs,'season_boundary',a.resultJson,a.resultDigest);
  f.ins('INSERT INTO pc_clock_fact_completions VALUES(?,?)',generation,order);f.ins('INSERT INTO pc_clock_fact_obligations VALUES(?,?)',generation,order);
@@ -176,4 +176,84 @@ run('prefix requires every crossed boundary, but never invents pre-epoch receipt
  const p=await prefix(f.db,{...s,watermark:1});await f.db.batch(p.guards);
  f.ins('UPDATE player_contract_clock_epochs SET first_tick=112');
  await assert.rejects(prefix(f.db,{...s,watermark:1}));await assert.rejects(f.db.batch(p.guards));
+});
+
+
+import {prepareOrderedPlayerHistory as history} from '../src/ordered-player-history.ts';
+function historyWorld(f:ReturnType<typeof fixture>){
+ const s=prefixWorld(f,1,8);
+ f.s.exec(`CREATE TABLE generated_players(id INTEGER PRIMARY KEY,world_generation TEXT,entry_season INTEGER,payload_json TEXT);
+ CREATE TABLE player_contract_day_cutoffs(generation TEXT,tick INTEGER,sealed_order INTEGER,world_revision INTEGER,sealed_at_ms INTEGER,policy_version TEXT);
+ ALTER TABLE player_agent_mandates ADD COLUMN id INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN player_id INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN account_id TEXT;
+ ALTER TABLE player_agent_mandates ADD COLUMN start_tick INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN end_tick INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_tick INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_order INTEGER;
+ ALTER TABLE player_agent_mandates ADD COLUMN clock_end_kind TEXT;`);
+ f.ins("INSERT INTO generated_players VALUES(1,?,0,'{\"career_status\":\"active\"}'),(2,?,0,'{\"career_status\":\"active\"}')",generation,generation);
+ f.ins("INSERT INTO player_agent_mandates(world_generation,clock_start_order,id,player_id,account_id,start_tick) VALUES(?,0,1,1,'agent',0)",generation);
+ f.ins("INSERT INTO player_contract_day_cutoffs VALUES(?,7,0,8,1000,'contract-clock-v2')",generation);
+ return s;
+}
+run('individual history preserves a sealed contract and mandate across renewal and cancellation',async f=>{
+ const s=historyWorld(f);await f.install(renewal());
+ const first=await prefix(f.db,{...s,watermark:1});const live=await history(f.db,first,1);
+ assert.equal(live.current?.id,1);assert.equal(live.future?.id,2);assert.equal(live.current?.end.tick,8);assert.equal(live.mandate?.id,1);await f.db.batch(live.guards);
+ const sealed=await history(f.db,first,1,{kind:'sealed',tick:7});assert.equal(sealed.current?.end.tick,56);assert.equal(sealed.future,null);assert.equal(sealed.watermark,0);
+ await f.install(cancel());await assert.rejects(f.db.batch(live.guards));
+ const second=await prefix(f.db,{...s,watermark:2});const after=await history(f.db,second,1);
+ assert.equal(after.current?.id,1);assert.equal(after.current?.end.tick,56);assert.equal(after.future,null);assert.equal(after.episodeId,1);
+ const again=await history(f.db,second,1,{kind:'sealed',tick:7});assert.deepEqual(again.current,sealed.current);assert.deepEqual(again.mandate,sealed.mandate);await f.db.batch(again.guards);
+});
+run('individual history rejects missing signing mandate, extra signature and foreign generation',async f=>{
+ const s=historyWorld(f);await f.install(renewal());const p=await prefix(f.db,{...s,watermark:1});const good=await history(f.db,p,1);await f.db.batch(good.guards);
+ f.ins('DELETE FROM player_agent_mandates WHERE id=1');await assert.rejects(history(f.db,p,1));await assert.rejects(f.db.batch(good.guards));
+ f.ins("INSERT INTO player_agent_mandates(world_generation,clock_start_order,id,player_id,account_id,start_tick) VALUES(?,0,1,1,'agent',0)",generation);
+ f.ins('UPDATE player_signed_contracts SET clock_signed_order=0 WHERE id=2');await assert.rejects(history(f.db,p,1));
+ f.ins('UPDATE player_signed_contracts SET clock_signed_order=1 WHERE id=2');
+ f.ins('UPDATE player_signed_contracts SET world_generation=? WHERE id=2','00000000-0000-4000-8000-000000000002');await assert.rejects(history(f.db,p,1));
+});
+run('individual history pins free agents and rejects forged or missing cutoff',async f=>{
+ const s=historyWorld(f);const p=await prefix(f.db,{...s,watermark:0});const free=await history(f.db,p,2);assert.equal(free.current,null);assert.equal(free.future,null);assert.equal(free.mandate,null);await f.db.batch(free.guards);
+ await assert.rejects(history(f.db,p,99));await assert.rejects(history(f.db,p,2,{kind:'sealed',tick:6}));
+ const sealed=await history(f.db,p,2,{kind:'sealed',tick:7});await f.db.batch(sealed.guards);
+ f.ins('UPDATE player_contract_day_cutoffs SET sealed_order=1');await assert.rejects(history(f.db,p,2,{kind:'sealed',tick:7}));await assert.rejects(f.db.batch(sealed.guards));
+});
+
+import {prepareOrderedCutoffChain as cutoffChain} from '../src/ordered-cutoff-chain.ts';
+function cutFixture(f:ReturnType<typeof fixture>,season=1,day=8){
+ const s=prefixWorld(f,season,day);
+ f.s.exec('CREATE TABLE player_contract_day_cutoffs(generation TEXT,tick INTEGER,sealed_order INTEGER,world_revision INTEGER,sealed_at_ms INTEGER,policy_version TEXT,PRIMARY KEY(generation,tick))');
+ const add=(tick:number,order:number,revision:number)=>f.ins("INSERT INTO player_contract_day_cutoffs VALUES(?,?,?,?,1000,'contract-clock-v2')",generation,tick,order,revision);
+ return {s,add};
+}
+run('cutoff chain rejects gaps, surplus seals, invalid policy and changed snapshot',async f=>{
+ const {s,add}=cutFixture(f);for(let t=0;t<8;t++)add(t,0,t+2);
+ const p=await prefix(f.db,{...s,watermark:0});const chain=await cutoffChain(f.db,p);assert.equal(chain.cutoffs.length,8);await f.db.batch(chain.guards);
+ f.ins('DELETE FROM player_contract_day_cutoffs WHERE tick=3');await assert.rejects(cutoffChain(f.db,p));await assert.rejects(f.db.batch(chain.guards));add(3,0,5);
+ add(8,0,10);await assert.rejects(cutoffChain(f.db,p));f.ins('DELETE FROM player_contract_day_cutoffs WHERE tick=8');
+ f.ins("UPDATE player_contract_day_cutoffs SET policy_version='legacy' WHERE tick=3");await assert.rejects(cutoffChain(f.db,p));f.ins("UPDATE player_contract_day_cutoffs SET policy_version='contract-clock-v2' WHERE tick=3");
+ f.ins('UPDATE player_contract_day_cutoffs SET sealed_at_ms=1001 WHERE tick=3');await assert.rejects(f.db.batch(chain.guards));assert.notEqual((await cutoffChain(f.db,p)).digest,chain.digest);
+});
+run('cutoff chain requires ordinary operations after day entry and boundary before next first seal',async f=>{
+ const {s,add}=cutFixture(f,2,1);await f.install(renewal());await f.install(cancel());await emptyBoundary(f,3,56,60);
+ // Tick 7 entry revision 8, operations observed at 8. Subsequent seal
+ // revisions exceed the two ordinary operations; boundary observes revision 60.
+ for(let t=0;t<=56;t++)add(t,t<8?0:t<56?2:3,t<7?t+1+1:t===7?8:t===56?100:t+2);
+ // Tick 6 must precede tick 7 strictly; baseline 1 makes revision 8
+ // on D8 impossible for seven prior seals. Use an epoch baseline of 0.
+ f.ins('UPDATE player_contract_clock_epochs SET baseline_revision=0');
+ for(let t=0;t<7;t++)f.ins('UPDATE player_contract_day_cutoffs SET world_revision=? WHERE tick=?',t+1,t);
+ const p=await prefix(f.db,{...s,watermark:3});const chain=await cutoffChain(f.db,p);await f.db.batch(chain.guards);assert.equal(chain.cutoffs[56][1],3);
+ f.ins('UPDATE player_contract_day_cutoffs SET sealed_order=2 WHERE tick=56');await assert.rejects(cutoffChain(f.db,p));await assert.rejects(f.db.batch(chain.guards));f.ins('UPDATE player_contract_day_cutoffs SET sealed_order=3 WHERE tick=56');
+ f.ins('UPDATE player_contract_day_cutoffs SET world_revision=61,sealed_order=3 WHERE tick=55');await assert.rejects(cutoffChain(f.db,p));f.ins('UPDATE player_contract_day_cutoffs SET world_revision=57,sealed_order=2 WHERE tick=55');
+ f.ins('UPDATE player_contract_day_cutoffs SET world_revision=9,sealed_order=2 WHERE tick=7');await assert.rejects(cutoffChain(f.db,p));
+});
+run('cutoff chain spans multiple pages without accepting a pre-epoch seal',async f=>{
+ const {s,add}=cutFixture(f,4,50);f.ins('UPDATE player_contract_clock_epochs SET first_tick=56');await emptyBoundary(f,1,112,114);await emptyBoundary(f,2,168,172);
+ for(let t=56;t<218;t++)add(t,t<112?0:t<168?1:2,t+2+2*Math.floor((t-56)/56));
+ const p=await prefix(f.db,{...s,watermark:2});const c=await cutoffChain(f.db,p);assert.equal(c.cutoffs.length,162);await f.db.batch(c.guards);
+ add(55,0,57);await assert.rejects(cutoffChain(f.db,p));await assert.rejects(f.db.batch(c.guards));
 });
