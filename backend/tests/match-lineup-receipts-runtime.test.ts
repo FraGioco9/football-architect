@@ -39,7 +39,7 @@ beforeAll(async()=>{
   .bind(draft,generation,1,'d1-unwired-test','{}','[]',12,seed,'committed',now,now+1000,now+10).run();
  for(let i=0;i<12;i++){
   const id=i+1;
-  const payload=JSON.stringify({career_status:'active',primary_position:roles[i],secondary_positions:[],
+  const payload=JSON.stringify({age:22,career_status:'active',primary_position:roles[i],secondary_positions:[],
    attributes:Object.fromEntries(ATTRIBUTES.map(attr=>[attr,61])),
    development_aptitude:91});
   await db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,?)')
