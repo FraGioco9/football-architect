@@ -418,6 +418,33 @@ test('#763 large-world local Worker/D1 valuation benchmark (synthetic, no remote
    }
    populated=population;
    assert.equal((await marketValueIndexReadiness(db,version).first<{ready:number}>())?.ready,1);
+   if(population===6400){
+    // Paired public HTTP reads on the same synthetic population. Compare actual
+    // serialized CC payload bytes and warm elapsed time without flaky timing gates.
+    for(const query of ['?offset=0','?offset=50','?offset=0&sort=market_value_cc&order=desc']){
+     const sample=async(summary:boolean)=>{
+      const url='https://example.invalid/api/players'+query+(summary?'&contractSummary=1':'');
+      const started=performance.now(),response=await worker.fetch(new Request(url),{DB:db} as Env);
+      assert.equal(response.status,200,url);
+      const body=await response.text(),ms=performance.now()-started;
+      return {data:JSON.parse(body) as {count:number;players:Array<Record<string,unknown>>},bytes:new TextEncoder().encode(body).length,ms};
+     };
+     const pairs=[];
+     for(let iteration=0;iteration<3;iteration++){
+      const first=iteration%2===0?await sample(false):await sample(true);
+      const second=iteration%2===0?await sample(true):await sample(false);
+      const base=iteration%2===0?first:second,summary=iteration%2===0?second:first;
+      assert.equal(base.data.count,population);
+      assert.equal(summary.data.players.length,50);
+      assert.ok(summary.data.players.every(row=>Object.hasOwn(row,'contract')));
+      assert.ok(base.data.players.every(row=>!Object.hasOwn(row,'contract')));
+      assert.deepEqual({...summary.data,players:summary.data.players.map(({contract,...row})=>row)},base.data);
+      assert.ok(summary.bytes>base.bytes);
+      pairs.push({baseMs:base.ms,summaryMs:summary.ms,baseBytes:base.bytes,summaryBytes:summary.bytes});
+     }
+     console.log('DIRECTORY_CONTRACT_SUMMARY_LOCAL_D1 '+JSON.stringify({population,query,pairs}));
+    }
+   }
    const scenarios=['?sort=market_value_cc&order=desc','?sort=market_value_cc&order=asc','?sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?position=CM&sort=market_value_cc&order=asc&valueMin=100000&valueMax=5000000','?valueMin=100000&valueMax=5000000&sort=age&order=asc'];
    for(const query of scenarios){
     const filters=parsePublicPlayerQuery(query).filters;
@@ -469,8 +496,12 @@ test('#931 contract summary is explicit, globally sortable and does not change l
  assert.match(page.sql,/summary\.salary_base_cc IS NULL ASC,summary\.salary_base_cc COLLATE NOCASE DESC, id ASC LIMIT/);
  assert.deepEqual(page.params,[50,0]);
  assert.doesNotMatch(JSON.stringify(data.players[0]),/summary_term_id|summary_mandate_id|paid_cc|account_id/);
- const legacy=await readPublicPlayers(mockDb('IT-1',row).db,1);
+ const base=mockDb('IT-1',row),legacy=await readPublicPlayers(base.db,1);
  assert.equal(Object.hasOwn(legacy.players[0],'contract'),false);
+ const basePage=base.calls.find(c=>c.sql.includes('LIMIT ? OFFSET ?'))!;
+ assert.doesNotMatch(basePage.sql,/summary_player_id|player_agent_mandates/);
+ assert.match(page.sql,/summary_player_id|player_agent_mandates/);
+ assert.deepEqual(base.calls.find(c=>c.sql.includes('COUNT(*)'))?.sql,calls.find(c=>c.sql.includes('COUNT(*)'))?.sql);
  const free={...row,summary_term_id:null,summary_start_tick:null,summary_end_tick:null,summary_salary_base_cc:null,summary_pending:null};
  const unassigned=await readPublicPlayers(mockDb(null,free).db,1,{contractSummary:true});
  assert.deepEqual(unassigned.players[0].contract,{status:'free_agent',expiresSeason:null,currentSeasonalSalaryBaseCc:null,representation:{kind:'human',username:'Agent01'}});

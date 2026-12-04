@@ -2,7 +2,7 @@
 // Operator and Player endpoints always require loopback; never published.
 import {proxySharedNonproduction,protectedResponseLimit,upstreamTimeoutMs} from './shared-nonproduction-proxy.mjs';
 import {isAllowedPublicPlayersPath} from '../backend/src/public-players-filters.mjs';
-import {parseMatchContextQuery,parsePlayerMatchesQuery} from '../backend/src/public-match-query.mjs';
+import {parseMatchDirectoryQuery,parseMatchContextQuery,parsePlayerMatchesQuery} from '../backend/src/public-match-query.mjs';
 import {request as httpRequest} from 'node:http';
 import {networkInterfaces} from 'node:os';
 const loopback=address=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address);
@@ -55,7 +55,9 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  // Keep the proxy as strict as the Worker; reject unsafe, encoded and query paths.
  const matchList=/^\/api\/matches\/seasons\/([1-9][0-9]*)\/competitions\/((?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12]))$/.exec(raw);
  const matchDetail=/^\/api\/matches\/([1-9][0-9]*)(?:\/(?:stats|events))?$/.exec(raw);
- const directoryRead=/^\/api\/matches\?(?:season=[1-9][0-9]{0,8}&day=(?:[1-9]|[1-4][0-9]|5[0-6])|day=(?:[1-9]|[1-4][0-9]|5[0-6])&season=[1-9][0-9]{0,8})$/.test(raw);
+ const directoryRead=raw.startsWith('/api/matches?')&&(()=>{
+  try{parseMatchDirectoryQuery(raw.slice('/api/matches'.length));return true}catch{return false}
+ })();
  const matchContext=/^\/api\/matches\/([1-9][0-9]*)\/context(\?.*)$/.exec(raw);
  const matchContextRead=!!matchContext&&Number.isSafeInteger(Number(matchContext[1]))&&(()=>{
   try{parseMatchContextQuery(matchContext[2]);return true}catch{return false}

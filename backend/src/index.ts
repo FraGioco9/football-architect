@@ -20,7 +20,7 @@ import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './p
 import {readPublicClubRoster,readPublicClubRosterContracts} from './public-club-roster-read.ts';
 import {readPublicMatchLineupV1 as readPublicMatch,readPublicMatchStatisticsV1,readPublicMatchEventsV1,readPublishedCompetitionMatchesLineupV1 as readPublishedCompetitionMatches,readPublishedClubFixturesBeforeCalendarLineupV1 as readPublishedClubFixturesBeforeCalendar} from './public-match-read-lineup-v1.ts';
 import {parsePublicPlayerQuery} from './public-players-filters.mjs';
-import {parseMatchContextQuery,parsePlayerMatchesQuery} from './public-match-query.mjs';
+import {parseMatchDirectoryQuery,parseMatchContextQuery,parsePlayerMatchesQuery} from './public-match-query.mjs';
 import { readWorld, type WorldDatabase } from './world-repository.ts';
 
 export interface Env extends AdminEnv, PlayerEnv, CloudflareDeliveryEnv, GmailDeliveryEnv, LocalInboxEnv {
@@ -80,10 +80,9 @@ export default {
     }
     if(url.pathname==='/api/matches'){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      const query=url.searchParams,season=query.get('season')??'',day=query.get('day')??'';
-      if(query.size!==2||!/^[1-9][0-9]{0,8}$/.test(season)||!/^(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(day))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readMatchDirectory(requireDatabase(env.DB),Number(season),Number(day)))}
+      let query;
+      try{query=parseMatchDirectoryQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readMatchDirectory(requireDatabase(env.DB),query.season,query.day))}
       catch(error){
         if(error instanceof ApiError&&error.code==='stale_world')return json(409,{error:{code:error.code}});
         return json(503,{error:{code:'match_unavailable'}});

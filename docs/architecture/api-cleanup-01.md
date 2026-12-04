@@ -14,7 +14,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [ ] A03.2 verification — exact-head CI and coordinated Preview publication (separate authorization); reconcile #974 route before final integration.
 - [ ] A04 — Query semantics and pagination review.
   - [x] A04.1 — Review directory projection selector and pagination; retain existing contracts pending measured evidence for changing the projection.
-  - [ ] A04.2 — Measure default/summary payload and SQL cost, audit non-directory consumers and decide whether to eliminate `contractSummary`; review remaining protected query semantics.
+  - [x] A04.2a — Preserve optional contract projection (distinct SQL and payload); add paired 6,400-player local D1 measurement and shared match directory query contract.
+  - [ ] A04.2b — Review measured exact-head evidence, complete non-directory caller scan and protected query inventory; reconsider selector only if evidence supports a change.
 - [ ] A05 — Shared route contract and DEV proxy parity.
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
@@ -96,6 +97,14 @@ Parent: `fa075f86a33483afe3262ac790e82c6e7d054f69`. R03 runs cancelled after sup
 - Convert positive local/LAN mock fixtures to negative coverage; assert exact ghost path denied in local/shared/LAN, unknown path 404 on Worker without DB access, retain canonical neighboring routes and anonymous credential stripping. Extend tracked production source lexical guard for literal/concatenated/template ghost API patterns. Full tracked scan is implemented as a CI test, not yet executed; dynamic constructions and active PR overlaps still need review.
 - A05.1 implementation complete; A05 verification and A04.2/A06 remain open. No schema, deploy, merge, DB or rerun.
  
+## A04.2a — query contract and projection cost evidence
+Parent: `3b4ee78b9a256a95ec1b05a448c83463b3af2bff`. Site and Browser running, Admin/FULL queued at inspection; no PASS asserted.
+- Retain contractSummary=1 as an explicit projection selector: default read avoids additional summary join, mandate lookup and serialization. Unlike denomination it changes the fields returned and query work, and existing tests require the base projection without contract fields. No API alias, response shape change, or forced expansion.
+- Extend existing isolated synthetic 6,400-player D1 benchmark with paired public HTTP reads (first page, second page and indexed value ordering), three alternating pairs each. Compare exact response equivalence after removing contract field, actual serialized bytes and elapsed time. Log DIRECTORY_CONTRACT_SUMMARY_LOCAL_D1; timing is diagnostic, not a threshold. Add structural SQL assertions: same count query; default page lacks summary projection and mandate join. These measurements are authored, not executed or claimed as production figures.
+- Share canonical /api/matches season/day parser between Worker and DEV; accept both parameter orders, reject duplicates, unknown parameters, noncanonical numeric encodings and invalid ranges. Extend existing owned parser tests, no new ownership entry required.
+- Remaining protected route audit identified /api/admin/seasons/history?season=N in Worker but not DEV, and account club-role routes absent from DEV allowlist. Do not expose protected routes in this intervention: review callers, response bounds, method and origin/CSRF/idempotency first in A05. Verification, full caller scan and active PR reconciliation remain open.
+- No merge, deploy, production/remote DB or rerun.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.
