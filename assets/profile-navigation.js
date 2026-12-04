@@ -129,11 +129,59 @@
   new win.MutationObserver(()=>{win.queueMicrotask(paint)}).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
   paint();
  }
+ /** Only verified server responses can create an active Training destination.
+  * The tab hint contains a single recheck bit, not club identity or authority;
+  * it never renders a link by itself. */
+ function mountTrainingNavigation(win){
+  const doc=win.document,menu=doc.querySelector?.('[data-shell-club-menu]');
+  if(!menu||win.fcClubTrainingNavigation)return;
+  const hint='fc:training:authority-probe:v1';
+  let clubKey=null,link=null,heading=null;
+  const labels={en:['Club','Training'],de:['Verein','Training'],es:['Club','Entrenamiento'],fr:['Club','Entraînement'],it:['Club','Allenamento']};
+  function paint(){
+   if(!clubKey){link?.remove();heading?.remove();link=null;heading=null;if(!menu.children.length)menu.hidden=true;return}
+   // Do not turn the local preview placeholder into an authorization grant.
+   menu.querySelector('[data-shell-item="training"]:not([data-training-authority-link])')?.remove();
+   const [country,id]=clubKey.toLowerCase().split('-'),path='/clubs/'+country+'/'+id+'/training';
+   const words=labels[doc.documentElement.lang]||labels.en;
+   if(!menu.querySelector('h2')){heading=doc.createElement('h2');heading.className='fc-shell-nav-group-title';menu.append(heading)}
+   if(heading?.isConnected)heading.textContent=words[0];
+   if(!link){link=doc.createElement('a');link.className='fc-shell-link';link.dataset.shellItem='training';link.dataset.trainingAuthorityLink='';
+    const icon=doc.createElementNS('http://www.w3.org/2000/svg','svg');
+    for(const [k,v] of Object.entries({class:'fc-icon',width:'18',height:'18',viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.8','aria-hidden':'true'}))icon.setAttribute(k,v);
+    const shape=doc.createElementNS('http://www.w3.org/2000/svg','path');shape.setAttribute('d','M12 3 6 19H4v2h16v-2h-2L12 3ZM8 13h8M10 8h4');icon.append(shape);
+    link.append(icon,doc.createElement('span'));
+   }
+   if(!link.isConnected)menu.append(link);
+   menu.hidden=false;
+   const url=new URL(path,win.location.href);url.searchParams.set('view','group');
+   if(['de','es','fr','it'].includes(doc.documentElement.lang))url.searchParams.set('lang',doc.documentElement.lang);
+   link.href=url.href;link.lastElementChild.textContent=words[1];link.setAttribute('aria-label',words[1]);
+   const active=win.location.pathname.replace(/\/$/,'')===path;link.classList.toggle('is-active',active);
+   if(active)link.setAttribute('aria-current','page');else link.removeAttribute('aria-current');
+  }
+  function accept(value){
+   const a=value?.clubAuthority;
+   const key=a?.status==='available'&&Array.isArray(a.capabilities)&&a.capabilities.includes('roster')?a.clubKey:
+    value?.authority?.canRead===true?value.clubKey:null;
+   clubKey=typeof key==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/.test(key)?key:null;
+   try{win.sessionStorage.setItem(hint,clubKey||a?.status==='unavailable'?'1':'0')}catch{}
+   paint();
+  }
+  function clear(){clubKey=null;paint()}
+  function invalidate(){clear();try{win.sessionStorage.removeItem(hint)}catch{}}
+  function needsProbe(){try{return win.sessionStorage.getItem(hint)!=='0'}catch{return true}}
+  win.fcClubTrainingNavigation={accept,clear,invalidate,needsProbe};
+  win.addEventListener('fc:navigation-change',paint);win.addEventListener('popstate',paint);
+  win.addEventListener('fc:inbox-session-invalidated',invalidate);win.addEventListener('pagehide',clear);
+  new win.MutationObserver(paint).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});
+  paint();
+ }
  function mountAdminNavigation(win){
   const doc=win.document,settings=doc.getElementById('app-nav-settings');if(!settings)return;
   const onAdmin=/^\/admin(?:\/(?:calendar|contracts|licenses|rewards|economy|reset|players(?:\/preview(?:\/player)?)?))?$/.test(win.location.pathname.replace(/\/+$/,''));
   const permissionsCache=publicPermissionsCache(win);
-  const accountPage=/^\/(?:account|inbox)(?:\/|$)/.test(win.location.pathname);
+  const accountPage=/^\/(?:account|inbox)(?:\/|$)/.test(win.location.pathname)||/^\/clubs\/(?:it|eng|es|de|fr|pt|nl|br)\/(?:[1-9]|[1-3][0-9]|40)\/training\/?$/.test(win.location.pathname);
   const navHint='fc:admin:nav-visible:v1';
   let entry=doc.getElementById('app-nav-admin'),request=0;
   const remember=allowed=>{try{if(allowed)win.sessionStorage.setItem(navHint,'1');else win.sessionStorage.removeItem(navHint)}catch{/* hint only */}};
@@ -160,7 +208,7 @@
    const ticket=++request,previousAnonymous=anonymousHint();
    // Leave the first-paint link stable during a pending permission recheck.
    const cached=permissionsCache.read();
-   if(cached!==null){show(canAccessAdmin(cached));return}
+   if(cached!==null){show(canAccessAdmin(cached));if(anonymousHint()||!win.fcClubTrainingNavigation?.needsProbe())return}
    const controller=new win.AbortController(),timer=win.setTimeout(()=>controller.abort(),8000);
    try{
     const response=await win.fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
@@ -173,9 +221,11 @@
     if(response.ok&&Array.isArray(value?.permissions)){
      try{win.sessionStorage.removeItem('fc:player:anonymous:v1')}catch{}
      win.fcInboxNavigation?.accept(value);
+     win.fcClubTrainingNavigation?.accept(value);
      permissionsCache.write(value.permissions);
      show(canAccessAdmin(value.permissions));
     }else if(response.status===401||response.status===403){
+     win.fcClubTrainingNavigation?.invalidate();
      if(response.status===401){
       win.fcInboxNavigation?.clear();
       permissionsCache.write([]);
@@ -183,8 +233,10 @@
      }else permissionsCache.clear();
      show(false);
     }
-    // Transient API errors do not change sidebar geometry or grant access.
-   }catch{/* Offline/timeouts preserve the previous presentation hint. */}
+    else win.fcClubTrainingNavigation?.clear();
+    // Transient API errors do not change sidebar geometry for Admin; its hint is not an authorization grant.
+    // Training requires fresh authority, even when the Admin hint is retained.
+   }catch{if(ticket===request)win.fcClubTrainingNavigation?.clear()}
    finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fc:navigation-change'))}
   }
   // The Admin controller has its own fresh permission checks, including refresh
@@ -204,12 +256,13 @@
   }else{
    void check();
    win.addEventListener('fc:inbox-session-invalidated',()=>{permissionsCache.clear();void check()});
-   // BFCache restores keep the last tab snapshot; no redundant 401 requests.
-   // A real reload creates a new document and invalidates the snapshot above.
+   win.addEventListener('pagehide',()=>{request++});
+   win.addEventListener('pageshow',event=>{if(event.persisted&&!anonymousHint()&&win.fcClubTrainingNavigation?.needsProbe())void check()});
   }
  }
  function mount(win){
   mountInboxNavigation(win);
+  mountTrainingNavigation(win);
   mountAdminNavigation(win);
   const link=win.document.getElementById('app-nav-profile');if(!link)return;
   // The shared role shell owns the visible label, icon and href. Legacy

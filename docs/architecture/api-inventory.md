@@ -1,6 +1,6 @@
 # Canonical HTTP API inventory — API-CLEANUP-01
 
-Draft/HOLD. Source-derived inventory, not production publication or successful runtime evidence. 92 route templates (22 public, 27 Account, 40 Admin, 3 DEV exceptions). A GET|POST resource counts once. Machine-readable examples: `backend/src/api-route-inventory.mjs`. Static Admin and Account methods are shared with the DEV bridge; dynamic examples are checked by existing Site and Worker runtime suites.
+Draft/HOLD. Source-derived inventory, not production publication or successful runtime evidence. 93 route templates (22 public, 28 Account, 40 Admin, 3 DEV exceptions). A GET|POST resource counts once. Machine-readable examples: `backend/src/api-route-inventory.mjs`. Static Admin and Account methods are shared with the DEV bridge; dynamic examples are checked by existing Site and Worker runtime suites.
 
 Public GET: anonymous and optionally LAN, credential stripping, default DEV response bound 512 KiB. Account and Admin: protected fixed upstream, no LAN; Account app.localhost, shared Preview private app.localhost; Worker owns auth, origin, CSRF, authority and idempotency as applicable. Ordinary request bound 4 KiB, protected response 64 KiB; Admin players/preview/draft 2 MiB and club licenses 256 KiB. Do not treat query labels as proof of strict unknown-key rejection. Some Worker/DEV differences in malformed parameters or unsupported-method status are intentional fail-closed boundaries.
 
@@ -52,6 +52,7 @@ Public GET: anonymous and optionally LAN, credential stripping, default DEV resp
 | GET | `/api/account/inbox` | filter, limit, cursor |
 | GET | `/api/account/inbox/:id` | none |
 | POST | `/api/account/inbox/:id/read` | none |
+| GET\|POST | `/api/clubs/:clubId/training` | none |
 | GET | `/api/account/club-roles` | none |
 | POST | `/api/account/club-roles/activity` | none |
 | POST | `/api/account/club-roles/invitations` | none |
@@ -116,7 +117,7 @@ Public GET: anonymous and optionally LAN, credential stripping, default DEV resp
 | GET | `/api/dev/inbox` | explicit local mode only; not a shared Preview browser route |
 | GET / POST | `/api/dev/operator` | special local shared-D1 operator source only; never LAN/shared proxy |
 
-`/api/dev/operator` has its isolated 8 MiB request/response envelope and long timeout. Training on #974 is not part of this active inventory; approved target GET/POST /api/clubs/:clubId/training requires separate integration. Root namespace dispatch is not an endpoint. Retired routes have no aliases. The inventory is a starting point for full tracked caller and open PR reconciliation, not proof of exhaustive dynamic pattern coverage or response-size measurements.
+`/api/dev/operator` has its isolated 8 MiB request/response envelope and long timeout. Training in #974 uses GET/POST /api/clubs/:clubId/training, protected account dispatch, 256 KiB DEV request and response caps, no anonymous/LAN forwarding. This is branch integration, not deployment evidence. Root namespace dispatch is not an endpoint. Retired routes have no aliases. The inventory is a starting point for full tracked caller and open PR reconciliation, not proof of exhaustive dynamic pattern coverage or response-size measurements.
 
 ## Query encoding policy
 

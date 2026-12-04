@@ -9,8 +9,14 @@ import {createPrivateProgressionContext} from '../src/domain/progression/private
 import {initializePrivateProgression,readPrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
 import {createNaturalNumericalRules} from '../src/domain/progression/natural-development.ts';
-import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClubTrainingConfiguration,freezeIsolatedClubTraining} from '../src/domain/progression/training-configuration-repository.ts';
+import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClubTrainingConfiguration,freezeIsolatedClubTraining,reconcileTrainingLifecycleClubs,reconcileTrainingLifecyclePage} from '../src/domain/progression/training-configuration-repository.ts';
 import {TRAINING_ROSTER_SQL} from '../src/domain/progression/training-authority.ts';
+import {readPrivateTraining,projectTrainingSession,trainingReadError} from '../src/domain/progression/training-read-api.ts';
+import worker from '../src/index.ts';
+import {savePrivateTraining} from '../src/domain/progression/training-save-api.ts';
+import {parseTrainingSaveRequest} from '../src/domain/progression/training-save-request.ts';
+import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
+import {playerCsrfFor} from '../src/player-auth.ts';
 import {reconcileTrainingConfiguration} from '../src/domain/progression/training-configuration.ts';
 import {commitIsolatedJointEvent,commitIsolatedNaturalEvent,readAttributeProgressionHistory} from '../src/domain/progression/natural-event-repository.ts';
 const bindings=env as any,db=bindings.DB as Database;
@@ -48,7 +54,7 @@ async function fixture(){
 }
 async function raw(id:number){return (await db.prepare('SELECT payload_json FROM generated_players WHERE id=?').bind(id).first<{payload_json:string}>())!.payload_json;}
 async function count(table:string,f:Awaited<ReturnType<typeof fixture>>){
- const clubScoped=table==='club_training_revisions'||table==='club_training_frozen_sessions';
+ const clubScoped=table==='club_training_revisions'||table==='club_training_frozen_sessions'||table==='club_training_save_receipts';
  return (await db.prepare('SELECT COUNT(*) n FROM '+table+(clubScoped?' WHERE club_key=?':' WHERE player_id IN (?,?)')).bind(...(clubScoped?[f.club]:[f.id,f.freeId])).first<{n:number}>())!.n;
 }
 it('persists defaults and whole-config saves with effective President-as-Coach authority, stale and unauthorized rejection',async()=>{
@@ -56,7 +62,7 @@ it('persists defaults and whole-config saves with effective President-as-Coach a
  expect(initial.configuration.assignments.map(a=>a.playerId)).toEqual([f.id]);
  const read=await readClubTrainingConfiguration(db,f.session,f.club,now);
  expect(read.needsReconciliation).toBe(false);expect(read.configuration).toEqual(initial.configuration);
- const draft={...read.configuration,groups:read.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Finishing' as const}:g)};
+ const draft={...read.configuration,groups:[...read.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}]};
  const saved=await saveClubTrainingConfiguration(db,f.session,f.club,now,read,draft);
  expect(saved.configuration.revision).toBe(1);expect(await count('club_training_revisions',f)).toBe(2);
  await expect(saveClubTrainingConfiguration(db,f.session,f.club,now,read,draft)).rejects.toThrow();
@@ -66,7 +72,7 @@ it('persists defaults and whole-config saves with effective President-as-Coach a
 });
 it('frozen config stays unchanged after prospective Save, combined receipt has true source labels and replay',async()=>{
  const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
- const focused={...initial.configuration,groups:initial.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Finishing' as const}:g),assignments:initial.configuration.assignments.map(a=>({...a,individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ const focused={...initial.configuration,groups:[...initial.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}],assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
  const saved=await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focused);
  const freeze=await freezeIsolatedClubTraining(db,f.club,f.boundary);
  expect(freeze.configRevision).toBe(saved.configuration.revision);
@@ -148,10 +154,14 @@ it('distinct effective Coach alone can save; President reads and an Agent cannot
   db.prepare("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(?,?,?,0,?,?)").bind(f.freeId,f.boundary.generation,agent.actor.id,now*1000,'f3-agent-mandate-'+f.freeId)
  ]);
  expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).configuration).toEqual(initial.configuration);
+ expect((await readPrivateTraining(db,f.session,f.club,now)).authority).toEqual({canRead:true,canEdit:false,role:'president_read_only'});
+ expect((await readPrivateTraining(db,coach,f.club,now)).authority).toEqual({canRead:true,canEdit:true,role:'effective_coach'});
+ await expect(readPrivateTraining(db,agent,f.club,now)).rejects.toMatchObject({status:403});
  await expect(saveClubTrainingConfiguration(db,f.session,f.club,now,initial,initial.configuration)).rejects.toThrow();
  await expect(readClubTrainingConfiguration(db,agent,f.club,now)).rejects.toThrow();
  await expect(saveClubTrainingConfiguration(db,agent,f.club,now,initial,initial.configuration)).rejects.toThrow();
- expect((await saveClubTrainingConfiguration(db,coach,f.club,now,initial,initial.configuration)).configuration.revision).toBe(1);
+ expect((await saveClubTrainingConfiguration(db,coach,f.club,now,initial,initial.configuration)).configuration.revision).toBe(initial.configuration.revision);
+ expect(await count('club_training_revisions',f)).toBe(1);
 });
 it('same-club re-entry after release resets membership rather than restoring old individual choices',async()=>{
  const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
@@ -186,4 +196,214 @@ it('contiguous signed expiry renewal keeps the canonical affiliation episode and
  const payload=JSON.parse(rows[0].payload_json);
  const reconciled=reconcileTrainingConfiguration(saved.configuration,[{playerId:f.id,affiliationEpisode:JSON.stringify([f.boundary.generation,f.club,rows[0].episode_id]),primaryPosition:payload.primary_position,secondaryPositions:payload.secondary_positions,attributes:payload.attributes}]);
  expect(reconciled).toEqual(saved.configuration);
+});
+
+it('D13 private read: exact public allowlist, deterministic tokens, no Training mutation, current authority and HTTP privacy',async()=>{
+ const f=await fixture(),token=createOpaqueToken(),digest=await digestOpaqueToken(token);
+ await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)')
+  .bind(digest,f.session.actor.id,f.session.csrfDigest,now-100,now-10,now+3600).run();
+ const session={...f.session,digest};
+ const pending=await readPrivateTraining(db,session,f.club,now);
+ expect(pending.configuration).toEqual({status:'reconciliation_required'});
+ expect(await count('club_training_revisions',f)).toBe(0);
+ await reconcileClubTrainingConfiguration(db,f.club);
+ const first=await readPrivateTraining(db,session,f.club,now);
+ expect(first.authority).toEqual({canRead:true,canEdit:true,role:'effective_coach'});
+ expect(first.configuration.status).toBe('ready');
+ expect(first.version.token).not.toBe(pending.version.token);
+ expect(first.version.worldEpoch).toBe(pending.version.worldEpoch);
+ expect(first.roster.map(p=>p.id)).toEqual([f.id]);
+ expect(first.roster[0].attributes).toEqual(f.payload.attributes);
+ expect(Object.keys(first.roster[0]).sort()).toEqual(['id','displayName','nationality','age','affiliationToken','primaryPosition','secondaryPositions','attributes'].sort());
+ expect(first.catalog.programs).toHaveLength(23);
+ expect(first.catalog.programs.find(p=>p.id==='Defending')).toEqual({id:'Defending',category:'department',targetType:'attributes',attributes:['tackling','marking','positioning','heading','strength','decisions']});
+ expect(JSON.stringify(first)).not.toMatch(/development_aptitude|retirement_age|affiliationEpisode|contractId|rosterHash|worldRevision|threshold|freeze_hash|weights|actor_id/);
+ expect(await readPrivateTraining(db,session,f.club,now)).toEqual(first);
+ expect(await count('club_training_revisions',f)).toBe(1);
+ const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training';
+ const config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const get=(cookie?:string,path=url)=>worker.fetch(new Request(path,{headers:{Origin:origin,...(cookie?{Cookie:cookie}:{})}}),config);
+ const anonymous=await get();
+ expect(anonymous.status).toBe(401);expect(await anonymous.json()).toEqual({error:{code:'authentication_required'}});
+ const response=await get('fa_player_local='+token);
+ expect(response.status).toBe(200);expect(response.headers.get('Cache-Control')).toContain('private, no-store');
+ expect(await response.json()).toEqual(first);
+ expect(response.headers.get('X-CSRF-Token')).toBe(await playerCsrfFor(token));
+ expect(anonymous.headers.get('X-CSRF-Token')).toBeNull();
+ const wrong=await get('fa_player_local='+token,origin+'/api/clubs/INVALID/training');
+ expect(wrong.status).toBe(400);expect(await wrong.json()).toEqual({error:{code:'invalid_club_key'}});
+ const extraQuery=await get('fa_player_local='+token,url+'?unexpected=1');
+ expect(extraQuery.status).toBe(400);expect(await extraQuery.json()).toEqual({error:{code:'invalid_training_request'}});
+ const retired=await get('fa_player_local='+token,origin+'/api/player/clubs/'+f.club+'/training');expect(retired.status).toBe(404);
+ const wrongMethod=await worker.fetch(new Request(url,{method:'DELETE'}),config);expect(wrongMethod.status).toBe(405);expect(wrongMethod.headers.get('Allow')).toBe('GET, POST');
+ await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
+ const denied=await get('fa_player_local='+token);
+ expect(denied.status).toBe(403);expect(denied.headers.get('Cache-Control')).toContain('no-store');
+ expect(await denied.json()).toEqual({error:{code:'training_access_denied'}});
+ expect(await count('club_training_revisions',f)).toBe(1);
+});
+it('D13 session projection distinguishes canonical breaks, durable cutoff and unknown evidence',async()=>{
+ const w=await readWorld(db);
+ const source={...w,seasonNumber:1,day:7,phase:'active' as const};
+ expect(projectTrainingSession(source,[])).toEqual({status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}});
+ const h={day:8,source_revision:source.revision,phase:'Frozen'};
+ expect(projectTrainingSession(source,[h])).toEqual({status:'frozen',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:9}});
+ expect(projectTrainingSession(source,[{...h,phase:'Pending'}])).toMatchObject({status:'unavailable',changesApplyFrom:null});
+ expect(projectTrainingSession(source,[{...h,source_revision:source.revision+1}])).toMatchObject({status:'unavailable',nextSession:null,changesApplyFrom:null});
+ expect(projectTrainingSession({...source,day:31},[])).toEqual({status:'break',nextSession:{season:1,day:34},changesApplyFrom:{season:1,day:34}});
+ expect(projectTrainingSession({...source,day:54},[])).toEqual({status:'pending_next_season',nextSession:null,changesApplyFrom:null});
+ expect(projectTrainingSession({...source,seasonNumber:0,day:0,phase:'unstarted'},[])).toEqual({status:'not_scheduled',nextSession:null,changesApplyFrom:null});
+});
+
+it('D13 private read fails closed when authority changes between prepared evidence and final projection',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ let batches=0;
+ const racing:Database={prepare:sql=>db.prepare(sql),batch:async statements=>{
+  if(++batches===3)await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
+  return db.batch(statements);
+ }};
+ await expect(readPrivateTraining(racing,f.session,f.club,now)).rejects.toThrow();
+ expect(batches).toBe(3);
+ expect(await count('club_training_revisions',f)).toBe(1);
+ expect(trainingReadError(Error('D1_ERROR: CHECK constraint failed: id = 1: SQLITE_CONSTRAINT')).status).toBe(409);
+ expect(trainingReadError(Error('D1_ERROR: database unavailable')).status).toBe(503);
+});
+
+function saveInput(view:Awaited<ReturnType<typeof readPrivateTraining>>,key:string,program?:string){
+ if(view.configuration.status!=='ready')throw Error('fixture not ready');
+ const groups=view.configuration.groups!.map(({id,name,program})=>({id,name,program}));
+ const customId='custom-finishing';
+ const nextGroups=program?[...groups.filter(g=>g.id!==customId),{id:customId,name:'Extra',program}]:groups;
+ return parseTrainingSaveRequest({expectedVersion:view.version.token,configuration:{
+  groups:nextGroups,
+  assignments:view.configuration.assignments!
+ }},key);
+}
+it('D13 Save atomic receipt, replay, changed key conflict, no-op, current projection and revocation',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now),key=crypto.randomUUID(),input=saveInput(before,key,'Passing');
+ const invalid={...input,configuration:{...input.configuration,groups:input.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Passing' as const}:g)}};
+ await expect(savePrivateTraining(db,f.session,f.club,now,invalid)).rejects.toMatchObject({status:422});
+ expect(await count('club_training_save_receipts',f)).toBe(0);
+ const saved=await savePrivateTraining(db,f.session,f.club,now,input);
+ expect(saved.save).toEqual({status:'saved',replayed:false});
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+ expect((await savePrivateTraining(db,f.session,f.club,now,input)).save).toEqual({status:'saved',replayed:true});
+ await expect(savePrivateTraining(db,f.session,f.club,now,saveInput(before,key,'Finishing'))).rejects.toMatchObject({code:'idempotency_conflict'});
+ await expect(savePrivateTraining(db,f.session,f.club,now,saveInput(before,crypto.randomUUID(),'Finishing'))).rejects.toMatchObject({code:'training_version_conflict'});
+ const noOp=saveInput(saved.training,crypto.randomUUID());
+ expect((await savePrivateTraining(db,f.session,f.club,now,noOp)).save).toEqual({status:'unchanged',replayed:false});
+ expect((await savePrivateTraining(db,f.session,f.club,now,noOp)).save).toEqual({status:'unchanged',replayed:true});
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(2);
+ const later=await savePrivateTraining(db,f.session,f.club,now,saveInput(saved.training,crypto.randomUUID(),'Finishing'));
+ expect((await savePrivateTraining(db,f.session,f.club,now,input)).training).toEqual(later.training);
+ expect(await count('club_training_revisions',f)).toBe(3);expect(await count('club_training_save_receipts',f)).toBe(3);
+ await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
+ await expect(savePrivateTraining(db,f.session,f.club,now,input)).rejects.toMatchObject({status:403});
+ expect(await count('club_training_save_receipts',f)).toBe(3);
+});
+it('D13 Save simultaneous duplicate has one revision and receipt, late failure rolls both back',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now),input=saveInput(before,crypto.randomUUID(),'Passing');
+ const failing:Database={prepare:sql=>db.prepare(sql),batch:statements=>{
+  // The actual write batch is the fourth after initial authority, roster and
+  // projection reads. Fail only a batch containing the committed write.
+  if(++batches===4)return db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(f.boundary.generation)]);
+  return db.batch(statements);
+ }};
+ let batches=0;
+ await expect(savePrivateTraining(failing,f.session,f.club,now,input)).rejects.toThrow();
+ expect(await count('club_training_revisions',f)).toBe(1);expect(await count('club_training_save_receipts',f)).toBe(0);
+ const outcomes=await Promise.all([savePrivateTraining(db,f.session,f.club,now,input),savePrivateTraining(db,f.session,f.club,now,input)]);
+ expect(outcomes.map(x=>x.save.replayed).sort()).toEqual([false,true]);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+});
+it('D13 POST HTTP requires same origin, CSRF, strict JSON and key; no-store on success and errors',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const token=createOpaqueToken(),digest=await digestOpaqueToken(token),csrf=await playerCsrfFor(token),csrfDigest=await digestOpaqueToken(csrf);
+ await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)')
+  .bind(digest,f.session.actor.id,csrfDigest,now-100,now-10,now+3600).run();
+ const session={actor:f.session.actor,digest,csrfDigest},before=await readPrivateTraining(db,session,f.club,now);
+ const key=crypto.randomUUID(),input=saveInput(before,key,'Passing'),body={expectedVersion:input.expectedVersion,configuration:input.configuration};
+ const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training',config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ const post=(overrides:Record<string,string>={},payload=JSON.stringify(body))=>worker.fetch(new Request(url,{method:'POST',
+  headers:{Origin:origin,Cookie:'fa_player_local='+token,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key,...overrides},body:payload}),config);
+ for(const [headers,status] of [[{'X-CSRF-Token':'bad'},403],[{Origin:'https://other.invalid'},403],[{'Idempotency-Key':'bad'},400],[{'Content-Type':'text/plain'},415]] as const){
+  const res=await post(headers);expect(res.status).toBe(status);expect(res.headers.get('Cache-Control')).toContain('no-store');
+ }
+ expect((await post({},' '.repeat(256*1024+1))).status).toBe(413);
+ expect(await count('club_training_revisions',f)).toBe(1);expect(await count('club_training_save_receipts',f)).toBe(0);
+ const res=await post();expect(res.status).toBe(200);expect(res.headers.get('Cache-Control')).toContain('private, no-store');
+ expect((await res.json() as any).save).toEqual({status:'saved',replayed:false});
+ const replay=await post();expect(replay.status).toBe(200);expect((await replay.json() as any).save.replayed).toBe(true);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+});
+
+it('D13 Save preserves current generation, rejects a competing changed payload, and receipts cannot be replaced',async()=>{
+ const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
+ const before=await readPrivateTraining(db,f.session,f.club,now);
+ const a=saveInput(before,crypto.randomUUID(),'Passing'),b=saveInput(before,crypto.randomUUID(),'Finishing');
+ const results=await Promise.allSettled([savePrivateTraining(db,f.session,f.club,now,a),savePrivateTraining(db,f.session,f.club,now,b)]);
+ expect(results.filter(x=>x.status==='fulfilled')).toHaveLength(1);
+ expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
+ const receipt=await db.prepare('SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).first();
+ expect(receipt).not.toBeNull();
+ await expect(db.prepare('INSERT OR REPLACE INTO club_training_save_receipts SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ await expect(db.prepare('UPDATE club_training_save_receipts SET request_hash=request_hash WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ await expect(db.prepare('DELETE FROM club_training_save_receipts WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
+ expect(await db.prepare('SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).first()).toEqual(receipt);
+});
+
+it('D13 lifecycle affected clubs and bounded recovery initialize passive clubs, replay without a revision and reject stale scope',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ const clubs=[...new Set(f.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ expect(clubs).toHaveLength(256);
+ const result=await reconcileTrainingLifecycleClubs(db,world,[f.club]);
+ expect(result).toEqual([{clubKey:f.club,revision:0,changed:true,members:1}]);
+ const page=await reconcileTrainingLifecyclePage(db,world,null,4);
+ expect(page.totalClubs).toBe(256);expect(page.clubs.map(c=>c.clubKey)).toEqual(clubs.slice(0,4));expect(page.nextClubKey).toBe(clubs[3]);
+ const again=await reconcileTrainingLifecyclePage(db,world,null,4);
+ expect(again.clubs.every(c=>!c.changed)).toBe(true);
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].changed).toBe(false);
+ const last=await reconcileTrainingLifecyclePage(db,world,clubs[254],4);
+ expect(last.clubs.map(c=>c.clubKey)).toEqual([clubs[255]]);expect(last.nextClubKey).toBeNull();
+ await expect(reconcileTrainingLifecyclePage(db,{...world,revision:world.revision+1})).rejects.toThrow(/stale/);
+ await expect(reconcileTrainingLifecyclePage(db,world,'INVALID')).rejects.toThrow(/cursor/);
+ await expect(reconcileTrainingLifecyclePage(db,world,null,5)).rejects.toThrow(/size/);
+ await expect(reconcileTrainingLifecycleClubs(db,world,['INVALID'])).rejects.toThrow(/inactive/);
+ expect(await readWorld(db)).toEqual(world);
+});
+it('D13 lifecycle recovery removes departures, preserves frozen input and is idempotent across retries',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ await reconcileTrainingLifecycleClubs(db,world,[f.club]);
+ const initial=await readClubTrainingConfiguration(db,f.session,f.club,now);
+ const focus={...initial.configuration,groups:[...initial.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}],assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focus);
+ const frozen=await freezeIsolatedClubTraining(db,f.club,f.boundary);
+ await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.shooting',99) WHERE id=?").bind(f.id).run();
+ expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).needsReconciliation).toBe(true);
+ const cap=await reconcileTrainingLifecycleClubs(db,world,[f.club]);expect(cap[0].changed).toBe(true);
+ const after=await readClubTrainingConfiguration(db,f.session,f.club,now);expect(after.configuration.assignments[0].individual).toEqual({mode:'Position',position:'ST'});
+ expect(await freezeIsolatedClubTraining(db,f.club,f.boundary)).toEqual(frozen);
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].changed).toBe(false);
+ await db.prepare("UPDATE player_signed_contracts SET closed_tick=7,close_reason='release' WHERE player_id=?").bind(f.id).run();
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].members).toBe(0);
+ expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).configuration.assignments).toEqual([]);
+ expect(await freezeIsolatedClubTraining(db,f.club,f.boundary)).toEqual(frozen);
+ expect(await count('player_progression_event_receipts',f)).toBe(0);
+});
+it('D13 lifecycle page rolls back every revision if its final guarded batch fails',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ const clubs=[...new Set(f.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ const target=clubs.slice(0,2);
+ const before=await db.prepare('SELECT COUNT(*) n FROM club_training_revisions WHERE generation=? AND club_key IN (?,?)').bind(world.generation,...target).first<{n:number}>();
+ let batches=0;
+ const failing:Database={prepare:sql=>db.prepare(sql),batch:statements=>{
+  if(++batches===target.length+1)return db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)]);
+  return db.batch(statements);
+ }};
+ await expect(reconcileTrainingLifecycleClubs(failing,world,target)).rejects.toThrow();
+ expect(batches).toBe(target.length+1);
+ expect(await db.prepare('SELECT COUNT(*) n FROM club_training_revisions WHERE generation=? AND club_key IN (?,?)').bind(world.generation,...target).first()).toEqual(before);
+ expect(await readWorld(db)).toEqual(world);
 });

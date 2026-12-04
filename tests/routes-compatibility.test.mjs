@@ -7,6 +7,11 @@ const {countries,competitionViews,clubViews}=routes;
 const raw=readFileSync(new URL("../vercel.json",import.meta.url));
 test("A03-01: complete ordered hosting rule fixture (37 redirects, 11 rewrites)",()=>{
  const config=JSON.parse(raw);
+ // Independently pin the added private route before comparing the unchanged legacy fixture.
+ assert.equal(config.redirects.length,50);assert.equal(config.rewrites.length,15);
+ assert.deepEqual(config.redirects.splice(-2),[{"source":"/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training/","destination":"/clubs/:country/:club/training","permanent":true},{"source":"/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training/index.html","destination":"/clubs/:country/:club/training","permanent":true}]);
+ assert.deepEqual(config.rewrites.splice(-1),[{"source":"/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training","destination":"/clubs/_training/index.html"}]);
+ assert.deepEqual(config.headers.splice(-2),[{"source":"/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]},{"source":"/clubs/_training/:path*","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]}]);
  assert.deepEqual(config.redirects.splice(-2),[{source:'/inbox/',destination:'/inbox',permanent:true},{source:'/inbox/index.html',destination:'/inbox',permanent:true}]);
  assert.deepEqual(config.rewrites.splice(-1),[{source:'/inbox',destination:'/inbox/index.html'}]);
  assert.deepEqual(config.headers.at(-1),{"source":"/inbox/:path*","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]});

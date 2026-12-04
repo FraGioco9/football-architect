@@ -77,7 +77,11 @@ test('DEV season menu ends at current progress and redirects an invalid future s
  s.window.fcCompetitionRoute.setSeasonLimit(3);
  assert.equal(s.window.fcCompetitionRoute.get().season,'1','Raising Debug keeps a valid viewed season');
  assert.deepEqual(menu.options.map(node=>node.dataset.menuValue),['3','2','1']);
+ const seasonTrigger=s.fields.get('app-competition-season');
+ assert.equal(menu.hidden,true,'Season picker closes after synchronization');
+ seasonTrigger.events.click();assert.equal(menu.hidden,false,'Open before selecting a newly added option');
  menu.querySelector('[data-menu-value="3"]').events.click();
+ assert.equal(menu.hidden,true,'Selection closes the picker');
  assert.equal(s.window.fcCompetitionRoute.get().season,'3','Newly added options remain interactive');
  s.window.fcCompetitionRoute.setSeasonLimit(1);
  assert.equal(s.window.fcCompetitionRoute.get().season,'1');

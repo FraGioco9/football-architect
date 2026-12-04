@@ -31,6 +31,11 @@
       if (src && /-(?:dark|light)\.svg$/.test(src))
         img.setAttribute("src", src.replace(/-(?:dark|light)\.svg$/, "-" + theme + ".svg"));
     }
+    // Club competition images retain their reserved dimensions on theme change.
+    for (const img of document.querySelectorAll("img[data-competition-logo-light][data-competition-logo-dark]")) {
+      const next = img.getAttribute("data-competition-logo-" + theme);
+      if (next && img.getAttribute("src") !== next) img.setAttribute("src", next);
+    }
   }
   // Native label activation must reach associated inputs.
   // Enhanced custom-select buttons preserve their independent handlers.

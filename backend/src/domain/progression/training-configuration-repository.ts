@@ -6,7 +6,7 @@ import {CURRENT_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs
 import {abortUnless} from '../../atomic-guard.ts';
 import {readWorld} from '../../world-repository.ts';
 import type {ClubSessionIdentity} from '../../club-role-authority.ts';
-import {prepareTrainingReadEvidence,prepareTrainingSaveEvidence,prepareSystemTrainingEvidence,prepareDestinationTrainingEvidence} from './training-authority.ts';
+import {prepareTrainingReadEvidence,prepareTrainingSaveEvidence,prepareSystemTrainingEvidence,prepareDestinationTrainingEvidence,prepareTrainingLifecycleScope,prepareLifecycleTrainingEvidence} from './training-authority.ts';
 import {initializeTrainingConfiguration,reconcileTrainingConfiguration,prepareTrainingConfigurationSave,type TrainingConfiguration} from './training-configuration.ts';
 import {isTrainingDay,type FrozenTrainingInput} from './training-daily.ts';
 import {progressionDigest} from './private-progression-context.ts';
@@ -39,15 +39,78 @@ function view(c:TrainingConfiguration,e:Evidence){
 }
 /** Read has no side effects; use committed read projection only when reconciled.
  * A missing/stale revision is reported pending system reconciliation. */
-export async function readClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+/** Internal prospective read evidence. The caller must execute all guards
+ * in the same batch as any additional read projections before publishing. */
+export async function prepareClubTrainingRead(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
  const e=await prepareTrainingReadEvidence(db,session,clubKey,now),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
- await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row)]);
- return {...view(c,e),needsReconciliation:!row||row.revision!==c.revision};
+ return {e,c,committedRevision:row?.revision??null,needsReconciliation:!row||row.revision!==c.revision,
+  guards:[...e.guards,revisionGuard(db,e.world.generation,clubKey,row)]};
+}
+export async function readClubTrainingConfiguration(db:Database,session:ClubSessionIdentity,clubKey:string,now:number){
+ const p=await prepareClubTrainingRead(db,session,clubKey,now);
+ await db.batch(p.guards);
+ return {...view(p.c,p.e),needsReconciliation:p.needsReconciliation};
 }
 export async function reconcileClubTrainingConfiguration(db:Database,clubKey:string){
  const e=await prepareSystemTrainingEvidence(db,clubKey,await readWorld(db)),row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
  await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),...(!row||row.revision!==c.revision?[insertRevision(db,e,c,null,row?'reconcile':'initialize')]:[])]);
  return view(c,e);
+}
+/** D13-I07 recovery boundary. These are private system entry points, not
+ * HTTP handlers or a calendar scheduler. The caller must pass the committed
+ * world observed after an authoritative operation; stale work fails closed.
+ * Current D12-F4/#943 compatibility does NOT allow changing contracts or
+ * prospective state while an unresolved destination is pinned. We never
+ * alter a frozen input or unblock a legacy contract fence here. */
+export const TRAINING_RECONCILIATION_PAGE_SIZE=4;
+const sameWorld=(a:WorldV1,b:WorldV1)=>a.generation===b.generation&&a.revision===b.revision&&a.seasonNumber===b.seasonNumber&&a.day===b.day&&a.phase===b.phase;
+async function prepareLifecycleScope(db:Database,expected:WorldV1){
+ const current=await readWorld(db);
+ check(sameWorld(current,expected),'stale training lifecycle world');
+ const scope=await prepareTrainingLifecycleScope(db,current);
+ // A completed destination is still awaiting consumption by the clock.
+ // Do not infer completion of the lifecycle boundary from its phase alone.
+ const guards=[...scope.guards,
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM opening_world_staging)',[]),
+  abortUnless(db,`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_daily_events WHERE generation=?
+   AND (phase<>'Completed' OR season>? OR (season=? AND day>?)))`,[current.generation,current.seasonNumber,current.seasonNumber,current.day])];
+ return {...scope,guards};
+}
+async function reconcileLifecycleSelection(db:Database,scope:Awaited<ReturnType<typeof prepareLifecycleScope>>,clubs:readonly string[]){
+ const statements:Statement[]=[...scope.guards],results:{clubKey:string;revision:number;changed:boolean;members:number}[]=[];
+ for(const clubKey of clubs){
+  const e=await prepareLifecycleTrainingEvidence(db,scope,clubKey);
+  const row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
+  const changed=!row||row.revision!==c.revision;
+  statements.push(...e.guards,revisionGuard(db,e.world.generation,clubKey,row));
+  if(changed)statements.push(insertRevision(db,e,c,null,row?'reconcile':'initialize'));
+  results.push({clubKey,revision:c.revision,changed,members:c.assignments.length});
+ }
+ // One batch per bounded page. Every exact roster, revision and boundary
+ // guard is evaluated in the mutation batch; a late failure rolls back
+ // all its revisions. Replaying a page is a no-op if already reconciled.
+ await db.batch([...new Set(statements)]);
+ return results;
+}
+/** For a committed membership/cap event: reconcile only affected clubs;
+ * no per-player writes and no actor-dependent AI behavior. */
+export async function reconcileTrainingLifecycleClubs(db:Database,expected:WorldV1,clubKeys:readonly string[]){
+ check(Array.isArray(clubKeys)&&clubKeys.length>=1&&clubKeys.length<=TRAINING_RECONCILIATION_PAGE_SIZE&&new Set(clubKeys).size===clubKeys.length,'invalid training lifecycle selection');
+ const scope=await prepareLifecycleScope(db,expected);
+ check(clubKeys.every(k=>scope.clubs.includes(k)),'inactive training lifecycle club');
+ return reconcileLifecycleSelection(db,scope,[...clubKeys].sort());
+}
+/** Recovery/initialization sweep. Cursor belongs to one exact world, may be
+ * restarted from null after a stale boundary; no durable second queue/store.
+ * The active set includes AI and empty clubs. No automatic world advance. */
+export async function reconcileTrainingLifecyclePage(db:Database,expected:WorldV1,afterClubKey:string|null=null,limit=TRAINING_RECONCILIATION_PAGE_SIZE){
+ check(Number.isSafeInteger(limit)&&limit>=1&&limit<=TRAINING_RECONCILIATION_PAGE_SIZE,'invalid training lifecycle page size');
+ const scope=await prepareLifecycleScope(db,expected);
+ check(afterClubKey===null||scope.clubs.includes(afterClubKey),'invalid training lifecycle cursor');
+ const offset=afterClubKey===null?0:scope.clubs.indexOf(afterClubKey)+1;
+ const selected=scope.clubs.slice(offset,offset+limit);
+ const clubs=await reconcileLifecycleSelection(db,scope,selected);
+ return {world:scope.world,totalClubs:scope.clubs.length,clubs,nextClubKey:offset+selected.length<scope.clubs.length?selected.at(-1)!:null};
 }
 export type TrainingSaveExpectation=Readonly<{generation:string;worldRevision:number;rosterHash:string}>;
 /** Whole-config Save: #855 session + effective-Coach proof, exact roster,
@@ -60,8 +123,21 @@ export async function saveClubTrainingConfiguration(db:Database,session:ClubSess
  const row=await latest(db,e.world.generation,clubKey),c=currentConfiguration(row,clubKey,e);
  if(!row||row.revision!==c.revision)throw Error('training configuration requires reconciliation');
  const next=prepareTrainingConfigurationSave(c,draft,e.roster);
- await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),insertRevision(db,e,next,session.actor.id,'coach-save')]);
+ await db.batch([...e.guards,revisionGuard(db,e.world.generation,clubKey,row),...(next.revision===c.revision?[]:[insertRevision(db,e,next,session.actor.id,'coach-save')])]);
  return view(next,e);
+}
+/** Atomic D13 write, using the same canonical repository as isolated Save.
+ * Prepared evidence comes only from the server. Receipt is paired with the
+ * revision in one batch; no-op creates evidence but no new revision. */
+export async function commitPreparedTrainingSave(db:Database,session:ClubSessionIdentity,p:Awaited<ReturnType<typeof prepareClubTrainingRead>>,next:TrainingConfiguration,cutoffGuard:Statement,requestKeyHash:string,requestHash:string){
+ const {e,c}=p,w=e.world;
+ check(e.canEdit&&!p.needsReconciliation&&p.committedRevision===c.revision,'invalid prepared training save');
+ check(next.clubKey===c.clubKey&&(next.revision===c.revision||next.revision===c.revision+1),'invalid prepared training revision');
+ await db.batch([...p.guards,cutoffGuard,
+  abortUnless(db,"SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM progression_daily_events WHERE generation=? AND phase<>'Completed')",[w.generation]),
+  ...(next.revision===c.revision?[]:[insertRevision(db,e,next,session.actor.id,'coach-save')]),
+  db.prepare('INSERT INTO club_training_save_receipts(generation,club_key,actor_id,request_key_hash,request_hash,base_revision,result_revision,world_revision) VALUES(?,?,?,?,?,?,?,?)')
+   .bind(w.generation,c.clubKey,session.actor.id,requestKeyHash,requestHash,c.revision,next.revision,w.revision)]);
 }
 /** Canonical prospective cutoff, not a persisted session. Source roster,
  * existing revision and next-effective affiliation are captured together.

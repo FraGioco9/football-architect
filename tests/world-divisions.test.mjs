@@ -39,8 +39,10 @@ test("COMPETITIONS-06 keeps the index and renders approved SVG at first paint",(
   assert.ok(index.includes('href="/competitions/'+division.id.toLowerCase()+'/standings?season=1"'),division.id);
   assert.ok(index.includes('href="/competitions/'+division.id.toLowerCase()+'/standings?season=1">'),division.id);
  }
- assert.equal((index.match(/data-division-variant="compact"/g)||[]).length,16);
- assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,16);
+ assert.equal((index.match(/data-division-variant="compact"/g)||[]).length,18);
+ assert.equal((index.match(/class="fc-logo-light"/g)||[]).length,18);
+ assert.equal((index.match(/class="fc-logo-dark"/g)||[]).length,18);
+ assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,18);
  for(const division of manifest.divisions)assert.equal(division.visualAsset,undefined);
 
 });
@@ -510,4 +512,26 @@ test('Stats History and Awards have reusable static skeletons and prepaint relea
  assert.equal(common.at(-1),false,'A Stats request must not blank ready Standings/Fixtures');
  first();assert.deepEqual(local.at(-1),['stats',true]);
  second();assert.deepEqual(local.at(-1),['stats',false]);
+});
+
+
+test("Competition identity names stay consistent before and after hydration",()=>{
+ const definitions=JSON.parse(readFileSync(new URL("../data/divisions.json",import.meta.url),"utf8"));
+ const readIdentity=path=>JSON.parse(readFileSync(new URL("../"+path,import.meta.url),"utf8"));
+ const catalogues=["clubs/_shared/manifest.json","clubs/_shared/identity.json","competitions/_shared/manifest.json","competitions/_shared/compact.json"].map(readIdentity);
+ for(const d of definitions){
+  for(const manifest of catalogues){
+   assert.equal(manifest.divisions.find(x=>x.id===d.id)?.name,d.name,d.id+" division name");
+   if(manifest.competitions)assert.equal(manifest.competitions.find(x=>x.id===d.id)?.name,d.name,d.id+" competition name");
+  }
+  const html=readFileSync(new URL("../competitions/"+d.id.toLowerCase()+"/index.html",import.meta.url),"utf8");
+  assert.ok(html.includes("<title>"+d.name+" — Football Conductor</title>"),d.id+" static title");
+  assert.ok(html.includes('id="division-detail-name">'+d.name+"</span>"),d.id+" first-paint heading");
+ }
+ const oldName=["Crown","League"].join(" ");
+ for(const path of ["competitions/eng-1/index.html","competitions/index.html","clubs/_shared/manifest.json","clubs/_shared/identity.json","admin/rewards/index.html","data/competition-identities.json"]){
+  const contents=readFileSync(new URL("../"+path,import.meta.url),"utf8");
+  assert.ok(!contents.includes(oldName),path+" obsolete name");
+  assert.ok(contents.includes("Sword League"),path+" canonical name");
+ }
 });

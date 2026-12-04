@@ -49,3 +49,18 @@ export function defaultTrainingGroup(position:string){
  if(['LW','RW','ST'].includes(position))return 'forwards';
  throw Error('invalid natural position');
 }
+
+/** D13 public support labels inside an authorized private Training response.
+ * Category metadata is exhaustive; never expose provisional numeric weights. */
+const categories:Record<DrillProgram,'department'|'technical'|'mental_tactical'|'physical'|'goalkeeping'>={
+ 'Goalkeeping':'department','Defending':'department','Midfield Play':'department','Attacking':'department',
+ 'Ball Control':'technical','Passing':'technical','Crossing':'technical','Finishing':'technical','Aerial Play':'technical','Defensive Duels':'technical',
+ 'Tactical Awareness':'mental_tactical','Decision Making':'mental_tactical','Playing Under Pressure':'mental_tactical','Defensive Organisation':'mental_tactical',
+ 'Speed Training':'physical','Strength Training':'physical','Endurance Training':'physical','Agility Training':'physical',
+ 'Shot Stopping':'goalkeeping','Handling':'goalkeeping','Goalkeeping Positioning':'goalkeeping','Aerial Command':'goalkeeping'
+};
+export function trainingProgramCatalog(){
+ return TRAINING_PROGRAMS.map(id=>id===GENERAL_TRAINING
+  ?{id,category:'general' as const,targetType:'natural_position' as const}
+  :{id,category:categories[id],targetType:'attributes' as const,attributes:Object.keys(provisional[id])});
+}

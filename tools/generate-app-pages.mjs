@@ -11,6 +11,7 @@ import {augmentMonitoringDirectory,renderMonitoringShell} from './render-admin-m
 import {renderAdminContracts} from './render-admin-contracts.mjs';
 import {renderAdminLicenses} from './render-admin-licenses.mjs';
 import {renderInboxPage} from './render-inbox-page.mjs';
+import {renderTrainingPage} from './render-training-page.mjs';
 // Generates checked-in static app pages from the shared shell (Node.js 22, no npm).
 import {renderWorldCalendar,calendarBootstrap} from "./render-world-calendar.mjs";
 import {buildRoute} from "../assets/routes-registry.mjs";
@@ -197,7 +198,7 @@ const competitionManifest = {
  })
 };
 if(!model.validManifest(competitionManifest))throw Error("Invalid shared competition manifest");
-const internationalIndexCards="          <section class=\"app-world-country\" aria-labelledby=\"international-cups-heading\">\n            <h2 id=\"international-cups-heading\">International Cups</h2>\n            <div class=\"app-world-grid\">\n              <a class=\"app-division-card\" href=\""+buildRoute({kind:"cup",id:"int-1",view:"standings"})+"\"><span aria-hidden=\"true\">🏆</span><span class=\"app-division-card-copy\"><strong>Sovereign Cup</strong><small>24 clubs · 8 countries</small></span></a>\n              <a class=\"app-division-card\" href=\""+buildRoute({kind:"cup",id:"int-2",view:"standings"})+"\"><span aria-hidden=\"true\">🏆</span><span class=\"app-division-card-copy\"><strong>Federation Cup</strong><small>24 clubs · 8 countries</small></span></a>\n            </div>\n          </section>\n";
+const internationalIndexCards="          <section class=\"app-world-country\" aria-labelledby=\"international-cups-heading\">\n            <h2 id=\"international-cups-heading\">International Cups</h2>\n            <div class=\"app-world-grid\">\n              <a class=\"app-division-card\" href=\""+buildRoute({kind:"cup",id:"int-1",view:"standings"})+"\">"+renderDivisionLogo("int-1","compact",finalLogos)+"<span class=\"app-division-card-copy\"><strong>Sovereign Cup</strong><small>24 clubs · 8 countries</small></span></a>\n              <a class=\"app-division-card\" href=\""+buildRoute({kind:"cup",id:"int-2",view:"standings"})+"\">"+renderDivisionLogo("int-2","compact",finalLogos)+"<span class=\"app-division-card-copy\"><strong>Federation Cup</strong><small>24 clubs · 8 countries</small></span></a>\n            </div>\n          </section>\n";
 const outputPages = [
  ...Object.entries(pages).map(([name,replacements])=>({
   name,path:name+"/index.html",
@@ -370,6 +371,7 @@ function accountTemplate(name){
 }
 writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
 writeFinal('inbox/index.html',renderInboxPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('inbox-content')));
+writeFinal('clubs/_training/index.html',renderTrainingPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('training-content')));
 // #858: derive a minimal public identity shell from the just-verified account
 // output, removing all account-specific bootstraps and private content.
 {
