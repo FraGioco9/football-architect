@@ -2339,6 +2339,9 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const {sample:_,...evidence}=sample;
       console.log('ME-893 TURN FOLLOW SAMPLE '+JSON.stringify({phase,shotSide,redirectTick:redirect,...evidence}));
      }
+     // V36–V38 measured zero losses in every equal post-contact horizon.
+     // Preserve that observed baseline, independently of redirect timing.
+     assert.equal(firstLost,undefined,phase+' '+shotSide+' retained follow-through regression');
     }
     rows.push({shotSide,first:report(first),second:report(episode),contacts,
      missingCarryStageTicks:[firstTrajectory.stageTicks.none??0,secondTrajectory.stageTicks.none??0]});
@@ -2360,6 +2363,65 @@ test('#893 three requested paces expose measured turn approach, braking and ball
     phase+' must remain within the existing recovery envelope');
    assert.deepEqual(row.missingCarryStageTicks,[0,0],
     phase+' must retain a Carry movement stage throughout both episodes');
+  }
+ }
+});
+
+
+// V39: expand native observation beyond two quarter-turns. These are
+// diagnostic baselines, not new physical acceptance thresholds. At 45
+// degrees the canonical <=45-degree redirect classification alone can
+// include the old line, so report an independent tighter bearing sample.
+test('#893 native directional carry angle matrix records turn and reversal evidence',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const phase of ['control','moderate','sprint']){
+  for(const angleDeg of [45,135,180]){
+   for(const shotSide of ['home','away']){
+    const dir=shotSide==='home'?1:-1,rad=angleDeg*Math.PI/180;
+    const heading=angleDeg===180?{x:-dir,y:0}:{x:dir*Math.cos(rad),y:dir*Math.sin(rad)};
+    const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')});
+    try{
+     let previous=lab.snapshot(),episode=null,entryBallSpeedMps=null;
+     const samples=[];
+     for(let i=0;i<540;i++){
+      const intent=i<120?carryTurnLabIntent(shotSide,i,phase):{phase,heading,stop:false};
+      const f=lab.step(intent),o=f.carryMovementObservation;
+      const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
+      const prior=previous.observedMovementPlayers.find(p=>p.id===actor.id);
+      assert.equal(o.requested.phase,phase);
+      assert.ok(Math.hypot(actor.x-prior.x,actor.y-prior.y)<=8/60+1e-5,'no player teleport');
+      if(i>=120){
+       if(i===120)entryBallSpeedMps=Math.hypot(previous.ball.velocity.x,previous.ball.velocity.y);
+       episode=f.carryTurnEpisode;
+       assert.equal(episode?.requestTick,121,'stable single turn request');
+       assert.equal(episode.lastTick,f.physicsTick);
+       const cycle=f.smallSidedMovementDecisions?.find(d=>d.id===actor.id)?.carryCycle;
+       const gap=Math.hypot(f.ball.position.x-actor.x,f.ball.position.y-actor.y);
+       const runnerSpeed=Math.hypot(actor.vx,actor.vy),ballSpeed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
+       assert.ok([gap,runnerSpeed,ballSpeed,episode.peakOldLineBallM].every(Number.isFinite));
+       samples.push({tick:f.physicsTick,gap,runnerSpeed,ballSpeed,stage:cycle?.stage??null,
+        applied:o.appliedCarryAction===true,bodyErrorDeg:episode.playerErrorDeg,ballErrorDeg:episode.ballErrorDeg,
+        facingErrorDeg:episode.facingErrorDeg});
+      }
+      previous=f;
+     }
+     assert.equal(samples.length,420);
+     const last=samples.at(-1),firstTightTouch=samples.find(s=>s.applied&&s.ballErrorDeg!==null&&s.ballErrorDeg<=15);
+     const firstJoint=samples.find(s=>[s.bodyErrorDeg,s.ballErrorDeg,s.facingErrorDeg].every(e=>e!==null&&e<=15));
+     const firstJointRest=samples.find(s=>s.runnerSpeed<=.12&&s.ballSpeed<=.12);
+     const firstOutside=samples.find(s=>s.gap>1.35);
+     const stages={};
+     for(const s of samples)stages[s.stage??'none']=(stages[s.stage??'none']??0)+1;
+     console.log('ME-893 TURN ANGLE MATRIX '+JSON.stringify({phase,angleDeg,shotSide,requestTick:121,
+      observedTicks:samples.length,entryBallSpeedMps,entryPlayerSpeedMps:episode.entryPlayerSpeedMps,
+      minPlayerSpeedMps:episode.minPlayerSpeedMps,firstTouchTick:episode.firstTouchTick,
+      canonicalRedirectTick:episode.firstRedirectTick,firstTightTouchTick:firstTightTouch?.tick??null,
+      firstJointAlignment15DegTick:firstJoint?.tick??null,firstJointRestTick:firstJointRest?.tick??null,
+      firstOutsideRecoveryTick:firstOutside?.tick??null,outsideRecoveryTicks:samples.filter(s=>s.gap>1.35).length,
+      peakGapM:episode.peakGapM,peakOldLineBallM:episode.peakOldLineBallM,peakOldLinePlayerM:episode.peakOldLinePlayerM,
+      appliedTicks:samples.filter(s=>s.applied).map(s=>s.tick),stages,final:last}));
+    }finally{lab.dispose();}
+   }
   }
  }
 });
