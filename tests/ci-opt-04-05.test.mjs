@@ -491,11 +491,11 @@ test('crest-only inheritance proves canonical projections and rejects functional
  const ctx='assets/match-public-context.mjs',shell='matches/_shared/index.html';
  const crest=id=>'assets/clubs/IT/'+id+'/crest.svg';
  const svg='<svg xmlns="http://www.w3.org/2000/svg"><path d="M0 0L1 1Z"/></svg>';
- const registry=(ids,extra=1)=>{
+ const registry=(ids,extra=1,namespace='fc')=>{
   const keys=ids.map(id=>'IT-'+id).sort(),catalog=Object.fromEntries(keys.map(key=>[key,crest(key.slice(3))]));
   for(const file of files)put(file,JSON.stringify({clubCrests:catalog,unrelated:extra})+'\n');
   put(ctx,'const clubs={"IT-1":{"clubId":1}};\nconst publishedCrestIds='+JSON.stringify(keys)+';\nexport const value=1;\n');
-  put(shell,'<script>window.fcClubCrests='+JSON.stringify(keys)+';</script>\n');
+  put(shell,'<script>window.'+namespace+'ClubCrests='+JSON.stringify(keys)+';</script>\n');
  };
  try{
   process.chdir(temp);git('init','-q');git('config','user.name','CI');git('config','user.email','ci@example.invalid');
@@ -536,6 +536,19 @@ test('crest-only inheritance proves canonical projections and rejects functional
   await reject('changed context logic',()=>put(ctx,'const publishedCrestIds=["IT-1","IT-3"];\nexport const value=2;\n'));
   await reject('changed match shell',()=>put(shell,'<script>window.fcClubCrests=["IT-1","IT-3"];</script>\n<script>evil()</script>\n'));
   await reject('missing crest file',()=>rmSync(crest(3)));
+  await reject('namespace changed with crest addition',()=>registry([1,3],1,'fa'));
+  await reject('duplicate mixed namespace registry',()=>put(shell,
+   '<script>window.fcClubCrests=["IT-1","IT-3"];</script>\n'+
+   '<script>window.'+'fa'+'ClubCrests=["IT-1","IT-3"];</script>\n'));
+  // Replaying pre-rebrand commits must still prove the exact old projection.
+  git('checkout','--detach',base);registry([1],1,'fa');
+  const legacyBase=commit('historical namespace');
+  put(crest(3),svg);registry([1,3],1,'fa');
+  const legacyHead=commit('historical crest addition');
+  assert.equal(crestOnly(legacyBase,legacyHead),true);
+  assert.equal(crestContextEquivalent(legacyBase,legacyHead),true);
+  put(crest(4),svg);registry([1,3,4],1,'fc');
+  assert.equal(crestOnly(legacyHead,commit('namespace migration mixed with crest addition')),false);
  }finally{process.chdir(previous);rmSync(temp,{recursive:true,force:true});}
 });
 

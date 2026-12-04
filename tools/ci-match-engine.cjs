@@ -151,7 +151,10 @@ function crestOnly(from,to){
       // No identities, rules, sporting data, or other manifest fields may change.
       if(!isDeepStrictEqual({...a,clubCrests:null},{...b,clubCrests:null}))return false;
     }
-    const pattern=/<script>window\.fcClubCrests=(\[[^\r\n]*\]);<\/script>/g;
+    // Historical trees retain the pre-rebrand namespace. Accept either spelling
+    // but preserve it in the normalized shell: namespace changes and duplicate
+    // registrations still fail the exact-byte equivalence check.
+    const pattern=/<script>window\.f[ac]ClubCrests=(\[[^\r\n]*\]);<\/script>/g;
     const a=normalizedCrestLine(read(from,crestShell),pattern,before);
     const b=normalizedCrestLine(read(to,crestShell),pattern,after);
     return a!==null&&a===b;
