@@ -1,6 +1,6 @@
 /** D12: public Player Detail chart mount, scoped to the existing shell lifetime. */
 import {PROGRESSION_KEYS,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
-import {createProgressionChartView} from './player-progression-view.mjs';
+import {createProgressionChartView,createProgressionPointerMotion} from './player-progression-view.mjs';
 import {createProgressionReadSession,fetchProgressionJson,revalidateProgressionWorld} from './player-progression-read.mjs';
 export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,refreshProfile=()=>{}}){
  const lifetime=new AbortController(),signal=lifetime.signal;
@@ -143,6 +143,7 @@ export function progressionArrowDescription({key,delta,end,locale='en',label=k=>
 }
 export function createProgressionOverview({host,locale,attributeLabel,slotAttribute='data-progression-arrow',tooltipId='player-progression-overview-tooltip'}){
  const slots=[...(host?.querySelectorAll('['+slotAttribute+']')??[])],lifetime=new AbortController(),signal=lifetime.signal;
+ const moved=createProgressionPointerMotion(signal);
  const tip=document.createElement('div');tip.className='app-progression-overview-tip';tip.setAttribute('role','tooltip');tip.id=tooltipId;tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.hidden=true;
  if(slots.length)host.append(tip);
  let anchor=null,pinned=false,lastKey=null;
@@ -177,7 +178,7 @@ export function createProgressionOverview({host,locale,attributeLabel,slotAttrib
    path.setAttribute('d','M2 8H13M9 4L13 8L9 12');path.setAttribute('transform','rotate(-'+band.angle+' 8 8)');svg.append(path);b.append(svg);slot.append(b);
    // Keep the full accessible name, but display only the numeric gain.
    const tooltipText='+'+delta;
-   b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse')show(b,tooltipText);});
+   b.addEventListener('pointermove',e=>{if(moved(e)&&anchor!==b)show(b,tooltipText);});
    b.addEventListener('pointerleave',()=>{if(!pinned)hide();});
    b.addEventListener('focus',()=>show(b,tooltipText));b.addEventListener('blur',hide);
    b.addEventListener('click',()=>{if(anchor===b&&pinned)hide();else show(b,tooltipText,true);});

@@ -40,8 +40,9 @@ export function progressionXTicks(domain,kind,locale,maxTicks=7,selectedSeason=n
   for(let n=first;n<=last;n+=stride)vals.add(n*56);
   return [...vals].sort((a,b)=>a-b).map(x=>({x,label:'S'+(x===0?0:Math.ceil(x/56))}));
  }
- const n=Math.max(2,maxTicks);
- for(let i=1;i<n-1;i++)vals.add(Math.round(min+(max-min)*i/(n-1)));
+ // Sporting-day views have a label for every day, including days with no event.
+ // A wider SVG scrolls horizontally on narrow screens rather than skipping days.
+ for(let x=Math.ceil(min);x<=max;x++)vals.add(x);
  const season=t=>Math.max(1,Math.ceil(t/56));
  const crossed=kind!=='season'&&season(min)!==season(max);
  return [...vals].sort((a,b)=>a-b).map(x=>({x,label:kind==='season'?String(x-seasonOrigin):crossed?'S'+season(x)+' · '+w.day+' '+day(x):String(day(x))}));
@@ -96,6 +97,18 @@ export function progressionSeasonChoices({availableSeasons=[],response=null,stat
  const value=state.season??defaultSeason;
  return {choices:seasons.map(s=>[String(s),w.season+' '+s]),value:value===null?'':String(value),defaultSeason};
 }
+// Layout changes can synthesize pointerenter even with a stationary mouse.
+// Only a real change in pointer coordinates may trigger a hover tooltip.
+export function createProgressionPointerMotion(signal){
+ let previous=null,movement=null;
+ document.addEventListener('pointermove',event=>{
+  if(event.pointerType!=='mouse')return;
+  const next=[event.clientX,event.clientY];
+  movement=!previous||next[0]!==previous[0]||next[1]!==previous[1]?event:null;
+  previous=next;
+ },{capture:true,signal});
+ return event=>event===movement;
+}
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
  const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
@@ -108,6 +121,7 @@ function button(text,click,attrs={}){const b=node('button',{type:'button',class:
 export function createProgressionChartView({host,locale=()=> 'en',attributeLabel=k=>k,groupLabel=k=>k,onStateChange=()=>{},onRetry=()=>{}}){
  if(!host)throw Error('missing_progression_host');
  const lifetime=new AbortController(),signal=lifetime.signal;
+ const moved=createProgressionPointerMotion(signal);
  const controls=host.querySelector('.app-progression-controls');
  if(!controls)throw Error('missing_progression_controls');
  const period=controls.querySelector('[data-progression-filter="period"]'),season=controls.querySelector('[data-progression-filter="season"]');
@@ -130,22 +144,28 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
  host.replaceChildren(controls,legend,frame,attributesPanel);
  let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[],worldSeason:null};
- let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null;
+ let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null,drawSize=null,expectedScrollLeft=null;
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
  function hideTip(focus=false,immediate=false){cancelHide();if(focus||tip.contains(document.activeElement))plot.focus({preventScroll:true});tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.inert=true;if(immediate)tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));}
  function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned)hideTip();},100);}
- function inspect(i,pin=false){
+ function inspect(i,pin=false,keyboard=false){
   if(!markers.length)return;
   activeMarker=Math.max(0,Math.min(markers.length-1,i));pinned=pin||pinned;
   const marker=markers[activeMarker];
   cancelHide();
+  if(keyboard){
+   const dot=markerNodes[activeMarker].getBoundingClientRect(),viewport=plot.getBoundingClientRect();
+   const offset=dot.left<viewport.left+8?dot.left-viewport.left-8:dot.right>viewport.right-8?dot.right-viewport.right+8:0;
+   if(offset){plot.scrollLeft+=offset;expectedScrollLeft=plot.scrollLeft;}
+  }
   const [title,date,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
   tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
   // Float in front of the plotted series, preferably above the dot.
   // A passive overlay never captures marker taps or mouse movement.
   tip.hidden=false;
   const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect();
+  if(a.right<box.left||a.left>box.right){hideTip(false,true);return;}
   const pos=progressionTooltipPosition({width:frame.clientWidth,height:frame.clientHeight,cardWidth:size.width,cardHeight:size.height,x:a.left+a.width/2-box.left-frame.clientLeft,y:a.top+a.height/2-box.top-frame.clientTop});
   tip.style.left=pos.left+'px';tip.style.top=pos.top+'px';
   // Commit the closed style after removing hidden so first-open also fades.
@@ -153,7 +173,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   tip.dataset.open='true';tip.setAttribute('aria-hidden','false');tip.inert=false;
   markerNodes.forEach((n,j)=>n.classList.toggle('is-inspected',j===activeMarker));
  }
- function move(d,pin=false){inspect(activeMarker<0?(d<0?markers.length-1:0):activeMarker+d,pin);}
+ function move(d,pin=false){inspect(activeMarker<0?(d<0?markers.length-1:0):activeMarker+d,pin,true);}
  // Same site combobox/listbox pattern as Player Matches; retain static triggers.
  function bindPicker(control,onChoose){
   const trigger=control.querySelector('.language-trigger'),menu=control.querySelector('[role="listbox"]'),label=trigger.querySelector('[data-progression-value]');
@@ -197,14 +217,17 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  plot.addEventListener('keydown',e=>{
   if(!markers.length)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1);}
-  else if(e.key==='Home'||e.key==='End'){e.preventDefault();inspect(e.key==='Home'?0:markers.length-1);}
-  else if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(Math.max(0,activeMarker),true);}
+  else if(e.key==='Home'||e.key==='End'){e.preventDefault();inspect(e.key==='Home'?0:markers.length-1,false,true);}
+  else if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(Math.max(0,activeMarker),true,true);}
   else if(e.key==='Escape'){e.preventDefault();hideTip();}
  },{signal});
  frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target!==plot&&tip.dataset.open==='true'){e.preventDefault();hideTip(true);}},{signal});
  document.addEventListener('pointerdown',e=>{if(tip.dataset.open==='true'&&!e.target.closest?.('[data-progression-hit]'))hideTip();},{signal});
  frame.addEventListener('pointerleave',scheduleHide,{signal});
- window.addEventListener('scroll',()=>{if(tip.dataset.open==='true')hideTip();},{capture:true,signal});
+ window.addEventListener('scroll',event=>{
+  if(event.target===plot&&expectedScrollLeft!==null&&Math.abs(plot.scrollLeft-expectedScrollLeft)<1){expectedScrollLeft=null;return;}
+  expectedScrollLeft=null;if(tip.dataset.open==='true')hideTip();
+ },{capture:true,signal});
  function swatch(key){const e=node('span',{class:'app-progression-swatch','aria-hidden':'true'});styleSeries(e,key);return e;}
  function fillControls(w,selected){
   periodPicker.sync(PROGRESSION_PERIODS.map(k=>[k,w[k]]),data.state.period,w.period);
@@ -227,15 +250,20 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   }));
  }
  function draw(){
-  hideTip(false,true);plot.replaceChildren();markerNodes=[];markers=[];
+  hideTip(false,true);expectedScrollLeft=null;plot.replaceChildren();markerNodes=[];markers=[];
+  drawSize=[plot.clientWidth,plot.clientHeight];
   if(!model?.domain||!model.yAxis)return;
-  const width=Math.max(280,Math.floor(plot.clientWidth||640)),height=Math.max(220,Math.floor(plot.clientHeight||320));
+  const viewportWidth=Math.max(280,Math.floor(plot.clientWidth||640)),height=Math.max(220,Math.floor(plot.clientHeight||320));
+  const ticks=progressionXTicks(model.domain,data.response.interval.kind,locale(),viewportWidth<430?4:7,data.response.interval.season);
+  const sportingDays=model.domain.clock==='sporting'&&data.response.interval.kind!=='all_time';
+  const labelWidth=sportingDays?Math.max(26,...ticks.map(t=>t.label.length*7+8)):0;
+  const width=Math.max(viewportWidth,sportingDays?48+Math.max(0,ticks.length-1)*labelWidth:viewportWidth);
   const l=34,r=width-14,t=12,b=height-28,d=model.domain,y=model.yAxis;
   const X=v=>d.min===d.max?(l+r)/2:l+(v-d.min)/(d.max-d.min)*(r-l);
   const Y=v=>b-(v-y.min)/(y.max-y.min)*(b-t);
   const picture=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-hidden':'true',class:'app-progression-svg'});
+  picture.style.width=width+'px';
   for(const v of y.ticks)picture.append(svg('line',{x1:l,x2:r,y1:Y(v),y2:Y(v),class:'app-progression-grid app-progression-grid-y'}),svg('text',{x:l-7,y:Y(v)+4,'text-anchor':'end',class:'app-progression-tick'},String(v)));
-  const ticks=progressionXTicks(d,data.response.interval.kind,locale(),width<430?4:7,data.response.interval.season);
   for(const [i,tick] of ticks.entries()){
    const x=X(tick.x);
    picture.append(svg('line',{x1:x,x2:x,y1:t,y2:b,class:'app-progression-grid app-progression-grid-x'}),svg('text',{x,y:b+19,'text-anchor':i===0?'start':i===ticks.length-1?'end':'middle',class:'app-progression-tick'},tick.label));
@@ -252,7 +280,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    const hit=svg('circle',{cx:X(m.x),cy:Y(m.y),r:12,class:'app-progression-hit'});
    const dot=svg('circle',{cx:X(m.x),cy:Y(m.y),r:3.5,class:'app-progression-marker'+(m.kind==='event'?'':' app-progression-baseline'),'data-progression-point':m.kind,'data-progression-attribute-key':m.attribute,'pointer-events':'none'});styleSeries(dot,m.attribute);
    hit.setAttribute('data-progression-hit',m.kind);hit.setAttribute('data-progression-attribute-key',m.attribute);
-   hit.addEventListener('pointerenter',e=>{cancelHide();if(e.pointerType==='mouse'){pinned=false;inspect(i);}});
+   hit.addEventListener('pointermove',e=>{if(!moved(e))return;cancelHide();if(activeMarker!==i||tip.dataset.open!=='true'){pinned=false;inspect(i);}});
    hit.addEventListener('pointerleave',scheduleHide);
    hit.addEventListener('click',()=>{
     const m=markers[i],same=markers.map((p,j)=>p.x===m.x&&p.y===m.y?j:-1).filter(j=>j>=0),at=same.indexOf(activeMarker);
@@ -266,10 +294,11 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
 
   plot.append(picture);
  }
- const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(model?.domain){const old=activeMarker,wasPinned=pinned;draw();if(old>=0)inspect(old,wasPinned);}}):null;
+ const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(model?.domain&&(!drawSize||drawSize[0]!==plot.clientWidth||drawSize[1]!==plot.clientHeight))draw();}):null;
  observer?.observe(plot);
  function render(update){
   if(signal.aborted)return;
+  hideTip(false,true);
   data={...data,...update};const w=progressionWords(locale()),selected=selectedProgressionAttributes(data.state,data.keyAttributes);
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
   fillControls(w,selected);

@@ -286,3 +286,14 @@ test('D12 season picker shows one numbered default and preserves explicit histor
  assert.equal(progressionSeasonChoices({state,worldSeason:4,availableSeasons:[1,2]},w).value,'2');
  assert.equal(progressionSeasonChoices({state:{...state,season:1},worldSeason:3,availableSeasons:[1,2,3]},w).value,'1');
 });
+
+test('D12 sporting-day ticks are consecutive regardless of viewport tick budget or events',()=>{
+ for(const kind of ['season','last_7','last_28']){
+  const ticks=progressionXTicks({min:1,max:8,clock:'sporting'},kind,'en',4,1);
+  assert.deepEqual(ticks.map(t=>t.label),['1','2','3','4','5','6','7','8']);
+ }
+ const season=progressionXTicks({min:57,max:112,clock:'sporting'},'season','en',4,2);
+ assert.equal(season.length,56);assert.deepEqual(season.map(t=>Number(t.label)),Array.from({length:56},(_,i)=>i+1));
+ const across=progressionXTicks({min:54,max:59,clock:'sporting'},'last_7','en',4);
+ assert.deepEqual(across.map(t=>t.x),[54,55,56,57,58,59]);
+});

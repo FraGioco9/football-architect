@@ -38,6 +38,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(await plot.locator('.app-progression-series').count(),1);
+   assert.deepEqual(await plot.locator('.app-progression-grid-x + text').allTextContents(),['1','2','3','4','5','6','7']);
    const path=await plot.locator('[data-progression-series="passing"]').getAttribute('d');
    assert.equal((path.match(/[ML]/g)||[]).length,3,'baseline, after-event value, final boundary — no step vertex');
    assert.deepEqual(requests,['?period=last_28']);
@@ -107,8 +108,12 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
    assert.equal(await menu.isVisible(),false);
    assert.equal(await trigger.evaluate(e=>document.activeElement===e),true);
+   await plot.press('Home');
    await choosePeriod('last_7');
    await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false');
+   await plot.locator('[data-progression-hit]').first().dispatchEvent('pointerenter',{pointerType:'mouse'});
+   assert.equal(await tip.getAttribute('data-open'),'false','layout-driven pointerenter must not reopen tooltip');
+   assert.equal(await tip.isVisible(),false);
    assert.deepEqual(requests,['?period=last_28','?period=last_7']);
    await page.goBack();
    await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false'&&new URLSearchParams(location.search).get('period')==='last_28');
@@ -123,6 +128,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await page.locator('[data-progression-arrow="technique"] button').getAttribute('data-band'),'medium');
    assert.equal(await page.locator('[data-progression-arrow="vision"] button').count(),0);
    assert.equal(requests.length,2,'verified Last 28 chart should supply Overview without another progression request');
+   await arrow.dispatchEvent('pointerenter',{pointerType:'mouse'});
+   assert.equal(await page.locator('#player-progression-overview-tooltip').getAttribute('data-open'),'false');
    await arrow.click();assert.match(await arrow.getAttribute('aria-label'),/60 → 64 \(\+4\)/);
    const overviewTip=page.locator('#player-progression-overview-tooltip');
    await overviewTip.waitFor({state:'visible'});
