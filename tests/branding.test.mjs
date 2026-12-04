@@ -459,3 +459,26 @@ test('brand audit retains hyphen and colon namespace case variants for review',a
   assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[upper,1,['data.json']]]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('brand audit retains complete legacy HTTP header identifiers for separate review',async()=>{
+ const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-header-prefix-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ const upper='X-'+'FA'+'-Expected-Pool',lower='x-'+'fa'+'-expected-pool',mixed='X-'+'Fa'+'-Source-SHA',bare='FA'+'-Expected-Pool';
+ try{
+  git('init','-q');
+  writeFileSync(join(root,'source.js'),[upper,lower,mixed,upper,bare,'x-fc-expected-pool'].join(' ')+'\n');
+  writeFileSync(join(root,'data.json'),JSON.stringify({header:upper}));
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  writeFileSync(join(root,'untracked.js'),'X-'+'FA'+'-Untracked');
+  const code=identifierInventory(root),nonCode=nonCodeIdentifierInventory(root,code.head);
+  assert.deepEqual(code.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),
+   [[bare,1,['source.js']],[upper,2,['source.js']],[mixed,1,['source.js']],[lower,1,['source.js']]]);
+  assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[upper,1,['data.json']]]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
