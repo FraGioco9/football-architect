@@ -590,6 +590,7 @@ try {
    else {
     assert.equal(initial.skeleton,true,'Permanent controls retain a visible shell '+path);
     assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
+    if(view==='awards')assert.equal(initial.panel,true,'Awards panel stays mounted with no speculative content '+path);
     if(view==='history'){
      assert.deepEqual(initial.historyControls,[{disabled:true,pressed:false},{disabled:true,pressed:false}],'Both scope controls are visible, neutral and disabled before data '+path);
      assert.equal(initial.historyContent,false,'No speculative record headings or archive rows '+path);
