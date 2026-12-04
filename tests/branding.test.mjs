@@ -236,6 +236,68 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
  }
 
+
+ // B17: the historical CSS parity inputs are deliberately retained. Every
+ // lexical hit in these two files must be a single entry in a reviewed
+ // translation list, never an additional live selector or probe.
+ const exactTestRecords=path=>symbols.identifiers.flatMap(item=>item.matches.filter(match=>match.path===path).map(match=>[item.identifier,match.occurrences]));
+ const sortedRecords=rows=>[...rows].sort(([a],[b])=>a<b?-1:a>b?1:0);
+ const parityLists=[
+  ['tests/clean-ui-03-css-parity.mjs',[/const renamedCssIdentifiers=new Set\((\[[^\n]+\])\)/,/const renamedDataAttributes=(\[[^\n]+\])/],105],
+  ['tests/fe-01-visual-parity.mjs',[/const retiredCssNames=new Set\((\[[\s\S]*?\])\)/],150]
+ ];
+ for(const [path,patterns,count] of parityLists){
+  const source=read(path);
+  const names=patterns.flatMap(pattern=>{
+   const match=source.match(pattern);
+   assert.ok(match,'Missing reviewed historical parity list in '+path);
+   return JSON.parse(match[1]);
+  }).map(name=>name.replace(/^\./,''));
+  assert.equal(names.length,count,'Review changes to the historical parity list in '+path);
+  assert.equal(new Set(names).size,names.length,'Duplicate historical parity name in '+path);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(names.map(name=>[name,1])),'Unclassified historical parity identifier in '+path);
+ }
+
+ // Reviewed negative assertions and rejected legacy inputs in the competition
+ // and crest suites. The VM-only FixtureHooks records are synthetic test
+ // injection, not application globals. Tilde denotes the retired prefix so
+ // this expected-record manifest does not count itself as a new occurrence.
+ const reviewedCompetitionTestRecords=[
+  ["tests/competition-stats-view.test.mjs",[["--~-stats-row-height",1],["~-dev-stats-expand-placeholder",1],["~-dev-stats-player-portrait",1],["~CompetitionStats",2],["~StatsSelectedView",2]]],
+  ["tests/world-competition-runtime.test.mjs",[["__~FixtureHooks",5],["~:competition-context-change",1],["~CompetitionContext",1],["~CompetitionContextApi",1]]],
+  ["tests/competition-navigation.test.mjs",[["data-~-standings-known-identity",1],["~LegendSignature",1],["~TabsRestored",1]]],
+  ["tests/competition-fixtures.test.mjs",[["~FixtureHoverSuspended",1],["~Fixtures",1],["~MatchLeg",1],["~MatchLegs",1],["~MatchRow",1]]],
+  ["tests/competition-content-state.test.mjs",[["~HistoryContentReady",1],["~HistoryLoading",2]]],
+  ["tests/competition-history.test.mjs",[["~HistoryPlayerRecords",1],["~HistoryPlayerUI",1]]],
+  ["tests/competition-preboot-tabs.test.mjs",[["~AppRenderLanguage",1],["~AppRenderView",1],["~DisposeCompetitionFirstPaint",1]]],
+  ["tests/club-crests.test.mjs",[["~-crest-loading",1],["~-dev-stats-player-portrait",1],["~-flag-rounded-",1],["~ClubCrests",1]]],
+  ["tests/awards-ui-qa.test.mjs",[["~-awards-card:hover",1],["~-season-reward-table",1]]],
+  ["tests/page-load-03c-first-paint.test.mjs",[["data-~-competition-",1],["data-~-history-early-handoff",1],["data-~-history-early-ready",1],["data-~-history-first-paint-ready",1],["~StatsSelectedView",1]]]
+ ];
+ for(const [path,records] of reviewedCompetitionTestRecords){
+  const expected=records.map(([name,count])=>[name.replace('~','f'+'a'),count]);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified competition/crest test identifier in '+path);
+ }
+
+ // B17: CI harness-only environment variables and temporary directory names
+ // have been retired. Keep actual compatibility/security contracts visible.
+ // Uppercase tilde tokens denote the historical uppercase namespace.
+ const reviewedCiTestRecords=[
+  ["tests/ci-opt-01-node-runner.test.mjs","rejected legacy scheduler overrides",[["~U_ADMIN_API_TARGET",1],["~U_CI_SERIAL_CHROME",1],["~U_CLUB_QA_DIR",1]]],
+  ["tests/ci-opt-02-workflow-contract.test.mjs","Phase 3 workflow paths and manual rehearsal flag",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",2],["~-lifecycle-browser",2],["~-player-browser",2]]],
+  ["tests/publication-gate.test.mjs","negative publication assertions",[["__~FixtureHooks",1],["__~_dev__",3]]],
+  ["tests/ci-opt-04-05.test.mjs","legacy route transition and trusted checkout negative assertion",[["__~_match_engine__",2],["~-candidate",1]]],
+  ["tests/ci-opt-01-workflow-events.test.mjs","synthetic workflow harness",[]],
+  ["tests/backend-test-discovery.test.mjs","synthetic temporary directories",[]],
+  ["tests/ci-diagnostics.test.mjs","synthetic temporary directories",[]],
+  ["tests/ci-impact-planner.test.mjs","synthetic temporary directories",[]],
+  ["tests/ci-active-plan.test.mjs","synthetic temporary directories",[]]
+ ];
+ for(const [path,reason,records] of reviewedCiTestRecords){
+  const expected=records.map(([name,count])=>[name.replace('~U','F'+'A').replace('~','f'+'a'),count]);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified CI test identifier in '+path+' ('+reason+')');
+ }
+
  // Phase 2B final lexical retirement guard. Keep only the individually scoped
  // compatibility/currency contracts below; they are owned by later phases.
  // Limits are upper bounds: approved future retirement is always allowed.

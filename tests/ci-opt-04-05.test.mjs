@@ -308,7 +308,7 @@ test('economic inheritance walks merged main trees and rejects changed consumers
  const {join,dirname}=await import('node:path');
  const {execFileSync}=await import('node:child_process');
  const {economicSource,isolatedConsumers,isolatedDiff}=await import('../tools/ci-match-engine.cjs');
- const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fa-economic-ci-'));
+ const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fc-economic-ci-'));
  const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
  const put=(p,data)=>{mkdirSync(dirname(p),{recursive:true});writeFileSync(p,data);};
  const commit=title=>{git('add','.');git('commit','-qm',title);return git('rev-parse','HEAD');};
@@ -483,7 +483,7 @@ test('crest-only inheritance proves canonical projections and rejects functional
  const {join,dirname}=await import('node:path');
  const {execFileSync}=await import('node:child_process');
  const {crestOnly,crestContextEquivalent,economicSource}=await import('../tools/ci-match-engine.cjs');
- const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fa-crest-ci-'));
+ const previous=process.cwd(),temp=mkdtempSync(join(tmpdir(),'fc-crest-ci-'));
  const git=(...args)=>execFileSync('git',args,{encoding:'utf8'}).trim();
  const put=(p,data)=>{mkdirSync(dirname(p),{recursive:true});writeFileSync(p,data);};
  const commit=title=>{git('add','.');git('commit','-qm',title);return git('rev-parse','HEAD');};

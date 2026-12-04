@@ -32,7 +32,7 @@ test('missing, stale, malformed or unproven evidence cannot authorize skipping',
 });
 
 test('trusted base CLI uses separate clean checkout and actual candidate Git history',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-trusted-policy-')),candidate=join(root,'candidate'),policy=join(root,'policy');
+ const root=mkdtempSync(join(tmpdir(),'fc-trusted-policy-')),candidate=join(root,'candidate'),policy=join(root,'policy');
  mkdirSync(candidate);
  const git=(cwd,...args)=>execFileSync('git',['-c','user.name=CI fixture','-c','user.email=fixture@example.invalid','-c','commit.gpgsign=false','-c','core.autocrlf=false',...args],{cwd,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  const put=(cwd,path,value)=>{const file=join(cwd,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,value);};
