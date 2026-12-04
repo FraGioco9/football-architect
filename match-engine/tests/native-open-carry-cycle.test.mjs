@@ -1542,3 +1542,26 @@ test('#893 refinement follows feasible outgoing bearing rather than incoming ang
   assert.equal(refineDirectionalCarryPush(straight),straight.impulse);
  }
 });
+
+test('#893 refinement preserves nearly crosswise initial contacts on both turn sides',()=>{
+ // V18 tick195 post-solver velocity and real -90 shoe/ball geometry.
+ // The mirrored initial contact must retain the original forward push.
+ for(const dir of [-1,1]){
+  const heading={x:0,y:-dir},ballForward=.07829644531011581,lateral=1.7636590003967285;
+  const impulse=Object.freeze({x:0,y:-dir*.8011568858492975,z:0});
+  const ballPosition={x:dir*5.668334007263184,y:dir*(-.31851285696029663)};
+  const contactShoe={x:dir*5.445959091186523,y:dir*(-.19612732529640198)};
+  const base={impulse,heading,ballForward,lateral,budget:1.10,ballPosition,contactShoe};
+  for(const speed of [-.12,-.07829644531011581,0,.07829644531011581,.12]){
+   assert.equal(refineDirectionalCarryPush({...base,ballForward:speed}),impulse);
+  }
+  // Above the established near-rest boundary the same legal geometry
+  // may refine, but only within budget and the actual separation cone.
+  const j=refineDirectionalCarryPush({...base,ballForward:.120001});
+  assert.ok(j.x*dir<0);
+  assert.equal(j.y,impulse.y);
+  assert.ok(Math.hypot(j.x,j.y)<=base.budget);
+  const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y;
+  assert.ok(rx*j.x+ry*j.y>.1*Math.hypot(rx,ry)*Math.hypot(j.x,j.y));
+ }
+});

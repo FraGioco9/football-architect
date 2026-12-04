@@ -187,14 +187,16 @@ export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,bal
  return lo;
 }
 // Refine an already legal forward touch when the unrefined outgoing roll
-// is within 45 degrees of the request and incoming forward roll is positive.
+// is within 45 degrees of the request and incoming forward roll exceeds
+// the existing .12m/s near-rest tolerance. A nearly crosswise initial
+// contact must not refine merely because of a tiny signed projection.
 // Actual shoe geometry constrains the proposal,
 // never authorizes contact. Preserve forward impulse, reduce lateral roll,
 // and stay within the existing impulse budget and separating cone.
 export function refineDirectionalCarryPush({impulse,heading,ballForward,lateral,budget,ballPosition,contactShoe}={}){
  if(!impulse||![heading?.x,heading?.y,ballForward,lateral,budget,ballPosition?.x,ballPosition?.y,
   contactShoe?.x,contactShoe?.y].every(Number.isFinite)||
-  ballForward<=0||Math.abs(lateral)<=.25||
+  ballForward<=.12||Math.abs(lateral)<=.25||
   Math.abs(lateral)>ballForward+(impulse.x*heading.x+impulse.y*heading.y)/.43)return impulse;
  const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y,gap=Math.hypot(rx,ry);
  const legal=j=>{
