@@ -69,6 +69,13 @@ Head inspected: `74cba0538c58b56a832083c0f735aeec2852d07b`.
 - Targeted exact-head scan: 18 Preview/operator/auth/tooling files inspected; the only old request literals found were in those two failing suites. This is not a full tracked-tree scan. No gate or production code changed.
 - New exact-head CI pending; A04 remains open until regression baseline is restored. No deploy/DB/merge.
 
+## A01–A03 — exact-head regression repair R03
+Head inspected: `34790fbab84577ce0b12baafacb205f2a5373a16`.
+- Admin World PASS (47358914092), including operator-final, restart and bundled Preview. Site FAIL (47358914086: tracked-source guard identified the performance sampler); Browser QA FAIL (47358914072: INT24 int-2 supplied standings 1 instead of 24); FULL FAIL (47358938319).
+- Canonicalize performance sampler permissions preflight, anonymous 401 exception and the real contract/roster browser login. Retired permissions 401 and canonical permissions 404 remain failed reads. Broaden the tracked source guard to include .mts/.cts/.cjs/.yaml.
+- INT24: after reload, explicitly require the live stats mount (downstream of supplied panel listener registration) and active isolated Debug source before injecting fictional data once. Require 24 real supplied identity rows and retain bracket, score and clear assertions; add diagnostic state on failure. Bootstrap ordering is a suspected cause, not proven; if persistent, investigate rendering rather than weakening the assertion.
+- A04 remains open; new exact-head CI pending. No merge/deploy/DB. Full caller scan and cross-PR reconciliation remain open.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

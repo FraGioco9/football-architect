@@ -160,7 +160,7 @@ test('A03 account API namespace is canonical across tracked request producers an
  const {readFileSync}=await import('node:fs');
  const {fileURLToPath}=await import('node:url');
  const root=fileURLToPath(new URL('../',import.meta.url));
- const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(path=>/^(?:assets|backend\/src|backend\/tools|tools|templates|\.github\/workflows)\//.test(path)&&/\.(?:js|mjs|ts|html|yml|ps1)$/.test(path));
+ const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(path=>/^(?:assets|backend\/src|backend\/tools|tools|templates|\.github\/workflows)\//.test(path)&&/\.(?:js|mjs|cjs|ts|mts|cts|html|yml|yaml|ps1)$/.test(path));
  assert.ok(files.includes('backend/src/index.ts')&&files.includes('assets/account-login.js'));
  for(const path of files){
   const source=readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\\/','/');
