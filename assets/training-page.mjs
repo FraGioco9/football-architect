@@ -276,7 +276,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function groupCard({group,players}){
   const card=el('section','training-group');card.dataset.trainingGroup=group.id;
-  const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count',String(players.length)));
+  const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count','('+players.length+')'));
   if(editable()&&!group.permanent&&!players.length){
    const actions=el('div','training-group-actions'),rename=button(w('rename'),()=>openNameDialog({type:'rename',groupId:group.id,name:group.name},'[data-training-rename="'+CSS.escape(group.id)+'"]'));
    rename.dataset.trainingRename=group.id;rename.setAttribute('aria-haspopup','dialog');actions.append(rename,button(w('delete'),()=>apply({type:'delete',groupId:group.id})));head.append(actions)
@@ -290,11 +290,13 @@ export function mountTrainingPage({transport,simulated=false}={}){
   }else program.append(el('span','training-program-value',programLabel(group.program)));
   program.append(programHelp(selected,group));card.append(program);
   const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');
-  const cols=[['training-grip-col','move'],['training-flag-col','nationality'],['training-name-col','player'],['training-positions-col','positions'],['training-age-col','age'],['training-move-col','move']];
+  const showActions=snapshot.authority.canEdit===true;
+  const cols=[['training-flag-col','nationality'],['training-name-col','player'],['training-positions-col','positions'],['training-age-col','age']];
+  if(showActions){cols.unshift(['training-grip-col','move']);cols.push(['training-move-col','move'])}
   for(const [cls,key] of cols){
    const th=el('th',cls);th.scope='col';
-   if(cls==='training-flag-col'||cls==='training-grip-col')th.append(el('span','sr-only',w(key)));
-   else if(cls!=='training-move-col'||editable()){th.append(el('span','training-heading-text',w(key)));th.title=w(key)}
+   if(key==='move'||key==='nationality')th.append(el('span','sr-only',w(key)));
+   else{th.append(el('span','training-heading-text',w(key)));th.title=w(key)}
    tr.append(th);
   }
   const thead=el('thead');thead.append(tr);const tbody=el('tbody');
@@ -308,12 +310,20 @@ export function mountTrainingPage({transport,simulated=false}={}){
    }
    const flagCell=trainingFlagCell(p);
    const playerCell=trainingPlayerCell(p,simulated);
-   row.append(gripCell,flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)));
+   if(showActions)row.append(gripCell);
+   row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)));
    const moveCell=el('td','training-move-col');
    if(editable()){
     const move=trainingMenu('move-'+p.id,w('move')+' '+p.displayName,'',[{options:draft.groups.filter(g=>g.id!==group.id).map(g=>({key:g.id,label:groupName(g)}))}],key=>apply({type:'move',playerId:p.id,groupId:key}),{signal:viewLifetime.signal,compact:true,placeholder:w('move')});
-    move.trigger.dataset.trainingMove=String(p.id);move.trigger.title=w('move')+' '+p.displayName;moveCell.append(move.wrapper);
-   }row.append(moveCell);tbody.append(row);
+    move.trigger.dataset.trainingMove=String(p.id);
+    if(move.trigger.tagName==='BUTTON'){
+     move.trigger.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>';
+     move.wrapper.dataset.moveHint=move.trigger.getAttribute('aria-label');
+    }
+    moveCell.append(move.wrapper);
+   }
+   if(showActions)row.append(moveCell);
+   tbody.append(row);
   }
   if(!players.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=cols.length;row.append(td);tbody.append(row)}
   table.append(thead,tbody);card.append(table);

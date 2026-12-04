@@ -870,7 +870,7 @@ try{
   const programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map((id,i)=>({id,category:i===0?'general':i<5?'department':i<11?'technical':i<15?'mental_tactical':i<19?'physical':'goalkeeping',targetType:i===0?'natural_position':'attributes',attributes:i===0?[]:['passing']}));
   const configuration={status:'ready',groups:ids.map((id,i)=>({id,name:names[i],program:programs[i+1].id,permanent:true})),assignments:[{playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]};
   await page.route('**/api/player/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
-  const trainingProjection=()=>({clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:version,worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'fixture-episode',attributes:{passing:99,technique:50,dribbling:50,shooting:84,crossing:50,tackling:50,marking:50,heading:50,vision:50,positioning:50,decisions:50,composure:50,speed:50,strength:50,stamina:50,agility:50,gk_reflexes:50,gk_handling:50,gk_positioning:50,gk_aerial:50}}],catalog:{programs}});
+  const trainingProjection=()=>({clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:version,worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Alessandro Massimiliano Castellammare',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'fixture-episode',attributes:{passing:99,technique:50,dribbling:50,shooting:84,crossing:50,tackling:50,marking:50,heading:50,vision:50,positioning:50,decisions:50,composure:50,speed:50,strength:50,stamina:50,agility:50,gk_reflexes:50,gk_handling:50,gk_positioning:50,gk_aerial:50}}],catalog:{programs}});
   await page.route('**/api/player/clubs/*/training',r=>{
    if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return r.abort()}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
    reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:trainingProjection()})});
@@ -880,6 +880,18 @@ try{
   await nav.click();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(reads,1);
   assert.equal(await page.locator('[data-training-group]').count(),4);
+  const forwardCard=page.locator('[data-training-group="forwards"]');
+  const movePlayer=forwardCard.getByRole('combobox',{name:'Move Alessandro Massimiliano Castellammare'});
+  assert.equal(await movePlayer.locator('svg[aria-hidden=true]').count(),1);
+  assert.ok((await movePlayer.boundingBox()).width<=40);
+  const titleBox=await forwardCard.locator('h2').boundingBox();
+  const countBox=await forwardCard.locator('.training-group-count').boundingBox();
+  assert.ok(Math.abs(countBox.x-titleBox.x-titleBox.width)<=10);
+  assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(1)');
+  await movePlayer.focus();await movePlayer.press('Enter');
+  assert.equal(await movePlayer.getAttribute('aria-expanded'),'true');
+  await movePlayer.press('Escape');
+  assert.equal(await movePlayer.getAttribute('aria-expanded'),'false');
   const chooseTraining=async(selector,key)=>{const trigger=page.locator(selector);await trigger.click();const id=await trigger.getAttribute('aria-controls');assert.ok(id);const menu=page.locator('[id="'+id+'"]');await menu.waitFor();await menu.locator('[data-menu-value="'+key+'"]').click()};
   const groupProgram=page.locator('[data-training-program="forwards"]');
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
@@ -902,6 +914,7 @@ try{
   await mobileMove.press('Escape');await page.setViewportSize({width:1440,height:900});
   await chooseTraining('[data-training-move="42"]','defenders');
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(0)');
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
   const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
@@ -927,6 +940,8 @@ try{
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
   assert.equal(await page.locator('[data-training-grid] select,[data-training-grid] .language-trigger').count(),0);
   assert.equal(await page.locator('.training-grip').count(),0);
+  assert.equal(await forwardCard.locator('.training-grip-col,.training-move-col').count(),0);
+  assert.equal(await forwardCard.locator('thead th').count(),4);
   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
   assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
