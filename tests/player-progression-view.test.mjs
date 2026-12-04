@@ -281,10 +281,12 @@ test('D12 clipped axis fills plot without renumbering sporting days',()=>{
 });
 test('D12 season picker shows one numbered default and preserves explicit history',()=>{
  const w=progressionWords('en'),state={period:'season',season:null,selection:null};
- assert.deepEqual(progressionSeasonChoices({state,worldSeason:0},w),{choices:[['0','Season 0']],value:'0',defaultSeason:0});
- assert.deepEqual(progressionSeasonChoices({state,worldSeason:3,availableSeasons:[1,2,3]},w),{choices:[['3','Season 3'],['2','Season 2'],['1','Season 1']],value:'3',defaultSeason:3});
+ assert.deepEqual(progressionSeasonChoices({state,worldSeason:0},w),{choices:[],value:'',defaultSeason:null});
+ assert.deepEqual(progressionSeasonChoices({state,worldSeason:3,availableSeasons:[1,2,3]},w),{choices:[['3','3'],['2','2'],['1','1']],value:'3',defaultSeason:3});
  assert.equal(progressionSeasonChoices({state,worldSeason:4,availableSeasons:[1,2]},w).value,'2');
  assert.equal(progressionSeasonChoices({state:{...state,season:1},worldSeason:3,availableSeasons:[1,2,3]},w).value,'1');
+ assert.deepEqual(progressionSeasonChoices({state:{...state,season:0},worldSeason:4,availableSeasons:[0,2,3]},w),{choices:[['3','3'],['2','2']],value:'3',defaultSeason:3});
+ assert.equal(progressionSeasonChoices({state,worldSeason:4,availableSeasons:[]},w).value,'');
 });
 
 test('D12 sporting-day ticks are consecutive regardless of viewport tick budget or events',()=>{

@@ -47,6 +47,9 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await panel.locator('[data-progression-attribute="technique"]').click();
    await page.waitForFunction(()=>document.querySelectorAll('.app-progression-series').length===2);
    assert.equal(requests.length,1,'local selection must not read API');
+   const chip=panel.locator('[data-progression-legend-key="passing"]');
+   await chip.focus();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),true);
+   await chip.blur();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),false);
    assert.equal(new URL(page.url()).searchParams.get('attributes'),'passing,technique');
    assert.equal(await plot.locator('[data-progression-point="start"]').count(),2);
    assert.equal(await plot.locator('[data-progression-point="end"]').count(),2);
@@ -100,6 +103,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await panel.locator('.app-progression-controls select').count(),0);
    assert.equal(await seasonPicker.locator('.language-trigger').isDisabled(),true);
    assert.equal(await seasonPicker.isVisible(),false);
+   const singleWidth=(await trigger.boundingBox()).width;
    const controlSize=await trigger.boundingBox();assert.ok(controlSize&&Math.abs(controlSize.height-44)<=1);
    await trigger.focus();await trigger.press('ArrowDown');await menu.waitFor({state:'visible'});
    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
@@ -164,11 +168,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const seasonBounds=await seasonTrigger.boundingBox(),periodBounds=await trigger.boundingBox(),finalPlot=await plot.boundingBox();
    assert.ok(seasonBounds&&periodBounds&&finalPlot);
    assert.ok(Math.abs(seasonBounds.y-periodBounds.y)<=1&&Math.abs(seasonBounds.height-periodBounds.height)<=1);
+   assert.ok(Math.abs(singleWidth-(seasonBounds.width+periodBounds.width+8))<=2,'equal combined time-control width');
    const finalPlotOffset=await plot.evaluate(e=>e.getBoundingClientRect().top-e.closest('[data-detail-progression]').getBoundingClientRect().top);
    assert.ok(Math.abs(finalPlotOffset-initialPlotOffset)<=2&&Math.abs(finalPlot.height-bounds.height)<=1,'period changes preserve chart geometry');
    await seasonTrigger.click();const seasonMenu=seasonPicker.getByRole('listbox');await seasonMenu.waitFor({state:'visible'});
    const menuBounds=await seasonMenu.boundingBox();assert.ok(menuBounds&&menuBounds.x>=0&&menuBounds.x+menuBounds.width<=width+2,'dropdown stays in viewport');
    assert.equal(await seasonMenu.locator('[data-menu-value=""]').count(),0);
+   assert.equal(await seasonMenu.locator('[data-menu-value="0"]').count(),0);
+   assert.equal(await seasonMenu.locator('[data-menu-value="1"]').innerText(),'1');
    assert.equal(await seasonMenu.locator('[data-menu-value="1"]').getAttribute('aria-selected'),'true');
    assert.match(await seasonTrigger.innerText(),/1$/);
    const beforeDefault=requests.length;

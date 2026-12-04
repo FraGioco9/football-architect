@@ -48,14 +48,16 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
   const s=getState();
   if(s?.source==='dev'||s?.worldStatus==='unavailable'||!canonical){status='unavailable';paint();return;}
   if(s?.worldStatus!=='ready'){status='loading';paint();return;}
-  if(s?.worldStatus==='ready'&&presentation.period==='season'&&presentation.season!==null&&presentation.season>s.world.seasonNumber){presentation={...presentation,season:null};write();}
+  if(s?.worldStatus==='ready'&&presentation.period==='season'&&presentation.season!==null&&(presentation.season===0||presentation.season>s.world.seasonNumber)){presentation={...presentation,season:null};write();}
   const key=progressionChartQuery(presentation).toString();
   if(readKey===key){paint();return;}
   const current=++ticket;readKey=key;response=null;result=null;status='loading';paint();
   void session.chart(presentation).then(value=>{
    if(disposed||suspended||!visible||current!==ticket)return;
    if(!session.isCurrent(value)){readKey=null;status='error';paint();return;}
-   result=value;response=value.payload;availableSeasons=response.availableSeasons;status='ready';paint();
+   result=value;response=value.payload;availableSeasons=response.availableSeasons;
+   if(presentation.period==='season'&&presentation.season!==null&&!availableSeasons.includes(presentation.season)){presentation={...presentation,season:null};write();readKey=null;load();return;}
+   status='ready';paint();
   }).catch(()=>{
    if(disposed||suspended||!visible||current!==ticket)return;
    readKey=key;response=null;result=null;status='error';paint();
