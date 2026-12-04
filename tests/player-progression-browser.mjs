@@ -112,10 +112,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const tip=panel.locator('.app-progression-tooltip');
    await tip.waitFor({state:'visible'});
    assert.equal(await tip.getAttribute('data-open'),'true');
-   assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 60$/);
-   assert.equal(await tip.locator('.app-progression-tip-time').isVisible(),false);
+   const coincidentTitles=await tip.locator('.app-progression-tip-title').allTextContents();
+   assert.equal(coincidentTitles.length,2);
+   assert.ok(coincidentTitles.every(title=>/: 60$/.test(title)));
+   assert.equal(await panel.locator('.app-progression-tooltip').count(),1);
+   assert.equal(await plot.locator('.is-inspected[data-progression-point="start"]').count(),2);
+   assert.equal(await tip.locator('.app-progression-tip-time').first().isVisible(),false);
    assert.equal(await tip.locator('.app-progression-tip-date').count(),0);
-   await plot.press('ArrowRight');await plot.press('ArrowRight');
+   await plot.press('ArrowRight');
    assert.match(await tip.locator('.app-progression-tip-title').innerText(),/61 \(\+1\)/);
    assert.match(await tip.locator('.app-progression-tip-time').innerText(),/^03\/12\/2026, \d{2}:\d{2}:\d{2}$/);
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
@@ -148,6 +152,13 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await plot.press('Escape');
    await tip.waitFor({state:'hidden'});
    assert.equal(await tip.getAttribute('aria-hidden'),'true');
+   // The topmost of two coincident hit targets exposes both observations.
+   const sharedHit=plot.locator('[data-progression-hit="start"]').last();
+   if(width<500)await sharedHit.tap();else await sharedHit.click();
+   await tip.waitFor({state:'visible'});
+   assert.deepEqual(await tip.locator('.app-progression-tip-title').allTextContents(),coincidentTitles);
+   if(width<500)await sharedHit.tap();else await sharedHit.click();
+   await tip.waitFor({state:'hidden'});
    await page.emulateMedia({reducedMotion:'no-preference'});
    await plot.press('Home');
    assert.ok(await tip.evaluate(e=>getComputedStyle(e).transitionDuration.split(',').some(s=>parseFloat(s)>0)),'normal motion uses tooltip transition');

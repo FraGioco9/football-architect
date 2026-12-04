@@ -71,8 +71,11 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-frame{isolation:isolate;overflow:visible}
 /* Passive floating card: drawn in front of the SVG, no hit interception. */
 .app-progression-tooltip[data-open="true"]{pointer-events:none}
+.app-progression-tooltip[data-open="true"][data-overflow="true"]{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
 @media(prefers-reduced-motion:reduce){.app-progression-tooltip,.app-progression-tooltip[data-open="true"],.app-progression-overview-tip,.app-progression-overview-tip[data-open="true"]{transition:none;transform:none}}
 .app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app-progression-tip-entry{display:grid;gap:2px;min-width:0}
+.app-progression-tip-entry+.app-progression-tip-entry{border-top:1px solid var(--line);padding-top:5px;margin-top:3px}
 .app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
 .app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
 .app-panel.app-progression-attributes-panel{margin-top:8px;padding:var(--progression-panel-padding);container:progression-attributes / inline-size}

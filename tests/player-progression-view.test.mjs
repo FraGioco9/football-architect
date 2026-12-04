@@ -235,7 +235,7 @@ test('D12 distinct change days connect directly, without fabricated before-value
  assert.equal(buildProgressionChart(c,['passing']).series[0].points.length,3,'no redundant terminal vertex');
 });
 
-import {progressionInspectionPoints,progressionPointDescription} from '../assets/player-progression-view.mjs';
+import {progressionInspectionPoints,progressionPointDescription,progressionPointGroups,progressionGroupedDescriptions} from '../assets/player-progression-view.mjs';
 test('D12 verified boundaries always produce inspectable points, including a flat or singleton series',()=>{
  const c=chart(),m=buildProgressionChart(c,['passing','vision']);
  const points=progressionInspectionPoints(m,c);
@@ -397,4 +397,20 @@ test('D12 verified arrow summaries include every attribute independent of chart 
   assert.equal(summaries.size,20);assert.equal(summaries.get('passing').delta,3);assert.equal(summaries.get('passing').arrow.band,'medium');assert.equal(summaries.get('vision').arrow,null);
  }
  assert.equal(progressionAttributeSummaries(c,null).size,0);
+});
+
+test('D12 exact coincident coordinates share one inspection group, distinct coordinates stay separate',()=>{
+ const c=chart(),points=progressionInspectionPoints(buildProgressionChart(c,['passing','vision']),c);
+ const {groups,byIndex}=progressionPointGroups(points);
+ assert.equal(groups.length,points.length-1);
+ assert.equal(byIndex[0],byIndex[1]);
+ assert.deepEqual(groups[0].points.map(p=>p.attribute),['passing','vision']);
+ assert.notEqual(byIndex[2],byIndex[3],'same day but different values remain separate');
+ assert.deepEqual(progressionGroupedDescriptions(groups[0].points,k=>k,'en'),[{titles:['passing: 60','vision: 60'],time:'',sources:''}]);
+ const events=[{kind:'event',attribute:'passing',after:63,delta:3,committedAt:time,sources:['natural_development'],x:3,y:63},{kind:'event',attribute:'vision',after:63,delta:2,committedAt:time,sources:['natural_development'],x:3,y:63},{kind:'event',attribute:'heading',after:63,delta:1,committedAt:time,sources:['individual_training'],x:3,y:63}];
+ const grouped=progressionPointGroups(events);assert.equal(grouped.groups.length,1);
+ const descriptions=progressionGroupedDescriptions(grouped.groups[0].points,k=>k,'en');
+ assert.deepEqual(descriptions.map(d=>d.titles),[['passing: 63 (+3)','vision: 63 (+2)'],['heading: 63 (+1)']]);
+ assert.equal(descriptions[0].time,descriptions[1].time);
+ assert.notEqual(descriptions[0].sources,descriptions[1].sources);
 });
