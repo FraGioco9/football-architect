@@ -37,8 +37,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
   });
   await context.addInitScript(()=>{
    sessionStorage.setItem('football-conductor:debug-enabled','off');
-   window.__faShellPageshow=[];
-   window.addEventListener('pageshow',event=>window.__faShellPageshow.push(event.persisted));
+   window.__fcShellPageshow=[];
+   window.addEventListener('pageshow',event=>window.__fcShellPageshow.push(event.persisted));
   });
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
@@ -640,7 +640,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
    await worldBack;await ready();
    await page.waitForTimeout(200);
    const bfcache=await page.evaluate(()=>
-    (window.__faShellPageshow||[]).includes(true));
+    (window.__fcShellPageshow||[]).includes(true));
    assert.equal(count(stage,'/api/world'),1,'Back revalidates canonical world');
    assert.equal(count(stage,'/api/player/permissions'),0,'Back reuses validated UI hint');
    assert.equal(apiCount(stage),1,'Back API count');
