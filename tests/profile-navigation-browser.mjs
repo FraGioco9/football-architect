@@ -1145,6 +1145,11 @@ try{
   assert.equal(await dialog.locator('.training-name-footer>[role="alert"]').innerText(),'A group with this name already exists.');
   await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
   const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
+  await custom.locator('[data-training-delete]').click();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
+  assert.equal(await dialog.locator('.training-delete-name').innerText(),'Debug extra group');
+  assert.equal(await dialog.locator('.training-dialog-message').count(),0,'Empty group confirmation has no redundant question');
+  await dialog.locator('[data-training-dialog-cancel]').click();await dialog.waitFor({state:'detached'});
+  assert.equal(await custom.count(),1);
   await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
   assert.equal(writes,0);assert.equal(reads,1);
   const program=page.locator('[data-training-program]');

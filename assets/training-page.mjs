@@ -313,11 +313,11 @@ export function mountTrainingPage({transport,simulated=false}={}){
   host.append(dialog);dialog.showModal();focus?.focus({preventScroll:true});
  }
  const groupDialogWords={
-  en:{create:'Create',deleteTitle:'Delete group?',deleteEmpty:'Delete this group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name (1–32 characters).',duplicate:'A group with this name already exists.'},
-  it:{create:'Crea',deleteTitle:'Eliminare il gruppo?',deleteEmpty:'Eliminare questo gruppo?',deleteOccupied:'I giocatori torneranno nei gruppi predefiniti. L’allenamento individuale non cambierà.',invalidName:'Inserisci un nome valido (1–32 caratteri).',duplicate:'Esiste già un gruppo con questo nome.'},
-  de:{create:'Erstellen',deleteTitle:'Gruppe löschen?',deleteEmpty:'Diese Gruppe löschen?',deleteOccupied:'Die Spieler kehren in ihre Standardgruppen zurück. Das Einzeltraining bleibt unverändert.',invalidName:'Gib einen gültigen Gruppennamen ein (1–32 Zeichen).',duplicate:'Eine Gruppe mit diesem Namen existiert bereits.'},
-  es:{create:'Crear',deleteTitle:'¿Eliminar grupo?',deleteEmpty:'¿Eliminar este grupo?',deleteOccupied:'Los jugadores volverán a sus grupos predeterminados. El entrenamiento individual no cambiará.',invalidName:'Introduce un nombre válido (1–32 caracteres).',duplicate:'Ya existe un grupo con este nombre.'},
-  fr:{create:'Créer',deleteTitle:'Supprimer le groupe ?',deleteEmpty:'Supprimer ce groupe ?',deleteOccupied:'Les joueurs retourneront dans leurs groupes par défaut. Leur entraînement individuel restera inchangé.',invalidName:'Saisissez un nom valide (1–32 caractères).',duplicate:'Un groupe portant ce nom existe déjà.'}
+  en:{create:'Create',deleteTitle:'Delete group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name (1–32 characters).',duplicate:'A group with this name already exists.'},
+  it:{create:'Crea',deleteTitle:'Eliminare il gruppo?',deleteOccupied:'I giocatori torneranno nei gruppi predefiniti. L’allenamento individuale non cambierà.',invalidName:'Inserisci un nome valido (1–32 caratteri).',duplicate:'Esiste già un gruppo con questo nome.'},
+  de:{create:'Erstellen',deleteTitle:'Gruppe löschen?',deleteOccupied:'Die Spieler kehren in ihre Standardgruppen zurück. Das Einzeltraining bleibt unverändert.',invalidName:'Gib einen gültigen Gruppennamen ein (1–32 Zeichen).',duplicate:'Eine Gruppe mit diesem Namen existiert bereits.'},
+  es:{create:'Crear',deleteTitle:'¿Eliminar grupo?',deleteOccupied:'Los jugadores volverán a sus grupos predeterminados. El entrenamiento individual no cambiará.',invalidName:'Introduce un nombre válido (1–32 caracteres).',duplicate:'Ya existe un grupo con este nombre.'},
+  fr:{create:'Créer',deleteTitle:'Supprimer le groupe ?',deleteOccupied:'Les joueurs retourneront dans leurs groupes par défaut. Leur entraînement individuel restera inchangé.',invalidName:'Saisissez un nom valide (1–32 caractères).',duplicate:'Un groupe portant ce nom existe déjà.'}
  };
  function groupDialogActions(cancel,submit){
   const actions=el('div','training-dialog-actions training-save-actions training-group-dialog-actions');
@@ -348,13 +348,13 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const words=groupDialogWords[locale()],selector='[data-training-delete="'+CSS.escape(group.id)+'"]';
   openTrainingDialog(words.deleteTitle,selector,(panel,state)=>{
    const name=el('p','training-delete-name',groupName(group));
-   const message=el('p','training-dialog-message',players.length?words.deleteOccupied:words.deleteEmpty);
    const cancel=button(w('cancel'),()=>dismissDialog()),submit=button(w('delete'),()=>{
     if(state.closing||!editable())return;
     dismissDialog(false,()=>{apply({type:'delete',groupId:group.id});host.querySelector('[data-training-new-group]')?.focus({preventScroll:true})});
    });
    submit.dataset.trainingDeleteConfirm='';
-   panel.append(name,message,groupDialogActions(cancel,submit));return cancel;
+   panel.append(name);if(players.length)panel.append(el('p','training-dialog-message',words.deleteOccupied));
+   panel.append(groupDialogActions(cancel,submit));return cancel;
   });
  }
  function discardDraft(){
