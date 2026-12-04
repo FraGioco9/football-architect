@@ -415,7 +415,161 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   if(match.path.startsWith('tests/'))assert.ok(reviewedTestPaths.has(match.path),'Unclassified test path '+match.path+' ('+item.identifier+')');
  }
 
+ // B17: explicitly route remaining tooling and non-code inventory by path.
+ // Tooling reasons are source-reviewed; documentation/wordmark ownership is
+ // preliminary path-based routing, not authorization to rewrite historical data.
+ const reviewedToolRecords=[
+  ["tools/benchmark-standings-first-paint.mjs","Phase 3 performance log protocol",[["~U_PERF",1],["~U_PERF_SUMMARY",1]]],
+  ["tools/brand-namespace-audit.mjs","audit patterns intentionally match retired contracts",[["~U-MAIN-PROTECTION",1],["X-~U-ARC",1],["__~L_dev__",2],["~L-nav01-expanded",1],["~L-preview-source-",1],["~L:roster-contracts:v",1],["~L_player",1]]],
+  ["tools/ci-economic-inputs.cjs","Phase 3 manual rehearsal environment",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
+  ["tools/ci-opt-01-node-runner.mjs","negative CI environment overrides",[["~U_ADMIN_API_POOL",2],["~U_ADMIN_API_TARGET",2],["~U_CI_SERIAL_CHROME",1],["~U_CLUB_QA_DIR",2],["~U_DEV_LAN",2],["~U_DEV_LAN_HOST",2],["~U_DEV_OPERATOR_SOURCE",2]]],
+  ["tools/ci-run.mjs","Phase 3 CI artifact path",[["~L-ci-artifacts",1]]],
+  ["tools/dev-admin-api-proxy.mjs","currency header transport #891/#894",[["X-~U-CC-Denomination",1],["x-~L-cc-denomination",1]]],
+  ["tools/dev-navigation-preview.js","Phase 3 storage compatibility",[["~L:dev:navigation-preview",1]]],
+  ["tools/dev-standings-preview-data.mjs","Phase 3 deterministic preview seeds",[["~U-POSTSEASON-DEV-v1:",1],["~U-STANDINGS-DEV-v",1]]],
+  ["tools/dev-standings-preview.mjs","negative legacy route rejection",[["__~L_dev__",1],["__~L_match_engine__",1]]],
+  ["tools/players-generation-audit.mjs","Phase 3 reproducibility seeds",[["~L-audit-independent-02",1],["~L-audit-independent-03",1],["~L-official-trial-01",3],["~L-role-qa-01",1],["~L-role-qa-02",1]]],
+  ["tools/players-generation-phase1-qa.mjs","Phase 3 reproducibility seeds",[["~L-official-trial-01",1],["~L-phase1-independent-02",1],["~L-phase1-independent-03",1]]],
+  ["tools/players-generation-trial.mjs","Phase 3 reproducibility seeds",[["~L-official-trial-01",11],["~L-official-trial-02",1],["~L-players-01",1],["~L-trial-01",1]]],
+  ["tools/players-secondary-frequency-audit.mjs","Phase 3 reproducibility seeds",[["~L-audit-independent-02",1],["~L-audit-independent-03",1],["~L-official-trial-01",1]]],
+  ["tools/players-suitability-extremes-qa.mjs","Phase 3 reproducibility seed assertion",[["~L-official-trial-01",1]]],
+  ["tools/publication-guard.mjs","negative fixture exposure guard",[["__~LFixtureHooks",1]]],
+  ["tools/render-role-navigation.mjs","historical shell normalization input",[["~L-shell-",1],["~L-shell-content-scroll",1]]],
+  ["tools/shared-nonproduction-proxy.mjs","Phase 4 cookie/pool header and currency transport",[["X-~U-CC-Denomination",1],["~L_player",4],["~L_player_local",4],["x-~L-cc-denomination",1],["x-~L-expected-pool",4]]],
+  ["tools/validate-division-assets.mjs","hexadecimal regex, not a namespace",[["~N-F",1]]],
+  ["tools/validate-provisional-allocations.mjs","hexadecimal regex, not a namespace",[["~M-f",1]]]
+ ];
+ const reviewedNonCodeRecords=[
+  ["backend/docs-account-shared-controls-profile.md","Phase 5 historical design or behavioral evidence review",[["~LBindCompetitionMenu",1]]],
+  ["backend/docs-auth-security-be-05.md","Phase 3/4 security and operator documentation",[["X-~U-Expected-Pool",1],["~L-admin-csrf-v1",1],["~L-player-csrf-v1",1],["~L_player",1],["~L_player_local",1]]],
+  ["backend/docs-hosted-preview.md","#804/Phase 3 historical environment documentation",[["~L-preview-review",1]]],
+  ["backend/docs-shared-nonproduction.md","Phase 3/4 security and operator documentation",[["X-~U-Expected-Pool",1],["~L_player",1],["~L_player_local",1]]],
+  ["backend/wrangler.shared-dev.toml","#804 Worker/D1 configuration",[["~L-admin-world-shared-d1-local",1]]],
+  ["backend/wrangler.toml","#804 Worker/D1 configuration",[["~L-admin-world-local",2]]],
+  ["docs/admin-club-licenses.md","#804/Phase 3 historical environment documentation",[["~L-admin-world-local",1]]],
+  ["docs/admin-world-01-operations.md","Phase 3/4 security and operator documentation",[["~U_ADMIN_API_TARGET",4],["~L_admin",1],["~L_admin_local",1]]],
+  ["docs/admin-world-01-pr1-design.md","Phase 3/4 security and operator documentation",[["~L_admin",1]]],
+  ["docs/arc-denomination-830.md","#891/#894 currency contract documentation",[["X-~U-ARC-Denomination",1]]],
+  ["docs/architecture/a05-03-world-viewed-contexts.md","Phase 5 historical design or behavioral evidence review",[["~LWorldClockAdapter",1]]],
+  ["docs/architecture/a05-04-competition-progress-projections.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendarModel",1],["~LWorldClockAdapter",1]]],
+  ["docs/architecture/a05-05-event-verification-boundary.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendarModel",2],["~LWorldClockAdapter",1]]],
+  ["docs/architecture/a06-02-consumer-dependency-map.md","Phase 5 historical design or behavioral evidence review",[["~L:world-clock-snapshot",1],["~LWorldCalendarModel",1],["~LWorldClockAdapter",1]]],
+  ["docs/architecture/d12-f4-lifecycle-event-integration.md","Phase 3 CI or diagnostic documentation",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",1]]],
+  ["docs/architecture/fe-01-design-system.md","Phase 5 historical design or behavioral evidence review",[["~L-shell-",1]]],
+  ["docs/architecture/nav-persist-01.md","Phase 5 historical design or behavioral evidence review",[["~LClubCrests",1]]],
+  ["docs/brand-cleanup-895.md","historical audit and future-phase ownership",[["--~L-space-2",1],["__~L_dev__",1],["~L-admin-csrf-v1:",1],["~L-b",1],["~L-player-csrf-v1:",1],["~LDebug",1],["~LDev",1],["~LShell",1],["~L_player",1],["~L_player_local",1]]],
+  ["docs/brand/conductor/horizontal-dark.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/horizontal-light.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/horizontal-mono-graphite.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/horizontal-mono-white.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/vertical-dark.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/vertical-light.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/vertical-mono-graphite.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/brand/conductor/vertical-mono-white.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
+  ["docs/calendar/world-calendar.en.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendar",1],["~LWorldCalendarModel",1]]],
+  ["docs/ci/README.md","Phase 3 CI or diagnostic documentation",[["~U_CI_SERIAL_CHROME",1]]],
+  ["docs/ci/ci-opt-04-05.md","Phase 3 CI or diagnostic documentation",[["~U-MAIN-PROTECTION",1]]],
+  ["docs/ci/test-suite-508-baseline.md","Phase 3 CI or diagnostic documentation",[["~LCompetitionRoute",1]]],
+  ["docs/clubs/club-fixtures-qa.md","Phase 5 historical design or behavioral evidence review",[["data-~L-standings-loading",1]]],
+  ["docs/currency-brand-891-cutover.md","#891/#894 currency contract documentation",[["X-~U-CC-Denomination",1]]],
+  ["docs/currency-brand-891.md","#891/#894 currency contract documentation",[["X-~U-ARC-Denomination",1],["X-~U-CC-Denomination",1]]],
+  ["docs/dashboard-world-overview-575.md","Phase 5 historical design or behavioral evidence review",[["~LWorldState",1]]],
+  ["docs/dev-preview-shared-d1.md","#804/Phase 3 historical environment documentation",[["~L-admin-world-local",1],["~L-local-d1-",1],["~L-players-transfer-",1]]],
+  ["docs/g10-access-01-collaborator-gate.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",5]]],
+  ["docs/g10-access-04-final-review.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",1]]],
+  ["docs/g10-access-05-protected-architecture.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",1]]],
+  ["docs/g10-access-07-authorization-matrix.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",6]]],
+  ["docs/g10-public-02-exposure-audit.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",9]]],
+  ["docs/perf-api-01-baseline.md","Phase 5 historical design or behavioral evidence review",[["~U_LOCAL_API_AUDIT",1],["~L:admin:permissions:v1",1],["~L:roster-affiliations:v1",1],["~L:world-invalidated",1]]],
+  ["docs/player-contract-view-822.md","#891/#894 currency contract documentation",[["X-~U-CC-Denomination",1]]],
+  ["docs/player-numeric-ids-local-migration.md","#804/Phase 3 historical environment documentation",[["~L-admin-world-local",5],["~L-local-d1-before-player-ids-",1]]],
+  ["docs/superpowers/plans/2026-10-19-postseason-debug-results.md","Phase 5 historical design or behavioral evidence review",[["~LPostseason",1]]],
+  ["docs/superpowers/plans/2026-10-23-configurable-competition-pages.md","Phase 5 historical design or behavioral evidence review",[["__~L_dev__",1],["~L-competition",1],["~L-division",2],["~L:competition-context-change",1],["~L:competition-route-change",1],["~LCompetitionContext",2],["~LCompetitionDivision",1],["~LCompetitionModel",1],["~LCompetitionRules",1],["~LCompetitionRulesView",1],["~LCompetitionStats",1]]],
+  ["docs/superpowers/plans/2026-10-26-a06-12-behavioral-evidence.md","Phase 5 historical design or behavioral evidence review",[["~L:world-clock-snapshot",1]]],
+  ["docs/superpowers/plans/2026-10-27-admin-world-foundation.md","Phase 5 historical design or behavioral evidence review",[["~L_admin",1]]],
+  ["docs/superpowers/plans/2026-10-30-account-form-usability.md","Phase 5 historical design or behavioral evidence review",[["~LBindCompetitionMenu",1]]],
+  ["docs/superpowers/specs/2026-10-23-configurable-competition-pages-design.md","Phase 5 historical design or behavioral evidence review",[["~L-division",1],["~LCompetitionContext",1],["~LCompetitionDivision",1]]],
+  ["docs/superpowers/specs/2026-10-31-shared-nonproduction-backend-design.md","Phase 3/4 security and operator documentation",[["~L_player",1],["~L_player_local",1]]],
+  ["docs/world-history-581.md","Phase 5 historical design or behavioral evidence review",[["__~L_dev__",1],["~LBindCompetitionMenu",1]]],
+  ["match-engine/research/ME-628-PLAUSIBILITY-QA-GATE.md","Phase 3 CI or diagnostic documentation",[["~U_MATCH_ENGINE_DEEP_RESEARCH",1]]],
+  ["match-engine/research/ME-CLEAN-ACTION-LABS-MIGRATION.md","Phase 5 historical design or behavioral evidence review",[["__~L_match_engine__",1]]]
+ ];
+ const decodeReview=name=>name.replace(/~[LUMN]/g,token=>({'~L':'f'+'a','~U':'F'+'A','~M':'F'+'a','~N':'f'+'A'})[token]);
+ const assertReviewedScope=(inventory,reviewed,inScope,label)=>{
+  const allowed=new Map(reviewed.map(([path,reason,records])=>[path,{reason,records:new Map(records.map(([name,count])=>[decodeReview(name),count]))}]));
+  for(const item of inventory.identifiers)for(const match of item.matches){
+   if(!inScope(match.path))continue;
+   const entry=allowed.get(match.path);
+   assert.ok(entry&&match.occurrences<=(entry.records.get(item.identifier)??0),'Unclassified '+label+' identifier '+item.identifier+' in '+match.path+' ('+(entry?.reason??'unreviewed path')+')');
+  }
+ };
+ assertReviewedScope(symbols,reviewedToolRecords,path=>path.startsWith('tools/'),'tooling');
+ assertReviewedScope(nonCode,reviewedNonCodeRecords,()=>true,'non-code');
+
+ // Remaining code outside frontend, top-level tests and tooling: explicit path/count
+ // ownership routing from the reconciled native inventory, not migration approval.
+ const reviewedOtherCodeRecords=[
+  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-impact-plan",3],["~L-lifecycle-browser",4],["~L-player-browser",7],["~L-trusted-base",2]]],
+  [".github/workflows/ci-opt-03-full-gate.yml","Phase 3 CI artifact, environment or seed contract",[["~L-candidate",2],["~L-trusted-base",2]]],
+  [".github/workflows/d12-f4-progression-scale.yml","Phase 3 CI artifact, environment or seed contract",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",1]]],
+  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-impact-plan",3],["~L-trusted-public",2]]],
+  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-historical-player",2],["~L-impact-plan",3],["~L-public-inventory",3],["~L-site-",2],["~L-trusted-public",2]]],
+  [".github/workflows/manual-cloudflare-dev-preview.yml","Phase 3 CI artifact, environment or seed contract",[["~L-cloudflare-preview-package",2],["~L-response",5],["~L-wrangler",2]]],
+  [".github/workflows/manual-debug-manifest-hash.yml","Phase 3 CI artifact, environment or seed contract",[["~L-debug-manifest-",1]]],
+  [".github/workflows/players-generation-trial.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",19],["~L-official-trial-01",8]]],
+  ["backend/src/auth.ts","Phase 4 security or preview transport",[["~L-admin-csrf-v1:",1]]],
+  ["backend/src/cc-read-projection.d.mts","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],
+  ["backend/src/cc-read-projection.mjs","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],
+  ["backend/src/domain/progression/attribute-xp.ts","Phase 4 versioned progression domain",[["~L-progression-draw-v1",1]]],
+  ["backend/src/domain/progression/daily-event-admission.ts","Phase 4 versioned progression domain",[["~L-daily-admission-v1",1],["~L-training-player-v1",1]]],
+  ["backend/src/domain/progression/daily-event-policy.ts","Phase 4 versioned progression domain",[["~L-daily-manifest-unit-v1",1],["~L-daily-manifest-v1",1],["~L-daily-reconcile-page-v1",1],["~L-daily-reconcile-range-v1",1],["~L-daily-reconcile-unit-v1",1],["~L-daily-reconcile-v1",1]]],
+  ["backend/src/domain/progression/natural-development.ts","Phase 4 versioned progression domain",[["~L-natural-rules-v1",1],["~L-progression-baseline-v1",1]]],
+  ["backend/src/domain/progression/natural-event-repository.ts","Phase 4 versioned progression domain",[["~L-daily-history-v1",3],["~L-daily-projected-derived-v1",3],["~L-daily-stale-derived-v1",1],["~L-destination-candidate-v2",1],["~L-isolated-joint-event-v1",1],["~L-isolated-natural-event-v1",1],["~L-progression-state-v1",1],["~L-training-player-v1",3]]],
+  ["backend/src/domain/progression/private-progression-context.ts","Phase 4 versioned progression domain",[["~L-progression-key-check-v1",1],["~L-progression-ruleset-v1",1]]],
+  ["backend/src/domain/progression/private-progression-repository.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
+  ["backend/src/domain/progression/training-authority.ts","Phase 4 versioned progression domain",[["~L-training-roster-v1",1]]],
+  ["backend/src/domain/progression/training-configuration-repository.ts","Phase 4 versioned progression domain",[["~L-destination-training-candidate-v1",1],["~L-training-freeze-v1",1],["~L-training-player-v1",2]]],
+  ["backend/src/domain/progression/training-daily.ts","Phase 4 versioned progression domain",[["~L-joint-daily-rules-v1",1]]],
+  ["backend/src/environment-pool.ts","hexadecimal regex, not a namespace; Phase 4 security or preview transport",[["~N-F:",1],["~L_player",1],["~L_player_local",1]]],
+  ["backend/src/index.ts","Phase 4 security or preview transport",[["X-~U-Expected-Pool",1]]],
+  ["backend/src/origin-policy.ts","Phase 4 security or preview transport",[["~L_admin",1],["~L_admin_local",1]]],
+  ["backend/src/player-auth.ts","Phase 4 security or preview transport",[["~L-player-csrf-v1:",2]]],
+  ["backend/src/players-generation-command.ts","Phase 3 operator or deterministic seed review",[["~L-auto-",1]]],
+  ["backend/src/players-generator-core.mjs","Phase 3 operator or deterministic seed review",[["~L-players-01",1]]],
+  ["backend/src/preview.ts","Phase 4 security or preview transport",[["X-~U-Source-SHA",2]]],
+  ["backend/tests/admin-calendar-command-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/admin-signed-contract-inspection-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/auth-boundaries-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",1],["~L_player_local",2]]],
+  ["backend/tests/auth-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",3],["~L_player_local",1]]],
+  ["backend/tests/club-licenses-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",4]]],
+  ["backend/tests/coach-financial-exit-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",3]]],
+  ["backend/tests/daily-progression-full-rehearsal.mts","Phase 3 operator or deterministic seed review",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",2]]],
+  ["backend/tests/fixtures/unified-admin-http.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/fixtures/unified-operator.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/hosted-preview-runtime.test.ts","Phase 3 protected route or storage compatibility",[["__~L_dev__",1]]],
+  ["backend/tests/http-public-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",1],["~L_player_local",1]]],
+  ["backend/tests/natural-development.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
+  ["backend/tests/opening-world-full-rehearsal.mts","Phase 3 operator or deterministic seed review",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
+  ["backend/tests/operator-local.test.mts","Phase 3 operator or deterministic seed review",[["~U_TEST_OPERATOR_SCRIPT",2]]],
+  ["backend/tests/origin-policy.test.ts","Phase 4 security or preview transport",[["~L_admin",1],["~L_admin_local",1]]],
+  ["backend/tests/player-auth-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",7]]],
+  ["backend/tests/player-club-contracts-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/player-portrait-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["backend/tests/players-generation-runtime.test.ts","Phase 3 operator or deterministic seed review; Phase 4 security or preview transport",[["~L-auto-",2],["~L_player_local",1]]],
+  ["backend/tests/preview-package.test.mts","Phase 3 protected route or storage compatibility; Phase 4 security or preview transport",[["__~L_dev__",2],["x-~L-source-sha",1]]],
+  ["backend/tests/private-progression-runtime.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
+  ["backend/tests/public-player-detail-runtime.test.ts","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],
+  ["backend/tests/public-players-directory-runtime.test.ts","currency transport #891/#894",[["X-~U-ARC-Denomination",1],["X-~U-CC-Denomination",1]]],
+  ["backend/tests/shared-nonproduction-runtime.test.ts","Phase 4 security or preview transport",[["X-~U-Expected-Pool",4],["~L_player",3],["~L_player_local",3]]],
+  ["backend/tests/training-foundation.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
+  ["backend/tests/worker-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
+  ["match-engine/src/universal-ball-readiness.mjs","Phase 3 operator or deterministic seed review",[["~L-universal-ball-research",1]]],
+  ["match-engine/tests/core.test.mjs","Phase 3 operator or deterministic seed review",[["~L-replay-01",1]]],
+  ["match-engine/tests/lab-route.test.mjs","Phase 3 protected route or storage compatibility",[["__~L_match_engine__",4],["~L-nav01-expanded",1]]],
+  ["match-engine/tests/small-sided-lab.test.mjs","Phase 3 operator or deterministic seed review",[["~U_MATCH_ENGINE_DEEP_RESEARCH",2]]]
+ ];
  const phase2bFrontend=path=>path.startsWith('assets/')||path.startsWith('templates/')||(!path.startsWith('tests/')&&!path.startsWith('docs/')&&path.endsWith('.html'));
+ assertReviewedScope(symbols,reviewedOtherCodeRecords,path=>!phase2bFrontend(path)&&!path.startsWith('tests/')&&!path.startsWith('tools/'),'remaining code');
  for(const item of symbols.identifiers)for(const match of item.matches){
   if(!phase2bFrontend(match.path))continue;
   const allowed=phase2bAllowed.get(item.identifier);
