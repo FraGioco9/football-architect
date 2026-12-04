@@ -1317,6 +1317,12 @@ try{
       if(age.getBoundingClientRect().width<(view==='individual'?54:36)-1)fail('Age column too narrow');
       if((flag.getBoundingClientRect().width===0)!==(width<=480))fail('flag breakpoint mismatch');
       for(const row of table.tBodies[0].rows){
+       if(row.classList.contains('training-empty-row')){
+        const visible=[...row.cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+        const headers=cells.filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+        if(visible.length!==1||visible[0].colSpan!==headers.length||Math.abs(visible[0].getBoundingClientRect().width-table.getBoundingClientRect().width)>1)fail('empty row must span exactly the visible columns');
+        continue;
+       }
        if(row.cells.length!==cells.length)continue;
        for(let i=0;i<cells.length;i++)if(Math.abs(row.cells[i].getBoundingClientRect().width-cells[i].getBoundingClientRect().width)>1)fail('header/body column mismatch');
       }
