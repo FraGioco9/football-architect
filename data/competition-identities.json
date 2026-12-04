@@ -104,7 +104,7 @@
       "name": "Liga Atlântica",
       "primaryLight": "#895177",
       "primaryDark": "#DDB1D0",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "NL-1",

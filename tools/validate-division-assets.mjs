@@ -16,13 +16,15 @@ const ORIGINAL_PINS=Object.freeze({
   "BR-2": {
     "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
     "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
-  },
-  "PT-2": {
-    "compact": "fca55c83cd033d867b87591a50e9f0344e34f8a9",
-    "primary": "728bdecc4be970e2a547197e2a3a11d31aafdb0a"
   }
 });
 const NEW_PINS=Object.freeze({
+  "PT-2": {
+    "primary": "480378f40def1f2788d6479019f91cd4e44b3686",
+    "primary-dark": "be69d1c56a09c3d4423b95ca4190886df1c86386",
+    "compact": "b586d0027d8a481b8ec787f50bf438b0a45b1e03",
+    "compact-dark": "b121db264c2a572548acafd7d7bdc5c11251f2bd"
+  },
   "NL-2": {
     "primary": "a810fb11aef526efccb5f1351b38f0e1a3ad59c0",
     "primary-dark": "c783d4e0f9342526bdf46eb7157241745f973ade",
@@ -194,6 +196,8 @@ export function validateModernSvg(raw,id,variant,theme){
  if(id==="ENG-1")graph=graph.replace(/(<path) id="(?:Blade|BladeAccent|Crossguard|GripLower|GripUpper|Pommel)"/g,"$1").replace(/(<g) id="(?:SWORD|LEAGUE)"/g,"$1");
  // Strip only ENG-2 Symbol path IDs from the exact blob-pinned projection.
  if(id==="ENG-2")graph=graph.replace(/(<path) id="Symbol(?:Primary|Secondary)"/g,"$1");
+ // Strip only PT-2 semantic classes from its exact blob-pinned projection.
+ if(id==="PT-2")graph=graph.replace(/ class="(?:Primary|Secondary)"/g,"");
  // The legacy restricted parser is reused only to validate a style-based
  // projection. Return explicit fills: two SVG styles in one shadow root
  // would otherwise allow the Dark .s0/.s1 rules to recolor Light.
