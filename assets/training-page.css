@@ -246,7 +246,8 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
    pen and touch. Drag ghost never intercepts the destination hit-test. */
 .training-help .training-info-button{display:grid;place-items:center;box-sizing:border-box;width:var(--training-program-control-height);height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding:0;background:var(--surface);color:var(--muted)}
 .training-info-button svg{display:block;flex:none;width:16px;height:16px}
-.training-help .training-info-button:hover,.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
+.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
+@media(hover:hover) and (pointer:fine){.training-help .training-info-button:hover{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}}
 .training-grip{border:0;background:transparent;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .training-grip svg{pointer-events:none;flex:none}
 #training-page.is-training-dragging,#training-page.is-training-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
@@ -454,4 +455,22 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  #training-page :is(button,.app-link,.language-option,select),
  .training-dialog :is(button,input,.app-link),.training-help-popup,
  .training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
+}
+
+/* Every program Info (permanent and custom) uses the explicit reversible
+   opacity lifecycle. Keep the final CSS state after the effect is removed. */
+.training-help-popup[data-training-tooltip-motion],
+.training-info-button[aria-expanded=true]+.training-help-popup[data-training-tooltip-motion]{
+ transition:none!important;transform:translateX(-50%);pointer-events:none;
+}
+.training-help-popup[data-training-tooltip-closing]{visibility:visible}
+.training-group:has(.training-info-button[aria-expanded=true]){position:relative;z-index:6}
+.training-help .training-info-button{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 180ms ease,filter 120ms ease}
+@media(hover:none),(pointer:coarse){
+ .training-help .training-info-button[aria-expanded=false]{background:var(--surface);color:var(--muted);border-color:var(--border)}
+ .training-help .training-info-button[aria-expanded=true]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text);border-color:var(--fc-field-hover-border,var(--focus))}
+ .training-help .training-info-button:enabled:active{filter:brightness(.91)}
+}
+@media(prefers-reduced-motion:reduce){
+ .training-help .training-info-button,.training-help-popup[data-training-tooltip-motion]{transition:none!important}
 }

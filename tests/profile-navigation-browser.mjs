@@ -1192,8 +1192,28 @@ try{
   const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();assert.doesNotMatch(await mobileChoice.innerText(),/\(\d+\)/);const choiceName=await mobileChoice.innerText();await mobileChoice.tap();assert.equal(await mobileTarget.locator('.training-target-label').innerText(),choiceName);
   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
-  const mobileInfo=page.locator('[data-training-info]').first();await mobileInfo.tap();const mobileTip=page.locator('[id="'+await mobileInfo.getAttribute('aria-controls')+'"]');await mobileTip.waitFor();
-  await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'true');await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'false');
+  // Observe real animation calls without depending on test-runner timing.
+  await page.evaluate(()=>{
+   const native=Element.prototype.animate;window.__trainingInfoMotion=[];
+   Element.prototype.animate=function(frames,options){if(this.classList.contains('training-help-popup'))window.__trainingInfoMotion.push({id:this.id,to:frames.at(-1).opacity,duration:options.duration});return native.call(this,frames,options)};
+  });
+  async function checkMobileInfo(control){
+   await control.scrollIntoViewIfNeeded();
+   const id=await control.getAttribute('aria-controls'),tip=page.locator('[id="'+id+'"]');
+   await control.tap();assert.equal(await control.getAttribute('aria-expanded'),'true');
+   await tip.waitFor();await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&getComputedStyle(n).opacity==='1'},id);
+   await control.tap();assert.equal(await tip.getAttribute('aria-hidden'),'true');
+   await tip.waitFor({state:'hidden'});
+   const trace=await page.evaluate(id=>window.__trainingInfoMotion.filter(e=>e.id===id).slice(-2),id);
+   assert.deepEqual(trace,[{id,to:1,duration:160},{id,to:0,duration:140}],'Info uses full motion lifecycle: '+id);
+   const appearance=await control.evaluate(n=>({transition:getComputedStyle(n).transitionDuration,expanded:n.getAttribute('aria-expanded')}));
+   assert.ok(appearance.transition.split(',').some(v=>parseFloat(v)>0));assert.equal(appearance.expanded,'false');
+  }
+  const mobileInfos=page.locator('[data-training-info]');
+  assert.equal(await mobileInfos.count(),4);
+  for(let i=0;i<await mobileInfos.count();i++)await checkMobileInfo(mobileInfos.nth(i));
+  const mobileInfo=mobileInfos.first(),mobileTip=page.locator('[id="'+await mobileInfo.getAttribute('aria-controls')+'"]');
+  await mobileInfo.tap();await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'true');await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'false');
   await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&getComputedStyle(n).opacity==='1'},await mobileTip.getAttribute('id'));
   await mobileInfo.tap();await mobileTip.waitFor({state:'hidden'});
   const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
@@ -1211,6 +1231,7 @@ try{
   assert.equal(await dialog.locator('.training-name-footer>[role="alert"]').innerText(),'A group with this name already exists.');
   await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').tap();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
   const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
+  await checkMobileInfo(custom.locator('[data-training-info]'));
   await custom.locator('[data-training-delete]').tap();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
   assert.equal(await dialog.locator('.training-delete-name').innerText(),'Debug extra group');
   assert.equal(await dialog.locator('.training-dialog-message').count(),0,'Empty group confirmation has no redundant question');

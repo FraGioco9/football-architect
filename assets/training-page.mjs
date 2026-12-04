@@ -405,17 +405,29 @@ export function mountTrainingPage({transport,simulated=false}={}){
   review=null;reviewOpen=false;saveError='';resume=null;
   render();
  }
- const infoCloseTimers=new WeakMap();
+ // Explicit per-tooltip animation: no dependence on Safari's delayed
+ // visibility transition or sticky touch hover. Reversal uses actual opacity.
+ const infoMotions=new WeakMap(),infoScrollPositions=new WeakMap();
  function setTrainingInfo(control,expanded){
   const popup=control.nextElementSibling;if(!popup)return;
   if(control.getAttribute('aria-expanded')===String(expanded))return;
-  clearTimeout(infoCloseTimers.get(popup));infoCloseTimers.delete(popup);
+  const previous=infoMotions.get(popup),opacity=Number(getComputedStyle(popup).opacity);
+  if(previous){clearTimeout(previous.timer);previous.animation.onfinish=null;previous.animation.cancel();infoMotions.delete(popup)}
+  if(expanded){fitTrainingTooltips();const pane=document.querySelector('.fc-shell-content-scroll');infoScrollPositions.set(control,pane?.scrollTop??0)}
   control.setAttribute('aria-expanded',String(expanded));popup.setAttribute('aria-hidden',String(!expanded));
-  if(expanded){delete popup.dataset.trainingTooltipClosing;return}
-  if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-   popup.dataset.trainingTooltipClosing='';
-   infoCloseTimers.set(popup,setTimeout(()=>{infoCloseTimers.delete(popup);if(control.getAttribute('aria-expanded')==='false')delete popup.dataset.trainingTooltipClosing},160));
-  }
+  const animate=!matchMedia('(prefers-reduced-motion: reduce)').matches&&typeof popup.animate==='function';
+  if(!animate){delete popup.dataset.trainingTooltipClosing;delete popup.dataset.trainingTooltipMotion;return}
+  popup.dataset.trainingTooltipMotion='';
+  if(expanded)delete popup.dataset.trainingTooltipClosing;else popup.dataset.trainingTooltipClosing='';
+  const duration=expanded?160:140,animation=popup.animate([{opacity:Number.isFinite(opacity)?opacity:expanded?0:1},{opacity:expanded?1:0}],{duration,easing:expanded?'ease-out':'ease-in',fill:'both'});
+  const state={animation,timer:null};
+  const finish=()=>{
+   if(infoMotions.get(popup)!==state)return;
+   clearTimeout(state.timer);animation.onfinish=null;
+   // Set the final CSS state before removing the animation effect.
+   delete popup.dataset.trainingTooltipClosing;animation.cancel();infoMotions.delete(popup);
+  };
+  infoMotions.set(popup,state);animation.onfinish=finish;state.timer=setTimeout(finish,duration+60);
  }
  function programHelp(selected,group){
   const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).map(attrLabel).join(', '));
@@ -718,7 +730,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const link=e.target.closest('[data-training-view]');if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();if(link.href!==location.href)history.pushState(history.state,'',link.href);dismissDialog(true);render();
  });
  host.addEventListener('click',e=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))if(!control.parentElement.contains(e.target))setTrainingInfo(control,false)});
- const dismissTrainingInfo=()=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))setTrainingInfo(control,false)};
+ const dismissTrainingInfo=event=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))if(Math.abs((event.currentTarget?.scrollTop??0)-(infoScrollPositions.get(control)??0))>1)setTrainingInfo(control,false)};
  document.querySelector('.fc-shell-content-scroll')?.addEventListener('scroll',dismissTrainingInfo,{passive:true});
  window.addEventListener('popstate',()=>{dismissDialog(true);render()});
  function confirmLeave(trigger,proceed){
