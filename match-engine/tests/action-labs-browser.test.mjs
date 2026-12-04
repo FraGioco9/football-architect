@@ -164,18 +164,18 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
    const result=[];
-   for(const id of ['brake','turn']){
+   for(const id of ['brake','turn','turn-moderate','turn-sprint']){
     select('action:carry-solo:'+id);el('step').click();const first=sample();el('reset').click();el('step').click();
     result.push({id,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
    }
    select('action:carry-solo:moderate');return result;})()`);
-  assert.equal(carryMovementUI.length,2);
+  assert.equal(carryMovementUI.length,4);
   assert.equal(await evalJs("!!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
   for(const sample of carryMovementUI){
    assert.deepEqual(sample.first,sample.replay);assert.match(sample.first.tick,/Tick 1\b/);
    assert.equal(sample.attributesHidden,true);
-   assert.deepEqual(sample.metrics,sample.id==='brake'?['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']:['Player speed','Ball speed','Ball gap / peak','Body / ball error','Old-line ball drift','First redirection']);
-   assert.equal(sample.label,sample.id==='brake'?'Carry · Brake':'Carry · Turn');
+   assert.deepEqual(sample.metrics,sample.id==='brake'?['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']:['Player speed','Ball speed','Ball gap / peak','Body / ball error','Entry / minimum speed','Old-line player drift','Old-line ball drift','First redirection']);
+   assert.equal(sample.label,{'brake':'Carry · Brake','turn':'Carry · Turn · Control','turn-moderate':'Carry · Turn · Moderate','turn-sprint':'Carry · Turn · Sprint'}[sample.id]);
   }
   const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};

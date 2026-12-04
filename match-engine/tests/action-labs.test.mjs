@@ -2046,10 +2046,19 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
 });
 
 test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
- assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks]),[['brake',540],['turn',420]]);
+ assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks,s.phase??null]),[['brake',540,null],['turn',420,'control'],['turn-moderate',420,'moderate'],['turn-sprint',420,'sprint']]);
  for(const side of ['home','away']){
   assert.deepEqual(carryMovementLabIntent('brake',side,180),carryBrakeLabIntent(side,180));
   assert.deepEqual(carryMovementLabIntent('turn',side,120),carryTurnLabIntent(side,120));
+  for(const [id,phase] of [['turn','control'],['turn-moderate','moderate'],['turn-sprint','sprint']]){
+   for(const tick of [0,119,120,299,300,419]){
+    const intent=carryMovementLabIntent(id,side,tick);
+    assert.equal(intent.phase,phase);
+    assert.deepEqual(intent.heading,carryTurnLabIntent(side,tick).heading);
+    assert.equal(intent.stop,false);
+   }
+  }
+  assert.throws(()=>carryTurnLabIntent(side,120,'fast'),TypeError);
   assert.throws(()=>carryMovementLabIntent('change-pace',side,0),TypeError);
  }
  assert.throws(()=>carryMovementLabIntent('invalid','home',0));
@@ -2181,5 +2190,36 @@ test('#893 explicit movement and rotated diagnostic remain outside the existing 
    assert.throws(()=>lab.step(carryBrakeLabIntent(shotSide,0)),TypeError);
    assert.equal(lab.snapshot().physicsTick,0);
   }finally{lab.dispose();}
+ }
+});
+
+test('#893 three requested paces expose measured turn approach, braking and ball overrun',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ for(const phase of ['control','moderate','sprint']){
+  const rows=[];
+  for(const shotSide of ['home','away']){
+   const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')});
+   try{
+    let previous=lab.snapshot(),episode=null,first=null;
+    for(let i=0;i<420;i++){
+     const f=lab.step(carryTurnLabIntent(shotSide,i,phase)),o=f.carryMovementObservation;
+     const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
+     const prior=previous.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
+     assert.equal(o.requested.phase,phase);
+     assert.ok(Math.hypot(actor.x-prior.x,actor.y-prior.y)<=8/60+1e-5,'no player teleport');
+     if(i===299)first=f.carryTurnEpisode;
+     if(i===419)episode=f.carryTurnEpisode;
+     previous=f;
+    }
+    const report=e=>{
+     assert.ok(e&&[e.entryPlayerSpeedMps,e.minPlayerSpeedMps,e.peakOldLinePlayerM,e.peakOldLineBallM,e.peakGapM].every(Number.isFinite));
+     assert.ok(e.minPlayerSpeedMps<=e.entryPlayerSpeedMps+1e-9);
+     assert.ok(e.peakOldLinePlayerM>=0&&e.peakOldLineBallM>=0);
+     return {entryMps:e.entryPlayerSpeedMps,minMps:e.minPlayerSpeedMps,bodyDriftM:e.peakOldLinePlayerM,ballDriftM:e.peakOldLineBallM,peakGapM:e.peakGapM,redirectS:e.firstRedirectTick===null?null:(e.firstRedirectTick-e.requestTick+1)/60};
+    };
+    rows.push({shotSide,first:report(first),second:report(episode)});
+   }finally{lab.dispose();}
+  }
+  console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));
  }
 });

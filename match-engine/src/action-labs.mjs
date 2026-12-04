@@ -201,18 +201,24 @@ export function carryPaceLabIntent(side,tick){
 }
 export const CARRY_MOVEMENT_LABS=Object.freeze([
  Object.freeze({id:'brake',title:'Brake',durationTicks:540}),
- Object.freeze({id:'turn',title:'Turn',durationTicks:420})
+ Object.freeze({id:'turn',title:'Turn · Control',phase:'control',durationTicks:420}),
+ Object.freeze({id:'turn-moderate',title:'Turn · Moderate',phase:'moderate',durationTicks:420}),
+ Object.freeze({id:'turn-sprint',title:'Turn · Sprint',phase:'sprint',durationTicks:420})
 ]);
-export function carryTurnLabIntent(side,tick){
- if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0)
-  throw new TypeError('Known Carry LAB side and nonnegative tick required');
+export function isCarryTurnLab(id){
+ return CARRY_MOVEMENT_LABS.some(s=>s.id===id&&s.phase!==undefined);
+}
+export function carryTurnLabIntent(side,tick,phase='control'){
+ if(!['home','away'].includes(side)||!Number.isSafeInteger(tick)||tick<0||!SOLO_CARRY_PHASES.includes(phase))
+  throw new TypeError('Known Carry LAB side, pace and nonnegative tick required');
  const dir=side==='home'?1:-1;
- return validateCarryMovementIntent({phase:'control',
+ return validateCarryMovementIntent({phase,
   heading:tick<120?{x:dir,y:0}:tick<300?{x:0,y:dir}:{x:-dir,y:0},stop:false});
 }
 export function carryMovementLabIntent(id,side,tick){
  if(id==='brake')return carryBrakeLabIntent(side,tick);
- if(id==='turn')return carryTurnLabIntent(side,tick);
+ const exercise=CARRY_MOVEMENT_LABS.find(s=>s.id===id&&s.phase!==undefined);
+ if(exercise)return carryTurnLabIntent(side,tick,exercise.phase);
  throw new TypeError('Known Carry movement LAB required');
 }
 // Current request, canonical accepted movement and independently measured
@@ -291,7 +297,9 @@ export function observeCarryTurnEpisode(previous,{priorIntent,observation,actor,
  if(![actor?.x,actor?.y,actor?.vx,actor?.vy,actor?.facingRad,ball?.position?.x,ball?.position?.y,
    ball?.velocity?.x,ball?.velocity?.y,priorActor?.x,priorActor?.y,priorBallPosition?.x,priorBallPosition?.y].every(Number.isFinite))
   throw new TypeError('Observed Carry Turn body and sphere samples required');
+ const entrySpeed=[priorActor?.vx,priorActor?.vy].every(Number.isFinite)?Math.hypot(priorActor.vx,priorActor.vy):null;
  const fresh=changed?{requestTick:observation.tick,heading:u,oldHeading:old,
+  entryPlayerSpeedMps:entrySpeed,minPlayerSpeedMps:entrySpeed,peakOldLinePlayerM:0,
   originPlayer:Object.freeze({x:priorActor.x,y:priorActor.y}),originBall:Object.freeze({x:priorBallPosition.x,y:priorBallPosition.y}),
   playerPathM:0,ballPathM:0,peakGapM:0,peakOldLineBallM:0,firstTouchTick:null,firstRedirectTick:null,
   alignedMovingTicks:0}:previous;
@@ -304,7 +312,11 @@ export function observeCarryTurnEpisode(previous,{priorIntent,observation,actor,
  const firstRedirectTick=fresh.firstRedirectTick??(touched&&ballErrorDeg!==null&&ballErrorDeg<=45?observation.tick:null);
  const aligned=firstRedirectTick!==null&&[facingErrorDeg,playerErrorDeg,ballErrorDeg].every(x=>x!==null&&x<=45);
  const drift=(ball.position.x-fresh.originBall.x)*fresh.oldHeading.x+(ball.position.y-fresh.originBall.y)*fresh.oldHeading.y;
+ const playerDrift=(actor.x-fresh.originPlayer.x)*fresh.oldHeading.x+(actor.y-fresh.originPlayer.y)*fresh.oldHeading.y;
+ const playerSpeed=Math.hypot(actor.vx,actor.vy);
  return Object.freeze({...fresh,lastTick:observation.tick,facingErrorDeg,playerErrorDeg,ballErrorDeg,
+  minPlayerSpeedMps:Math.min(fresh.minPlayerSpeedMps??playerSpeed,playerSpeed),
+  peakOldLinePlayerM:Math.max(fresh.peakOldLinePlayerM,playerDrift),
   playerPathM:fresh.playerPathM+(observation.playerStepM??0),ballPathM:fresh.ballPathM+(observation.ballStepM??0),
   peakGapM:Math.max(fresh.peakGapM,observation.gapM),peakOldLineBallM:Math.max(fresh.peakOldLineBallM,drift),
   firstTouchTick,firstRedirectTick,alignedMovingTicks:aligned?fresh.alignedMovingTicks+1:0,
