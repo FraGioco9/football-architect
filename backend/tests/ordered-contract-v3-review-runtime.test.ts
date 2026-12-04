@@ -7,8 +7,14 @@ import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as rea
 import {prepareOrderedOperationPrefix as prefix} from '../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../src/ordered-player-history.ts';
 import {v3WriterReview} from './fixtures/v3-writer-review.ts';
+import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../src/ordered-contract-fact-plan.ts';
+import {readOrderedContractEvidence as readV2} from '../src/ordered-contract-evidence.ts';
 
-test('disposable V3-only trigger review on actual 0069 D1 schema',async()=>{
+// Keep the V3-only negative control and separately exercise one canonical
+// V2 mandate acquisition followed by V3 term facts in the same generation.
+// This is historical coexistence, not a simultaneous V2/V3 writer cutover.
+test.each([false,true])('disposable V3 trigger review on actual 0069 D1 schema; V2 prefix=%s',async(mixed)=>{
+ const offset=mixed?1:0;
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
@@ -20,18 +26,21 @@ test('disposable V3-only trigger review on actual 0069 D1 schema',async()=>{
  await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(1,?,?,0,?,?)',batch,gen,JSON.stringify({id:1,age:22,retirement_age:40,career_status:'active'}),now);
  await run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,'review-v3-baseline')",gen,now*1000);
  await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",agent,agent+'@example.invalid','fixture',now,now,now);
- await run("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(1,?,?,0,?,'review-v3-mandate')",gen,agent,now*1000);
+ if(!mixed)await run("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(1,?,?,0,?,'review-v3-mandate')",gen,agent,now*1000);
  const old=(await db.prepare('SELECT id FROM player_signed_contracts WHERE player_id=1').first<{id:number}>())!.id;
- const mandate=(await db.prepare('SELECT id FROM player_agent_mandates WHERE player_id=1').first<{id:number}>())!.id;
+ // Fresh isolated database: the first mandate will be created by the V2
+ // receipt-owned seed below. Assert the real allocated identity before use.
+ const mandate=mixed?1:(await db.prepare('SELECT id FROM player_agent_mandates WHERE player_id=1').first<{id:number}>())!.id;
  const snapshot=await loadApprovedSnapshot();
  await run('INSERT INTO seasons(season_number,generation,participants_hash,rules_hash,snapshot_json,created_at) VALUES(1,?,?,?,?,?)',gen,snapshot.participantsHash,snapshot.rulesHash,JSON.stringify(snapshot),now);
  await run("UPDATE world_state SET season_number=1,day=0,phase='preparing',revision=1 WHERE id=1");
  await run("UPDATE world_state SET day=1,phase='active',revision=2 WHERE id=1");
- const receipt=(order:number,kind:'renewal'|'renewal_cancel',successor:number,renewalOrder=1):RenewalReceiptV3=>({
+ const receipt=(sequence:number,kind:'renewal'|'renewal_cancel',successor:number,renewalSequence=1):RenewalReceiptV3=>{
+  const order=sequence+offset,renewalOrder=renewalSequence+offset;return {
   schema:'contract-renewal-facts-v3',operationOrder:order,observedTick:0,worldRevision:2,recordedAtMs:now*1000+order,successorContractId:successor,
   request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'v3-review-'+order,consentDigest:h,oldContractId:old,
    ...(kind==='renewal'?{kind,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:mandate}}:{kind,renewalOrder,successorContractId:successor})}
- });
+ }};
  const write=async(input:RenewalReceiptV3,mode='')=>{
   const e=await prepare(db,input),p=e.receipt,q=p.request;
   return {e,insert:db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,p.operationOrder,q.operationKey,e.requestHash,p.observedTick,p.worldRevision,p.recordedAtMs,q.kind,e.resultJson,e.resultDigest)};
@@ -47,8 +56,37 @@ test('disposable V3-only trigger review on actual 0069 D1 schema',async()=>{
  await db.batch(['player_contract_clock_epochs_hold_insert','player_contract_day_cutoffs_hold_insert'].map(n=>db.prepare('DROP TRIGGER '+n)));
  await run("INSERT INTO player_contract_clock_epochs VALUES(?,0,1,?,?,'contract-clock-v2')",gen,h,now*1000);
  await run("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,2,?,'contract-clock-v2')",gen,now*1000);
+ const v2Request={generation:gen,playerId:1,operationKey:'v2-before-v3',consentDigest:h,action:{kind:'mandate_acquire' as const,accountId:agent}};
+ if(mixed){
+  const seed=await prepareV2(db,v2Request,now*1000+1);
+  if(seed.kind!=='fresh')throw Error('expected fresh V2 review seed');
+  expect(seed.result.operationOrder).toBe(1);
+  // Only for the disposable historical seed: restore the exact original
+  // HOLD definitions in the same transaction. The canonical V2 planner
+  // supplies the receipt and postconditions; this narrow seed trigger is
+  // not the full approved ordinary writer or production admission SQL.
+  const names=['player_contract_clock_operations_hold_insert','player_agent_mandates_clock_hold_insert','pc_clock_fact_obligations_storage_hold_insert','pc_clock_fact_completions_storage_hold_insert'];
+  const originalHolds=await Promise.all(names.map(n=>db.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name=?").bind(n).first<{sql:string}>()));
+  expect(originalHolds.every(t=>typeof t?.sql==='string')).toBe(true);
+  const seedWriter=`CREATE TRIGGER review_v2_mandate_seed AFTER INSERT ON player_contract_clock_operations BEGIN
+   SELECT RAISE(ABORT,'review V2 seed scope') WHERE NEW.operation_order<>1 OR NEW.kind<>'mandate_acquire' OR json_extract(NEW.result_json,'$.schema') IS NOT 'contract-facts-v2';
+   INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key,clock_start_order)
+    VALUES(json_extract(NEW.result_json,'$.newMandate[0]'),NEW.generation,json_extract(NEW.result_json,'$.newMandate[1]'),json_extract(NEW.result_json,'$.newMandate[2]'),NEW.recorded_at_ms,json_extract(NEW.result_json,'$.acquisitionKey'),NEW.operation_order);
+   INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+   INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+  END`;
+  await db.batch([...names.map(n=>db.prepare('DROP TRIGGER '+n)),db.prepare(seedWriter),...seed.statements,db.prepare('DROP TRIGGER review_v2_mandate_seed'),...originalHolds.map(t=>db.prepare(t!.sql))]);
+  const v2=await verifyV2(db,gen,1);
+  expect(v2.acquiredMandateId).toBe(mandate);await db.batch(v2.guards);
+  expect((await readV2(db,1,{kind:'current'})).mandate?.id).toBe(mandate);
+ }
  const initial=await facts();
- await db.batch(v3WriterReview.map(s=>db.prepare(s)));
+ // Only the known earlier V2 mandate receipt is admitted as history.
+ // Fresh writes remain V3-only; the broader dispatch is still HOLD.
+ const v3Only="json_extract(o.result_json,'$.schema') IS NOT 'contract-renewal-facts-v3'";
+ expect(v3WriterReview.filter(sql=>sql.includes(v3Only))).toHaveLength(1);
+ const review=mixed?v3WriterReview.map(sql=>sql.replace(v3Only,"("+v3Only+" AND NOT (o.operation_order=1 AND o.kind='mandate_acquire' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'))")):v3WriterReview;
+ await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
  await reject(()=>db.batch([db.prepare('DROP TRIGGER review_v3_writer'),a.insert]));
@@ -57,12 +95,12 @@ test('disposable V3-only trigger review on actual 0069 D1 schema',async()=>{
  await reject(()=>db.batch([a.insert]));
  await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
  await db.batch([a.insert,...a.e.guards]);
- expect((await read(db,gen,1)).receipt).toEqual(first);
+ expect((await read(db,gen,1+offset)).receipt).toEqual(first);
  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
   const duplicate=await write(first,mode);await reject(()=>db.batch([duplicate.insert]));
   const double=await write(receipt(2,'renewal',old+2),mode);await reject(()=>db.batch([double.insert]));
  }
- const scope={generation:gen,revision:2,seasonNumber:1,day:1,phase:'active' as const,watermark:1};
+ const scope={generation:gen,revision:2,seasonNumber:1,day:1,phase:'active' as const,watermark:1+offset};
  const latest=await history(db,await prefix(db,scope),1);
  expect(latest.current?.end.tick).toBe(1);expect(latest.future?.id).toBe(old+1);await db.batch(latest.guards);
  const sealed=await history(db,await prefix(db,scope),1,{kind:'sealed',tick:0});
@@ -71,17 +109,29 @@ test('disposable V3-only trigger review on actual 0069 D1 schema',async()=>{
  // Force failure after the actual term event has been written.
  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_v3_fail BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'review failure'); END"),c.insert,...c.e.guards]));
  await db.batch([c.insert,...c.e.guards]);
- expect((await read(db,gen,2)).receipt).toEqual(cancel);
+ expect((await read(db,gen,2+offset)).receipt).toEqual(cancel);
  await expect(db.batch(latest.guards)).rejects.toThrow();
- const after=await history(db,await prefix(db,{...scope,watermark:2}),1);
+ const after=await history(db,await prefix(db,{...scope,watermark:2+offset}),1);
  expect(after.current?.end.tick).toBe(56);expect(after.future).toBeNull();
- const again=await history(db,await prefix(db,{...scope,watermark:2}),1,{kind:'sealed',tick:0});
+ const again=await history(db,await prefix(db,{...scope,watermark:2+offset}),1,{kind:'sealed',tick:0});
  expect(again.current).toEqual(sealed.current);expect(again.future).toEqual(sealed.future);await db.batch(again.guards);
  const repeat=await write(receipt(3,'renewal_cancel',old+1));await reject(()=>db.batch([repeat.insert]));
  for(const sql of ['UPDATE player_signed_contracts SET annual_salary_cc=annual_salary_cc','DELETE FROM player_signed_contracts','UPDATE pc_contract_term_events SET effective_tick=effective_tick','DELETE FROM pc_contract_term_events','DELETE FROM pc_clock_fact_obligations','DELETE FROM pc_clock_fact_completions'])await reject(()=>run(sql));
  const next=await write(receipt(3,'renewal',old+2));await db.batch([next.insert,...next.e.guards]);
- const final=await history(db,await prefix(db,{...scope,watermark:3}),1);
+ const complete=await prefix(db,{...scope,watermark:3+offset});
+ expect(complete.operations.map(o=>o.version)).toEqual(mixed?['v2','v3','v3','v3']:['v3','v3','v3']);
+ const final=await history(db,complete,1);
  expect(final.future?.id).toBe(old+2);
+ expect(final.mandate?.id).toBe(mandate);await db.batch(final.guards);
+ if(mixed){
+  expect(sealed.mandate).toBeNull();
+  const saved=await facts();
+  const v2=await verifyV2(db,gen,1);expect(v2.acquiredMandateId).toBe(mandate);await db.batch(v2.guards);
+  const replay=await prepareV2(db,v2Request,now*1000+9);expect(replay.kind).toBe('replay');await db.batch(replay.statements);
+  await expect(readV2(db,1,{kind:'current'})).rejects.toThrow('ordered_contract_evidence_unavailable');
+  await expect(prepareV2(db,{...v2Request,operationKey:'fresh-v2-after-v3',action:{kind:'mutual_release'}},now*1000+10)).rejects.toThrow();
+  expect(await facts()).toEqual(saved);
+ }
  expect(await rows('SELECT * FROM player_signed_contracts WHERE id=?',old)).toEqual(original);
  expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);
  expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);
