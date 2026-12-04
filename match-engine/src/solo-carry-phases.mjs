@@ -515,42 +515,6 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
 // A fast opposed roll is a moving receiving-lane problem, not a chase
 // toward the present ball centre. Only an already witnessed opposed
 // acquisition may request this movement. No new strike or witness.
-// Limit relative longitudinal closing independently from radial approach.
-// A receiving-side bypass may cross the rolling plane once there is
-// lateral clearance; use the existing separation speed for that crossing.
-// The radial-safe projection never increases an already bounded radial
-// approach. No new contact authority or player/ball velocity write.
-export function limitFastOpposedRollingClosing({relative,velocity,dx,dy,braking}){
- const speed=Math.hypot(velocity.x,velocity.y),gap=Math.hypot(dx,dy);
- if(speed<=1e-8||gap<=1e-8)return relative;
- const ux=velocity.x/speed,uy=velocity.y/speed,nx=dx/gap,ny=dy/gap;
- const lead=dx*ux+dy*uy,lateral=Math.abs(-dx*uy+dy*ux);
- const clearance=Math.max(0,Math.min(1,(lateral-.20)/(.35-.20)));
- const limit=Math.sqrt(2*braking*Math.max(0,lead-.30))+.55*clearance;
- const excess=relative.x*ux+relative.y*uy-limit;
- if(excess<=0)return relative;
- // When the runner is already ahead, subtract only the tangential
- // component of the rolling direction: radial closing cannot increase.
- // Near collinearity this fades to zero rather than amplifying sideways.
- const inward=Math.min(0,ux*nx+uy*ny);
- return {x:relative.x-excess*(ux-inward*nx),y:relative.y-excess*(uy-inward*ny)};
-}
-// Begin transferring momentum to the requested receiving bearing before
-// the ordinary strike handoff. Use the actual runner's incompatible
-// momentum and existing rear-quarter geometry; this remains a movement
-// target, never a new strike criterion or a velocity override.
-export function prepareFastOpposedCarryHandoff({desired,player,unit,ahead,lateral,braking}){
- const along=Math.max(0,player.vx*unit.x+player.vy*unit.y);
- const wrong=Math.hypot(player.vx-along*unit.x,player.vy-along*unit.y);
- const stopping=wrong**2/(2*braking);
- const longitudinal=Math.max(0,Math.min(1,(ahead+Math.min(.34,stopping)-.12)/(.34-.12)));
- const side=Math.max(0,Math.min(1,(.48-Math.abs(lateral))/.24));
- const weight=longitudinal*side*Math.min(1,wrong/.55);
- if(weight<=0)return desired;
- const receivingSpeed=Math.sqrt(2*braking*Math.max(0,ahead-.30));
- return {x:desired.x+(unit.x*receivingSpeed-desired.x)*weight,
-  y:desired.y+(unit.y*receivingSpeed-desired.y)*weight};
-}
 export function planFastOpposedCarryRecovery({player,ball,velocity,unit,configuration,cycle,previousCycle,witnessTick}={}){
  const speed=Math.hypot(velocity.x,velocity.y),forward=velocity.x*unit.x+velocity.y*unit.y;
  const priorWitness=previousCycle?.witnessTick;
@@ -577,15 +541,7 @@ export function planFastOpposedCarryRecovery({player,ball,velocity,unit,configur
  const nx=dx/gap,ny=dy/gap,closing=vx*nx+vy*ny;
  const safeClosing=Math.sqrt(2*braking*Math.max(0,gap-.30));
  if(closing>safeClosing){vx-=nx*(closing-safeClosing);vy-=ny*(closing-safeClosing);}
- const rollingLimited=limitFastOpposedRollingClosing({relative:{x:vx,y:vy},velocity,dx,dy,braking});
- const handoff=prepareFastOpposedCarryHandoff({desired:{x:rollingLimited.x+velocity.x,y:rollingLimited.y+velocity.y},
-  player,unit,ahead,lateral,braking});
- // Preserve the established radial and rolling bounds after changing
- // the movement proposal; the ordinary mover still owns deceleration.
- const hx=handoff.x-velocity.x,hy=handoff.y-velocity.y;
- const extra=Math.max(0,hx*nx+hy*ny-safeClosing);
- const safeHandoff=limitFastOpposedRollingClosing({relative:{x:hx-nx*extra,y:hy-ny*extra},velocity,dx,dy,braking});
- vx=safeHandoff.x+velocity.x;vy=safeHandoff.y+velocity.y;
+ vx+=velocity.x;vy+=velocity.y;
  const desired=Math.hypot(vx,vy),bounded=Math.min(configuration.maxSpeedMps,desired);
  const distance=bounded**2/(2*braking);
  const moving={x:player.x+(desired>1e-8?vx/desired*distance:0),

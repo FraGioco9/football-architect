@@ -2308,7 +2308,8 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      // One line per sample avoids hosted log truncation of late contacts.
      for(const sample of samples)console.log('ME-893 TURN SAMPLE '+JSON.stringify({phase,shotSide,episode,...sample}));
     }
-    rows.push({shotSide,first:report(first),second:report(episode),contacts});
+    rows.push({shotSide,first:report(first),second:report(episode),contacts,
+     missingCarryStageTicks:[firstTrajectory.stageTicks.none??0,secondTrajectory.stageTicks.none??0]});
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));
@@ -2318,6 +2319,15 @@ test('#893 three requested paces expose measured turn approach, braking and ball
    assert.ok(row.first.redirectS!==null&&row.second.redirectS!==null,phase+' must retain both observed redirections');
    assert.ok(row.contacts.some(c=>c.tick>=121&&c.tick<=300&&c.applied===true),phase+' first request needs a real carry action');
    assert.ok(row.contacts.some(c=>c.tick>=301&&c.tick<=420&&c.applied===true),phase+' second request needs a real carry action');
+   // V33 redirected earlier but left the witnessed loose-ball movement
+   // envelope and lost the Carry cycle. A successful touch is not
+   // sufficient evidence of a retained turn. Use the existing 1.35m
+   // recovery envelope as a coarse regression sentinel, not a new
+   // physical limit or an owner-approved quality threshold.
+   assert.ok(row.first.peakGapM<=1.35&&row.second.peakGapM<=1.35,
+    phase+' must remain within the existing recovery envelope');
+   assert.deepEqual(row.missingCarryStageTicks,[0,0],
+    phase+' must retain a Carry movement stage throughout both episodes');
   }
  }
 });
