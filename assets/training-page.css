@@ -372,7 +372,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
    The native dialog lives in the body/top layer, outside Training containment. */
 .training-dialog [hidden]{display:none!important}
 .training-dialog button,.training-dialog input{touch-action:manipulation}
-.training-dialog .training-dialog-label{pointer-events:none}
 .training-dialog .app-search-close svg,#training-page button:not(.training-grip) svg{pointer-events:none}
 .training-draft-status[inert]{pointer-events:none}
 .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{pointer-events:none}
