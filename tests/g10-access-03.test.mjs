@@ -16,6 +16,7 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
  assert.match(code,/GITHUB_ACTOR/);
  assert.match(code,/GITHUB_TRIGGERING_ACTOR/);
  assert.match(code,/GITHUB_SHA/);
+ assert.match(code,/ci-general\.yml/);
  assert.match(code,/landing-checks\.yml/);
  assert.match(code,/int24-browser-qa\.yml/);
  const root=mkdtempSync(join(tmpdir(),"fc-cloudflare-source-gate-"));
@@ -24,13 +25,14 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
    'const u=process.argv[3]||"";const sha="a".repeat(40),other="c".repeat(40);\n'+
    'if(u.includes("/commits/main")){console.log(process.env.MOVED?other:sha);process.exit(0)}\n'+
    "const identity={id:1405554413,full_name:\"FraGioco9/football-conductor\"};\n"+
-   "const workflows=[\"landing-checks.yml\",\"int24-browser-qa.yml\"];\n"+
+   "const workflows=[\"ci-general.yml\",\"landing-checks.yml\",\"int24-browser-qa.yml\"];\n"+
    "const runs=process.env.NO_CI?[]:workflows.flatMap((wf,i)=>{\n"+
    " const row={id:i+1,run_number:1,run_attempt:1,head_sha:sha,event:\"push\",head_branch:\"main\",path:\".github/workflows/\"+wf,repository:identity,head_repository:identity,status:\"completed\",conclusion:\"success\"};\n"+
-   " return process.env.BAD_CI?[row,{...row,id:i+3,run_number:2,status:process.env.BAD_CI===\"pending\"?\"in_progress\":\"completed\",conclusion:process.env.BAD_CI===\"pending\"?null:\"failure\"}]:[row];\n"+
+   " return process.env.BAD_CI&&(!process.env.BAD_CI_WF||process.env.BAD_CI_WF===wf)?[row,{...row,id:i+workflows.length+1,run_number:2,status:process.env.BAD_CI===\"pending\"?\"in_progress\":\"completed\",conclusion:process.env.BAD_CI===\"pending\"?null:\"failure\"}]:[row];\n"+
    "});\n"+
    "const wf=u.match(/workflows\\/([^/]+)\\/runs\\?/);\n"+
    "const direct=u.match(/\\/actions\\/runs\\/(\\d+)$/);\n"+
+   "const jobRequest=u.match(/\\/actions\\/runs\\/(\\d+)\\/attempts\\/(\\d+)\\/jobs\\?per_page=100$/);\n"+
    "if(wf)console.log(JSON.stringify({workflow_runs:process.env.INDEX_MISSING?[]:runs.filter(row=>row.path===\".github/workflows/\"+wf[1])}));\n"+
    "else if(u.endsWith(\"/actions/runs?per_page=100&page=1\")){\n"+
    " const rows=process.env.LARGE_CI?Array.from({length:100-runs.length},(_,i)=>({...runs[0],id:1000+i,head_sha:other,metadata:\"x\".repeat(24000)})).concat(runs):runs;\n"+
@@ -39,6 +41,15 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
    " console.log(json);\n"+
    "}\n"+
    "else if(u.endsWith(\"/actions/runs?per_page=100&page=2\")&&process.env.LARGE_CI)console.log(JSON.stringify({workflow_runs:[]}));\n"+
+   "else if(jobRequest){\n"+
+   " const row=runs.find(r=>r.id===Number(jobRequest[1])&&r.run_attempt===Number(jobRequest[2]));\n"+
+   " if(!row||row.path!==\".github/workflows/ci-general.yml\")throw Error(\"Unknown general run/attempt\");\n"+
+   " const names=[\"General source and site\",\"General backend contracts and migrations\",\"General local Worker and data integrity\",\"General match engine\",\"General desktop browser\",\"CI Result\"];\n"+
+   " let jobs=names.map((name,i)=>({name,id:100+i,run_id:row.id,run_attempt:row.run_attempt,head_sha:row.head_sha,status:\"completed\",conclusion:\"success\"}));\n"+
+   " if(process.env.BAD_GENERAL_JOB===\"missing\")jobs.pop();\n"+
+   " else if(process.env.BAD_GENERAL_JOB)jobs[0]={...jobs[0],conclusion:process.env.BAD_GENERAL_JOB};\n"+
+   " console.log(JSON.stringify({total_count:jobs.length,jobs}));\n"+
+   "}\n"+
    "else if(direct){const row=runs.find(row=>row.id===Number(direct[1]));if(!row)throw Error(\"Unknown run\");console.log(JSON.stringify(process.env.DIRECT_BAD?{...row,status:\"in_progress\",conclusion:null}:row));}\n"+
    "else throw Error(\"Unexpected endpoint \"+u);\n",{mode:0o755});
   function check(overrides={}){
@@ -54,11 +65,22 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
   // Exercise the real gh child-process transport, not only the in-memory verifier.
   const large=check({INDEX_MISSING:'1',LARGE_CI:'1'});
   assert.equal(large.status,0,large.stderr.slice(0,2000)+large.stdout);
-  assert.match(large.stdout,/Exact-head CI PASS: landing-checks\.yml run=1 attempt=1 source=unfiltered/);
-  assert.match(large.stdout,/Exact-head CI PASS: int24-browser-qa\.yml run=2 attempt=1 source=unfiltered/);
+  assert.match(large.stdout,/Exact-head CI PASS: ci-general\.yml run=1 attempt=1 source=unfiltered/);
+  assert.match(large.stdout,/Exact-head CI PASS: landing-checks\.yml run=2 attempt=1 source=unfiltered/);
+  assert.match(large.stdout,/Exact-head CI PASS: int24-browser-qa\.yml run=3 attempt=1 source=unfiltered/);
   const largeFailure=check({INDEX_MISSING:'1',LARGE_CI:'1',BAD_CI:'failure'});
   assert.notEqual(largeFailure.status,0);
-  assert.match(largeFailure.stderr,/Exact-head CI unavailable: landing-checks\.yml \(latest run not successful\)/);
+  assert.match(largeFailure.stderr,/Exact-head CI unavailable: ci-general\.yml \(latest run not successful\)/);
+  for(const badJob of ["failure","skipped","cancelled","missing"]){
+   const result=check({BAD_GENERAL_JOB:badJob});
+   assert.notEqual(result.status,0,badJob);
+   assert.match(result.stderr,/ci-general\.yml.*(?:general job not successful|incomplete general job evidence)/);
+  }
+  for(const wf of ["landing-checks.yml","int24-browser-qa.yml"]){
+   const result=check({BAD_CI:"failure",BAD_CI_WF:wf});
+   assert.notEqual(result.status,0,wf);
+   assert.ok(result.stderr.includes("Exact-head CI unavailable: "+wf+" (latest run not successful)"),result.stderr);
+  }
   for(const bad of [{GITHUB_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:""},
    {GITHUB_EVENT_NAME:"push"},{GITHUB_EVENT_NAME:"pull_request"},{GITHUB_REF:"refs/heads/feature"},
    {GITHUB_REPOSITORY:"other/repository"},{GITHUB_REPOSITORY:"FraGioco9/football-architect"},{GITHUB_REPOSITORY_ID:"999999999"},{GITHUB_REPOSITORY_ID:""},{EXPECTED_SHA:"main"},{EXPECTED_SHA:"b".repeat(40)},
