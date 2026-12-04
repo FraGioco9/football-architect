@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as preview from '../tools/dev-standings-preview-data.mjs';
-import {competitionLogoUrl} from '../assets/public-image-urls.mjs';
+import {competitionLogoUrl,themedCompetitionIds} from '../assets/public-image-urls.mjs';
 const manifest=JSON.parse(readFileSync(new URL('../competitions/_shared/manifest.json',import.meta.url),'utf8'));
 test('Club summary uses the current standings and never exposes unplayed scores',()=>{
  assert.equal(typeof preview.createPreviewClubSummary,'function');
@@ -120,4 +120,28 @@ test('#733 club model never rebuilds competition artwork slugs from names',()=>{
  for(const division of manifest.divisions){
   assert.equal(competitionLogoUrl(division.id,'compact'),'/assets/competitions/'+division.id+'/compact.svg');
  }
+});
+
+
+test('Club Overview uses the same canonical theme-aware paths as the asset allowlist',async()=>{
+ const {default:model}=await import('../assets/club-model.js');
+ const clubs=JSON.parse(readFileSync(new URL('../clubs/_shared/manifest.json',import.meta.url),'utf8'));
+ const source=readFileSync(new URL('../assets/club-model.js',import.meta.url),'utf8');
+ const mirrored=JSON.parse(source.match(/const themedCompetitionIds=Object.freeze\((\[[^\]]+\])\);/)[1]);
+ assert.deepEqual(mirrored,themedCompetitionIds);
+ const previous=globalThis.document;
+ try{
+  for(const theme of ['light','dark']){
+   globalThis.document={documentElement:{getAttribute:key=>key==='data-theme'?theme:null}};
+   for(const division of manifest.divisions){
+    const club=division.clubs[0],selected=model.route('/clubs/'+division.countryId.toLowerCase()+'/'+club.clubId+'/overview');
+    const html=model.render(clubs,selected,'en');
+    const image=html.match(/<img class="club-competition-logo"[^>]+>/)?.[0];
+    assert.ok(image,division.id);
+    assert.ok(image.includes('src="'+competitionLogoUrl(division.id,'compact',theme)+'"'),division.id+' '+theme);
+    if(themedCompetitionIds.includes(division.id))assert.ok(image.includes('data-competition-logo-dark="'+competitionLogoUrl(division.id,'compact','dark')+'"'));
+    else assert.doesNotMatch(image,/data-competition-logo-dark/);
+   }
+  }
+ }finally{if(previous===undefined)delete globalThis.document;else globalThis.document=previous;}
 });

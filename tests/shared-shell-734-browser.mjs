@@ -335,14 +335,17 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();
    await assertPersistent('/dashboard');
-   // The directory has generated shadow-root logos; all sixteen must mount
-   // before commit and remain present on a Back/Forward return.
+   // All eighteen canonical competition logos (16 domestic + 2 international)
+   // must mount before commit and remain present on a Back/Forward return.
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-divisions').click();
    await assertPersistent('/competitions');
    const assertDivisionLogos=async()=>{
-    assert.equal(await page.locator('#app-divisions .app-competition-logo-approved[data-division-variant="compact"]').evaluateAll(nodes=>
-      nodes.filter(node=>node.shadowRoot?.querySelector('svg path')).length),16,'all canonical division shadow logos');
+    const logos=page.locator('#app-divisions .app-competition-logo-approved[data-division-variant="compact"]');
+    assert.equal(await logos.count(),18,'all canonical competition logo hosts');
+    assert.equal(await logos.evaluateAll(nodes=>
+      nodes.filter(node=>node.shadowRoot?.querySelector('.fc-logo-light svg path')&&
+        node.shadowRoot?.querySelector('.fc-logo-dark svg path')).length),18,'all canonical competition shadow logos in both themes');
     assert.equal(await page.locator('#app-divisions [data-reward-amount]').count(),18,'canonical reward labels');
     assert.equal(await page.locator('#international-cups-heading').textContent(),'International Cups');
    };

@@ -1,0 +1,138 @@
+{
+  "schemaVersion": 1,
+  "status": "draft-hold",
+  "themeSecondary": {
+    "light": "#243039",
+    "dark": "#F5F1E8"
+  },
+  "competitions": [
+    {
+      "id": "int-1",
+      "name": "Sovereign Cup",
+      "primaryLight": "#805A15",
+      "primaryDark": "#E5B94F",
+      "masterAvailable": true
+    },
+    {
+      "id": "int-2",
+      "name": "Federation Cup",
+      "primaryLight": "#235D83",
+      "primaryDark": "#78C1E8",
+      "masterAvailable": true
+    },
+    {
+      "id": "IT-1",
+      "name": "Lega Federale",
+      "primaryLight": "#087047",
+      "primaryDark": "#54D19A",
+      "masterAvailable": true
+    },
+    {
+      "id": "IT-2",
+      "name": "Lega delle Città",
+      "primaryLight": "#006C69",
+      "primaryDark": "#55C9C4",
+      "masterAvailable": true
+    },
+    {
+      "id": "ENG-1",
+      "name": "Sword League",
+      "primaryLight": "#A52644",
+      "primaryDark": "#F18BA8",
+      "masterAvailable": true,
+      "concept": "Sword"
+    },
+    {
+      "id": "ENG-2",
+      "name": "Shield League",
+      "primaryLight": "#762947",
+      "primaryDark": "#D79AB5",
+      "masterAvailable": true,
+      "concept": "Shield"
+    },
+    {
+      "id": "ES-1",
+      "name": "Liga de la Unión",
+      "primaryLight": "#B13927",
+      "primaryDark": "#FF927D",
+      "masterAvailable": true
+    },
+    {
+      "id": "ES-2",
+      "name": "Liga de las Regiones",
+      "primaryLight": "#8E3C35",
+      "primaryDark": "#E5A099",
+      "masterAvailable": true
+    },
+    {
+      "id": "DE-1",
+      "name": "Meisterliga",
+      "primaryLight": "#444D59",
+      "primaryDark": "#B5C0CD",
+      "masterAvailable": true
+    },
+    {
+      "id": "DE-2",
+      "name": "Vereinsliga",
+      "primaryLight": "#64696A",
+      "primaryDark": "#C3C7C4",
+      "masterAvailable": true
+    },
+    {
+      "id": "FR-1",
+      "name": "Ligue des Sociétés",
+      "primaryLight": "#393F98",
+      "primaryDark": "#A0A9FC",
+      "masterAvailable": true
+    },
+    {
+      "id": "FR-2",
+      "name": "Ligue des Régions",
+      "primaryLight": "#6651A1",
+      "primaryDark": "#C0ACF3",
+      "masterAvailable": true
+    },
+    {
+      "id": "PT-1",
+      "name": "Liga Lusitana",
+      "primaryLight": "#752D81",
+      "primaryDark": "#D999E4",
+      "masterAvailable": true
+    },
+    {
+      "id": "PT-2",
+      "name": "Liga Atlântica",
+      "primaryLight": "#895177",
+      "primaryDark": "#DDB1D0",
+      "masterAvailable": true
+    },
+    {
+      "id": "NL-1",
+      "name": "Oranjeliga",
+      "primaryLight": "#A94C10",
+      "primaryDark": "#FFAE64",
+      "masterAvailable": true
+    },
+    {
+      "id": "NL-2",
+      "name": "Bondsklasse",
+      "primaryLight": "#8C5536",
+      "primaryDark": "#D9AF85",
+      "masterAvailable": true
+    },
+    {
+      "id": "BR-1",
+      "name": "Liga das Associações",
+      "primaryLight": "#365E26",
+      "primaryDark": "#94D278",
+      "masterAvailable": true
+    },
+    {
+      "id": "BR-2",
+      "name": "Liga das Regiões",
+      "primaryLight": "#626D22",
+      "primaryDark": "#BDCE67",
+      "masterAvailable": true
+    }
+  ]
+}

@@ -10,7 +10,7 @@ it('parser-time HTML includes only verified competition palette before page mark
  const style=result.indexOf('<style data-fc-match-first-paint>');
  expect(style).toBeGreaterThan(result.indexOf('<head>'));
  expect(style).toBeLessThan(result.indexOf('</head>'));
- expect(result).toContain('--app-match-surface:#155F50');
+ expect(result).toContain('--app-match-surface:#087047');
  expect(result).toContain('--app-match-accent:#243039');
  expect(result).toContain('data-scoreboard-theme="competition"');
  expect(result).not.toContain('data-scoreboard-theme="neutral"');

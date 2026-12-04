@@ -5,9 +5,19 @@
  if(typeof module!=='undefined'&&module.exports)module.exports=model;
 })(typeof window!=='undefined'?window:globalThis,(routes)=>{
  'use strict';
- // Classic-script companion to public-image-urls.mjs; only immutable published domestic IDs.
- const domesticLogoUrl=id=>typeof id==='string'&&/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]$/.test(id)
-  ?'/assets/competitions/'+id+'/compact.svg':null;
+ // Classic-script companion to public-image-urls.mjs. Keep the explicit
+ // theme-aware IDs synchronized with the public asset allowlist (contract test).
+ const themedCompetitionIds=Object.freeze(["int-1","int-2","IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1","DE-2","PT-1","NL-1","NL-2","PT-2","BR-1","BR-2"]);
+ const competitionLogoUrl=(id,theme="light")=>typeof id==="string"&&/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(id)
+  ?"/assets/competitions/"+id+"/compact"+(theme==="dark"&&themedCompetitionIds.includes(id)?"-dark":"")+".svg":null;
+ const competitionLogoMarkup=(id,large)=>{
+  const light=competitionLogoUrl(id,"light"),dark=competitionLogoUrl(id,"dark");
+  if(!light)return "";
+  // Browser theme is set in <head>; Node/pure generation defaults to Light.
+  const current=globalThis.document?.documentElement?.getAttribute("data-theme")==="dark"?dark:light;
+  const themeAttrs=light!==dark?' data-competition-logo-light="'+light+'" data-competition-logo-dark="'+dark+'"':"";
+  return '<img'+(large?' class="club-competition-logo"':'')+' src="'+current+'" width="'+(large?64:24)+'" height="'+(large?64:24)+'" alt=""'+themeAttrs+(large?'':' loading="lazy" decoding="async"')+'>';
+ };
  const compactPlayerName=full=>{const m=/^(\S+)\s+(.+)$/u.exec(String(full||'').trim());return m&&!/^\p{L}\.$/u.test(m[1])?Array.from(m[1])[0]+'. '+m[2]:String(full||'').trim()};
  const marketUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./market-value-format.js'):globalThis.fcMarketValue;
  const fixtureUI=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./club-fixtures.js'):globalThis.fcClubFixtures;
@@ -385,7 +395,6 @@
    manifest.clubCrests[crestId]==='assets/clubs/'+crestMatch[1]+'/'+crestMatch[2]+'/crest.svg'
    ?'/assets/clubs/'+crestMatch[1]+'/'+crestMatch[2]+'/crest.svg':null;
   const crest=()=>'<span class="app-world-club-crest-placeholder club-crest fc-crest-loading" data-club-crest="'+escape(crestId)+'"'+(crestSource?' data-club-crest-pending="true"':'')+' role="img" aria-label="'+escape(t.crest+' — '+c.primaryName)+'">'+(crestSource?'<img class="app-club-crest-image" src="'+escape(crestSource)+'" alt="" decoding="sync">':'')+'</span>';
-  const divisionLogo=division?domesticLogoUrl(division.id):null;
   const summary=division&&snapshot?.source==='dev'&&snapshot.divisionId===division.id&&snapshot.clubId===c.clubId&&
    Number.isInteger(snapshot.season)&&snapshot.season>=1&&snapshot.season<=4&&
    (snapshot.position===null||Number.isInteger(snapshot.position)&&snapshot.position>=1&&snapshot.position<=16)&&
@@ -434,7 +443,7 @@
    (compact?'':'<div class="club-competition-summary"><dl class="club-competition-metrics"><div><dt>'+escape(t.statusLabel)+'</dt><dd data-club-position>'+status+'</dd></div></dl>'+
    '<div class="club-competition-next"><span class="club-competition-label">'+escape(t.nextMatchLabel)+'</span><div class="club-competition-next-content">'+nextInfo+'</div></div></div>')+'</div>';
   const competitionCard=division?'<div class="club-competition-list">'+competitionRow({
-   id:division.id,badge:'<img class="club-competition-logo" src="'+escape(divisionLogo)+'" width="64" height="64" alt="">',
+   id:division.id,badge:competitionLogoMarkup(division.id,true),
    name:divisionValue,tier:division.tier===1?t.tier1Label:t.tier2Label,
    status:rank,nextInfo:nextContent
   })+'</div>':
@@ -447,7 +456,7 @@
    const def=index.divisions.get(membership.competitionId),isDomestic=membership.category==='domestic';
    const title=isDomestic?(def?.name||membership.name):membership.name;
    const target=seasonLink(routes.buildRoute({kind:isDomestic?'competition':'cup',id:membership.competitionId.toLowerCase(),view:'standings'}),membership.season);
-   const badge=isDomestic&&def?'<img class="club-competition-logo" src="'+escape(domesticLogoUrl(def.id))+'" width="64" height="64" alt="">':
+   const badge=competitionLogoMarkup(isDomestic?def?.id:membership.competitionId,true)||
     '<span class="club-competition-cup-mark" aria-hidden="true"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg></span>';
    const next=membership.nextMatch;
    const home=next&&index.clubs.get(next.homeId),away=next&&index.clubs.get(next.awayId);
@@ -588,12 +597,10 @@
       const position=domestic?(m.position===null?'':ordinal(m.position,lang)):
        (internationalStatusLabels[lang][m.cupStatus]||
         (entry.ongoing&&m.stats.played>0?internationalStatusLabels[lang].groupStage:''));
-      // Official division logos come from the same validated competition identity
-      // already used in Club Overview. International cups currently have no
-      // published logo assets, so retain the existing neutral cup mark.
-      const logo=domestic&&def?domesticLogoUrl(def.id):null;
+      // Overview and History use the same canonical competition artwork.
+      const logo=competitionLogoMarkup(domestic?def?.id:m.competitionId,false);
       const badge='<span class="fc-competition-mark" aria-hidden="true">'+
-       (logo?'<img src="'+escape(logo)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':
+       (logo?logo:
         !domestic?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>':'')+'</span>';
       const stats=m.stats;
       const values=[position,stats.played,stats.won,stats.drawn,stats.lost,stats.goalsFor,stats.goalsAgainst,

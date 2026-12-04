@@ -5,6 +5,9 @@
     "name": "Sovereign Cup",
     "category": "international",
     "capacity": 24,
+    "primaryHex": "#805A15",
+    "secondaryHex": "#243039",
+    "ivoryHex": "#F5F1E8",
     "rules": {
       "schemaVersion": 1,
       "version": "international-int24-v1",
@@ -307,6 +310,9 @@
     "name": "Federation Cup",
     "category": "international",
     "capacity": 24,
+    "primaryHex": "#235D83",
+    "secondaryHex": "#243039",
+    "ivoryHex": "#F5F1E8",
     "rules": {
       "schemaVersion": 1,
       "version": "international-int24-v1",

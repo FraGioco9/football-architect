@@ -208,7 +208,12 @@ test('#581: World History shows each competition official name and approved comp
  }
  for(const [id,name] of [['int-1','Sovereign Cup'],['int-2','Federation Cup']]){
   assert.equal(matchPublicContext({competitionId:id})?.competitions?.[0]?.name,name);
-  assert.equal(competitionLogoUrl(id,'compact'),null,'no approved international SVG exists');
+  for(const theme of ['light','dark']){
+   const logo=competitionLogoUrl(id,'compact',theme);
+   assert.equal(logo,'/assets/competitions/'+id+'/compact'+(theme==='dark'?'-dark':'')+'.svg');
+   assert.equal(isAllowlistedPublicPath(logo.slice(1)),true);
+   assert.match(read(logo.slice(1)),/<svg\b/);
+  }
  }
  assert.match(runtime,/import\('\.\/match-public-context\.mjs'\)/,'use Matches published names, not a hardcoded label list');
  assert.match(runtime,/import\('\.\/public-image-urls\.mjs'\)/,'only approved competition logo URLs');
@@ -216,7 +221,7 @@ test('#581: World History shows each competition official name and approved comp
  assert.match(runtime,/competitionNames\.get\(id\)/);
  assert.match(runtime,/competitionMark\(champion\.competitionId\)/);
  assert.match(runtime,/fc-world-history-competition-name/);
- assert.match(runtime,/neutralCupMark/,'international cups reuse the neutral, not a fictitious, emblem');
+ assert.match(runtime,/neutralCupMark/,'neutral emblem is retained only for unavailable artwork');
  assert.match(css,/\.fc-world-history-logo img,\.fc-world-history-logo svg\{[^}]*object-fit:contain/,'all SVG and cup marks preserve proportions');
  assert.match(css,/\.fc-world-history-row \.fc-world-history-competition\{display:flex/);
  assert.doesNotMatch(runtime,/club.*\.logo|Math\.random\(/,'club logos are not competition logos');
