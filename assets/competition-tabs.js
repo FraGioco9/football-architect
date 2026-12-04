@@ -5,7 +5,7 @@
   if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0,lastPointer=null,keyboardPaint=false;
     const {search,empty,boundary,scrollSafeHighlight}=config;
-    const visible=()=>options.filter(option=>!option.hidden&&option.getAttribute('aria-disabled')!=='true');
+    const visible=()=>options.filter(option=>!option.hidden&&(!scrollSafeHighlight||option.getAttribute?.('aria-disabled')!=='true'));
     const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase(document.documentElement.lang).trim();
     function position(){
       if(!config.fitViewport||menu.hidden)return;
@@ -94,7 +94,7 @@
       for(const type of ['wheel','touchmove'])menu.addEventListener(type,pointerScroll,{passive:true,signal:config.signal});
       menu.addEventListener('pointerdown',event=>{if(event.target===menu)pointerScroll()},{signal:config.signal});
       menu.addEventListener('scroll',()=>{if(!keyboardPaint)pointerScroll()},{passive:true,signal:config.signal});
-      menu.addEventListener('pointerleave',()=>{if(!keyboardPaint)clearPaint();lastPointer=null},{signal:config.signal});
+      menu.addEventListener('pointerleave',()=>{if(!keyboardPaint)clearPaint()},{signal:config.signal});
     }
     document.addEventListener('pointerdown',event=>{
       if(control.contains(event.target))return;

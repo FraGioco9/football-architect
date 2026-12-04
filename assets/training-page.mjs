@@ -202,7 +202,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function refreshMobile(){
   if(mobileFrame!==null)cancelAnimationFrame(mobileFrame);
-  mobileFrame=requestAnimationFrame(()=>{mobileFrame=null;if(!suspended&&phase==='ready')window.fcPlayersMobile?.refreshTraining?.(host)});
+  mobileFrame=requestAnimationFrame(()=>{mobileFrame=null;if(!suspended&&phase==='ready'){try{window.fcPlayersMobile?.refreshTraining?.(host)}catch(error){console.warn('Training mobile presentation unavailable',error)}}});
  }
  function render(){
   const scrollPane=document.querySelector('.fc-shell-content-scroll')??document.scrollingElement;

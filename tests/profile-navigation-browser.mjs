@@ -1062,7 +1062,7 @@ try{
  localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
  const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
  try{
-  const page=await debugContext.newPage();let reads=0,writes=0;
+  const page=await debugContext.newPage();let reads=0,writes=0;const trainingPageErrors=[];page.on('pageerror',error=>trainingPageErrors.push(error.message));
   await page.route('**/api/player/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
   await page.goto('http://app.localhost:2000/clubs/it/1/training');
   await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
@@ -1072,6 +1072,12 @@ try{
   await page.locator('#training-page[data-training-simulation="true"]').waitFor();await page.locator('[data-player-id]').first().waitFor();assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
   assert.equal(await page.locator('[data-player-id]').count(),25);
   assert.equal(await page.locator('[data-player-id] a').count(),0);
+  await page.locator('[data-training-view="individual"]').tap();await page.locator('[data-individual-player]').first().waitFor();
+  await page.reload();await page.locator('[data-individual-player]').first().waitFor();
+  assert.equal(await page.locator('#training-page').getAttribute('data-training-phase'),'ready');
+  assert.equal(await page.locator('[data-training-grid]').isVisible(),false);
+  assert.deepEqual(trainingPageErrors,[],'Mobile direct reload must initialize without JS errors');
+  await page.locator('[data-training-view="group"]').tap();await page.locator('[data-player-id]').first().waitFor();
   const tableGeometry=async kind=>page.evaluate(kind=>{
    const tables=[...document.querySelectorAll(kind==='group'?'[data-training-grid] .training-table':'[data-training-individual] .training-table')];
    return tables.map(table=>({width:table.getBoundingClientRect().width,headers:[...table.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),
@@ -1093,17 +1099,6 @@ try{
    const spacing=await page.locator('.training-topline').evaluate(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginBottom]});
    assert.equal(spacing[0],spacing[1],'Equal topline spacing '+width);
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
-   const programHeights=await page.locator('.training-program:has([data-training-program])').evaluateAll(rows=>rows.map(row=>[row.querySelector('[data-training-program]').getBoundingClientRect().height,row.querySelector('[data-training-info]').getBoundingClientRect().height]));
-   assert.ok(programHeights.length>0&&programHeights.every(([program,info])=>Math.abs(program-info)<=1&&info===28),'Program and info controls share the same height '+width);
-   const programTrigger=page.locator('[data-training-program]').first();await programTrigger.click();
-   const programOptions=page.locator('[id="'+await programTrigger.getAttribute('aria-controls')+'"]').locator('[role=option]');
-   assert.ok(await programOptions.count()>0);
-   assert.ok(await programOptions.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).minHeight)===28&&n.getBoundingClientRect().height>=27)),'Program option compact height '+width);
-   const programList=page.locator('[id="'+await programTrigger.getAttribute('aria-controls')+'"]');
-   await programList.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
-   assert.equal(await programList.locator('[data-active=true]').count(),0);
-   assert.equal(await programList.getAttribute('data-pointer-scrolling'),'');
-   await programTrigger.press('Escape');
    const edgeInfo=page.locator('[data-training-info]').last();
    await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();
    await assertTrainingWidth('Group tooltip '+width);
@@ -1207,6 +1202,20 @@ try{
   await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
   assert.equal(writes,0);assert.equal(reads,1);
   const program=page.locator('[data-training-program]');
+  for(const width of [320,390,768,1024,1440,1920]){
+   await page.setViewportSize({width,height:900});
+   const programHeights=await page.locator('.training-program:has([data-training-program])').evaluateAll(rows=>rows.map(row=>[row.querySelector('[data-training-program]').getBoundingClientRect().height,row.querySelector('[data-training-info]').getBoundingClientRect().height]));
+   assert.ok(programHeights.length>0&&programHeights.every(([program,info])=>Math.abs(program-info)<=1&&info===28),'Program and info controls share the same height '+width);
+   await program.click();
+   const programList=page.locator('[id="'+await program.getAttribute('aria-controls')+'"]');
+   const options=programList.locator('[role=option]');
+   assert.ok(await options.count()>0&&await options.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).minHeight)===28&&n.getBoundingClientRect().height>=27)),'Program option compact height '+width);
+   await programList.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
+   assert.equal(await programList.locator('[data-active=true]').count(),0);
+   assert.equal(await programList.getAttribute('data-pointer-scrolling'),'');
+   await program.press('Escape');
+  }
+  await page.setViewportSize({width:390,height:844});
   await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
   // A real click must work at the default mobile widget position.
   // Wait for the entry animation/observer to reconcile the obstacle.
