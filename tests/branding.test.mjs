@@ -147,6 +147,12 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');
 
+ // Transfers runtime-only presentation markers and animation are not persisted.
+ for(const suffix of ['free-agent','free-agent-mark','muted','pulse']){
+  const identifier='fa'+'-transfers-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===identifier),false,identifier+' must not remain in tracked sources');
+ }
+
  // All three shared World globals are fully retired, with no compatibility aliases.
  for(const suffix of ['CalendarModel','ClockAdapter','State']){
   const identifier='fa'+'World'+suffix;
@@ -314,4 +320,19 @@ test('non-code namespace inventory is exact-commit, separate from frontend guard
   assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='docs/old.md').area,'documentation-review');
   assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='backend/old.sql').area,'backend-review');
  }finally{rmSync(root,{recursive:true,force:true});}
+});
+
+
+test('B14a Transfers free-agent presentation and skeleton animation use canonical names',()=>{
+ const css=read('assets/transfers-page.css'),runtime=read('assets/transfers-page.mjs');
+ for(const suffix of ['free-agent','free-agent-mark','muted']){
+  const marker='fc-transfers-'+suffix;
+  assert.ok(css.includes('.'+marker+'{'),marker+' CSS selector');
+  assert.ok(runtime.includes("'"+marker+"'"),marker+' runtime consumer');
+  assert.ok(!css.includes('fa'+'-transfers-'+suffix),marker+' retired CSS selector');
+  assert.ok(!runtime.includes('fa'+'-transfers-'+suffix),marker+' retired runtime consumer');
+ }
+ assert.ok(css.includes('animation:fc-transfers-pulse 1.2s ease-in-out infinite alternate'));
+ assert.ok(css.includes('@keyframes fc-transfers-pulse{to{opacity:.35}}'));
+ assert.ok(!css.includes('fa'+'-transfers-pulse'));
 });

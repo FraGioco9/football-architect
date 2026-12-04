@@ -112,8 +112,8 @@ export function mountTransfers(root){
    if(player.clubHref){
     const club=makeCell('');const link=document.createElement('a');link.href=player.clubHref;link.textContent=player.clubName;club.append(link);tr.append(club);
    }else if(player.affiliation==='free-agent'&&player.clubKey===null){
-     const club=makeCell('','fa-transfers-muted'),wrap=document.createElement('span');wrap.className='fa-transfers-free-agent';
-     const mark=document.createElement('span');mark.className='fa-transfers-free-agent-mark';mark.setAttribute('aria-hidden','true');
+     const club=makeCell('','fc-transfers-muted'),wrap=document.createElement('span');wrap.className='fc-transfers-free-agent';
+     const mark=document.createElement('span');mark.className='fc-transfers-free-agent-mark';mark.setAttribute('aria-hidden','true');
      const image=document.createElement('img');image.alt='';image.width=24;image.height=24;image.loading='lazy';image.decoding='async';
      image.addEventListener('error',()=>image.remove(),{once:true});mark.append(image);
      const label=document.createElement('span');label.textContent=l().free;wrap.append(mark,label);club.append(wrap);tr.append(club);
