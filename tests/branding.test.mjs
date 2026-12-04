@@ -230,7 +230,7 @@ test('B09 positions popup keeps coordinated canonical CSS and DOM classes',()=>{
 });
 
 test('brand audit detects private camel and numeric prefixes in tracked files only',async()=>{
- const {inventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {inventory,identifierInventory}=await import('../tools/brand-namespace-audit.mjs');
  const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
  const {tmpdir}=await import('node:os');
  const {join}=await import('node:path');
@@ -240,7 +240,7 @@ test('brand audit detects private camel and numeric prefixes in tracked files on
  try{
   git('init','-q');
   for(const [name,body] of [
-   ['camel.js','__'+'fa'+'RoutesBootstrap'],
+   ['camel.js','__'+'fa'+'RoutesBootstrap __'+'fa'+'RoutesBootstrap'],
    ['numeric.js','__'+'fa'+'03bNodes'],
    ['case.js','__'+'FA'+'RoutesBootstrap\n__'+'Fa'+'9Probe'],
    ['negative.js','__factory\nx__'+'fa'+'RoutesBootstrap\n__fcRoutesBootstrap\n__'+'fa'+'_dev__']
@@ -252,6 +252,14 @@ test('brand audit detects private camel and numeric prefixes in tracked files on
   const group=result.groups.find(item=>item.rule==='legacy-private-camel-prefix-review');
   assert.equal(group.count,3);
   assert.deepEqual(group.matches.map(item=>item.path).sort(),['camel.js','case.js','numeric.js']);
+  const symbols=identifierInventory(root,result.head);
+  assert.deepEqual(symbols.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[
+   ['__'+'FA'+'RoutesBootstrap',1,['case.js']],
+   ['__'+'Fa'+'9Probe',1,['case.js']],
+   ['__'+'fa'+'03bNodes',1,['numeric.js']],
+   ['__'+'fa'+'RoutesBootstrap',2,['camel.js']],
+   ['__'+'fa'+'_dev__',1,['negative.js']]
+  ]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 

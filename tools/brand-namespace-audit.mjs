@@ -102,7 +102,8 @@ export function inventory(root,ref='HEAD'){
 // Exact lexical symbol inventory for coordinated producer/consumer changes.
 // Only emit matched identifiers and tracked paths, never surrounding source text.
 // Non-code identifiers are reported in a separate review scope, never auto-renamed.
-const symbolPattern='\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[A-Za-z0-9_-]+|--fa-[A-Za-z0-9_-]+|\\bfa[-:][A-Za-z0-9_:-]+|\\bFA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__';
+// Private camel/numeric browser probes need per-symbol counts, not only broad path hits.
+const symbolPattern='\\b__[fF][aA][A-Z0-9][A-Za-z0-9_]*\\b|\\bfa[A-Z][A-Za-z0-9_]{0,95}\\b|data-fa-[A-Za-z0-9_-]+|--fa-[A-Za-z0-9_-]+|\\bfa[-:][A-Za-z0-9_:-]+|\\bFA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__';
 const symbolPathspecs=['js','mjs','cjs','ts','mts','cts','css','html','yml','yaml','py','ps1','sh'].map(ext=>':(glob)**/*.'+ext);
 // Keep historical data/documentation candidates separate from live frontend guards.
 const nonCodePathspecs=['svg','xml','json','jsonl','sql','toml','md','csv','txt'].map(ext=>':(glob)**/*.'+ext);
@@ -113,7 +114,7 @@ export function summarizeIdentifierMatches(output,head,trackedPaths){
   const sep=output.indexOf('\0',pos),end=output.indexOf('\n',sep+1);
   if(sep<pos||end<sep||!output.startsWith(head+':',pos))throw Error('Malformed identifier inventory');
   const path=output.slice(pos+head.length+1,sep),identifier=output.slice(sep+1,end);
-  if(!known.has(path)||!/^(?:fa[A-Z][A-Za-z0-9_]{0,95}|(?:data-|--)?fa[-:][A-Za-z0-9_:-]+|FA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__)$/.test(identifier))throw Error('Unexpected identifier inventory record');
+  if(!known.has(path)||!/^(?:__[fF][aA][A-Z0-9][A-Za-z0-9_]*|fa[A-Z][A-Za-z0-9_]{0,95}|(?:data-|--)?fa[-:][A-Za-z0-9_:-]+|FA_[A-Z0-9_]+|__fa_[A-Za-z0-9_]+__)$/.test(identifier))throw Error('Unexpected identifier inventory record');
   if(!symbols.has(identifier))symbols.set(identifier,new Map());
   const paths=symbols.get(identifier);
   paths.set(path,(paths.get(path)||0)+1);
