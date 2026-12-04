@@ -403,3 +403,20 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,.training-menu-list:not([hidden]),.training-review-panel{animation:none!important}
  .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
 }
+
+/* On touch, menu exit remains visible only for the fade, never for hit testing.
+   The opening/closing controller retains the last rendered opacity when reversed. */
+@media(hover:none) and (pointer:coarse){
+ .training-menu-list[data-training-menu-motion]{animation:none!important}
+ .training-menu-list[data-training-menu-closing]{pointer-events:none}
+ .training-menu-control:has(.training-menu-list[data-training-menu-closing]){z-index:45}
+ .training-group:has(.training-menu-list[data-training-menu-closing]),.training-group:has(.training-help-popup[data-training-tooltip-closing]){position:relative;z-index:5}
+ .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
+ .training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
+ .fa-positions-popup[data-training-tooltip]{animation:training-touch-in 160ms ease-out both}
+ .fa-positions-popup[data-training-tooltip].is-closing{animation:training-touch-out 140ms ease-in both}
+}
+@media(prefers-reduced-motion:reduce){
+ .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
+ .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
+}

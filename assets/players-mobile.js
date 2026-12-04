@@ -69,11 +69,10 @@
    popup.className='fa-positions-popup';popup.id='fa-positions-popup';
    popup.setAttribute('role','tooltip');popup.hidden=true;
    doc.body.append(popup);
-   let activeButton=null;
+   let activeButton=null,closeTimer=null;
+   const finishClose=()=>{clearTimeout(closeTimer);closeTimer=null;if(!activeButton){popup.hidden=true;popup.classList.remove('is-closing')}};
    popup.addEventListener('animationend',event=>{
-    if(event.animationName==='app-world-tooltip-out'&&!activeButton){
-     popup.hidden=true;popup.classList.remove('is-closing');
-    }
+    if(event.target===popup&&['app-world-tooltip-out','training-touch-out'].includes(event.animationName)&&!activeButton)finishClose();
    });
    const closePopup=(restoreFocus=false)=>{
     if(!activeButton)return;
@@ -82,14 +81,15 @@
     previous.removeAttribute('aria-describedby');
     if(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
      popup.hidden=true;popup.classList.remove('is-closing');
-    }else popup.classList.add('is-closing');
+    }else{popup.classList.add('is-closing');clearTimeout(closeTimer);closeTimer=setTimeout(finishClose,200)}
     if(restoreFocus&&previous.isConnected)previous.focus({preventScroll:true});
    };
    const showPopup=button=>{
     const cell=button.closest('.fa-positions-cell'),full=cell&&positionCells.get(cell)?.full;
     if(!full)return;
     closePopup();
-    popup.classList.remove('is-closing');
+    clearTimeout(closeTimer);closeTimer=null;popup.classList.remove('is-closing');
+    popup.toggleAttribute('data-training-tooltip',!!button.closest('#training-page'));
     activeButton=button;button.setAttribute('aria-expanded','true');
     button.setAttribute('aria-describedby',popup.id);
     popup.textContent=full;popup.hidden=false;

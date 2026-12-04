@@ -397,14 +397,24 @@ export function mountTrainingPage({transport,simulated=false}={}){
   review=null;reviewOpen=false;saveError='';resume=null;
   render();
  }
+ function setTrainingInfo(control,expanded){
+  const popup=control.nextElementSibling;if(!popup)return;
+  if(control.getAttribute('aria-expanded')===String(expanded))return;
+  control.setAttribute('aria-expanded',String(expanded));popup.setAttribute('aria-hidden',String(!expanded));
+  if(expanded){delete popup.dataset.trainingTooltipClosing;return}
+  if(matchMedia('(hover:none) and (pointer:coarse)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+   popup.dataset.trainingTooltipClosing='';
+   setTimeout(()=>{if(control.getAttribute('aria-expanded')==='false')delete popup.dataset.trainingTooltipClosing},160);
+  }
+ }
  function programHelp(selected,group){
   const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).map(attrLabel).join(', '));
-  popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');
-  const control=button('',()=>{control.setAttribute('aria-expanded',String(control.getAttribute('aria-expanded')!=='true'))});
+  popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');popup.setAttribute('aria-hidden','true');
+  const control=button('',()=>setTrainingInfo(control,control.getAttribute('aria-expanded')!=='true'));
   control.classList.add('training-info-button');control.dataset.trainingInfo=group.id;
   control.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/></svg>';
   control.setAttribute('aria-label',w('program')+' · '+groupName(group));control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popup.id);
-  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){control.setAttribute('aria-expanded','false');control.focus()}});
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){setTrainingInfo(control,false);control.focus({preventScroll:true})}});
   wrapper.append(control,popup);return wrapper;
  }
  function groupAction(key,group,action){
@@ -697,7 +707,9 @@ export function mountTrainingPage({transport,simulated=false}={}){
  host.querySelector('[data-training-tabs]').addEventListener('click',e=>{
   const link=e.target.closest('[data-training-view]');if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();if(link.href!==location.href)history.pushState(history.state,'',link.href);dismissDialog(true);render();
  });
- host.addEventListener('click',e=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))if(!control.parentElement.contains(e.target))control.setAttribute('aria-expanded','false')});
+ host.addEventListener('click',e=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))if(!control.parentElement.contains(e.target))setTrainingInfo(control,false)});
+ const dismissTrainingInfo=()=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))setTrainingInfo(control,false)};
+ document.querySelector('.fc-shell-content-scroll')?.addEventListener('scroll',dismissTrainingInfo,{passive:true});
  window.addEventListener('popstate',()=>{dismissDialog(true);render()});
  function confirmLeave(trigger,proceed){
   openTrainingDialog(sw(11),trigger,(panel,state)=>{

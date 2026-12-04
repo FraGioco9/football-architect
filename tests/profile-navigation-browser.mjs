@@ -1179,6 +1179,10 @@ try{
   assert.ok(await page.locator('[data-individual-player] .training-player-name .training-full-label').first().isHidden());
   const mobileTarget=page.locator('[data-individual-trigger]').first();assert.doesNotMatch(await mobileTarget.innerText(),/Position - /);
   await mobileTarget.tap();const mobileList=page.locator('[id="'+await mobileTarget.getAttribute('aria-controls')+'"]');await mobileList.waitFor();
+  await mobileTarget.tap();assert.equal(await mobileTarget.getAttribute('aria-expanded'),'false');
+  if(await page.evaluate(()=>matchMedia('(hover:none) and (pointer:coarse)').matches)){assert.equal(await mobileList.getAttribute('data-training-menu-closing'),'');assert.equal(await mobileList.evaluate(n=>n.inert),true)}
+  await mobileTarget.tap();await mobileList.waitFor();assert.equal(await mobileTarget.getAttribute('aria-expanded'),'true');
+  assert.equal(await mobileList.evaluate(n=>n.inert),false);await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&!n.hidden&&n.getAnimations().every(a=>a.playState!=='running')},await mobileList.getAttribute('id'));
   const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();assert.doesNotMatch(await mobileChoice.innerText(),/\(\d+\)/);const choiceName=await mobileChoice.innerText();await mobileChoice.tap();assert.equal(await mobileTarget.locator('.training-target-label').innerText(),choiceName);
   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 

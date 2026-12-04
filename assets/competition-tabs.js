@@ -3,12 +3,21 @@
   "use strict";
   // Match the Settings language combobox interaction and shared CSS classes.
   if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
-    let active=0,lastPointer=null,keyboardPaint=false;
+    let active=0,lastPointer=null,keyboardPaint=false,motion=null,motionTimer=null,closing=false;
+    const touchMotion=()=>scrollSafeHighlight&&window.matchMedia?.('(hover:none) and (pointer:coarse)').matches&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof menu.animate==='function';
+    const isOpen=()=>!menu.hidden&&!closing;
+    function stopMotion(){clearTimeout(motionTimer);motionTimer=null;if(motion){motion.onfinish=null;motion.cancel();motion=null}}
+    function finishClose(){stopMotion();closing=false;menu.hidden=true;menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}
+    function animateMenu(from,to,duration,done){
+      stopMotion();menu.dataset.trainingMenuMotion='';
+      const animation=menu.animate([{opacity:from},{opacity:to}],{duration,easing:to===1?'ease-out':'ease-in',fill:'both'});motion=animation;
+      const finish=()=>{if(motion!==animation)return;stopMotion();done()};animation.onfinish=finish;motionTimer=setTimeout(finish,duration+60);
+    }
     const {search,empty,boundary,scrollSafeHighlight}=config;
     const visible=()=>options.filter(option=>!option.hidden&&(!scrollSafeHighlight||option.getAttribute?.('aria-disabled')!=='true'));
     const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase(document.documentElement.lang).trim();
     function position(){
-      if(!config.fitViewport||menu.hidden)return;
+      if(!config.fitViewport||!isOpen())return;
       menu.style.maxHeight='';
       const bounds=trigger.getBoundingClientRect(),viewport=window.visualViewport;
       const viewportTop=viewport?.offsetTop||0,viewportBottom=viewportTop+(viewport?.height||window.innerHeight);
@@ -41,10 +50,14 @@
       const query=normalize(search?.value||'');
       options.forEach(option=>option.hidden=!!query&&!normalize(option.textContent+' '+option.dataset.menuValue).includes(query));
       if(empty)empty.hidden=visible().length>0;
-      active=0;if(!menu.hidden)highlight();
+      active=0;if(isOpen())highlight();
     }
-    function close(focus=false){
-      menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;lastPointer=null;keyboardPaint=false;}
+    function close(focus=false,immediate=false){
+      if(closing&&!immediate)return;
+      const fade=!immediate&&isOpen()&&touchMotion();
+      const opacity=fade?Number(getComputedStyle(menu).opacity):1;
+      trigger.setAttribute('aria-expanded','false');if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;lastPointer=null;keyboardPaint=false;}
+      if(fade){closing=true;menu.inert=true;menu.setAttribute('aria-hidden','true');menu.dataset.trainingMenuClosing='';animateMenu(Number.isFinite(opacity)?opacity:1,0,140,finishClose)}else finishClose();
       for(const node of [trigger,search].filter(Boolean))node.removeAttribute('aria-activedescendant');
       options.forEach(option=>delete option.dataset.active);
       if(focus&&trigger.isConnected!==false)trigger.focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});
@@ -53,23 +66,26 @@
       if(trigger.disabled)return;
       if(search){search.value='';filter();}
       const choices=visible();active=Math.max(0,choices.findIndex(option=>option.dataset.menuValue===trigger.value));
+      const fade=touchMotion(),opacity=closing?Number(getComputedStyle(menu).opacity):0;
+      stopMotion();closing=false;menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;
       menu.hidden=false;trigger.setAttribute('aria-expanded','true');if(!scrollSafeHighlight||search||document.activeElement===trigger)(search||trigger).focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});position();highlight(true,!scrollSafeHighlight);
+      if(fade)animateMenu(Number.isFinite(opacity)?opacity:0,1,160,()=>{ /* keep marker to prevent CSS entry replay */ });
     }
-    function select(){const option=visible()[active];if(option){if(scrollSafeHighlight){const value=option.dataset.menuValue;close(false);choose(value);if(trigger.isConnected!==false)trigger.focus({preventScroll:true})}else{choose(option.dataset.menuValue);close(true)}}}
+    function select(){const option=visible()[active];if(option){if(scrollSafeHighlight){const value=option.dataset.menuValue;close(false,true);choose(value);if(trigger.isConnected!==false)trigger.focus({preventScroll:true})}else{choose(option.dataset.menuValue);close(true)}}}
     const passive={passive:true,signal:config.signal};
     if(config.fitViewport){boundary?.addEventListener('scroll',position,passive);window.addEventListener('resize',position,passive);window.addEventListener('scroll',position,passive);window.visualViewport?.addEventListener('resize',position,passive);window.visualViewport?.addEventListener('scroll',position,passive);}
-    trigger.addEventListener('click',()=>{if(menu.hidden)open();else close(true);},{signal:config.signal});
+    trigger.addEventListener('click',()=>{if(!isOpen())open();else close(true);},{signal:config.signal});
     function keydown(event){
       const key=event.key;
       if(['ArrowDown','ArrowUp','Home','End'].includes(key)&&!(event.target===search&&['Home','End'].includes(key))){
-        event.preventDefault();if(trigger.disabled)return;if(menu.hidden)open();
+        event.preventDefault();if(trigger.disabled)return;if(!isOpen())open();
         const choices=visible();if(!choices.length)return;
         active=key==='Home'?0:key==='End'?choices.length-1:(active+(key==='ArrowDown'?1:-1)+choices.length)%choices.length;
         if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;keyboardPaint=true;}
         highlight();
       }else if(key==='Enter'||(key===' '&&event.target!==search)){
-        event.preventDefault();if(trigger.disabled)return;if(menu.hidden)open();else select();
-      }else if(key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}
+        event.preventDefault();if(trigger.disabled)return;if(!isOpen())open();else select();
+      }else if(key==='Escape'&&isOpen()){event.preventDefault();close(true)}
       else if(key==='Tab')close();
     }
     trigger.addEventListener('keydown',keydown,{signal:config.signal});
@@ -77,7 +93,7 @@
     const bound=new WeakSet();
     function bindOptions(){options.forEach(option=>{
       if(bound.has(option))return;bound.add(option);
-      option.addEventListener('click',()=>{const index=visible().indexOf(option);if(index>=0){active=index;select()}},{signal:config.signal});
+      option.addEventListener('click',()=>{if(!isOpen())return;const index=visible().indexOf(option);if(index>=0){active=index;select()}},{signal:config.signal});
       if(!scrollSafeHighlight)option.addEventListener('pointermove',()=>{const index=visible().indexOf(option);if(!menu.hidden&&index>=0){active=index;highlight()}},{signal:config.signal});
     })}
     bindOptions();
@@ -101,11 +117,12 @@
       // Closing an overlapping menu on touch pointerdown can change the
       // hit target before Safari dispatches its compatibility click.
       if(scrollSafeHighlight&&event.pointerType==='touch')return;
-      if(!menu.hidden)close();
+      if(isOpen())close();
     },{capture:true,signal:config.signal});
-    if(scrollSafeHighlight)document.addEventListener('click',event=>{if(!menu.hidden&&!control.contains(event.target))close()},{signal:config.signal});
-    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}},{signal:config.signal});
-    return {close,update(next){close();options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
+    if(scrollSafeHighlight)document.addEventListener('click',event=>{if(isOpen()&&!control.contains(event.target))close()},{signal:config.signal});
+    document.addEventListener('keydown',event=>{if(event.key==='Escape'&&isOpen()){event.preventDefault();close(true)}},{signal:config.signal});
+    config.signal?.addEventListener('abort',()=>{if(scrollSafeHighlight){trigger.setAttribute('aria-expanded','false');finishClose()}},{once:true});
+    return {close,update(next){close(false,true);options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
   };
   if(window.fcMountCompetitionTabs)return;
   let mounted=null;
