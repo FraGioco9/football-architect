@@ -215,10 +215,10 @@ test('#581: World History shows each competition official name and approved comp
  assert.match(runtime,/definition\.name/);
  assert.match(runtime,/competitionNames\.get\(id\)/);
  assert.match(runtime,/competitionMark\(champion\.competitionId\)/);
- assert.match(runtime,/fa-world-history-competition-name/);
+ assert.match(runtime,/fc-world-history-competition-name/);
  assert.match(runtime,/neutralCupMark/,'international cups reuse the neutral, not a fictitious, emblem');
- assert.match(css,/\.fa-world-history-logo img,\.fa-world-history-logo svg\{[^}]*object-fit:contain/,'all SVG and cup marks preserve proportions');
- assert.match(css,/\.fa-world-history-row \.fa-world-history-competition\{display:flex/);
+ assert.match(css,/\.fc-world-history-logo img,\.fc-world-history-logo svg\{[^}]*object-fit:contain/,'all SVG and cup marks preserve proportions');
+ assert.match(css,/\.fa-world-history-row \.fc-world-history-competition\{display:flex/);
  assert.doesNotMatch(runtime,/club.*\.logo|Math\.random\(/,'club logos are not competition logos');
 });
 
@@ -226,13 +226,13 @@ test('#581: World History shows each competition official name and approved comp
 test('#581: World History logos share one fixed size and only the competition name is linked',()=>{
  const runtime=read('assets/world-history.js');
  const css=read('assets/world-history.css');
- assert.match(css,/\.fa-world-history-logo\{[^}]*width:40px;height:40px;flex:0 0 40px/,'all images reserve the same 40px square');
- assert.match(css,/\.fa-world-history-logo img,\.fa-world-history-logo svg\{[^}]*width:40px;height:40px/,'SVG and fallback have the same dimensions');
- assert.match(css,/\.fa-world-history-logo\.app-competition-logo-placeholder\{[^}]*width:40px;height:40px;border:0/,'shared fallback styles do not resize the logo');
- assert.match(runtime,/const competition=make\('span','fa-world-history-competition'\)/);
- assert.match(runtime,/const competitionLink=make\('a','fa-world-history-competition-name',compLabel\(champion\.competitionId,w\)\)/);
+ assert.match(css,/\.fc-world-history-logo\{[^}]*width:40px;height:40px;flex:0 0 40px/,'all images reserve the same 40px square');
+ assert.match(css,/\.fc-world-history-logo img,\.fc-world-history-logo svg\{[^}]*width:40px;height:40px/,'SVG and fallback have the same dimensions');
+ assert.match(css,/\.fc-world-history-logo\.app-competition-logo-placeholder\{[^}]*width:40px;height:40px;border:0/,'shared fallback styles do not resize the logo');
+ assert.match(runtime,/const competition=make\('span','fc-world-history-competition'\)/);
+ assert.match(runtime,/const competitionLink=make\('a','fc-world-history-competition-name',compLabel\(champion\.competitionId,w\)\)/);
  assert.match(runtime,/competition\.append\(competitionMark\(champion\.competitionId\),competitionLink\)/,'logo and text link are siblings');
- assert.doesNotMatch(runtime,/const competition=make\('a','fa-world-history-competition'\)/,'the whole competition cell is not clickable');
+ assert.doesNotMatch(runtime,/const competition=make\('a','fc-world-history-competition'\)/,'the whole competition cell is not clickable');
 });
 
 test('#581: seasons default newest open; each header independently toggles and survives rerender',()=>{
@@ -268,7 +268,7 @@ test('#581: seasons default newest open; each header independently toggles and s
   seasons:{value:''},countries:{value:''},comps:{value:''},
   clubCrests:new Map(),clubNames:new Map(),
   document:{createElementNS:(namespace,tag)=>element(tag)},
-  make:element,compLabel:id=>id,competitionMark:id=>element('span','fa-world-history-logo',id),
+  make:element,compLabel:id=>id,competitionMark:id=>element('span','fc-world-history-logo',id),
  };
  const render=runInNewContext(source+'\nrender',env);
  // S0-21: hide filters only for an explicitly confirmed empty public archive.

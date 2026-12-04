@@ -41,7 +41,7 @@
  // International cups have no approved artwork yet; use the established neutral mark.
  const neutralCupMark='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>';
  function competitionMark(id){
-  const slot=make('span','fa-world-history-logo');slot.setAttribute('aria-hidden','true');
+  const slot=make('span','fc-world-history-logo');slot.setAttribute('aria-hidden','true');
   const fallback=()=>{slot.classList.add('app-competition-logo-placeholder');slot.innerHTML=neutralCupMark};
   const url=competitionLogos.get(id);
   if(!url){fallback();return slot}
@@ -171,7 +171,7 @@
    const heading=make('h2');
    const toggle=make('button','fa-world-history-season-toggle');
    toggle.type='button';
-   const list=make('ul','fa-world-history-list');
+   const list=make('ul','fc-world-history-list');
    list.id='world-history-season-'+season.seasonNumber+'-champions';
    list.hidden=!expanded;
    toggle.setAttribute('aria-controls',list.id);
@@ -197,14 +197,14 @@
    for(const champion of season.champions){
     const row=make('li','fa-world-history-row');
     // The logo is a separate, non-interactive sibling of the text-only link.
-    const competition=make('span','fa-world-history-competition');
-    const competitionLink=make('a','fa-world-history-competition-name',compLabel(champion.competitionId,w));
+    const competition=make('span','fc-world-history-competition');
+    const competitionLink=make('a','fc-world-history-competition-name',compLabel(champion.competitionId,w));
     // Canonical /standings route avoids the /competitions/:id -> /overview redirect.
     // Keep view before season as requested in the source link.
     competitionLink.href='/competitions/'+champion.competitionId.toLowerCase()+
      '/standings?view=standings&season='+season.seasonNumber;
     competition.append(competitionMark(champion.competitionId),competitionLink);
-    const holder=make('span','fa-world-history-club');
+    const holder=make('span','fc-world-history-club');
     // Match the shared club crest lifecycle: blank while a known SVG loads,
     // the site's neutral shield only for a missing or failed approved SVG.
     const crestSlot=make('span','app-world-club-crest-placeholder fa-world-history-club-crest');
@@ -212,7 +212,7 @@
     const crest=clubCrests.get(champion.championClubId);
     if(crest){
      crestSlot.dataset.clubCrestPending='true';
-     const img=make('img','app-club-crest-image fa-world-history-crest');
+     const img=make('img','app-club-crest-image fc-world-history-crest');
      img.alt='';img.loading='lazy';img.decoding='async';
      img.addEventListener('load',()=>{
       if(!crestSlot.contains(img))return;

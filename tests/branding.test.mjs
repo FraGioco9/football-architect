@@ -155,6 +155,14 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.equal(read(path).split('data-fc-competition-season-first-paint').length-1,1,path+' canonical DEV season hint');
  }
 
+ // World History runtime-only row contents; generated skeleton contracts are separate.
+ for(const suffix of ['club','competition','competition-name','crest','list','logo']){
+  const retired='fa'+'-world-history-'+suffix,canonical='fc-world-history-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===retired),false,retired+' must not remain in tracked sources');
+  assert.ok(read('assets/world-history.css').includes('.'+canonical),canonical+' CSS');
+  assert.ok(read('assets/world-history.js').includes(canonical),canonical+' renderer');
+ }
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');
