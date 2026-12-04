@@ -104,6 +104,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',dialogState=null,drag=null,suspended=false;
  let renderedEditable=false;
  let filter='all',sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
+ let barAnimation=null;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
  // Clone only the generated neutral shell, never an authorized DOM.
@@ -111,7 +112,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -146,7 +147,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function render(){
   localized();const view=updateTabs();host.dataset.trainingPhase=phase;
-  if(phase==='loading'){status.textContent=w('loading');draftStatus.hidden=true;return}
+  if(phase==='loading'){status.textContent=w('loading');setSaveBarVisible(false,true);return}
   clearDrag();window.fcPlayersNationality?.hide();viewLifetime?.abort();viewLifetime=new AbortController();
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
@@ -417,11 +418,40 @@ export function mountTrainingPage({transport,simulated=false}={}){
   review={original:old,local,latest:value,choices:{}};reviewOpen=false;
   draft=next;
  }
+ function setSaveBarVisible(visible,immediate=false){
+  const wasVisible=!draftStatus.hidden&&!draftStatus.inert;
+  draftStatus.inert=!visible;
+  if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+   barAnimation?.cancel();barAnimation=null;
+   draftStatus.hidden=!visible;
+   if(!visible)draftStatus.replaceChildren();
+   return;
+  }
+  if(wasVisible===visible)return;
+  draftStatus.hidden=false;
+  if(barAnimation){
+   barAnimation.reverse();
+   return;
+  }
+  const duration=160;
+  const animation=draftStatus.animate([
+   {opacity:0,transform:'translate(-50%,8px)'},
+   {opacity:1,transform:'translate(-50%,0)'}
+  ],{duration,easing:'ease-out'});
+  barAnimation=animation;
+  if(!visible){animation.currentTime=duration;animation.reverse()}
+  animation.onfinish=()=>{
+   if(barAnimation!==animation||animation.playState!=='finished')return;
+   barAnimation=null;
+   if(draftStatus.inert){draftStatus.hidden=true;draftStatus.replaceChildren()}
+  };
+ }
  function renderSaveBar(){
   for(const node of [grid,individual,toolbar])node.inert=saving||!!attempt;
-  reviewLifetime?.abort();reviewLifetime=new AbortController();draftStatus.replaceChildren();
+  reviewLifetime?.abort();reviewLifetime=new AbortController();
   const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
-  draftStatus.hidden=!visible;if(!visible)return;
+  setSaveBarVisible(visible);if(!visible)return;
+  draftStatus.replaceChildren();
   const label=el('span','training-save-label',saving?sw(2):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
   const actions=el('div','training-save-actions');
   const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';

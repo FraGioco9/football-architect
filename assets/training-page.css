@@ -208,9 +208,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-dialog-error{color:var(--danger,var(--text))}
 .training-dialog.is-closing{pointer-events:none}
 @keyframes training-popup-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
-@keyframes training-save-in{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
 .training-menu-list:not([hidden]),.training-help-popup:not([hidden]),.training-review-panel{animation:training-popup-in 160ms ease-out both}
-.training-draft-status:not([hidden]){animation:training-save-in 160ms ease-out both}
 @media(max-width:620px){
  .training-topline{margin:8px 0 8px;gap:6px 8px}
  .training-topline .training-meta{font-size:12px;flex-basis:140px}
