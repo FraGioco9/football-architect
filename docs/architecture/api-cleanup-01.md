@@ -61,6 +61,14 @@ Head tested: `5c87969289709c3760845dad29c7ef7cd9b0b698`.
 - Preserve security evidence: active routes still require authorization, removed paths explicitly return 404, revoked writes exercise an active canonical event command, and obsolete CC query explicitly returns 422. No product gate weakened.
 - New exact-head CI pending; A04 remains unimplemented until the existing regression baseline is restored. No deploy/DB/merge.
 
+## A01–A03 — exact-head regression repair R02
+Head inspected: `74cba0538c58b56a832083c0f735aeec2852d07b`.
+- Admin World run 47357800778, operator-final job 145127103802: FAIL in `preview-package.test.mts:46` and `worker-restart.test.mts:45` (404 vs 200). The actual PowerShell client and Admin foundation contracts passed; remaining Site/Browser/Admin/FULL evidence was not complete at inspection.
+- Move the packaged Preview handshake and anonymous session check to /api/dev/environment and /api/account/session. Explicitly assert 404 for the retired endpoints in the bundled Worker. Keep source SHA, environment pool, 401 anonymous session, package integrity and public world checks.
+- Move real Wrangler restart login/session to /api/account/login and /api/account/session. Preserve authenticated initialize/read, CSRF, idempotency, persistent audit, restart and receipt assertions.
+- Targeted exact-head scan: 18 Preview/operator/auth/tooling files inspected; the only old request literals found were in those two failing suites. This is not a full tracked-tree scan. No gate or production code changed.
+- New exact-head CI pending; A04 remains open until regression baseline is restored. No deploy/DB/merge.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.
