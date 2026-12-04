@@ -235,7 +235,7 @@
     "tier": 1,
     "name": "Meisterliga",
     "capacity": 16,
-    "primaryHex": "#4A5063",
+    "primaryHex": "#444D59",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {

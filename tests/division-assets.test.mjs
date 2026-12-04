@@ -12,13 +12,13 @@ const canonical=JSON.parse(readFileSync(join(root,'data/divisions.json'),'utf8')
 test('ASSET-01: canonical original and theme-specific SVGs use deterministic paths and exact blob integrity',()=>{
  const verified=validateDivisionAssets();
  assert.deepEqual([...verified.divisions.keys()],[...canonical.map(d=>d.id),'int-1','int-2']);
- assert.equal(verified.paths.size,56);
+ assert.equal(verified.paths.size,58);
  assert.equal(existsSync(join(root,"docs/divisions/legacy-original")),false,"replaced originals must not remain in the working tree");
  for(const d of canonical)for(const variant of ['primary','compact']){
   const path=divisionAssetPath(d,variant);
   assert.equal(isAllowlistedPublicPath(path),true);
   const source=readFileSync(join(root,path),'utf8');
-  if(["IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2"].includes(d.id))assert.equal(verified.divisions.get(d.id)[variant],validateModernSvg(source,d.id,variant,"light"));
+  if(["IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1"].includes(d.id))assert.equal(verified.divisions.get(d.id)[variant],validateModernSvg(source,d.id,variant,"light"));
   else assert.equal(verified.divisions.get(d.id)[variant],source.replace(/^<\?xml[^?]+\?>\s*/,"").trim());
  }
  for(const path of ['assets/competitions/IT-2/test.png','assets/competitions/IT-1/manifest.json',
@@ -31,7 +31,7 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
  const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fa-division-svg-'));
  try{
   for(const path of verified.paths){const dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
-  assert.equal(validateDivisionAssets(temp).paths.size,56);
+  assert.equal(validateDivisionAssets(temp).paths.size,58);
   const first=[...verified.paths][0],path=join(temp,first),original=readFileSync(path);
   writeFileSync(path,Buffer.concat([original,Buffer.from('\n')]));
   assert.throws(()=>validateDivisionAssets(temp),/integrity/);

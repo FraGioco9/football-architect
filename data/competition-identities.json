@@ -69,7 +69,7 @@
       "name": "Meisterliga",
       "primaryLight": "#444D59",
       "primaryDark": "#B5C0CD",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "DE-2",
