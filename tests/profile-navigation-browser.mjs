@@ -932,5 +932,33 @@ try{
   assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
   assert.equal(await page.locator('[data-training-authority-link]').count(),0);checks++;
  }finally{await trainingContext.close()}
+ // Local-only Training Debug exercises the same UI with zero Training API
+ // calls, even when Save is clicked. OFF returns to the real protected flow.
+ preview.closeAllConnections();await new Promise(r=>preview.close(r));
+ const localDebug=createPreviewServer({subdomains:true,devPreview:true});
+ localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
+ const debugContext=await browser.newContext({viewport:{width:390,height:844}});
+ try{
+  const page=await debugContext.newPage();let reads=0,writes=0;
+  await page.route('**/api/player/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
+  await page.goto('http://app.localhost:2000/clubs/it/1/training');
+  await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(reads,1);assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
+  await page.getByRole('button',{name:'Debug Settings',exact:true}).click();
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-dev-control="debug-enabled"]').click()]);
+  await page.locator('[data-training-debug-notice]').waitFor();await page.locator('[data-player-id]').first().waitFor();
+  assert.equal(await page.locator('[data-player-id]').count(),25);
+  assert.equal(await page.locator('[data-player-id] a').count(),0);
+  const program=page.locator('[data-training-program="forwards"]');
+  await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
+  await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
+  assert.equal(reads,1);assert.equal(writes,0);assert.match(await program.innerText(),/Finishing/);
+  await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+  assert.equal(await page.locator('[data-individual-player]').count(),25);
+  await page.getByRole('button',{name:'Debug Settings',exact:true}).click();
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-dev-control="debug-enabled"]').click()]);
+  await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(reads,2);assert.equal(writes,0);assert.equal(await page.locator('[data-training-debug-notice],[data-individual-player],[data-player-id]').count(),0);checks++;
+ }finally{await debugContext.close();localDebug.closeAllConnections();await new Promise(r=>localDebug.close(r))}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

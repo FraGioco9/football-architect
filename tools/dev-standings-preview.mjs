@@ -28,6 +28,7 @@ const VIRTUAL = Object.freeze({
   "/__fc_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
   "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
+  "/__fc_dev__/training-preview.mjs": "dev-training-preview.mjs",
   "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
   "/__fc_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
   "/__fc_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
@@ -384,6 +385,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fc_dev__/training-preview.mjs"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
         if(raw==="/__fc_dev__/navigation-preview.js"){
@@ -475,8 +477,14 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       // A match navigation always returns the already reserved static shell.
       // Official identity/theme are fetched by match-detail.js after first paint.
       if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
-      // Training uses only authenticated real data, never simulated Debug state.
+      // The local Training fixture is an isolated browser transport, not a
+      // private API override. Public/hosted Preview keep the original shell.
       const privateTraining= parseRoute(raw)?.kind==='club-training'||raw==='/clubs/_training/index.html';
+      if(parseRoute(raw)?.kind==='club-training'&&type===TYPES[".html"]&&allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host})){
+        const html=body.toString("utf8"),entry='<script type="module" src="/assets/training-page.mjs"></script>';
+        if(html.split(entry).length!==2)throw Error('Invalid local Training entrypoint');
+        body=Buffer.from(html.replace(entry,DEBUG_MODE_BOOTSTRAP+'<script type="module" data-training-local-entry src="/__fc_dev__/training-preview.mjs"></script>'),"utf8");
+      }
       // Mark other preview HTML routes before their scripts execute.
       if(devPreview && !privateTraining && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.

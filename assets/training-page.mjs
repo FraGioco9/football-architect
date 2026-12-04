@@ -70,8 +70,14 @@ function trainingMenu(id,label,value,sections,choose,{signal,compact=false,inlin
  window.fcBindCompetitionMenu(trigger,menu,enabled,choose,wrapper,{signal,fitViewport:!inline,boundary:document.querySelector('.fc-shell-content-scroll')});
  return {wrapper,trigger};
 }
-if(host)mount();
-function mount(){
+// The normal public entrypoint always uses the authenticated HTTP transport.
+ // A local preview document may supply a separate, explicit entrypoint.
+if(host&&!document.querySelector('script[data-training-local-entry]'))mountTrainingPage();
+export function mountTrainingPage({transport,simulated=false}={}){
+ if(!host||host.dataset.trainingMounted)return;
+ if(simulated&&typeof transport!=='function')throw Error('Missing isolated Training transport');
+ host.dataset.trainingMounted='true';
+ const request=transport??((...args)=>fetch(...args));
  const route=window.faRoutesRegistry?.parseRoute(location.pathname);
  const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
@@ -84,7 +90,7 @@ function mount(){
  function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -153,7 +159,7 @@ function mount(){
    const row=el('tr');row.dataset.individualPlayer=String(p.id);
    const flagCell=el('td','training-flag-col'),flagCode=window.fcPlayersNationality?.flags?.[p.nationality];
    if(flagCode){const img=el('img');img.src='/assets/flags/'+flagCode+'.svg';img.alt=window.fcPlayersNationality.name(p.nationality);img.title=img.alt;flagCell.append(img)}else flagCell.textContent=p.nationality;
-   const playerCell=el('td'),link=el('a','',p.displayName);link.href='/players/'+p.id;playerCell.append(link);
+   const playerCell=el('td'),link=el(simulated?'span':'a','',p.displayName);if(!simulated)link.href='/players/'+p.id;playerCell.append(link);
    const targetCell=el('td','training-target-col');
    if(editable()&&typeof window.fcBindCompetitionMenu==='function'){
     const wrapper=el('div','language-control training-menu-control training-menu-compact training-individual-control'),trigger=el('button','language-trigger training-menu-trigger training-individual-trigger'),menu=el('div','language-menu training-menu-list training-individual-menu');
@@ -228,7 +234,7 @@ function mount(){
    }
    const flagCell=el('td','training-flag-col'),flagCode=window.fcPlayersNationality?.flags?.[p.nationality];
    if(flagCode){const img=el('img');img.src='/assets/flags/'+flagCode+'.svg';img.alt=window.fcPlayersNationality.name(p.nationality);img.title=img.alt;flagCell.append(img)}else flagCell.textContent=p.nationality;
-   const playerCell=el('td'),a=el('a','',p.displayName);a.href='/players/'+p.id;playerCell.append(a);
+   const playerCell=el('td'),a=el(simulated?'span':'a','',p.displayName);if(!simulated)a.href='/players/'+p.id;playerCell.append(a);
    row.append(gripCell,flagCell,playerCell,el('td','training-positions-col',[p.primaryPosition,...p.secondaryPositions].join(', ')),el('td','training-age-col',String(p.age)));
    const moveCell=el('td','training-move-col');
    if(editable()){
@@ -257,7 +263,7 @@ function mount(){
  function accept(value,next,token){
   snapshot=value;base=next;draft=createTrainingDraft(value);csrf=value.authority.canEdit?token:'';
   attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;phase='ready';
-  window.fcClubTrainingNavigation?.accept(value);
+  if(!simulated)window.fcClubTrainingNavigation?.accept(value);
  }
  function stash(){return snapshot&&base&&draft?{snapshot:attempt?.original??snapshot,base,draft:attempt?.local??draft,attempt,review}:null}
  function beginReview(previous,value,next,token,forceReview=false){
@@ -311,7 +317,7 @@ function mount(){
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
   saving=true;saveError='';render();
   try{
-   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':attempt.key},body:attempt.body});
+   const response=await request(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':attempt.key},body:attempt.body});
    if(mine!==ticket||suspended)return;
    if(response.status===401||response.status===403){clearPrivate();await load();return}
    if(response.status===409){const previous=stash();attempt=null;saving=false;await load('review',previous);return}
@@ -333,12 +339,12 @@ function mount(){
   if(phase!=='loading')clearPrivate();resume=old;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
   if(!clubKey){phase='unavailable';render();return}
   try{
-   const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal});
+   const response=await request(endpoint,{credentials:'same-origin',cache:'no-store',signal});
    if(mine!==ticket||suspended)return;
    if(!response.ok){const denied=response.status===401||response.status===403;phase=response.status===401?'auth':response.status===403?'denied':'unavailable';clearPrivate();if(!denied)resume=old;render();return}
    const value=await response.json();if(mine!==ticket||suspended)return;
    const next=validateProjection(value),token=response.headers.get('X-CSRF-Token')??'';
-   if(!next){phase='reconcile';clearPrivate();if(value.authority.canEdit)resume=old;window.fcClubTrainingNavigation?.accept(value);render();return}
+   if(!next){phase='reconcile';clearPrivate();if(value.authority.canEdit)resume=old;if(!simulated)window.fcClubTrainingNavigation?.accept(value);render();return}
    if(value.authority.canEdit&&!token)throw Error('missing CSRF');
    if(old&&mode!=='discard')beginReview(old,value,next,token,mode==='review');else accept(value,next,token);
    render();
@@ -360,4 +366,7 @@ function mount(){
  const positionBar=()=>{const rect=pane.getBoundingClientRect();host.style.setProperty('--training-popup-center',(rect.left+rect.width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,rect.width-24)+'px')};
  new ResizeObserver(positionBar).observe(pane);window.addEventListener('resize',positionBar);positionBar();
  localized();updateTabs();void load();
+ // Mode switches are full document navigations; never carry a real or
+ // simulated draft/CSRF token across transports.
+ return {prepareReload(commit){if(saving||typeof commit!=='function')return false;if(pending()&&!confirm(sw(11)))return false;if(!commit())return false;leaving=true;return true}};
 }

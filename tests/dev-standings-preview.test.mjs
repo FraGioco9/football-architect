@@ -15,6 +15,7 @@ const runWithModel=(source,context={})=>{context.debugEnabled??=()=>true;context
 import { fileURLToPath } from "node:url";
 import { createPreviewStandings, createPreviewClubHistory } from "../tools/dev-standings-preview-data.mjs";
 import { createPreviewServer, allowsNavigationPreview } from "../tools/dev-standings-preview.mjs";
+import { createTrainingDebugTransport, normalizeTrainingDebugSettings } from "../tools/dev-training-preview.mjs";
 import { isAllowlistedPublicPath, planPublicFiles, stagePublicArtifact,
   assertPublicArtifact } from "../tools/publication-guard.mjs";
 
@@ -1058,4 +1059,41 @@ test("DEV shell events use the canonical FC namespace consistently",()=>{
   assert.ok(!producer.includes("fa:"+name));
   assert.ok(!consumer.includes("fa:"+name));
  }
+});
+
+test("Training Debug fixture stays local; settings and Save replay never require a backend",async()=>{
+ assert.deepEqual(normalizeTrainingDebugSettings({count:41,mode:'bad',session:'bad'}),{count:25,mode:'editable',session:'available'});
+ const path='/api/player/clubs/IT-1/training';
+ const fixture=createTrainingDebugTransport('IT-1',{count:25,mode:'editable',session:'frozen'});
+ const response=await fixture(path);const p=await response.json();
+ assert.equal(p.roster.length,25);assert.equal(new Set(p.roster.map(x=>x.id)).size,25);assert.equal(p.catalog.programs.length,23);assert.equal(p.configuration.assignments.length,25);assert.equal(p.session.status,'frozen');
+ const config=structuredClone(p.configuration);config.groups[0].program='Passing';
+ const body=JSON.stringify({expectedVersion:p.version.token,configuration:config});
+ const init={method:'POST',headers:{'X-CSRF-Token':response.headers.get('X-CSRF-Token'),'Idempotency-Key':'debug-test'},body};
+ const saved=await (await fixture(path,init)).json();
+ assert.deepEqual(saved.save,{status:'saved',replayed:false});assert.equal(saved.training.configuration.groups[0].program,'Passing');
+ assert.deepEqual((await (await fixture(path,init)).json()).save,{status:'saved',replayed:true});
+ assert.equal((await fixture(path,{...init,headers:{...init.headers,'Idempotency-Key':'stale'}})).status,409);
+ assert.equal((await fixture('/api/admin/world',init)).status,403);
+ assert.equal((await fixture(path,{...init,headers:{...init.headers,'Idempotency-Key':'invalid'},body:'null'})).status,409);
+ assert.equal((await fixture(path,{...init,headers:{...init.headers,'X-CSRF-Token':'real-or-invalid-token'}})).status,400);
+ assert.equal((await createTrainingDebugTransport('IT-1',{mode:'read-only'})(path,init)).status,403);
+ assert.equal((await (await createTrainingDebugTransport('IT-1',{count:0})(path)).json()).roster.length,0);
+ assert.equal((await (await createTrainingDebugTransport('IT-1',{mode:'reconciliation'})(path)).json()).configuration.status,'reconciliation_required');
+ assert.equal((await createTrainingDebugTransport('IT-1',{mode:'denied'})(path)).status,403);
+ assert.equal((await createTrainingDebugTransport('IT-1',{mode:'unavailable'})(path)).status,503);
+ assert.throws(()=>createTrainingDebugTransport('IT-41'));
+});
+test("Training Debug entrypoint is restricted to local app DEV and absent from publication",async()=>{
+ const route='/clubs/it/1/training',asset='/__fc_dev__/training-preview.mjs',host='app.localhost:2000';
+ await withServer(async get=>{
+  const page=await get(route,{host});assert.equal(page.status,200);assert.match(page.body,/data-training-local-entry/);assert.match(page.body,/training-preview\.mjs/);
+  assert.match(page.headers['cache-control'],/no-store/);assert.equal((await get(asset,{host})).status,200);
+  assert.equal((await get(asset,{host:'localhost:2000'})).status,404);
+ },{subdomains:true,devPreview:true});
+ await withServer(async get=>{
+  const page=await get(route,{host});assert.equal(page.status,200);assert.doesNotMatch(page.body,/data-training-local-entry|training-preview\.mjs/);
+  assert.equal((await get(asset,{host})).status,404);
+ },{subdomains:true,devPreview:false});
+ assert.ok(!planPublicFiles(ROOT_PATH).some(p=>p.includes('dev-training-preview')));
 });
