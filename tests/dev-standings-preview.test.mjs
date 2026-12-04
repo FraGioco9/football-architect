@@ -1060,7 +1060,7 @@ test("DEV shell events use the canonical FC namespace consistently",()=>{
  }
 });
 
-import {buildProgressionDebugFixture,buildProgressionDebugOverview,PROGRESSION_DEBUG_SCENARIOS} from '../tools/dev-progression-preview.mjs';
+import {buildProgressionDebugFixture,buildProgressionDebugOverview,progressionDebugDefaultAttributes,PROGRESSION_DEBUG_SCENARIOS} from '../tools/dev-progression-preview.mjs';
 import {buildProgressionChart,PROGRESSION_KEYS,PROGRESSION_PERIODS} from '../assets/player-progression-model.mjs';
 test('D12 local Debug fixture has bounded deterministic chart chronology for every period and scenario',()=>{
  for(const season of [0,1,2,4])for(const day of season===0?[0]:[1,7,28,56])for(const period of PROGRESSION_PERIODS)for(const scenario of PROGRESSION_DEBUG_SCENARIOS){
@@ -1159,4 +1159,17 @@ test('D12 local player fixture uses the existing private LAN opt-in and canonica
  assert.doesNotMatch(source,/keyAttributes:\['passing','technique','dribbling'\]/);
  const nav=read('assets/persistent-navigation.mjs').toString();
  assert.match(nav,/Local player Debug requires native navigation/);
+});
+
+test('D12 local Debug always has useful defaults without guessing a real player role',()=>{
+ const source=read('assets/player-detail.js').toString();
+ const role=source.match(/ST:\['([^']+)'/);
+ assert.ok(role);
+ const fallback={keys:role[1].split(' '),source:'fictional-st'};
+ for(const value of [undefined,null,'','unknown'])assert.deepEqual(progressionDebugDefaultAttributes(value),fallback);
+ for(const code of ['GK','CB','CM','ST']){
+  const match=source.match(new RegExp(code+":\\['([^']+)'"));
+  assert.ok(match,code);
+  assert.deepEqual(progressionDebugDefaultAttributes(match[1]),{keys:match[1].split(' '),source:'player-role'});
+ }
 });

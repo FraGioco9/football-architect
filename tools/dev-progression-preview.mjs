@@ -70,6 +70,15 @@ const labels={
  es:'DEBUG — Progresión ficticia. Los datos reales no cambian.',
  fr:'DEBUG — Progression fictive. Les données réelles restent inchangées.'
 };
+// The existing LAN frontend deliberately does not expose the player API.
+// For an unavailable profile, the fictional chart still needs a useful
+// default selection. Use the canonical ST example, never infer a real role.
+const fictionalDefaultKeys=Object.freeze(['shooting','positioning','composure','heading']);
+const fallbackCopy={en:'Fictional ST default attributes; player profile unavailable.',it:'Attributi predefiniti ST fittizi; profilo giocatore non disponibile.',de:'Fiktive ST-Standardattribute; Spielerprofil nicht verfügbar.',es:'Atributos ST ficticios; perfil del jugador no disponible.',fr:'Attributs ST fictifs ; profil du joueur indisponible.'};
+export function progressionDebugDefaultAttributes(raw){
+ const keys=typeof raw==='string'?raw.split(' ').filter(k=>PROGRESSION_KEYS.includes(k)):[];
+ return keys.length?{keys:[...new Set(keys)],source:'player-role'}:{keys:[...fictionalDefaultKeys],source:'fictional-st'};
+}
 export function createProgressionDebug({readClock,syncControls=()=>{}}){
  let scenario='growth',state={period:'season',season:null,selection:null},mounted=null,overview=null,started=false;
  const root=()=>document.querySelector('[data-player-detail-mode="public"]');
@@ -177,9 +186,11 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   const {season,day}=currentClock();
   if(state.season!==null&&state.season>season)state={...state,season:null};
   const result=buildProgressionDebugFixture({season,day},state,scenario);
-  mounted.wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
-  const keyAttributes=(player.dataset.progressionDefaultKeys||'').split(' ').filter(k=>PROGRESSION_KEYS.includes(k));
-  mounted.view.render({state,keyAttributes,...result,worldSeason:season});
+  const defaults=progressionDebugDefaultAttributes(player.dataset.progressionDefaultKeys);
+  const lang=locale(),fallback=defaults.source==='fictional-st';
+  mounted.wrapper.dataset.localProgressionDefaultSource=defaults.source;
+  mounted.wrapper.setAttribute('aria-label',(labels[lang]||labels.en)+(fallback?' '+(fallbackCopy[lang]||fallbackCopy.en):''));
+  mounted.view.render({state,keyAttributes:defaults.keys,...result,worldSeason:season});
  }
  const controls=[{type:'select',id:'progression-scenario',label:'Progression scenario',scope:'general',
   stringValue:true,syncValue:true,options:PROGRESSION_DEBUG_SCENARIOS,optionLabel:value=>({growth:'Growth',flat:'No increases',partial:'Partial history',empty:'No covered interval',unavailable:'Unavailable',error:'Read error',loading:'Loading'})[value],
