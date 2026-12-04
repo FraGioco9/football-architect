@@ -1,5 +1,5 @@
 /* D12 Progression: shared site controls and Player Detail geometry. */
-.app-player-detail-progression{min-width:0;margin-top:5px}
+.app-player-detail-progression{--progression-panel-padding:12px;min-width:0;margin-top:5px}
 .app-player-detail-progression [hidden]{display:none!important}
 .app-progression-toolbar{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;margin-bottom:8px}
 .app-progression-controls{--season-width:64px;position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) var(--season-width);flex:0 0 264px;min-width:0;align-items:center;gap:8px;min-height:44px;margin:0}
@@ -41,7 +41,7 @@
 .app-progression-legend-item:hover{background:var(--fc-field-hover-bg,var(--surface))}
 .app-progression-legend-item>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 .app-progression-legend-item>span:last-child{color:var(--muted);font-size:14px;line-height:1}
-.app-progression-frame{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);padding:8px 10px 20px}
+.app-progression-frame{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);padding:var(--progression-panel-padding)}
 /* Establish explicit paint order: the whole SVG is below the floating card. */
 .app-progression-plot{position:relative;z-index:0;height:320px;width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
 .app-progression-svg{width:100%;max-width:none;height:100%;display:block;flex:none}
@@ -61,8 +61,8 @@
 html[data-theme="light"] .app-progression-series{stroke:var(--progression-light)}
 html[data-theme="light"] :is(.app-progression-marker,.app-progression-baseline){fill:var(--progression-light)}
 html[data-theme="light"] .app-progression-swatch{background:var(--progression-light)}
-.app-progression-message{position:absolute;z-index:1;inset:8px 10px 20px;display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
-.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 10px 2px;display:block;padding:0;line-height:16px;font-size:11px;overflow-wrap:anywhere}
+.app-progression-message{position:absolute;z-index:1;inset:var(--progression-panel-padding);display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto var(--progression-panel-padding) var(--progression-panel-padding);display:block;padding:0;line-height:16px;font-size:11px;overflow-wrap:anywhere}
 .app-progression-message button{pointer-events:auto}
 /* --surface is the site's opaque theme token; --surface-raised is undefined. */
 .app-progression-tooltip{position:absolute;z-index:20;top:8px;left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface,#182B2D);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
@@ -75,7 +75,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 .app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
 .app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
-.app-progression-attributes-panel{margin-top:8px;padding:12px;container:progression-attributes / inline-size}
+.app-panel.app-progression-attributes-panel{margin-top:8px;padding:var(--progression-panel-padding);container:progression-attributes / inline-size}
 .app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:36px}
 .app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}
 .app-progression-actions .app-link{white-space:nowrap}
@@ -101,7 +101,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
 @media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}
 @media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
-@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-frame{padding:6px 6px 20px}.app-progression-attributes-panel{padding:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
+@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
 @media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:12px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend-item{min-height:32px} .app-progression-tooltip{max-inline-size:min(208px,calc(100% - 16px))}}
 
 /* D12 Overview: reserve the arrow on the left of the existing numeric

@@ -45,6 +45,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
     return {width,height:e.getBoundingClientRect().height,rows:rows.map(r=>({x:r.x,y:r.y,h:r.height})),otherY:others.map(r=>r.y),columns:getComputedStyle(groups).gridTemplateColumns.split(' ').length,count:e.querySelectorAll('.app-progression-attribute').length};
    });
    assert.equal(attributeLayout.count,20);
+   for(const selector of ['.app-progression-frame','.app-progression-attributes-panel']){
+    const padding=await panel.locator(selector).evaluate(e=>{const s=getComputedStyle(e);return [s.paddingTop,s.paddingRight,s.paddingBottom,s.paddingLeft];});
+    assert.deepEqual(padding,['12px','12px','12px','12px'],selector+' equal panel padding');
+   }
    if(attributeLayout.width>=800){
     assert.equal(attributeLayout.columns,5);
     assert.ok(attributeLayout.height<=260,JSON.stringify(attributeLayout));

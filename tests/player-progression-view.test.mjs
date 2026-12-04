@@ -356,3 +356,11 @@ test('D12 compact desktop attribute panel balances canonical 8/4/4/4 groups',()=
  assert.match(css,/grid-auto-flow:column/);
  assert.match(css,/grid-column:1 \/ -1;grid-row:1/);
 });
+
+test('D12 chart and attribute table share uniform panel padding at every breakpoint',()=>{
+ const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
+ assert.match(css,/--progression-panel-padding:12px/);
+ assert.match(css,/\.app-progression-frame\{[^}]*padding:var\(--progression-panel-padding\)/);
+ assert.match(css,/\.app-panel\.app-progression-attributes-panel\{[^}]*padding:var\(--progression-panel-padding\)/);
+ assert.doesNotMatch(css,/\.app-progression-frame\{padding:\d/);
+});

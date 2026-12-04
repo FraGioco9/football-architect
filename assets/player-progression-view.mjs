@@ -311,7 +311,9 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const sportingDays=model.domain.clock==='sporting'&&data.response.interval.kind!=='all_time';
   const labelWidth=sportingDays?Math.max(26,...ticks.map(t=>t.label.length*7+8)):0;
   const width=Math.max(viewportWidth,sportingDays?48+Math.max(0,ticks.length-1)*labelWidth:viewportWidth);
-  const l=34,r=width-14,t=12,b=height-28,d=model.domain,y=model.yAxis;
+  // Reserve room for a partial-coverage notice inside the plot only when needed.
+  const noticeSpace=model.status==='partial'?18:0;
+  const l=34,r=width-14,t=12,b=height-28-noticeSpace,d=model.domain,y=model.yAxis;
   const X=v=>d.min===d.max?(l+r)/2:l+(v-d.min)/(d.max-d.min)*(r-l);
   const Y=v=>b-(v-y.min)/(y.max-y.min)*(b-t);
   const picture=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-hidden':'true',class:'app-progression-svg'});
