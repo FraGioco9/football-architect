@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {renderPlayerDetailPage} from '../tools/render-player-detail.mjs';
 const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
-test('#712 public Matches tab is between Stats and History, absent from Admin draft',()=>{
+test('#712 public Matches tab follows Stats and precedes Progression, absent from Admin draft',()=>{
  const publicHtml=read('players/_shared/index.html'),preview=read('admin/players/preview/player/index.html');
  assert.equal(publicHtml,renderPlayerDetailPage(read('players/index.html'),'public'));
  assert.equal(preview,renderPlayerDetailPage(read('admin/players/preview/index.html'),'preview'));
  const tabs=[...publicHtml.matchAll(/data-detail-view="(overview|info|stats|matches|history|progression)"/g)].map(m=>m[1]);
- assert.deepEqual(tabs,['overview','info','stats','matches','history','progression']);
+ assert.deepEqual(tabs,['overview','info','stats','matches','progression','history']);
  assert.match(publicHtml,/data-detail-view="matches"[^>]*aria-controls="player-detail-matches-panel"/);
  assert.doesNotMatch(preview,/data-detail-view="matches"|data-detail-matches/);
  assert.match(publicHtml,/get\("view"\)==="matches"/);
