@@ -1855,3 +1855,45 @@ test('U-13 witnessed directional roll reserves shoe closing headroom without cha
   }
  }
 });
+
+test('#893 directional Carry profile matrix preserves shared planner configuration and proposal provenance',()=>{
+ // Synthetic research profiles, not player benchmarks. Exercise the
+ // existing helpers directly: this is not a native trajectory or a
+ // claim that the unlocked LAB already propagates these attributes.
+ const profiles=[
+  {speed:25,agility:25,dribbling:25,technique:25},
+  {speed:90,agility:75,dribbling:25,technique:25},
+  {speed:25,agility:75,dribbling:90,technique:90},
+  {speed:90,agility:90,dribbling:90,technique:90}
+ ];
+ for(const playerAttributes of profiles)for(const phase of ['control','moderate','sprint']){
+  const configuration=nativeReferenceCarryKinematics(phase,playerAttributes);
+  for(const team of ['home','away'])for(const attackPolarity of [-1,1]){
+   const dir=(team==='home'?1:-1)*attackPolarity;
+   const player={team,x:dir*5,y:0,vx:dir*2,vy:0,facingRad:dir===1?0:Math.PI};
+   const ball={x:dir*5.45,y:0,z:.11},velocity={x:dir*1.5,y:0,z:0};
+   const before=JSON.stringify({player,ball,velocity,playerAttributes});
+   for(const degrees of [-90,-45,45,90,135,180]){
+    const a=degrees*Math.PI/180,heading=degrees===180?{x:-dir,y:0}:{x:dir*Math.cos(a),y:dir*Math.sin(a)};
+    const carryIntent={phase,heading,stop:false};
+    const motion=planNativeOpenCarryMotion({player,ball,velocity,attackPolarity,playerAttributes,carryIntent,witnessTick:7});
+    assert.equal(motion.phase,phase);
+    assert.deepEqual(motion.configuration,configuration);
+    assert.equal(motion.cycle.witnessTick,7);
+    assert.ok([motion.target.x,motion.target.y,motion.cycle.requestedSpeedMps].every(Number.isFinite));
+    const proposal=planNativeCarryPhaseImpulse({phase,playerAttributes,player,attackingSide:team,attackPolarity,
+     ballVelocity:velocity,ballPosition:ball,carryIntent});
+    assert.deepEqual(proposal.attributes,playerAttributes);
+    assert.ok(Number.isFinite(proposal.controlledTargetSpeedMps));
+    if(proposal.impulseNs){
+     const {x,y,z}=proposal.impulseNs;
+     assert.ok([x,y,z].every(Number.isFinite));
+     assert.equal(z,0);
+     assert.ok(x*heading.x+y*heading.y>0);
+     assert.ok(Math.abs(x*heading.y-y*heading.x)<1e-9);
+    }
+    assert.equal(JSON.stringify({player,ball,velocity,playerAttributes}),before);
+   }
+  }
+ }
+});
