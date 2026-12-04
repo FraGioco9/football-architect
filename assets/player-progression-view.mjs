@@ -60,14 +60,8 @@ export function progressionMarkerDescription(marker,label,locale){
  return [label(marker.attribute)+': '+marker.after+' (+'+marker.delta+')',timestamp,[...new Set(marker.sources.map(s=>w[s]))].join(' · ')].join('\n');
 }
 // Boundary observations are inspectable, not synthetic increments.
-export function progressionInspectionPoints(model,response){
- if(!model?.domain||!model.yAxis)return [];
- const {start,end}=response.coverage;
- const boundary=(line,edge,point,at)=>({id:'boundary:'+edge+':'+line.attribute,kind:edge,attribute:line.attribute,x:point.x,y:point.y,season:at.season,day:at.day,committedAt:at.atUtc??null});
- // A nearby increase already supplies its before and after values.
- // Only compare the same attribute and the corresponding edge of the
- // increment; use exact sporting coordinate when boundary UTC is absent.
- const redundant=(point,initial)=>model.markers.some(m=>{
+function nearbyBoundaryIncrease(markers,point,initial){
+ return markers.find(m=>{
   if(m.attribute!==point.attribute||(initial?m.before:m.after)!==point.y)return false;
   if(point.committedAt&&m.committedAt){
    const elapsed=(Date.parse(point.committedAt)-Date.parse(m.committedAt))*(initial?-1:1);
@@ -75,6 +69,21 @@ export function progressionInspectionPoints(model,response){
   }
   return m.x===point.x;
  });
+}
+// Display-only geometry: begin at the first qualifying increase's new
+// value. Keep its actual marker/time and all subsequent changes intact.
+export function progressionDisplayPoints(line,model,response){
+ const first=line.points[0],next=line.points[1];
+ if(!first||!next)return line.points;
+ const increase=nearbyBoundaryIncrease(model.markers,{...first,attribute:line.attribute,committedAt:response.coverage.start.atUtc??null},true);
+ if(!increase||next.x!==increase.x||next.y!==increase.after)return line.points;
+ return first.x===next.x?line.points.slice(1):[{x:first.x,y:increase.after},...line.points.slice(1)];
+}
+export function progressionInspectionPoints(model,response){
+ if(!model?.domain||!model.yAxis)return [];
+ const {start,end}=response.coverage;
+ const boundary=(line,edge,point,at)=>({id:'boundary:'+edge+':'+line.attribute,kind:edge,attribute:line.attribute,x:point.x,y:point.y,season:at.season,day:at.day,committedAt:at.atUtc??null});
+ const redundant=(point,initial)=>!!nearbyBoundaryIncrease(model.markers,point,initial);
  const starts=[],ends=[];
  for(const line of model.series){
   const first=line.points[0],last=line.points.at(-1),single=first.x===last.x&&first.y===last.y;
@@ -408,7 +417,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   }
   picture.append(svg('path',{d:'M'+l+' '+t+' V'+b+' H'+r,class:'app-progression-axis',fill:'none'}));
   for(const line of model.series){
-   const path=svg('path',{d:line.points.map((p,i)=>(i?'L':'M')+X(p.x)+' '+Y(p.y)).join(' '),class:'app-progression-series','data-progression-series':line.attribute,fill:'none','vector-effect':'non-scaling-stroke'});
+   const path=svg('path',{d:progressionDisplayPoints(line,model,data.response).map((p,i)=>(i?'L':'M')+X(p.x)+' '+Y(p.y)).join(' '),class:'app-progression-series','data-progression-series':line.attribute,fill:'none','vector-effect':'non-scaling-stroke'});
    const s=styleSeries(path,line.attribute);if(s.dash!=='none')path.setAttribute('stroke-dasharray',s.dash);
    picture.append(path);
 

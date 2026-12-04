@@ -235,7 +235,7 @@ test('D12 distinct change days connect directly, without fabricated before-value
  assert.equal(buildProgressionChart(c,['passing']).series[0].points.length,3,'no redundant terminal vertex');
 });
 
-import {progressionInspectionPoints,progressionPointDescription,progressionPointGroups,progressionGroupedDescriptions} from '../assets/player-progression-view.mjs';
+import {progressionInspectionPoints,progressionPointDescription,progressionPointGroups,progressionGroupedDescriptions,progressionDisplayPoints} from '../assets/player-progression-view.mjs';
 test('D12 verified boundaries always produce inspectable points, including a flat or singleton series',()=>{
  const c=chart(),m=buildProgressionChart(c,['passing','vision']);
  const points=progressionInspectionPoints(m,c);
@@ -448,4 +448,26 @@ test('D12 initial marker within one hour of same-attribute increase is redundant
  assert.equal(inspect().filter(p=>p.kind==='start'&&p.attribute==='passing').length,0);
  const model=buildProgressionChart(c,['passing']);
  assert.equal(model.series[0].points[0].y,60,'initial line vertex is preserved');
+});
+
+test('D12 displayed path starts at the new value for an initial increase within one hour',()=>{
+ const c=chart();
+ const display=()=>{
+  const model=buildProgressionChart(c,['passing','vision']);
+  return {model,passing:progressionDisplayPoints(model.series[0],model,c),vision:progressionDisplayPoints(model.series[1],model,c)};
+ };
+ c.coverage.start={...c.coverage.start,atUtc:new Date(Date.parse(time)-3600000).toISOString()};
+ let result=display();
+ assert.deepEqual(result.passing,[{x:2,y:61},{x:3,y:61},{x:3,y:63},{x:5,y:63}]);
+ assert.deepEqual(result.vision,[{x:2,y:60},{x:5,y:60}]);
+ assert.deepEqual(result.model.series[0].points[0],{x:2,y:60});
+ assert.equal(result.model.markers[0].before,60);
+ assert.equal(result.model.markers[0].after,61);
+ assert.equal(progressionSeriesSummary(result.model.series[0]).delta,3);
+ c.coverage.start.atUtc=new Date(Date.parse(time)-3600001).toISOString();
+ result=display();assert.deepEqual(result.passing,result.model.series[0].points);
+ c.coverage.start=boundary(3,'before_events');
+ result=display();
+ assert.deepEqual(result.passing,[{x:3,y:61},{x:3,y:63},{x:5,y:63}]);
+ assert.equal(result.model.markers.length,2,'distinct subsequent increase retained');
 });
