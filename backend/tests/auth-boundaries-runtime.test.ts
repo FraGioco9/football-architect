@@ -3,6 +3,7 @@ import {beforeAll,beforeEach,describe,expect,it} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import worker from '../src/index.ts';
+import {ADMIN_ROUTE_METHODS,ACCOUNT_ROUTE_METHODS,API_ROUTE_INVENTORY,requiresGenericAdminQueryGuard,isPublicAccountCommand} from '../src/api-route-inventory.mjs';
 import {hashPassword} from '../src/passwords.ts';
 import {linkExistingAdminOperator} from '../src/admin-operator-migration.ts';
 
@@ -97,6 +98,28 @@ it('enforces Admin read/write and explicit finance read on every inspection rout
  expect(signed.status).toBe(200);
  const cookie=signed.headers.get('set-cookie')!.split(';')[0],session=await send('/api/admin/session','GET',cookie);
  const csrf=(await session.json() as {csrfToken:string}).csrfToken;
+ // Test every static route that previously ignored selectors using valid credentials;
+ // every malformed command must fail before performing its domain mutation.
+ const beforeMalformed=await db.prepare('SELECT * FROM world_state WHERE id=1').first();
+ for(const [path,method] of Object.entries(ADMIN_ROUTE_METHODS))if(requiresGenericAdminQueryGuard(path)){
+  const verb=method as 'GET'|'POST';
+  expect([path,(await send(path+'?unexpected=1',verb,cookie,{'X-CSRF-Token':csrf})).status]).toEqual([path,422]);
+  expect((await send(path+'?unexpected=1',verb)).status).toBe(401);
+  if(verb==='POST')expect((await send(path+'?unexpected=1',verb,cookie,{'X-CSRF-Token':'bad'})).status).toBe(403);
+ }
+ for(const [path,method] of Object.entries(ACCOUNT_ROUTE_METHODS)){
+  const verb=method as 'GET'|'POST';
+  const malformed=await send(path+'?unexpected=1',verb,cookie,{'X-CSRF-Token':csrf});
+  expect([path,malformed.status]).toEqual([path,422]);
+  expect(await malformed.json()).toEqual({error:{code:'invalid_account_request'}});
+  if(!isPublicAccountCommand(path)){
+   expect((await send(path+'?unexpected=1',verb)).status).toBe(401);
+   if(verb==='POST')expect((await send(path+'?unexpected=1',verb,cookie,{'X-CSRF-Token':'bad'})).status).toBe(403);
+  }
+ }
+ expect(await db.prepare('SELECT * FROM world_state WHERE id=1').first()).toEqual(beforeMalformed);
+ expect((await send('/api/account/session','GET',cookie)).status).toBe(200);
+ expect(API_ROUTE_INVENTORY.filter(r=>r.access==='admin'&&requiresGenericAdminQueryGuard(r.path)).every(r=>r.query==='none')).toBe(true);
  const preview=()=>worker.fetch(new Request(origin+'/api/admin/reset/preview',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({scopes:['sporting']})}),local);
  const caps=async()=>await (await send('/api/admin/inspection/access','GET',cookie)).json();
  const matches=await send('/api/admin/matches','GET',cookie);

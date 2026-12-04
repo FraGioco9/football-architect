@@ -14,7 +14,7 @@ import {readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPay
 import {executeCoachNewTermAcceptance} from './club-coach-invitation-plans.ts';
 import {executeCoachFinancialExit} from './club-coach-exit-plans.ts';
 import {accountClubRoleMethod,coachNonEconomicRoute,coachInvitationRoute,coachFinancialExitRoute} from './account-club-role-routes.mjs';
-import {ACCOUNT_ROUTE_METHODS,staticRouteMethod} from './api-route-inventory.mjs';
+import {ACCOUNT_ROUTE_METHODS,staticRouteMethod,isPublicAccountCommand} from './api-route-inventory.mjs';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -33,6 +33,8 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
   if(method==='POST'||request.headers.has('Origin'))requireMutationOrigin(request.headers.get('Origin'),c.origin);
   const token=readSessionCookie(request,c.cookie);
+  const unexpectedQuery=!!new URL(request.url).search;
+  if(unexpectedQuery&&isPublicAccountCommand(path))throw new ApiError(422,'invalid_account_request');
   const set=(value:string,clear=false)=>`${c.cookie}=${value}; ${c.flags}; Max-Age=${clear?0:2592000}`;
   if(path==='/api/account/password-reset/request'){
    if(typeof env.PLAYER_RESET_DELIVERY!=='function')throw new ApiError(503,'reset_unavailable');
@@ -61,6 +63,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    await readJsonBody(request);
    const session=await playerAuthenticate(db,token,now);
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+   if(unexpectedQuery)throw new ApiError(422,'invalid_account_request');
    const removed=await db.prepare(`DELETE FROM player_sessions WHERE token_digest=? AND account_id=? AND csrf_digest=? AND expires_at>? AND last_seen_at>? AND EXISTS(SELECT 1 FROM player_accounts WHERE id=player_sessions.account_id AND credential_version=player_sessions.credential_version AND status='active' AND email_verified_at IS NOT NULL)`).bind(session.digest,session.actor.id,session.csrfDigest,now,now-604800).run();
    if(removed.meta.changes!==1)throw new ApiError(401,'unauthorized');
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
@@ -68,9 +71,9 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   const session=await playerAuthenticate(db,token,now);
   // Club Roles has no query selectors. Preserve session and CSRF precedence
   // for malformed requests; never dispatch a command with an ignored query.
-  if(accountClubRoleMethod(path)&&new URL(request.url).search){
+  if(unexpectedQuery&&(accountClubRoleMethod(path)||staticRouteMethod(ACCOUNT_ROUTE_METHODS,path))){
    if(request.method==='POST')await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
-   throw new ApiError(422,'invalid_club_role_request');
+   throw new ApiError(422,accountClubRoleMethod(path)?'invalid_club_role_request':'invalid_account_request');
   }
   if(path==='/api/account/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){

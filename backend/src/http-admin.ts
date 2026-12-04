@@ -46,7 +46,7 @@ function ccEconomyRead(project:(data:unknown)=>unknown,data:unknown){
 export interface AdminEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 import {sessionInboxCount} from './inbox.ts';
-import {ADMIN_ROUTE_METHODS,staticRouteMethod} from './api-route-inventory.mjs';
+import {ADMIN_ROUTE_METHODS,staticRouteMethod,requiresGenericAdminQueryGuard} from './api-route-inventory.mjs';
 export type DevOperatorHandler=(request:Request,db:Database,session:AdminSession,now:number)=>Promise<unknown>;
 export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevOperatorHandler):Promise<Response>{
  const path=new URL(request.url).pathname,method=staticRouteMethod(ADMIN_ROUTE_METHODS,path)??(devOperator&&path==='/api/dev/operator'?'GET|POST':undefined);
@@ -70,6 +70,8 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   const session:AdminSession={actor:{id:legacyId,email:player.actor.email},digest:player.digest,
    credentialVersion:legacy.credential_version,csrfDigest:player.csrfDigest,
    unified:{playerId:player.actor.id,sessionDigest:player.digest,csrfDigest:player.csrfDigest}};
+  // Authorization and write CSRF above must run before rejecting malformed queries.
+  if(requiresGenericAdminQueryGuard(path)&&new URL(request.url).search)throw new ApiError(422,'invalid_admin_query');
   if(devOperator&&path==='/api/dev/operator')return json(200,await devOperator(request,db,session,now));
   if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   if(path==='/api/admin/audit')return json(200,await readAdminAudit(db,{actorId:player.actor.id,legacyId,sessionDigest:player.digest,csrfDigest:player.csrfDigest,now},parseAuditQuery(new URL(request.url).searchParams)));

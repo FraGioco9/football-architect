@@ -695,3 +695,27 @@ export const DEV_ROUTE_EXCEPTIONS=Object.freeze([
     "policy": "special local shared-D1 operator source only; never LAN/shared proxy"
   }
 ].map(Object.freeze));
+
+// Route-specific handlers retain their current query errors and authorization order.
+const ADMIN_QUERY_HANDLED=new Set([
+  "/api/admin/audit",
+  "/api/admin/matches",
+  "/api/admin/monitoring",
+  "/api/admin/inspection/access",
+  "/api/admin/reset/options",
+  "/api/admin/reset/preview",
+  "/api/admin/economy/clubs",
+  "/api/admin/economy/ledger",
+  "/api/admin/economy/summary",
+  "/api/admin/economy/reconciliation",
+  "/api/admin/contracts",
+  "/api/admin/contracts/preview",
+  "/api/admin/contracts/sign",
+  "/api/admin/club-licenses",
+  "/api/admin/club-licenses/accounts",
+  "/api/admin/players/draft",
+  "/api/admin/world/reset"
+]);
+export function requiresGenericAdminQueryGuard(path){return Object.hasOwn(ADMIN_ROUTE_METHODS,path)&&!ADMIN_QUERY_HANDLED.has(path)}
+const PUBLIC_ACCOUNT_COMMANDS=new Set(['/api/account/password-reset/request','/api/account/password-reset/complete','/api/account/register','/api/account/verify-email','/api/account/login']);
+export function isPublicAccountCommand(path){return PUBLIC_ACCOUNT_COMMANDS.has(path)}

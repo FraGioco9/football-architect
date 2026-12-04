@@ -18,7 +18,7 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A04.2b — Measured local D1 benchmark reviewed; retain explicit contractSummary selector.
   - [x] A04.2c — Harden Admin Matches, Contracts and Economy proxy query boundaries; preserve Worker semantic checks.
   - [x] A04.2d — Align query-less World and Club Roles Worker contracts with DEV; preserve auth/CSRF precedence.
-  - [ ] A04 verification — Complete non-directory caller scan and remaining static protected query-less/encoding policy; exact-head regression.
+  - [ ] A04 verification — Static protected query-less/encoding policy implemented and regression coverage complete; execute tracked caller guard and exact-head CI before marking PASS.
 - [ ] A05 — Shared route contract and DEV proxy parity.
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
@@ -168,6 +168,12 @@ Parent `4e47b0a25843b98efbc954d6ace1ea1eafd399ed`. Parent FULL running, other jo
 - Measure actual successful Response body bytes via clone().arrayBuffer() in existing local fixture suites. Emit API_RESPONSE_BOUND_LOCAL with route template, fixture, bytes, cap, fits and assertFits only. No raw payload, credentials, query values or personal data. Register fixture support ownership explicitly to avoid discovery regression.
 - Add maximum 1,000 candidate Admin preview and draft HTTP fixture, require both to fit their existing 2 MiB cap; verify no permanent players created. Existing roster HTTP (mock 57/73/1 members), 320-club local D1 license list and paginated Admin/Player Matches must fit. Multi-season unpaginated Club History, competition/fixtures and Admin qualification/economy reads record actual bytes and fit diagnostic rather than claiming guaranteed bounds; any over-cap result is an open integration finding. No claims of maximum lifetime payload or production measurement.
 - Actual generated-player list at full 6,400 population, all-season growth, match events/context full-payload evidence and isolated operator successful response boundary remain open. No remote request, no DB migration, no merge/deployment. New tests authored; review logs and exact-head CI before further approval. 
+## A04 verification — final static query contract intervention
+Parent `79dbf0790692454d5a468c608c669cc9a8f70880`. All parent substantive CI lanes queued at inspection; no PASS asserted. The remaining A04 implementation is completed in this single macro intervention; the existing A04 verification checkbox remains open until its already-required evidence is available. No checklist items added.
+- Audited all 40 static Admin and 14 static Account route definitions against handler dispatch. 17 Admin paths already own query parsing or specific rejection/error semantics; 23 previously unchecked static Admin routes now reject unexpected selectors after unified permission/CSRF checks. All 14 static Account routes reject queries; unauthenticated commands after environment/origin validation, authenticated reads/writes after session/CSRF (logout preserves existing body/auth order). Existing Club Roles errors and Inbox parsers retained. No query or credential is forwarded to a new route.
+- Added authenticated Worker matrix for generic Admin and every static Account route, malformed-query rejection, anonymous denial and CSRF precedence; world snapshot unchanged. Shared DEV inventory matrix rejects selectors on every query-less route before handshake. Existing tracked source guard extended to query-less static literal request paths. Documented intentionally stricter DEV lexical encoding policy while Worker retains semantic validation, without relaxing security.
+- Remaining A04 blocker is execution of the tracked caller scan and exact-head CI, not another implementation subtask. No new checklist item or expansion of scope. The global final regression, payload and concurrent PR gates remain unchanged. No merge/deploy/DB.
+ 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

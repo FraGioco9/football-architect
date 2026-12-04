@@ -332,3 +332,13 @@ test('shared proxy rejects ambiguous Admin queries before handshake',async()=>{
   let calls=0;const res=await run(req({path}),async()=>{calls++;throw Error('must not send')});assert.equal(res.status,403,path);assert.equal(calls,0,path);
  }
 });
+
+test('all query-less canonical routes reject unexpected selectors before DEV upstream handshake',async()=>{
+ for(const route of API_ROUTE_INVENTORY.filter(r=>r.query==='none')){
+  for(const method of route.method.split('|')){
+   let calls=0;
+   const res=await run(req({path:route.example+'?unexpected=1',method,headers:{origin:'http://app.localhost:2000'},body:method==='POST'?'{}':''}),async()=>{calls++;throw Error('must not send')});
+   assert.equal(res.status,403,method+' '+route.path);assert.equal(calls,0,route.path);
+  }
+ }
+});
