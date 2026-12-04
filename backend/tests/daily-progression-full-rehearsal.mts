@@ -8,6 +8,7 @@ import {join} from 'node:path';
 import type {Database,Statement} from '../src/database.ts';
 import {openLocalDatabase} from '../tools/operator-local.mts';
 import {readWorld} from '../src/world-repository.ts';
+import {measurePublicProgression} from './fixtures/public-progression-read-benchmark.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {PROGRESSION_ATTRIBUTES,createProgressionRuleset} from '../src/domain/progression/attribute-xp.ts';
 import {createPrivateProgressionContext} from '../src/domain/progression/private-progression-context.ts';
@@ -116,6 +117,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
    }
    assert.deepEqual(await commitIsolatedDestinationMember(d,1,world,context,rules,training),first);
   });
+  let completion:Awaited<ReturnType<typeof completeIsolatedDailyEvent>>|undefined;
   await phase('reconcile and complete',async d=>{
    await beginIsolatedDailyReconciliation(d,world,context);
    let after=0,count=0;
@@ -126,7 +128,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
     if(page.count<100)break;
    }
    assert.equal(count,expected);
-   const completed=await completeIsolatedDailyEvent(d,world,context);
+   const completed=await completeIsolatedDailyEvent(d,world,context);completion=completed;
    assert.equal(completed.count,expected);
    assert.deepEqual(await completeIsolatedDailyEvent(d,world,context),completed);
    await d.batch([isolatedDailyCompletionGuard(d,world,completed.manifestRoot,completed.receiptRoot)]);
@@ -137,6 +139,18 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM player_attribute_xp_state').first<{n:number}>())!.n,expected*PROGRESSION_ATTRIBUTES.length);
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts WHERE event_sequence<>1').first<{n:number}>())!.n,0);
   assert.deepEqual(await readWorld(db),world);
+  if(process.env.FA_RUN_PUBLIC_PROGRESSION_READ_SCALE==='1'){
+   // The existing full F4 population is real native local D1 evidence.
+   // Publication here is ONLY a disposable fixture clock advance.
+   assert.ok(completion);
+   await measurePublicProgression(db,1,'?view=overview',{samples:10,expectStatus:409,label:'full-population-completed-unpublished'});
+   await db.batch([isolatedDailyCompletionGuard(db,world,completion.manifestRoot,completion.receiptRoot),
+    db.prepare('UPDATE world_state SET day=8,revision=revision+1 WHERE id=1')]);
+   for(const id of [...new Set([1,Math.ceil(expected/2),expected])]){
+    await measurePublicProgression(db,id,'?period=season',{samples:20,label:'full-population-published-chart'});
+    await measurePublicProgression(db,id,'?view=overview',{samples:20,label:'full-population-published-overview'});
+   }
+  }
   console.log('D12-F4 isolated scale result:',JSON.stringify({status:'PASS',fullPopulation:clubCount===256,clubs:clubCount,players:expected,stages:timings,scope:'local Miniflare; not remote latency or official calendar acceptance'}));
  }finally{try{await handle?.close()}finally{await rm(state,{recursive:true,force:true})}}
 });

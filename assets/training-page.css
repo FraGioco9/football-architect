@@ -196,7 +196,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 
 /* Training: one compact session/action row, no redundant group-total label
    or reserved blank status line. Actual errors remain in the live region. */
-.training-topline{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:44px;margin:12px 0 8px;flex-wrap:wrap}
+.training-topline{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:44px;margin:var(--fc-space-3,12px) 0;flex-wrap:wrap}
 .training-topline .training-meta{flex:1 1 160px;min-height:0;margin:0;gap:4px 6px}
 .training-topline .training-meta [data-training-readonly]{margin-inline-start:0}
 .training-topline .training-toolbar{flex:0 0 auto;min-height:0;margin:0 0 0 auto;justify-content:flex-end}
@@ -215,7 +215,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-dialog-header h2{margin:0;font-size:var(--fc-text-panel-heading,18px);font-weight:750;line-height:1.3}
 .training-dialog .app-search-close{color:var(--muted)}
 .training-name-editor{display:flex;flex-direction:column;gap:8px;margin:0}
-.training-dialog-label{font-size:13px;font-weight:650;color:var(--muted)}
+.training-dialog-label{font-size:13px;font-weight:650;color:var(--muted);user-select:none;-webkit-user-select:none;cursor:default}
 .training-name-editor input{box-sizing:border-box;width:100%;min-width:0;min-height:var(--fc-control-height-regular,44px);font-size:16px}
 .training-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
 .training-dialog-actions .training-control{min-height:var(--fc-control-height-regular,44px)}
@@ -227,7 +227,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 @keyframes training-popup-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
 .training-menu-list:not([hidden]),.training-review-panel{animation:training-popup-in 160ms ease-out both}
 @media(max-width:620px){
- .training-topline{margin:8px 0 8px;gap:6px 8px}
+ .training-topline{gap:6px 8px}
  .training-topline .training-meta{font-size:12px;flex-basis:140px}
  .training-dialog-panel.app-search-panel{padding:12px}
  .training-group-head{min-height:28px}
@@ -247,14 +247,10 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-drag-ghost{position:fixed;z-index:2147482996;pointer-events:none;max-width:min(240px,calc(100vw - 16px));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 12px;border:1px solid var(--focus);border-radius:var(--fc-radius-control,10px);background:var(--surface);color:var(--text);font-size:13px;font-weight:650;box-shadow:var(--fc-dropdown-shadow);user-select:none}
 
 /* Training group actions use the same compact icon geometry as the info control. */
-.training-group-action{position:relative;display:inline-flex;flex:none}
 .training-group-actions .training-icon-action{display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;color:var(--muted);background:var(--surface)}
 .training-icon-action svg{width:16px;height:16px;display:block}
 .training-group-actions .training-icon-action:hover,.training-group-actions .training-icon-action:focus-visible{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
 .training-group-actions [data-training-delete]:hover,.training-group-actions [data-training-delete]:focus-visible{color:var(--danger,var(--text))}
-.training-action-tooltip{position:absolute;z-index:50;left:calc(50% + var(--training-tooltip-shift,0px));bottom:calc(100% + 6px);box-sizing:border-box;width:max-content;max-width:min(180px,var(--training-tooltip-max,100vw));overflow-wrap:anywhere;padding:5px 8px;border:1px solid var(--border);border-radius:var(--fc-radius-control,10px);background:var(--surface-raised,var(--surface));box-shadow:var(--fc-dropdown-shadow);color:var(--text);font-size:12px;font-weight:650;line-height:1.3;pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,4px);transition:opacity 160ms ease,transform 160ms ease,visibility 0s linear 160ms}
-.training-group-action:not(.is-tooltip-dismissed):is(:hover,:focus-within) .training-action-tooltip{opacity:1;visibility:visible;transform:translate(-50%,0);transition-delay:0s}
-.training-group:has(.training-group-action:is(:hover,:focus-within)){position:relative;z-index:5}
 .training-program-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
 .training-program-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
 .training-program-menu .training-choice-group>.language-option{padding-inline-start:14px}
@@ -275,7 +271,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-name-footer>.training-group-dialog-actions{flex:0 1 auto;margin:0 0 0 auto}
 .training-group-dialog-actions{margin-inline-start:auto}
 .training-delete-name{margin:0;color:var(--text);font-size:14px;font-weight:700;overflow-wrap:anywhere}
-.training-help-popup,.training-action-tooltip{text-align:center}
+.training-help-popup{text-align:center}
 .training-name-editor input[aria-invalid=true]{border-color:var(--danger,var(--focus))}
 
 /* Fit the actual content column, including when a desktop sidebar is open.

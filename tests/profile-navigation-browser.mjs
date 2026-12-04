@@ -907,11 +907,9 @@ try{
   const renameAction=page.getByRole('button',{name:'Rename',exact:true}),deleteAction=page.getByRole('button',{name:'Delete',exact:true});
   assert.equal(await renameAction.locator('svg').count(),1);assert.equal(await deleteAction.locator('svg').count(),1);
   assert.equal(await renameAction.innerText(),'');assert.equal(await deleteAction.innerText(),'');
-  await renameAction.hover();const renameTooltip=renameAction.locator('..').locator('.training-action-tooltip');
-  await renameTooltip.waitFor();assert.equal(await renameTooltip.innerText(),'Rename');
-  const renameBounds=await renameAction.boundingBox(),tooltipBounds=await renameTooltip.boundingBox();
-  assert.ok(Math.abs(renameBounds.x+renameBounds.width/2-tooltipBounds.x-tooltipBounds.width/2)<=1,'Tooltip horizontally centered over trigger');
-  await deleteAction.focus();const deleteTooltip=deleteAction.locator('..').locator('.training-action-tooltip');await deleteTooltip.waitFor();assert.equal(await deleteTooltip.innerText(),'Delete');await deleteAction.press('Escape');await deleteTooltip.waitFor({state:'hidden'});
+  await renameAction.hover();await deleteAction.focus();
+  assert.equal(await page.locator('.training-action-tooltip').count(),0);
+  assert.equal(await renameAction.getAttribute('title'),null);assert.equal(await deleteAction.getAttribute('title'),null);
   const groupProgram=page.locator('[data-training-program]').first();
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
@@ -1071,6 +1069,8 @@ try{
    await page.setViewportSize({width,height:900});
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
    await assertTrainingWidth('Group '+width);
+   const spacing=await page.locator('.training-topline').evaluate(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginBottom]});
+   assert.equal(spacing[0],spacing[1],'Equal topline spacing '+width);
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
    const edgeInfo=page.locator('[data-training-info]').last();
    await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();
@@ -1168,7 +1168,12 @@ try{
   await occupied.locator('[data-training-rename]').scrollIntoViewIfNeeded();
   const scrollPane=page.locator('.fc-shell-content-scroll'),beforeRename=await scrollPane.evaluate(n=>n.scrollTop);
   assert.ok(beforeRename>0,'Exercise an actually scrolled view');
-  await occupied.locator('[data-training-rename]').click();await name.fill('Occupied renamed');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});
+  await occupied.locator('[data-training-rename]').click();
+  const renameLabel=dialog.locator('.training-dialog-label');assert.equal(await name.getAttribute('aria-labelledby'),await renameLabel.getAttribute('id'));
+  assert.equal(await renameLabel.evaluate(n=>getComputedStyle(n).userSelect),'none');
+  await dialog.locator('[data-training-dialog-cancel]').focus();await renameLabel.click();
+  assert.equal(await name.evaluate(n=>document.activeElement===n),false,'Clicking the label does not focus input');
+  await name.fill('Occupied renamed');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});
   const renamed=page.locator('[data-training-group="'+groupId+'"]');
   assert.equal(await renamed.locator('h2').innerText(),'Occupied renamed');assert.equal(await renamed.locator('[data-player-id="900000001"]').count(),1);
   assert.ok(Math.abs(await scrollPane.evaluate(n=>n.scrollTop)-beforeRename)<=1,'Rename retains scroll position');

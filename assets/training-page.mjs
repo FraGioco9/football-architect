@@ -182,7 +182,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const right=Math.min(pageRect.right,paneRect.left+pane.clientLeft+pane.clientWidth,innerWidth)-2;
   if(right<=left)return;
   host.style.setProperty('--training-tooltip-max',Math.floor(right-left)+'px');
-  for(const popup of host.querySelectorAll('.training-help-popup,.training-action-tooltip')){
+  for(const popup of host.querySelectorAll('.training-help-popup')){
    const wrapper=popup.parentElement,trigger=wrapper.querySelector('button');
    if(!trigger?.getClientRects().length)continue;
    const box=trigger.getBoundingClientRect(),center=box.left+box.width/2,width=popup.offsetWidth;
@@ -328,8 +328,8 @@ export function mountTrainingPage({transport,simulated=false}={}){
  function openNameDialog(info,returnSelector){
   if(!editable())return;
   openTrainingDialog(info.type==='create'?w('newGroup'):w('rename'),returnSelector,(panel,state)=>{
-   const form=el('form','training-name-editor'),label=el('label','training-dialog-label',w('name')),input=el('input','training-control');
-   input.id='training-group-name';label.htmlFor=input.id;input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.maxLength=64;form.noValidate=true;
+   const form=el('form','training-name-editor'),label=el('span','training-dialog-label',w('name')),input=el('input','training-control');
+   input.id='training-group-name';label.id='training-group-name-label';input.setAttribute('aria-labelledby',label.id);input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.maxLength=64;form.noValidate=true;
    const error=el('p','training-dialog-error');error.id='training-group-name-error';error.setAttribute('role','alert');error.hidden=true;input.setAttribute('aria-describedby',error.id);
    const cancel=button(w('cancel'),()=>dismissDialog()),submit=el('button','app-link training-control',info.type==='create'?groupDialogWords[locale()].create:w('rename'));submit.type='submit';submit.dataset.trainingNameSubmit='';
    const actions=groupDialogActions(cancel,submit),footer=el('div','training-name-footer');
@@ -375,16 +375,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
   wrapper.append(control,popup);return wrapper;
  }
  function groupAction(key,group,action){
-  const wrapper=el('span','training-group-action'),control=button('',action),tooltip=el('span','training-action-tooltip',w(key));
+  const control=button('',action);
   control.classList.add('training-icon-action');control.dataset[key==='rename'?'trainingRename':'trainingDelete']=group.id;
   control.setAttribute('aria-label',w(key));control.append(trainingIcon(key));
-  control.setAttribute('aria-haspopup','dialog');
-  // The accessible name already contains the same localized text.
-  tooltip.setAttribute('aria-hidden','true');
-  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape')wrapper.classList.add('is-tooltip-dismissed')});
-  wrapper.addEventListener('pointerenter',()=>wrapper.classList.remove('is-tooltip-dismissed'));
-  control.addEventListener('focus',()=>wrapper.classList.remove('is-tooltip-dismissed'));
-  wrapper.append(control,tooltip);return wrapper;
+  control.setAttribute('aria-haspopup','dialog');return control;
  }
  function groupCard({group,players}){
   const card=el('section','training-group');card.dataset.trainingGroup=group.id;

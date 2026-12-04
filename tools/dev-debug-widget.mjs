@@ -26,6 +26,10 @@ export function registerDebugControls(namespace, controls) {
 export function getDebugControls(namespace) { return [...(REGISTRY.get(namespace)||[])]; }
 const EDGE = 8, SIZE = 48;
 const clamp = (value,min,max) => Math.max(min,Math.min(value,max));
+export function debugWidgetPosition(left,top,{width,height,offsetLeft=0,offsetTop=0}){
+ const xMin=offsetLeft+EDGE,yMin=offsetTop+EDGE;
+ return {x:clamp(left,xMin,Math.max(xMin,offsetLeft+width-SIZE-EDGE)),y:clamp(top,yMin,Math.max(yMin,offsetTop+height-SIZE-EDGE))};
+}
 function element(tag,className,text) {
  const node = document.createElement(tag);
  node.className = className;
@@ -89,7 +93,8 @@ export function createDebugWidget({controls=[],page="standings",avoidRect=null}=
 .fc-dev-select .language-trigger{width:100%;min-width:0;height:var(--fc-control-height-regular);font-size:var(--fc-text-control)}
 .fc-dev-select .language-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-dev-dropdown-menu.language-menu{position:fixed;inset:auto;z-index:2147482999;min-width:0;overscroll-behavior:contain}
-.fc-dev-dropdown-menu .language-option{overflow-wrap:anywhere}
+.fc-dev-dropdown-menu .language-option{overflow-wrap:anywhere;touch-action:manipulation}
+.fc-dev-select .language-trigger{touch-action:manipulation}
 .fc-dev-widget-reset{width:100%;min-height:var(--fc-control-height-regular);margin-top:12px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:var(--fc-field-transition)}
 .fc-dev-widget-reset:hover:not(:disabled){background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
 .fc-dev-widget-option :is(input,select):disabled,.fc-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}
@@ -269,7 +274,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
    }
    const entry={close,paint,refresh(){
     rebuild();
-    if(control.id.startsWith("navigation-")&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
+    if((control.id.startsWith("navigation-")||control.syncValue===true)&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
     paint();
    },contains:node=>wrap.contains(node)||menu.contains(node)};
    dropdowns.set(control.id,entry);
@@ -312,7 +317,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
   row.append(input);
   target.append(row);
  }
- root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}};
+ root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}for(const control of controls)if(control.syncValue===true)dropdowns.get(control.id)?.refresh();};
  function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.refresh()}
  for(const details of sections.values())if(details.children.length>1)panel.append(details);
  syncVisibility();
@@ -374,10 +379,14 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
  }
   function move(left,top){
   const doc=document.documentElement;
-  const visibleWidth=Math.max(0,doc.clientWidth||innerWidth);
-  const visibleHeight=Math.max(0,doc.clientHeight||innerHeight);
-  const position=resolveDebugWidgetPosition(left,top,visibleWidth,visibleHeight,avoidRect?.());
-  x=position.x;y=position.y;
+  const vv=window.visualViewport;
+  const offsetLeft=Math.max(0,vv?.offsetLeft||0),offsetTop=Math.max(0,vv?.offsetTop||0);
+  const width=Math.max(0,Math.min((doc.clientWidth||innerWidth)-offsetLeft,vv?.width||innerWidth));
+  const height=Math.max(0,Math.min((doc.clientHeight||innerHeight)-offsetTop,vv?.height||innerHeight));
+  const obstacle=avoidRect?.();
+  const relative=obstacle?{left:obstacle.left-offsetLeft,right:obstacle.right-offsetLeft,top:obstacle.top-offsetTop,bottom:obstacle.bottom-offsetTop,width:obstacle.width,height:obstacle.height}:null;
+  const position=resolveDebugWidgetPosition(left-offsetLeft,top-offsetTop,width,height,relative);
+  x=position.x+offsetLeft;y=position.y+offsetTop;
   root.style.left=x+"px";root.style.top=y+"px";placePanel();
  }
  move(x,y);
@@ -446,7 +455,11 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
   suppressClick=false;
   setOpen(button.getAttribute("aria-expanded")!=="true");
  });
- document.addEventListener("pointerdown",event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()});
+ // Capture dismissal before nested controls consume touch/click events.
+ const dismissDropdownOutside=event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()};
+ document.addEventListener("pointerdown",dismissDropdownOutside,{capture:true});
+ document.addEventListener("touchstart",dismissDropdownOutside,{capture:true,passive:true});
+ document.addEventListener("click",dismissDropdownOutside,{capture:true});
  panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});
  document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&openDropdown){event.preventDefault();event.stopPropagation();openDropdown.close(true);return}
@@ -457,7 +470,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
  });
  window.addEventListener("fc:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
  window.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
- window.visualViewport?.addEventListener("resize",()=>openDropdown?.close());
- window.visualViewport?.addEventListener("scroll",()=>openDropdown?.close());
+ window.visualViewport?.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
+ window.visualViewport?.addEventListener("scroll",()=>{openDropdown?.close();move(x,y)});
  return root;
 }
