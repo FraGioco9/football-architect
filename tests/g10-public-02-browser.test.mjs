@@ -39,7 +39,7 @@ test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",
    if(pathname.includes("%")||pathname.includes("\\")||pathname.includes("\0"))throw Error("encoded path");
    const route=pathname;
    // Anonymous permission probes are read-only APIs, never public static assets.
-   if(route==='/api/player/permissions'){
+   if(route==='/api/account/permissions'){
     res.writeHead(403,{'Content-Type':'application/json','Cache-Control':'no-store'});
     res.end('{"error":{"code":"permission_denied"}}');return;
    }

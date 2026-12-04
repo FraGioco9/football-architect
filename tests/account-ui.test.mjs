@@ -154,3 +154,30 @@ test('Account browser global and its direct consumers use the canonical FC names
   assert.doesNotMatch(html,/\bfaAccountUI\b/,route);
  }
 });
+
+test('A03 account API namespace is canonical across tracked request producers and routers',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {API_ROUTE_INVENTORY}=await import('../backend/src/api-route-inventory.mjs');
+ const {readFileSync}=await import('node:fs');
+ const {fileURLToPath}=await import('node:url');
+ const root=fileURLToPath(new URL('../',import.meta.url));
+ const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(path=>/^(?:assets|backend\/src|backend\/tools|tools|templates|\.github\/workflows)\//.test(path)&&/\.(?:js|mjs|cjs|ts|mts|cts|html|yml|yaml|ps1)$/.test(path));
+ assert.ok(files.includes('backend/src/index.ts')&&files.includes('assets/account-login.js'));
+ const noQuery=API_ROUTE_INVENTORY.filter(r=>r.query==='none'&&!r.path.includes(':')).map(r=>r.path);
+ assert.ok(noQuery.every(path=>/^\/api\/[A-Za-z0-9/-]+$/.test(path)));
+ const querylessLiteral=new RegExp('(?:'+noQuery.join('|')+')\\?[A-Za-z][A-Za-z0-9_]*=');
+ for(const path of files){
+  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\\/','/');
+  assert.doesNotMatch(source,/\/api\/player(?:\/|['"\x60])/,'retired account namespace: '+path);
+  assert.doesNotMatch(source,/\/api\/account\/account\//,'duplicate account segment: '+path);
+  // DEV query admission and the inventory use exact routes. Literal unexpected
+  // selectors in application request producers are regressions, not aliases.
+  if(/^(?:assets|templates|backend\/tools|tools|\.github\/workflows)\//.test(path))assert.doesNotMatch(source,querylessLiteral,'query on selector-free API: '+path);
+  assert.doesNotMatch(source,/\/api\/admin\/seasons\/history(?:[/?'"\x60]|$)/,'retired Admin archive history API: '+path);
+  assert.doesNotMatch(source,/\/api\/clubs\/[^\r\n]{0,180}\/seasons\/[^\r\n]{0,120}\/overview(?:[/?'"\x60]|$)/,'retired club season overview API: '+path);
+  assert.doesNotMatch(source,/\/api\/(?:environment|local-dev\/inbox|admin\/dev-operator)(?:[/?'"\x60]|$)/,'retired DEV namespace: '+path);
+ }
+ const router=readFileSync(new URL('../backend/src/index.ts',import.meta.url),'utf8');
+ assert.ok(router.includes("url.pathname.startsWith('/api/account/')"));
+ assert.ok(router.includes("url.pathname==='/api/players'"),'footballer collection is unchanged');
+});

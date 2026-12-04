@@ -2210,7 +2210,9 @@ test('#893 three requested paces expose measured turn approach, braking and ball
     let previous=lab.snapshot(),episode=null,first=null;
     const contacts=[],trajectory=[];
     let priorStage=null;
-    for(let i=0;i<420;i++){
+    // Keep the original request windows, then hold the same final
+    // heading long enough to observe 120 ticks after even a late redirect.
+    for(let i=0;i<540;i++){
      const f=lab.step(carryTurnLabIntent(shotSide,i,phase)),o=f.carryMovementObservation;
      const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
      const prior=previous.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
@@ -2236,6 +2238,7 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
        gap,lead,runnerSpeed,ballSpeed,relativeRollingClosingMps,relativeRadialClosingMps,
+       applied:o.appliedCarryAction===true,
        fastRecovery:cycle?.fastOpposedRecovery===true,
        shoeBodyGapM:(()=>{
         const shoes=f.nativePairedFootEvidence?.[shotSide+'-10']?.locomotionTrace?.after;
@@ -2244,10 +2247,10 @@ test('#893 three requested paces expose measured turn approach, braking and ball
        bodyFacingErrorDeg:error(Math.cos(actor.facingRad),Math.sin(actor.facingRad),1),
        bodyErrorDeg:error(actor.vx,actor.vy,runnerSpeed),
        ballErrorDeg:error(f.ball.velocity.x,f.ball.velocity.y,ballSpeed),
-       sample:i===120||i===300||i===299||i===419||i%15===0||stage!==priorStage||o.appliedCarryAction===true});
+       sample:i===120||i===300||i===299||i===419||i===539||i%15===0||stage!==priorStage||o.appliedCarryAction===true});
       priorStage=stage;
      }
-     if(i>=120&&(o.appliedCarryAction||f.nativePairedFootEvidence?.[shotSide+'-10']?.exclusivePhysicalStart)){
+     if(i>=120&&i<420&&(o.appliedCarryAction||f.nativePairedFootEvidence?.[shotSide+'-10']?.exclusivePhysicalStart)){
       const e=f.nativePairedFootEvidence?.[shotSide+'-10'];
       contacts.push({tick:f.physicsTick,heading:o.requested.heading,playerVelocity:{x:actor.vx,y:actor.vy},
        incoming:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,outgoing:f.ball.velocity,
@@ -2307,6 +2310,30 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      console.log('ME-893 TURN EPISODE '+JSON.stringify({phase,shotSide,episode,...summary}));
      // One line per sample avoids hosted log truncation of late contacts.
      for(const sample of samples)console.log('ME-893 TURN SAMPLE '+JSON.stringify({phase,shotSide,episode,...sample}));
+    }
+    // A redirect near tick 420 formerly had only a few observed
+    // follow-through ticks. Measure the same physical time after the
+    // first authenticated second-turn redirect at every pace. Do not
+    // treat a missing stage or gap beyond reach as successful possession.
+    const redirect=episode?.firstRedirectTick;
+    if(Number.isSafeInteger(redirect)){
+     const follow=trajectory.filter(x=>x.tick>redirect&&x.tick<=redirect+120);
+     assert.equal(follow.length,120,'complete two-second follow-through observation');
+     assert.ok(follow.every(x=>Number.isFinite(x.gap)&&Number.isFinite(x.runnerSpeed)&&Number.isFinite(x.ballSpeed)));
+     const firstLost=follow.find(x=>x.stage===null||x.gap>1.35);
+     const firstAligned=follow.find(x=>x.bodyErrorDeg!==null&&x.bodyErrorDeg<=45&&x.ballErrorDeg!==null&&x.ballErrorDeg<=45);
+     const last=follow.at(-1);
+     console.log('ME-893 TURN FOLLOW THROUGH '+JSON.stringify({phase,shotSide,redirectTick:redirect,
+      observedTicks:follow.length,peakGapM:Math.max(...follow.map(x=>x.gap)),
+      finalGapM:last.gap,missingCarryStageTicks:follow.filter(x=>x.stage===null).length,
+      outsideRecoveryTicks:follow.filter(x=>x.gap>1.35).length,
+      firstLostTick:firstLost?.tick??null,firstJointAlignmentTick:firstAligned?.tick??null,
+      appliedTicks:follow.filter(x=>x.applied).map(x=>x.tick),
+      finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg}));
+     for(const sample of follow.filter(x=>x.sample||x.tick===redirect+1||x.tick===redirect+120)){
+      const {sample:_,...evidence}=sample;
+      console.log('ME-893 TURN FOLLOW SAMPLE '+JSON.stringify({phase,shotSide,redirectTick:redirect,...evidence}));
+     }
     }
     rows.push({shotSide,first:report(first),second:report(episode),contacts,
      missingCarryStageTicks:[firstTrajectory.stageTicks.none??0,secondTrajectory.stageTicks.none??0]});

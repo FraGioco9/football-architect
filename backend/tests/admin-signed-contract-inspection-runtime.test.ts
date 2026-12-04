@@ -56,9 +56,8 @@ it('returns protected, paginated signed-term inspection and canonical club label
  expect(res.data.clubs).toHaveLength(320);
  expect(res.data.ccDenomination).toBe('cc-denomination-v2');
  const cc=await call('GET','?page=1&denomination=cc2');
- expect(cc.status).toBe(200);
- expect(cc.data).toEqual(res.data);
- expect((await call('GET','?playerId=2&denomination=cc2')).data.players[0].contract).toBeNull();
+ expect(cc.status).toBe(422);
+ expect((await call('GET','?playerId=2&denomination=cc2')).status).toBe(422);
  for(const query of ['?denomination=arc2','?denomination=arc1','?denomination=cc2&denomination=cc2','?denomination=%63c2'])expect((await call('GET',query)).status).toBe(422);
  expect(JSON.stringify(res.data)).not.toMatch(/development_aptitude|initial_age|batch_id|seed|csrfToken|signing_key|signed_mandate_id/);
  expect(res.headers.get('cache-control')).toContain('private');

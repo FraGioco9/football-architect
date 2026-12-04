@@ -44,7 +44,7 @@ const world=w=>{displayedWorld=w;paintSummary()};
 const setValue=(key,value)=>all('[data-inspection-value="'+key+'"]').forEach(n=>{n.textContent=value;n.title=value});
 const request=async(path,options={})=>{const res=await fetch(path,{credentials:'same-origin',cache:'no-store',...options});if(!res.ok){if(res.status===401)window.fcInboxNavigation?.clear();const e=Error('request');e.status=res.status;throw e}const data=await res.json();window.fcInboxNavigation?.accept(data);return data};
 const economyRequest=async path=>{
- const data=await request(path+(path.includes('?')?'&':'?')+'denomination=cc2');
+ const data=await request(path);
  if(data?.ccDenomination!=='cc-denomination-v2')throw Error('invalid_economy_denomination');
  return data;
 };
@@ -230,7 +230,7 @@ function renderPreview(){
 function clear(){for(const page of Object.values(pages)){page.data=null;page.history=[];page.cursor=null;page.error=null}if(mode==='economy'){for(const kind of ['clubs','ledger']){paintListFilters(kind,pages[kind].filters);renderList(kind);el('[data-inspection-list-status="'+kind+'"]').textContent=''}}summary=null;reconciliation=null;periodData=null;periodStatus='';periodLoading=false;preview=null;evidenceExported=false;world(null);if(mode==='economy')renderPeriods();else paintPaydayControls();all('[data-inspection-value]').forEach(n=>{n.textContent='—';n.removeAttribute('title')});if(mode==='reset')renderPreview();else{el('[data-inspection-policy]').textContent='—';el('[data-inspection-reconciliation]').textContent='—'}}
 async function load(){
  const current=++token;let granted=false;busy=true;allowed=false;clear();sync();setStatus('checking');
- try{const permissions=await request('/api/player/permissions');if(current!==token)return;const p=permissions.permissions||[],base=p.includes('admin.access')&&p.includes('admin.world.read');if(!base){showAccess(false,false);content.hidden=true;setStatus('denied');return}
+ try{const permissions=await request('/api/account/permissions');if(current!==token)return;const p=permissions.permissions||[],base=p.includes('admin.access')&&p.includes('admin.world.read');if(!base){showAccess(false,false);content.hidden=true;setStatus('denied');return}
  const grants=await request('/api/admin/inspection/access');if(current!==token)return;
  if(grants[mode]!==true){showAccess(true,false);content.hidden=true;setStatus('denied');return}
  granted=true;showAccess(true,true);content.hidden=false;

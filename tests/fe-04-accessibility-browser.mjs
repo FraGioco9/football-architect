@@ -33,7 +33,7 @@ export async function verifyFe04AccessibilityBrowser(browser){
  }
  const context=await browser.newContext({viewport:{width:390,height:900},reducedMotion:"reduce"});
  try{
-  await context.route("**/api/player/session",request=>request.fulfill({status:401,contentType:"application/json",body:"{}"}));
+  await context.route("**/api/account/session",request=>request.fulfill({status:401,contentType:"application/json",body:"{}"}));
   const page=await context.newPage();const response=await page.goto("http://app.localhost:2000/account/login",{waitUntil:"load",timeout:30000});assert.equal(response?.status(),200);
   await page.waitForFunction(()=>document.documentElement.dataset.accountReady==="true");
   await page.locator("#email-label").click();

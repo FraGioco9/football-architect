@@ -4,7 +4,7 @@ import {buildAccountDeliveryMessage} from './cloudflare-email-delivery.ts';
 import {requireDatabase} from './database.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
 
-export const LOCAL_INBOX_PATH='/api/local-dev/inbox';
+export const LOCAL_INBOX_PATH='/api/dev/inbox';
 export interface LocalInboxEnv{
  DB?:unknown;
  PLAYER_MODE?:string;

@@ -20,8 +20,8 @@ const server=createServer((request,response)=>{
    response.writeHead(200,{'Content-Type':pathname.endsWith('.js')?'text/javascript':pathname.endsWith('.css')?'text/css':'image/svg+xml'});response.end(bytes);
   }).catch(()=>{response.writeHead(404);response.end();});return;
  }
- if(pathname==='/api/player/login'){response.writeHead(200,{'Content-Type':'application/json'});response.end('{}');return;}
- if(pathname==='/api/player/session'){
+ if(pathname==='/api/account/login'){response.writeHead(200,{'Content-Type':'application/json'});response.end('{}');return;}
+ if(pathname==='/api/account/session'){
   response.writeHead(request.headers.cookie==='anonymous=1'?401:200,{'Content-Type':'application/json','Cache-Control':'no-store'});
   response.end(JSON.stringify({authenticated:true,actor:{id:'synthetic-player'}}));return;
  }
@@ -42,7 +42,7 @@ try{
   ['/calendar?season=1&week=3#round','/calendar?season=1&week=3#round'],
   ['/clubs?q=Rome','/clubs?q=Rome'],['/competitions/it-1/fixtures','/competitions/it-1/fixtures'],
   ['https://example.invalid/','/account'],['//example.invalid','/account'],
-  ['/api/player/session','/account'],['/admin/','/admin'],
+  ['/api/account/session','/account'],['/admin/','/admin'],
   ['/account/%2e%2e/api/admin','/account'],
   ['/%2f%2fexample.invalid','/account'],
   ['/account/login/','/account'],

@@ -12,7 +12,7 @@ Status: **Historical preparation / read-only gate**. No remote D1 migration, wri
 - Two Cloudflare Worker deployments, `preview` and `football-architect-preview`, already bind `DB` to the **same** nonproduction D1. Production is not used here.
 - The cloud D1 has migrations through `0018_owner_permissions_insert_guards.sql`; `generated_players` and `player_generation_drafts` do **not yet exist**.
 - Pending schema migrations, in order: `0019_player_email_change.sql`, `0020_player_generation.sql`, `0021_player_numeric_ids.sql`. Do **not** apply these to Cloudflare without a fresh, explicit remote-mutation authorization, target verification, and backup.
-- `/api/environment` is already a fail-closed nonproduction handshake. `tools/shared-nonproduction-proxy.mjs` rewrites permitted origin/cookies safely and retains auth/CSRF checks. It proxies the Worker, not raw D1 SQL.
+- `/api/dev/environment` is already a fail-closed nonproduction handshake. `tools/shared-nonproduction-proxy.mjs` rewrites permitted origin/cookies safely and retains auth/CSRF checks. It proxies the Worker, not raw D1 SQL.
 
 ## Explicit local modes
 
@@ -27,7 +27,7 @@ Starts the loopback frontend and local Wrangler Worker/D1. Does not access cloud
 node tools/dev.mjs --shared https://preview.football-architect.workers.dev
 ```
 Starts **only** the loopback site/app frontend. The destination is locked to the *exact* verified Cloudflare Worker hostname, never an arbitrary Workers.dev tenant. Before starting, performs anonymous read-only GET checks of:
-1. `/api/environment`: exact origin, `pool=dev-preview`, `sharedWorld=true`, `separateSignIn=true`;
+1. `/api/dev/environment`: exact origin, `pool=dev-preview`, `sharedWorld=true`, `separateSignIn=true`;
 2. `/api/world`: authoritative world generation exists;
 3. `/api/players/page/1`: the deployed Worker supports the public Players API.
 
@@ -82,4 +82,4 @@ Pull request #496 now builds an immutable Cloudflare Preview package automatical
 
 **This is a packaging step only.** It never has a Cloudflare secret and never deploys, merges, migrates or writes to D1. The existing `publicationAuthorized:false` on the manifest is deliberately retained. The bundled Worker and frontend are both needed; serving one without the other leaves `/players` broken.
 
-Remote D1 received the 11 source players (IDs 1–11, nine audited batches) under the owner's prior explicit authorization; no new import is needed. Before separately releasing, verify `/api/players/page/1` returns 11 and no private fields, `/api/environment` returns the correct nonproduction pool, and `/players` displays the same IDs locally and on Preview. Keep the two existing Preview Worker names isolated from Production. Never use the local-only `backend/wrangler.toml` as the release config.
+Remote D1 received the 11 source players (IDs 1–11, nine audited batches) under the owner's prior explicit authorization; no new import is needed. Before separately releasing, verify `/api/players/page/1` returns 11 and no private fields, `/api/dev/environment` returns the correct nonproduction pool, and `/players` displays the same IDs locally and on Preview. Keep the two existing Preview Worker names isolated from Production. Never use the local-only `backend/wrangler.toml` as the release config.
