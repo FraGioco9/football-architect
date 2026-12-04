@@ -1060,7 +1060,7 @@ try{
  preview.closeAllConnections();await new Promise(r=>preview.close(r));
  const localDebug=createPreviewServer({subdomains:true,devPreview:true});
  localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
- const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
+ const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  try{
   const page=await debugContext.newPage();let reads=0,writes=0;const trainingPageErrors=[];page.on('pageerror',error=>trainingPageErrors.push(error.message));
   await page.route('**/api/player/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
@@ -1176,7 +1176,8 @@ try{
   assert.ok(await page.locator('[data-individual-player] .training-player-name .training-mobile-label').first().isVisible());
   assert.ok(await page.locator('[data-individual-player] .training-player-name .training-full-label').first().isHidden());
   const mobileTarget=page.locator('[data-individual-trigger]').first();assert.doesNotMatch(await mobileTarget.innerText(),/Position - /);
-  await mobileTarget.tap();await page.locator('[id="'+await mobileTarget.getAttribute('aria-controls')+'"]').waitFor();await mobileTarget.tap();
+  await mobileTarget.tap();const mobileList=page.locator('[id="'+await mobileTarget.getAttribute('aria-controls')+'"]');await mobileList.waitFor();
+  const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();assert.doesNotMatch(await mobileChoice.innerText(),/\(\d+\)/);const choiceName=await mobileChoice.innerText();await mobileChoice.tap();assert.equal(await mobileTarget.locator('.training-target-label').innerText(),choiceName);
   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
   const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
@@ -1185,7 +1186,7 @@ try{
   const cancelCreate=dialog.locator('[data-training-dialog-cancel]'),create=dialog.locator('[data-training-name-submit]');
   assert.deepEqual(await cancelCreate.evaluate(n=>[n.offsetWidth,n.offsetHeight]),await create.evaluate(n=>[n.offsetWidth,n.offsetHeight]));
   assert.notEqual(await cancelCreate.evaluate(n=>getComputedStyle(n).backgroundColor),await create.evaluate(n=>getComputedStyle(n).backgroundColor));
-  assert.equal(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName),'app-search-in');
+  assert.ok(['app-search-in','none'].includes(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName)));
   const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
   await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
   await add.tap();await name.fill('');await page.locator('[data-training-name-submit]').tap();

@@ -47,15 +47,15 @@
       menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;lastPointer=null;keyboardPaint=false;}
       for(const node of [trigger,search].filter(Boolean))node.removeAttribute('aria-activedescendant');
       options.forEach(option=>delete option.dataset.active);
-      if(focus)trigger.focus({preventScroll:!!config.fitViewport});
+      if(focus&&trigger.isConnected!==false)trigger.focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});
     }
     function open(){
       if(trigger.disabled)return;
       if(search){search.value='';filter();}
       const choices=visible();active=Math.max(0,choices.findIndex(option=>option.dataset.menuValue===trigger.value));
-      menu.hidden=false;trigger.setAttribute('aria-expanded','true');(search||trigger).focus({preventScroll:!!config.fitViewport});position();highlight(true,!scrollSafeHighlight);
+      menu.hidden=false;trigger.setAttribute('aria-expanded','true');if(!scrollSafeHighlight||search||document.activeElement===trigger)(search||trigger).focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});position();highlight(true,!scrollSafeHighlight);
     }
-    function select(){const option=visible()[active];if(option){choose(option.dataset.menuValue);close(true)}}
+    function select(){const option=visible()[active];if(option){if(scrollSafeHighlight){const value=option.dataset.menuValue;close(false);choose(value);if(trigger.isConnected!==false)trigger.focus({preventScroll:true})}else{choose(option.dataset.menuValue);close(true)}}}
     const passive={passive:true,signal:config.signal};
     if(config.fitViewport){boundary?.addEventListener('scroll',position,passive);window.addEventListener('resize',position,passive);window.addEventListener('scroll',position,passive);window.visualViewport?.addEventListener('resize',position,passive);window.visualViewport?.addEventListener('scroll',position,passive);}
     trigger.addEventListener('click',()=>{if(menu.hidden)open();else close(true);},{signal:config.signal});
@@ -98,8 +98,12 @@
     }
     document.addEventListener('pointerdown',event=>{
       if(control.contains(event.target))return;
+      // Closing an overlapping menu on touch pointerdown can change the
+      // hit target before Safari dispatches its compatibility click.
+      if(scrollSafeHighlight&&event.pointerType==='touch')return;
       if(!menu.hidden)close();
     },{capture:true,signal:config.signal});
+    if(scrollSafeHighlight)document.addEventListener('click',event=>{if(!menu.hidden&&!control.contains(event.target))close()},{signal:config.signal});
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!menu.hidden){event.preventDefault();close(true)}},{signal:config.signal});
     return {close,update(next){close();options=next;active=0;bindOptions();if(search){search.value='';filter();}},sync(value){trigger.value=value;options.forEach(option=>option.setAttribute('aria-selected',String(option.dataset.menuValue===value)))}};
   };

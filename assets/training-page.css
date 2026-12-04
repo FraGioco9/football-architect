@@ -322,7 +322,7 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:4px}
  @container(max-width:481px){
-  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(114px,40%,176px)}
+  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(128px,45%,200px)}
   .training-individual-table :is(th,td){padding-inline:4px}
  }
 }
@@ -366,4 +366,23 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-menu-list .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
  html[data-theme="light"] .training-menu-list .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent;color:var(--muted)}
  html[data-theme="light"] .training-menu-list .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
+}
+
+/* Touch hit targets: keep passive labels/ornaments from consuming a tap.
+   The native dialog lives in the body/top layer, outside Training containment. */
+.training-dialog [hidden]{display:none!important}
+.training-dialog button,.training-dialog input{touch-action:manipulation}
+.training-dialog .training-dialog-label{pointer-events:none}
+.training-dialog .app-search-close svg,#training-page button:not(.training-grip) svg{pointer-events:none}
+.training-draft-status[inert]{pointer-events:none}
+.training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{pointer-events:none}
+@media (hover:none) and (pointer:coarse){
+ .training-menu-list:not([hidden]),.training-review-panel{animation:none}
+ .training-dialog-panel.app-search-panel{animation:none}
+ .training-dialog.is-closing .training-dialog-panel{animation:app-search-out 140ms ease-in both}
+ #training-page .training-grip{touch-action:none}
+ #training-page .training-menu-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+ #training-page .training-menu-list .language-option{touch-action:pan-y}
+ .training-dialog .training-dialog-actions>button{min-height:40px;height:40px}
+ .training-dialog .training-name-editor input{font-size:16px}
 }

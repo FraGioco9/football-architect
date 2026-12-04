@@ -70,7 +70,7 @@ function trainingFlagCell(player){
 function trainingTargetText(player,target){
  const label=el('span','training-target-label');
  if(target.mode==='Position')label.append(el('span','training-full-label',targetLabel(player,target)),el('span','training-mobile-label',target.position));
- else label.textContent=targetLabel(player,target);
+ else label.append(el('span','training-full-label',targetLabel(player,target)),el('span','training-mobile-label',attrLabel(target.attribute)));
  return label;
 }
 function trainingPlayerCell(player,simulated){
@@ -279,7 +279,9 @@ export function mountTrainingPage({transport,simulated=false}={}){
      section.setAttribute('role','group');section.setAttribute('aria-label',label);const heading=el('div','training-choice-heading',label);heading.setAttribute('aria-hidden','true');section.append(heading);
      for(const choice of group.options){
       const label=choice.target.mode==='Position'?choice.target.position:targetLabel(p,choice.target);
-      const item=el('div','language-option',label);item.id=menu.id+'-'+choice.key.replace(':','-');item.dataset.menuValue=choice.key;item.setAttribute('role','option');item.setAttribute('aria-selected',String(choice.key===trigger.value));
+      const item=el('div','language-option');
+      if(choice.target.mode==='Position')item.textContent=label;else item.append(el('span','training-full-label',label),el('span','training-mobile-label',attrLabel(choice.target.attribute)));
+      item.setAttribute('aria-label',label);item.id=menu.id+'-'+choice.key.replace(':','-');item.dataset.menuValue=choice.key;item.setAttribute('role','option');item.setAttribute('aria-selected',String(choice.key===trigger.value));
       if(choice.disabled)item.setAttribute('aria-disabled','true');else enabled.push(item);
       section.append(item);
      }menu.append(section);
@@ -301,7 +303,8 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const state=dialogState;if(!state)return;
   if(state.closing&&!immediate)return;
   state.closing=true;clearTimeout(state.timer);state.panel.removeEventListener('animationend',state.finish);
-  state.finish=()=>{
+  state.finish=(event)=>{
+   if(event&&event.target!==state.panel)return;
    if(dialogState!==state)return;
    clearTimeout(state.timer);state.panel.removeEventListener('animationend',state.finish);
    dialogState=null;if(state.dialog.open)state.dialog.close();state.dialog.remove();
@@ -309,7 +312,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   };
   if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){state.finish();return}
   state.dialog.classList.add('is-closing');
-  state.panel.addEventListener('animationend',state.finish,{once:true});state.timer=setTimeout(state.finish,220);
+  state.panel.addEventListener('animationend',state.finish);state.timer=setTimeout(state.finish,220);
  }
  function openTrainingDialog(title,returnSelector,build){
   if(dialogState||suspended)return;
@@ -321,9 +324,17 @@ export function mountTrainingPage({transport,simulated=false}={}){
   header.append(heading,close);panel.append(header);dialog.append(panel);
   const state={dialog,panel,returnSelector,closing:false,timer:null,finish:null};dialogState=state;
   dialog.addEventListener('cancel',e=>{e.preventDefault();dismissDialog()});
-  dialog.addEventListener('click',e=>{if(e.target===dialog)dismissDialog()});
+  let backdropPress=null,backdropTap=false;
+  dialog.addEventListener('pointerdown',e=>{backdropTap=false;backdropPress=e.target===dialog?{id:e.pointerId,x:e.clientX,y:e.clientY}:null});
+  dialog.addEventListener('pointermove',e=>{if(backdropPress&&e.pointerId===backdropPress.id&&(e.target!==dialog||Math.hypot(e.clientX-backdropPress.x,e.clientY-backdropPress.y)>8))backdropPress=null});
+  dialog.addEventListener('pointerup',e=>{backdropTap=!!backdropPress&&e.target===dialog&&e.pointerId===backdropPress.id&&Math.hypot(e.clientX-backdropPress.x,e.clientY-backdropPress.y)<=8;backdropPress=null});
+  dialog.addEventListener('pointercancel',()=>{backdropPress=null;backdropTap=false});
+  dialog.addEventListener('click',e=>{if(e.target===dialog&&backdropTap)dismissDialog();backdropTap=false});
   const focus=build(panel,state);
-  host.append(dialog);dialog.showModal();focus?.focus({preventScroll:true});
+  document.body.append(dialog);dialog.showModal();
+  // Keep the modal outside the scroll/containment tree. Touch keyboards may
+  // resize the visual viewport; do not steal focus again on subsequent frames.
+  focus?.focus({preventScroll:true});
  }
  const groupDialogWords={
   en:{create:'Create',deleteTitle:'Delete group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name',duplicate:'A group with this name already exists.'},
@@ -350,7 +361,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    form.addEventListener('input',()=>{error.hidden=true;input.removeAttribute('aria-invalid')});
    form.onsubmit=e=>{
     e.preventDefault();if(state.closing||!editable())return;
-    try{draft=editGroupDraft(draft,{...info,name:input.value},snapshot.catalog.programs,true,snapshot.roster);render();dismissDialog()}
+    try{const next=editGroupDraft(draft,{...info,name:input.value},snapshot.catalog.programs,true,snapshot.roster);dismissDialog(false,()=>{draft=next;render()})}
     catch(cause){const words=groupDialogWords[locale()];error.textContent=cause?.message==='duplicate_name'?words.duplicate:cause?.message==='invalid_name'?words.invalidName:w('invalid');error.hidden=false;input.setAttribute('aria-invalid','true');input.focus({preventScroll:true})}
    };
    return input;
@@ -537,6 +548,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  function setSaveBarVisible(visible,immediate=false){
   const wasVisible=!draftStatus.hidden&&!draftStatus.inert;
   draftStatus.inert=!visible;
+  draftStatus.style.pointerEvents=visible?'':'none';
   if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){
    barAnimation?.cancel();barAnimation=null;
    draftStatus.hidden=!visible;
