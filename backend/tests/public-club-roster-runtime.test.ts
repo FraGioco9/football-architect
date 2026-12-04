@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'vitest';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 import {readPublicClubRoster,readPublicClubRosterContracts} from '../src/public-club-roster-read.ts';
 import worker from '../src/index.ts';
 import {PUBLIC_FOOTBALLER_ATTRIBUTE_KEYS} from '../src/footballer-public-projection.ts';
@@ -100,6 +101,7 @@ test('public Worker roster route rejects query/pagination/mutations and unknown 
  const ok=await call('/api/clubs/IT-1/roster');
  assert.equal(ok.status,200);
  assert.match(ok.headers.get('cache-control')??'',/no-store/);
+ await measureApiResponse(ok,'/api/clubs/IT-1/roster',true,'mock-roster-57',true);
  const payload=await ok.json() as {clubKey:string;count:number;players:unknown[]};
  assert.equal(payload.count,57);
  assert.equal(payload.players.length,57);
@@ -125,6 +127,7 @@ test('Stats defaults to the canonical season, retains every current member and d
  const get=(query:string)=>worker.fetch(new Request('https://example.invalid/api/clubs/IT-1/roster/stats'+query),{DB:db} as Env);
  const current=await get('');
  assert.equal(current.status,200);
+ await measureApiResponse(current,'/api/clubs/IT-1/roster/stats',true,'mock-roster-73',true);
  const data=await current.json() as {season:number;players:Array<{stats:unknown}>};
  assert.equal(data.season,0);
  assert.equal(data.players.length,73);
@@ -164,6 +167,7 @@ test('Contracts route is anonymous read-only, strict and fails closed on stale w
  const call=(path:string,method='GET')=>worker.fetch(new Request('https://example.invalid'+path,{method}),{DB:db} as Env);
  const path='/api/clubs/IT-1/roster/contracts';
  const ok=await call(path);assert.equal(ok.status,200);assert.match(ok.headers.get('cache-control')??'',/no-store/);
+ await measureApiResponse(ok,path,true,'mock-roster-contracts-1',true);
  const current=await ok.json() as {clubKey:string;count:number;players:{market_value_cc:number|null;contract:{currentSeasonalSalaryCc:number}}[];ccDenomination:string};
  assert.equal(current.ccDenomination,'cc-denomination-v2');
  assert.equal(current.players[0].contract.currentSeasonalSalaryCc,125000);

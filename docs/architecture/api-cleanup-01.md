@@ -31,7 +31,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A06.2a — Concurrent PR intersection and incompatible caller audit recorded.
   - [x] A06.2b — Explicit local/shared proxy response-bound regression tests for ordinary public/private, club licenses and Admin players.
   - [x] A06.2c.1 — Share operator wire limit and test exact Worker body boundary plus isolated proxy rejection.
-  - [ ] A06.2c.2 — Execute exact-head matrix, review actual non-directory response sizes, operator successful response boundary, dynamic patterns and remaining query policies; reconcile active PRs and full callers; final approval.
+  - [x] A06.2c.2a — Instrument actual local HTTP payload bytes for bounded preview/draft, roster, club licenses, matches and multi-season history using the same DEV caps.
+  - [ ] A06.2c.2b — Review measured exact-head payload evidence, Admin full generated-player list and operator successful response boundary; remaining query policies, dynamic patterns, regression and caller/PR reconciliation.
 
 ## A01 — intervention log
 Base: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
@@ -161,6 +162,12 @@ Parent `a8d7290100035ecd672acbc2d54560aa3c15dbb6`. Site/Admin/FULL running, Brow
 - Shared local operator 8 MiB byte constant and 300 s proxy timeout, exact existing source/Host/target/LAN/Preview policy unchanged. Worker readJsonBody tests accept exactly 8 MiB of valid synthetic JSON and reject +1; ordinary 4 KiB limit unchanged. DEV test rejects 8 MiB + 1 in two chunks before fixed upstream connection, wrong method and query; tests do not bind or call port 8787 or execute commands. Successful exact-limit operator response remains unmeasured, not simulated as production evidence.
 - Static protected query-less handler policy and remaining real payload sizes still open. No schema, merge, deployment, remote DB or other PR mutations. New tests authored; fresh exact-head CI required.
 
+## A06.2c.2a — actual HTTP response byte evidence
+Parent `4e47b0a25843b98efbc954d6ace1ea1eafd399ed`. Parent FULL running, other jobs queued; preceding a8d72901 checks cancelled after superseding HEAD. No fresh PASS claimed.
+- Extract existing transport response cap function into a pure shared module (unchanged 64/256/512 KiB and 2 MiB policy). Both local and shared DEV continue to consume identical bounds through existing export. Test evidence uses same function, no cap widening.
+- Measure actual successful Response body bytes via clone().arrayBuffer() in existing local fixture suites. Emit API_RESPONSE_BOUND_LOCAL with route template, fixture, bytes, cap, fits and assertFits only. No raw payload, credentials, query values or personal data. Register fixture support ownership explicitly to avoid discovery regression.
+- Add maximum 1,000 candidate Admin preview and draft HTTP fixture, require both to fit their existing 2 MiB cap; verify no permanent players created. Existing roster HTTP (mock 57/73/1 members), 320-club local D1 license list and paginated Admin/Player Matches must fit. Multi-season unpaginated Club History, competition/fixtures and Admin qualification/economy reads record actual bytes and fit diagnostic rather than claiming guaranteed bounds; any over-cap result is an open integration finding. No claims of maximum lifetime payload or production measurement.
+- Actual generated-player list at full 6,400 population, all-season growth, match events/context full-payload evidence and isolated operator successful response boundary remain open. No remote request, no DB migration, no merge/deployment. New tests authored; review logs and exact-head CI before further approval. 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

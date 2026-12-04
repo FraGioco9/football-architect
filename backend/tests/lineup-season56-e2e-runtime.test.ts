@@ -25,6 +25,7 @@ import {marketValueIndexReadiness,marketValueIndexVersion,marketValueIndexUpdate
  * Runs the real protected day writer, archive and close, with no legacy score.
  */
 import {beforeAll,it,expect} from 'vitest';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
@@ -72,13 +73,13 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  );
  const session:AdminSession=operator.session;
  const origin='http://localhost:2000',httpEnv={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
- const adminRead=(path:string,cookie=true)=>handleAdmin(new Request(origin+'/api/admin/'+path,{headers:cookie?{Cookie:operator.cookie}:{}}),httpEnv);
+ const adminRead=async(path:string,cookie=true)=>measureApiResponse(await handleAdmin(new Request(origin+'/api/admin/'+path,{headers:cookie?{Cookie:operator.cookie}:{}}),httpEnv),'/api/admin/'+path,false,'four-season-local-D1',path.startsWith('matches'));
  const adminPost=(path:string,body:unknown,key:string,csrf=operator.csrf,requestOrigin=origin)=>handleAdmin(new Request(origin+'/api/admin/'+path,{method:'POST',headers:{Cookie:operator.cookie,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
  const httpOk=async(response:Promise<Response>)=>{
   const result=await response,body=await result.json() as any;
   expect(result.status,JSON.stringify(body).slice(0,300)).toBe(200);return body;
  };
- const publicGet=(path:string)=>httpOk(worker.fetch(new Request('https://example.invalid'+path),{DB:db}));
+ const publicGet=async(path:string)=>httpOk(Promise.resolve(await measureApiResponse(await worker.fetch(new Request('https://example.invalid'+path),{DB:db}),path,true,'four-season-local-D1',/\/matches(?:\?|$)/.test(path))));
  let world:World=await readWorld(db);
  const command=()=>({expectedGeneration:world.generation,expectedRevision:world.revision});
  const advance=async(next:Promise<{world:World}>)=>{world=(await next).world;};
@@ -731,6 +732,10 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(sport.data.statistics.matchesPlayed).toBe(242);
  expect(sport.data.statistics.players,'fallback-only archive has no attributed players').toEqual([]);
  expect(sport.data.history.statistics).toEqual(sport.data.statistics);
+ // Sample the real HTTP projections of the closed season, not a reconstruction
+ // of the domain object; unpaginated historic growth remains diagnostic.
+ await publicGet('/api/competitions/IT-1/seasons/1');
+ await publicGet('/api/clubs/IT-1/seasons/1/fixtures');
  expect(await count('season_day_outcomes')).toBe(0);
  expect(await count('match_lineup_result_receipts')).toBe(4082);
  // V2 cutover includes the qualification authority feeding the *next* season.

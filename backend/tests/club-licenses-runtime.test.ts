@@ -1,4 +1,5 @@
 import {beforeAll,it,expect} from 'vitest';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
@@ -54,6 +55,7 @@ async function call(method:'GET'|'POST'|'PUT',path='',body?:unknown,csrfOverride
    ?{'Content-Type':'application/json','X-CSRF-Token':csrfOverride??csrf}:{})},
   body:method==='POST'?JSON.stringify(body):undefined
  }),service);
+ if(method==='GET')await measureApiResponse(response,'/api/admin/club-licenses'+path,false,'local-D1-320-clubs',true);
  return {status:response.status,data:await response.json() as any};
 }
 beforeAll(async()=>{
