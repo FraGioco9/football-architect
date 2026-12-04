@@ -921,10 +921,24 @@ try{
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
        const ready=await geometry();compare(before,ready,view+' '+width+' editable='+editable);
-       if(view==='individual'&&width===375){
+       if(view==='individual'){
         const ageSort=prepaint.locator('[data-individual-sort="age"]');
+        const assertAgeChevron=async(order)=>{
+         const bounds=await ageSort.evaluate(n=>{
+          const label=n.querySelector('.training-heading-text'),arrow=n.querySelector('.training-sort-chevron'),range=document.createRange();
+          range.selectNodeContents(label);
+          const text=range.getBoundingClientRect(),icon=arrow.getBoundingClientRect(),cell=n.closest('th').getBoundingClientRect();
+          return {textRight:text.right,iconLeft:icon.left,iconRight:icon.right,cellRight:cell.right,dy:Math.abs((text.top+text.bottom-icon.top-icon.bottom)/2),visible:getComputedStyle(arrow).visibility==='visible',lines:[...range.getClientRects()].filter(r=>r.width>0&&r.height>0).map(r=>Math.round(r.top))};
+         });
+         assert.equal(bounds.visible,order!=='none','Age sort visibility '+width);
+         assert.ok(new Set(bounds.lines).size===1,'Age stays on one line '+width);
+         assert.ok(bounds.iconLeft>=bounds.textRight+1&&bounds.iconRight<=bounds.cellRight+1,'Age chevron sits beside label '+width+' '+JSON.stringify(bounds));
+         assert.ok(bounds.dy<=2,'Age chevron stays on same baseline row '+width+' '+JSON.stringify(bounds));
+        };
+        await assertAgeChevron('none');
         for(const order of ['descending','ascending','none']){
-         await ageSort.click();assert.equal(await ageSort.locator('..').getAttribute('aria-sort'),order);compare(ready,await geometry(),'Age '+order);
+         await ageSort.click();assert.equal(await ageSort.locator('..').getAttribute('aria-sort'),order);compare(ready,await geometry(),'Age '+width+' '+order);
+         await assertAgeChevron(order);
         }
        }
       }finally{releaseGet()}
