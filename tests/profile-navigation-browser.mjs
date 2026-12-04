@@ -895,11 +895,16 @@ try{
      const label=age.querySelector('.training-heading-text'),range=document.createRange();range.selectNodeContents(label);
      const text=range.getBoundingClientRect();
      const headingGlyphs=[...table.querySelectorAll('thead .training-heading-text')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility==='visible').map(n=>{
-      const c=n.closest('th').getBoundingClientRect(),walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),glyphs=[];
+      const th=n.closest('th'),c=th.getBoundingClientRect(),walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),glyphs=[];
+      const flag=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col')&&th.previousElementSibling.getClientRects().length?th.previousElementSibling:null;
+      const left=flag?flag.getBoundingClientRect().left:c.left;
       while(walker.nextNode()){
        const node=walker.currentNode;if(!node.textContent.trim())continue;
        const r=document.createRange();r.selectNodeContents(node);
-       for(const b of r.getClientRects())if(b.width&&b.height)glyphs.push(b.left-c.left,b.top-c.top,b.width,b.height);
+       for(const b of r.getClientRects())if(b.width&&b.height){
+        if(b.left<left-1||b.right>c.right+1||b.top<c.top-1||b.bottom>c.bottom+1)throw Error('Training header outside cell: '+n.innerText+' at '+innerWidth+' / '+document.documentElement.lang);
+        glyphs.push(b.left-c.left,b.top-c.top,b.width,b.height);
+       }
       }
       return glyphs;
      });
@@ -936,7 +941,7 @@ try{
        await prepaint.goto(url,{waitUntil:cold?'commit':'domcontentloaded'});
        let staticPaint=null;
        if(cold){
-        await prepaint.waitForFunction(()=>{const table=document.querySelector('#training-page .training-table:not([hidden])');return [...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed')});
+        await prepaint.waitForFunction(()=>[...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed'));
         staticPaint=await geometry();
         releaseModule();
        }
@@ -1291,6 +1296,35 @@ try{
    for(const row of individual.rows){assert.equal(row.height,36);if(width<=480){assert.equal(individual.headers[0],0,'Individual flag header hidden '+width);assert.equal(row.cols[0],0,'Individual flag cell hidden '+width);assert.equal(row.flag?.w,0);assert.equal(row.flag?.h,0)}else{assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);}assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   }
+  // Geometry-only sweep across the full supported desktop/phone range.
+  // Keep the expensive interaction matrix above; here step by 16px plus
+  // every pixel around responsive viewport cutoffs to catch narrow gaps.
+  const sweepWidths=[...new Set([...Array.from({length:101},(_,i)=>320+i*16),...Array.from({length:17},(_,i)=>472+i),...Array.from({length:17},(_,i)=>712+i),...Array.from({length:17},(_,i)=>1016+i)])].sort((a,b)=>a-b);
+  for(const view of ['group','individual']){
+   await page.locator('[data-training-view="'+view+'"]').click();
+   await page.locator(view==='group'?'[data-player-id]':'[data-individual-player]').first().waitFor();
+   for(const width of sweepWidths){
+    await page.setViewportSize({width,height:900});
+    await page.evaluate(({view,width})=>{
+     const root=document.querySelector('#training-page'),pane=document.querySelector('.fc-shell-content-scroll');
+     const fail=reason=>{throw Error('Training sweep '+view+' '+width+': '+reason)};
+     if(document.documentElement.scrollWidth>innerWidth+1||root.scrollWidth>root.clientWidth+1||pane.scrollWidth>pane.clientWidth+1)fail('horizontal overflow');
+     for(const table of root.querySelectorAll('.training-table')){
+      if(!table.getClientRects().length)continue;
+      if(table.scrollWidth>table.clientWidth+1)fail('table overflow');
+      const cells=[...table.tHead.rows[0].cells],name=table.querySelector('th.training-name-col'),age=table.querySelector('th.training-age-col'),flag=table.querySelector('th.training-flag-col');
+      if(name.getBoundingClientRect().width<(view==='group'?58:48)-1)fail('player column too narrow');
+      if(age.getBoundingClientRect().width<(view==='individual'?54:36)-1)fail('Age column too narrow');
+      if((flag.getBoundingClientRect().width===0)!==(width<=480))fail('flag breakpoint mismatch');
+      for(const row of table.tBodies[0].rows){
+       if(row.cells.length!==cells.length)continue;
+       for(let i=0;i<cells.length;i++)if(Math.abs(row.cells[i].getBoundingClientRect().width-cells[i].getBoundingClientRect().width)>1)fail('header/body column mismatch');
+      }
+     }
+    },{view,width});
+   }
+  }
+  await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   await page.setViewportSize({width:390,height:844});
   // Real mouse path (Chromium/WebKit), including cancellation and local-only drop.
   await page.setViewportSize({width:1440,height:1000});
