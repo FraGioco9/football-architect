@@ -109,7 +109,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-pitch-markers/);
   assert.match(html,/class="app-player-detail-silhouette"/);
   for(const view of ['overview','info','stats','history','progression'])assert.match(html,new RegExp('data-detail-view="'+view+'"'));
-  for(const view of (mode==='preview'?['stats','history','progression']:['progression']))assert.match(html,new RegExp('data-detail-view="'+view+'"[^>]* disabled aria-disabled="true"'));
+  for(const view of (mode==='preview'?['stats','history','progression']:[]))assert.match(html,new RegExp('data-detail-view="'+view+'"[^>]* disabled aria-disabled="true"'));
   if(mode==='public'){
    assert.match(html,/data-detail-view="stats"[^>]*aria-controls="player-detail-stats-panel"/);
    assert.match(html,/data-detail-view="matches"[^>]*aria-controls="player-detail-matches-panel"/);
@@ -124,7 +124,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-positions aria-labelledby="player-detail-positions-title"/);
   assert.match(html,/<h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions<\/h2>/);
   assert.match(html,/data-detail-status role="status" aria-live="polite" hidden/);
-  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history']:['overview','info']).sort());
+  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history','progression']:['overview','info']).sort());
   assert.match(html,/data-detail-view="info"[^>]*aria-controls="player-detail-info-panel"/);
   for(const group of ['technical','mental','physical','goalkeeping'])assert.match(html,new RegExp('data-detail-attribute-group="'+group+'"'));
   assert.doesNotMatch(html,/data-players-filter-open|data-admin-players-confirmation/);
@@ -1014,7 +1014,7 @@ test('#822 mobile Signed on tooltip button cannot enlarge the row compared with 
 
 test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
  for(const [file,allowed] of [
-  ['players/_shared/index.html',['overview','info','contract','stats','matches','history']],
+  ['players/_shared/index.html',['overview','info','contract','stats','matches','history','progression']],
   ['admin/players/preview/player/index.html',['overview','info']]
  ]){
   const html=read(file);
@@ -1208,4 +1208,22 @@ test('#920 public detail shows the approved passive emblem only for explicit nul
   runInNewContext(source+'\nrenderClub();',{player,preview:false,clubCatalogResolved:true,clubCatalog:{clubs:[]},clubNode,setContent:(node,value)=>node.replaceChildren(value)});
   assert.equal(clubNode.children[0],'—');
  }
+});
+
+test('D12 Progression is public-only and generated, with all dependencies allowlisted',()=>{
+ const html=read('players/_shared/index.html'),preview=read('admin/players/preview/player/index.html');
+ assert.match(html,/data-detail-view="progression"[^>]*aria-controls="player-detail-progression-panel"/);
+ assert.match(html,/data-detail-progression role="tabpanel"/);
+ assert.doesNotMatch(preview,/data-detail-progression role="tabpanel"/);
+ for(const asset of ['player-progression-model.mjs','player-progression-read.mjs','player-progression-view.mjs','player-progression-host.mjs','player-progression.css'])assert.equal(isAllowlistedPublicPath('assets/'+asset),true);
+});
+
+test('D12 static public progression shell renders all 20 named loading rows without invented values',()=>{
+ const html=read('players/_shared/index.html');
+ const table=html.slice(html.indexOf('<section class="app-panel app-progression-attributes-panel"'),html.indexOf('</section></section></section>',html.indexOf('<section class="app-panel app-progression-attributes-panel"')));
+ assert.match(table,/data-loading="true"/);
+ assert.equal((table.match(/data-progression-attribute="/g)||[]).length,20);
+ assert.equal((table.match(/class="app-progression-attribute-name"/g)||[]).length,20);
+ assert.equal((table.match(/class="app-skeleton-bar app-progression-attribute-skeleton"/g)||[]).length,20);
+ assert.doesNotMatch(table,/data-progression-end|data-progression-gain|data-band=/);
 });
