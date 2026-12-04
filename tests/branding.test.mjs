@@ -107,6 +107,9 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  assert.deepEqual(verifyAuditLog(frames.join('\n'),result.head),{head:result.head,trackedPaths:result.trackedPaths,groups:groups.length,chunks,records});
  for(const frame of frames)console.log(frame);
 
+ // Numeric 404 private DOM names are retired across the exact tracked checkout.
+ assert.deepEqual(result.groups.find(group=>group.rule==='legacy-404-namespace-review').matches,[]);
+
  // These four coordinated runtime contracts are migrated as a unit.
  // The only retained lexical matches are explicit negative browser assertions.
  const retiredCompetitionGlobals={
@@ -952,6 +955,7 @@ test('semantic namespace review covers case, fragments, encoded separators and f
   git('init','-q');
   for(const [name,body] of [
    ['camel.js',[mixed+'Route',upper+'Route',lower+'3Nodes','f'+'A'+'9Probe'].join('\n')],
+   ['numeric.html',[lower+'404-lang','data-'+lower+'404-locale',lower+'404Lang'].join('\n')],
    ['split.js',["'f' + 'a'","'F' + 'A-route'","'f'+'aRoute'"].join('\n')],
    ['array.js',JSON.stringify([first,second])],
    ['encoded.html',['&nbsp;','&#x20;','&#160;','%2D','\\u0020','\\x20'].map(separator=>first+separator+second).join('\n')],
@@ -970,8 +974,10 @@ test('semantic namespace review covers case, fragments, encoded separators and f
   const result=inventory(root,head);
   const hits=rule=>result.groups.find(group=>group.rule===rule).matches.map(match=>match.path).sort();
   assert.equal(result.head,head);
-  assert.equal(result.trackedPaths,10);
-  assert.deepEqual(hits('legacy-mixed-camel-review'),['camel.js']);
+  assert.equal(result.trackedPaths,11);
+  assert.deepEqual(hits('legacy-mixed-camel-review'),['camel.js','numeric.html']);
+  assert.deepEqual(hits('legacy-numeric-prefix-review'),['camel.js','numeric.html']);
+  assert.deepEqual(hits('legacy-404-namespace-review'),['numeric.html']);
   assert.deepEqual(hits('legacy-split-letter-prefix-review'),['split.js']);
   assert.deepEqual(hits('legacy-brand-array-fragment-review'),['array.js']);
   assert.deepEqual(hits('legacy-brand-encoded-separator-review'),['encoded.html']);

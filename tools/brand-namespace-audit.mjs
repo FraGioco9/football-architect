@@ -6,6 +6,8 @@ import {readFileSync} from 'node:fs';
 const rules=[
  // Heuristic semantic candidates, kept distinct from exact lexical symbols.
  ["legacy-mixed-camel-review","(^|[^[:alnum:]_])([fF][aA][A-Z][[:alnum:]_]*|[fF][aA][0-9]+[A-Z][[:alnum:]_]*)([^[:alnum:]_]|$)",false],
+ ["legacy-numeric-prefix-review","(^|[^[:alnum:]_])((data-|--)?[fF][aA][0-9]+[-_:][[:alpha:]_][[:alnum:]_-]*|[fF][aA][0-9]+[A-Z][[:alnum:]_]*)([^[:alnum:]_]|$)",false],
+ ["legacy-404-namespace-review","(^|[^[:alnum:]_])((data-|--)?f[a]404[-_:][[:alnum:]_-]+|f[a]404[A-Z][[:alnum:]_]*)([^[:alnum:]_]|$)",false],
  ["legacy-split-letter-prefix-review","[\"'`]f[\"'`][[:space:]]*[+][[:space:]]*[\"'`]a([-_:][^\"'`]*|[A-Z][[:alnum:]_]*)?[\"'`]",true],
  ["legacy-brand-array-fragment-review","[\"'`]football[\"'`][[:space:]]*,[[:space:]]*[\"'`]architect[\"'`]",true],
  ["legacy-brand-encoded-separator-review","football(&nbsp;|&#(0*32|0*160);|&#x(0*20|0*a0);|%20|%2d|%5f|\\\\u00(20|a0|2d|5f)|\\\\x(20|a0|2d|5f))+architect",true],
