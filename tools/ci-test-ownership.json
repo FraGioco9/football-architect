@@ -115,6 +115,7 @@
     "backend/tests/next-season-membership.test.ts": "backend-contract",
     "backend/tests/ordered-contract-intervals.test.ts": "backend-contract",
     "backend/tests/ordered-renewal-lineage.test.ts": "backend-contract",
+    "backend/tests/ordered-renewal-receipt.test.ts": "backend-contract",
     "backend/tests/ordered-r2-pinned-affiliation.test.ts": "backend-contract",
     "backend/tests/ordered-training-snapshot-scope.test.ts": "backend-contract",
     "backend/tests/ordered-training-snapshot-reader.test.ts": "backend-contract",
