@@ -167,12 +167,21 @@ export function mountTrainingPage({transport,simulated=false}={}){
   return date(s.nextSession);
  }
  function apply(action){
-  try{draft=editGroupDraft(draft,action,snapshot.catalog.programs,editable());render();
+  try{draft=editGroupDraft(draft,action,snapshot.catalog.programs,editable(),snapshot.roster);render();
    if(action.type==='move')queueMicrotask(()=>grid.querySelector('[data-player-id="'+action.playerId+'"] [data-training-move]')?.focus({preventScroll:true}));
    else if(action.type==='program')queueMicrotask(()=>grid.querySelector('[data-training-group="'+CSS.escape(action.groupId)+'"] [data-training-program]')?.focus({preventScroll:true}));
   }catch{status.textContent=w('invalid')}
  }
  function render(){
+  const scrollPane=document.querySelector('.fc-shell-content-scroll')??document.scrollingElement;
+  const scrollTop=scrollPane?.scrollTop??0,scrollLeft=scrollPane?.scrollLeft??0;
+  try{renderView()}finally{
+   // DOM replacement must not move the shell to the top. Clamp naturally if
+   // deleting a group makes the page shorter than the previous scroll range.
+   if(scrollPane){scrollPane.scrollTop=scrollTop;scrollPane.scrollLeft=scrollLeft}
+  }
+ }
+ function renderView(){
   syncUnloadGuard();localized();const view=updateTabs();host.dataset.trainingPhase=phase;
   const failed=phase!=='loading'&&phase!=='ready';
   host.querySelector('[data-training-tabs]').hidden=failed;
@@ -284,21 +293,49 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const focus=build(panel,state);
   host.append(dialog);dialog.showModal();focus?.focus({preventScroll:true});
  }
+ const groupDialogWords={
+  en:{create:'Create',deleteTitle:'Delete group?',deleteEmpty:'Delete this group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name (1–32 characters).',duplicate:'A group with this name already exists.'},
+  it:{create:'Crea',deleteTitle:'Eliminare il gruppo?',deleteEmpty:'Eliminare questo gruppo?',deleteOccupied:'I giocatori torneranno nei gruppi predefiniti. L’allenamento individuale non cambierà.',invalidName:'Inserisci un nome valido (1–32 caratteri).',duplicate:'Esiste già un gruppo con questo nome.'},
+  de:{create:'Erstellen',deleteTitle:'Gruppe löschen?',deleteEmpty:'Diese Gruppe löschen?',deleteOccupied:'Die Spieler kehren in ihre Standardgruppen zurück. Das Einzeltraining bleibt unverändert.',invalidName:'Gib einen gültigen Gruppennamen ein (1–32 Zeichen).',duplicate:'Eine Gruppe mit diesem Namen existiert bereits.'},
+  es:{create:'Crear',deleteTitle:'¿Eliminar grupo?',deleteEmpty:'¿Eliminar este grupo?',deleteOccupied:'Los jugadores volverán a sus grupos predeterminados. El entrenamiento individual no cambiará.',invalidName:'Introduce un nombre válido (1–32 caracteres).',duplicate:'Ya existe un grupo con este nombre.'},
+  fr:{create:'Créer',deleteTitle:'Supprimer le groupe ?',deleteEmpty:'Supprimer ce groupe ?',deleteOccupied:'Les joueurs retourneront dans leurs groupes par défaut. Leur entraînement individuel restera inchangé.',invalidName:'Saisissez un nom valide (1–32 caractères).',duplicate:'Un groupe portant ce nom existe déjà.'}
+ };
+ function groupDialogActions(cancel,submit){
+  const actions=el('div','training-dialog-actions training-save-actions training-group-dialog-actions');
+  actions.dataset.savingLabel=sw(2);
+  cancel.dataset.trainingDialogCancel='';submit.dataset.trainingDialogConfirm='';
+  submit.classList.add('app-link-primary');actions.append(cancel,submit);return actions;
+ }
  function openNameDialog(info,returnSelector){
   if(!editable())return;
   openTrainingDialog(info.type==='create'?w('newGroup'):w('rename'),returnSelector,(panel,state)=>{
    const form=el('form','training-name-editor'),label=el('label','training-dialog-label',w('name')),input=el('input','training-control');
-   input.id='training-group-name';label.htmlFor=input.id;input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.maxLength=64;
+   input.id='training-group-name';label.htmlFor=input.id;input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.maxLength=64;form.noValidate=true;
    const error=el('p','training-dialog-error');error.id='training-group-name-error';error.setAttribute('role','alert');error.hidden=true;input.setAttribute('aria-describedby',error.id);
-   const actions=el('div','training-dialog-actions'),cancel=button(w('cancel'),()=>dismissDialog()),submit=el('button','app-link training-control training-dialog-primary',info.type==='create'?({en:'Create',it:'Crea',de:'Erstellen',es:'Crear',fr:'Créer'})[locale()]:w('rename'));submit.type='submit';submit.dataset.trainingNameSubmit='';
-   actions.append(cancel,submit);form.append(label,input,error,actions);panel.append(form);
+   const cancel=button(w('cancel'),()=>dismissDialog()),submit=el('button','app-link training-control',info.type==='create'?groupDialogWords[locale()].create:w('rename'));submit.type='submit';submit.dataset.trainingNameSubmit='';
+   const actions=groupDialogActions(cancel,submit),footer=el('div','training-name-footer');
+   footer.append(error,actions);form.append(label,input,footer);panel.append(form);
    form.addEventListener('input',()=>{error.hidden=true;input.removeAttribute('aria-invalid')});
    form.onsubmit=e=>{
     e.preventDefault();if(state.closing||!editable())return;
-    try{draft=editGroupDraft(draft,{...info,name:input.value},snapshot.catalog.programs,true);render();dismissDialog()}
-    catch{error.textContent=w('invalid');error.hidden=false;input.setAttribute('aria-invalid','true');input.focus()}
+    try{draft=editGroupDraft(draft,{...info,name:input.value},snapshot.catalog.programs,true,snapshot.roster);render();dismissDialog()}
+    catch(cause){const words=groupDialogWords[locale()];error.textContent=cause?.message==='duplicate_name'?words.duplicate:cause?.message==='invalid_name'?words.invalidName:w('invalid');error.hidden=false;input.setAttribute('aria-invalid','true');input.focus({preventScroll:true})}
    };
    return input;
+  });
+ }
+ function confirmDeleteGroup(group,players){
+  if(!editable())return;
+  const words=groupDialogWords[locale()],selector='[data-training-delete="'+CSS.escape(group.id)+'"]';
+  openTrainingDialog(words.deleteTitle,selector,(panel,state)=>{
+   const name=el('p','training-delete-name',groupName(group));
+   const message=el('p','training-dialog-message',players.length?words.deleteOccupied:words.deleteEmpty);
+   const cancel=button(w('cancel'),()=>dismissDialog()),submit=button(w('delete'),()=>{
+    if(state.closing||!editable())return;
+    dismissDialog(false,()=>{apply({type:'delete',groupId:group.id});host.querySelector('[data-training-new-group]')?.focus({preventScroll:true})});
+   });
+   submit.dataset.trainingDeleteConfirm='';
+   panel.append(name,message,groupDialogActions(cancel,submit));return cancel;
   });
  }
  function discardDraft(){
@@ -322,7 +359,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const wrapper=el('span','training-group-action'),control=button('',action),tooltip=el('span','training-action-tooltip',w(key));
   control.classList.add('training-icon-action');control.dataset[key==='rename'?'trainingRename':'trainingDelete']=group.id;
   control.setAttribute('aria-label',w(key));control.append(trainingIcon(key));
-  if(key==='rename')control.setAttribute('aria-haspopup','dialog');
+  control.setAttribute('aria-haspopup','dialog');
   // The accessible name already contains the same localized text.
   tooltip.setAttribute('aria-hidden','true');
   wrapper.addEventListener('keydown',e=>{if(e.key==='Escape')wrapper.classList.add('is-tooltip-dismissed')});
@@ -333,9 +370,9 @@ export function mountTrainingPage({transport,simulated=false}={}){
  function groupCard({group,players}){
   const card=el('section','training-group');card.dataset.trainingGroup=group.id;
   const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count','('+players.length+')'));
-  if(editable()&&!group.permanent&&!players.length){
+  if(editable()&&!group.permanent){
    const actions=el('div','training-group-actions');
-   actions.append(groupAction('rename',group,()=>openNameDialog({type:'rename',groupId:group.id,name:group.name},'[data-training-rename="'+CSS.escape(group.id)+'"]')),groupAction('delete',group,()=>{apply({type:'delete',groupId:group.id});host.querySelector('[data-training-new-group]')?.focus({preventScroll:true})}));head.append(actions)
+   actions.append(groupAction('rename',group,()=>openNameDialog({type:'rename',groupId:group.id,name:group.name},'[data-training-rename="'+CSS.escape(group.id)+'"]')),groupAction('delete',group,()=>confirmDeleteGroup(group,players)));head.append(actions)
   }
   card.append(head);
   const program=el('div','training-program'),selected=snapshot.catalog.programs.find(p=>p.id===group.program);

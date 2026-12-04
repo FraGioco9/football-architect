@@ -41,10 +41,17 @@ export function trainingChangeCount(base,draft){
 
 export function groupDraftDirty(base,draft){return JSON.stringify(base)!==JSON.stringify(draft)}
 
-export function editGroupDraft(draft,action,programs,canEdit){
+export function defaultTrainingGroup(position){
+ if(position==='GK')return 'goalkeepers';
+ if(['CB','LB','RB','LWB','RWB'].includes(position))return 'defenders';
+ if(['DM','CM','AM','LM','RM'].includes(position))return 'midfielders';
+ if(['LW','RW','ST'].includes(position))return 'forwards';
+ throw Error('invalid natural position');
+}
+export function editGroupDraft(draft,action,programs,canEdit,roster=[]){
  require(canEdit===true,'read_only');
  const next={groups:draft.groups.map(g=>({...g})),assignments:draft.assignments.map(a=>({...a,individual:{...a.individual}}))};
- const find=id=>next.groups.find(g=>g.id===id),count=id=>next.assignments.filter(a=>a.groupId===id).length;
+ const find=id=>next.groups.find(g=>g.id===id);
  const validName=(raw,id)=>{
   const name=normalizeGroupName(raw);require(!next.groups.some(g=>g.id!==id&&g.name.toLowerCase().normalize('NFC')===name.toLowerCase().normalize('NFC')),'duplicate_name');return name;
  };
@@ -56,8 +63,11 @@ export function editGroupDraft(draft,action,programs,canEdit){
    require(programs.some(p=>p.id==='General Training'),'invalid_program');
    next.groups.push({id:action.groupId,name:validName(action.name,action.groupId),program:'General Training',permanent:false});break
   }
-  case 'rename':{const group=find(action.groupId);require(group&&!group.permanent&&count(group.id)===0,'group_not_empty');group.name=validName(action.name,group.id);break}
-  case 'delete':{const group=find(action.groupId);require(group&&!group.permanent&&count(group.id)===0,'group_not_empty');next.groups=next.groups.filter(g=>g.id!==group.id);break}
+  case 'rename':{const group=find(action.groupId);require(group&&!group.permanent,'invalid_group');group.name=validName(action.name,group.id);break}
+  case 'delete':{const group=find(action.groupId);require(group&&!group.permanent,'invalid_group');
+   const players=new Map(roster.map(p=>[p.id,p]));
+   for(const a of next.assignments)if(a.groupId===group.id){const p=players.get(a.playerId);require(p,'invalid_member');a.groupId=defaultTrainingGroup(p.primaryPosition)}
+   next.groups=next.groups.filter(g=>g.id!==group.id);break}
   default:throw new Error('invalid_action');
  }return next;
 }
@@ -168,20 +178,11 @@ export function reconcileTrainingDraft(original,local,latest,choices={}){
    }else individual=merge('target:'+p.id,'target',p.displayName,b.individual,l.individual,s.individual);
   }else notices.push({kind:'entrant',entity:p.displayName});
   if(!groups.some(g=>g.id===groupId)){
-   groupId=choose('missing:'+p.id,'missing',p.displayName,groups.map(g=>({key:g.id,value:g.id})),groups.some(g=>g.id===s.groupId)?s.groupId:groups[0].id);
+   groupId=choose('missing:'+p.id,'missing',p.displayName,groups.map(g=>({key:g.id,value:g.id})),groups.some(g=>g.id===s.groupId)?s.groupId:defaultTrainingGroup(p.primaryPosition));
   }
   assignments.push({playerId:p.id,groupId,individual:{...individual}});
  }
- // D13-03 forbids a rename with final occupants. Resolve it explicitly:
- // retaining the server name preserves memberships and unrelated programs.
- for(const g of groups){
-  const s=maps[2].get(g.id);
-  if(s&&g.name!==s.name&&assignments.some(a=>a.groupId===g.id)){
-   g.name=choose('occupied:'+g.id,'occupied',g.id,[{key:'server',value:s.name}],s.name);
-  }
- }
- // A reverted rename can introduce a duplicate; block until user selects
- // an explicitly valid server layout instead of sending an invalid draft.
+ // A concurrent name collision still requires an explicitly valid layout.
  if(!validGroups(groups)){
   const fixed=choose('layout-final','layout','',[{key:'server',value:server.groups.map(g=>({...g}))}],server.groups.map(g=>({...g})));
   groups=fixed;

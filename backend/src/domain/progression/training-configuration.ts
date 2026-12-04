@@ -94,10 +94,10 @@ export function reconcileTrainingConfiguration(c:TrainingConfiguration,roster:re
 }
 /** Whole-config prospective save validator; caller must use #855 effective
  * Coach proof, exact roster/authority/cutoff guards and an atomic revision CAS.
- * D13-03: a custom group may be emptied and renamed/deleted in one
- * draft. New groups may select any canonical program before first Save.
- * A rename must leave the group empty in the final configuration; no
- * intermediate draft gesture is a persisted event. Unchanged Save is a no-op. */
+ * D13-03 (owner revision): occupied custom groups may be renamed.
+ * Deleting a group in the UI moves its members to primary-position defaults;
+ * the whole-config Save validates final coverage, including subsequent explicit
+ * moves. No intermediate draft gesture is persisted. Unchanged Save is a no-op. */
 export function prepareTrainingConfigurationSave(committed:TrainingConfiguration,draft:TrainingConfiguration,roster:readonly TrainingRosterPlayer[]){
  const current=validateTrainingConfiguration(committed,roster);
  check(draft.clubKey===current.clubKey&&draft.revision===current.revision,'stale training configuration');
@@ -109,8 +109,7 @@ export function prepareTrainingConfigurationSave(committed:TrainingConfiguration
    check(candidate?.program===g.program,'permanent group program is fixed');
    continue;
   }
-  if(!candidate||candidate.name!==g.name)
-   check(!next.assignments.some(a=>a.groupId===g.id),'custom group must be empty');
+  // Custom names and memberships may change together; validation above rejects dangling assignments.
  }
  if(JSON.stringify(current)===JSON.stringify(next))return current;
  return seal({...next,revision:nextRevision(current.revision)});

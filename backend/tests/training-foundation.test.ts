@@ -51,12 +51,14 @@ test('whole save allows custom drills, moves and focus; rejects stale and invali
  assert.throws(()=>validateTrainingConfiguration({...c,assignments:c.assignments.slice(1)},roster));
  assert.throws(()=>validateTrainingConfiguration({...c,groups:c.groups.slice(1)},roster));
 });
-test('custom groups permit same-draft transitions, maximum four, final occupied groups cannot be renamed',()=>{
+test('custom groups permit occupied rename, deletion with complete reassignment, maximum four',()=>{
  const c=initializeTrainingConfiguration('IT-1',roster);
  const custom={id:'custom-1',name:'Set Pieces',program:GENERAL_TRAINING};
  const created=prepareTrainingConfigurationSave(c,{...c,groups:[...c.groups,custom]},roster);
  const occupied=prepareTrainingConfigurationSave(created,{...created,assignments:created.assignments.map(a=>a.playerId===4?{...a,groupId:custom.id}:a)},roster);
- assert.throws(()=>prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.map(g=>g.id===custom.id?{...g,name:'Other'}:g)},roster),/empty/);
+ const renamed=prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.map(g=>g.id===custom.id?{...g,name:'Other'}:g)},roster);
+ assert.equal(renamed.groups.at(-1)?.name,'Other');assert.deepEqual(renamed.assignments,occupied.assignments);
+ assert.throws(()=>prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.filter(g=>g.id!==custom.id)},roster),/assignment/);
  const emptied=prepareTrainingConfigurationSave(occupied,{...occupied,assignments:occupied.assignments.map(a=>a.playerId===4?{...a,groupId:'forwards'}:a)},roster);
  assert.equal(prepareTrainingConfigurationSave(emptied,{...emptied,groups:emptied.groups.filter(g=>g.id!==custom.id)},roster).groups.length,4);
  const moved=occupied.assignments.map(a=>a.playerId===4?{...a,groupId:'forwards'}:a);
