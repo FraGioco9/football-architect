@@ -900,6 +900,7 @@ try{
   await page.locator('[data-training-new-group]').click();
   await page.locator('[data-training-name-input]').fill('Custom session');
   await page.locator('[data-training-name-submit]').click();
+  assert.equal(await page.locator('.training-save-label').innerText(),'1 unsaved change');
   const groupProgram=page.locator('[data-training-program]').first();
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
@@ -922,6 +923,7 @@ try{
   await chooseTraining('[data-training-move="42"]','defenders');
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
   assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(0)');
+  assert.equal(await page.locator('.training-save-label').innerText(),'2 unsaved changes');
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
   const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
@@ -938,7 +940,7 @@ try{
   await page.locator('[data-training-view="individual"]').click();await target.waitFor();assert.match(await target.innerText(),/Shooting \(84\)/);
   await page.locator('[data-training-view="group"]').click();
   assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
-  await page.locator('[data-player-id="42"] a').click();await page.locator('[data-training-stay]').click();await page.locator('[data-training-dialog]').waitFor({state:'detached'});assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
+  await page.locator('[data-player-id="42"] a').click();await page.getByRole('dialog',{name:'You have unsaved changes'}).waitFor();await page.getByRole('button',{name:'Stay',exact:true}).click();await page.locator('[data-training-dialog]').waitFor({state:'detached'});assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
   page.on('dialog',dialog=>dialog.accept());
   const editedRow=await page.locator('[data-player-id="42"]').elementHandle();
   postMode='network';const saveAction=page.locator('[data-training-save]'),discardAction=page.locator('[data-training-discard]');

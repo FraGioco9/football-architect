@@ -22,6 +22,23 @@ export function createTrainingDraft(snapshot){
  return {groups:groups.map(({id,name,program,permanent})=>({id,name,program,permanent})),assignments:assignments.map(a=>({playerId:a.playerId,groupId:a.groupId,individual:{...a.individual}}))};
 }
 
+export function trainingChangeCount(base,draft){
+ const groups=new Map(base.groups.map(g=>[g.id,g]));
+ let count=0;
+ for(const g of draft.groups){
+  const before=groups.get(g.id);
+  count+=before?Number(g.name!==before.name)+Number(g.program!==before.program):1;
+  groups.delete(g.id);
+ }
+ count+=groups.size;
+ const players=new Map(base.assignments.map(a=>[a.playerId,a]));
+ for(const a of draft.assignments){
+  const before=players.get(a.playerId);
+  if(before)count+=Number(a.groupId!==before.groupId)+Number(individualKey(a.individual)!==individualKey(before.individual));
+ }
+ return count;
+}
+
 export function groupDraftDirty(base,draft){return JSON.stringify(base)!==JSON.stringify(draft)}
 
 export function editGroupDraft(draft,action,programs,canEdit){

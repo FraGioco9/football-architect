@@ -75,8 +75,7 @@ async function boot(){
  host.dataset.trainingSimulation=String(enabled);
  const controller=enabled?mountTrainingPage({simulated:true,transport:createTrainingDebugTransport(clubKey,settings)}):mountTrainingPage();
  const change=(name,value)=>{
-  if(!controller?.prepareReload(()=>{try{sessionStorage.setItem(name,value);return true}catch{return false}}))return false;
-  location.reload();return true;
+  return controller?.prepareReload(()=>{try{sessionStorage.setItem(name,value);return true}catch{return false}})??false;
  };
  const update=patch=>change(key,JSON.stringify(normalizeTrainingDebugSettings({...settings,...patch})));
  const saveBar=host.querySelector('[data-training-draft-status]');

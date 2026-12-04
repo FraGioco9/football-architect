@@ -1,5 +1,5 @@
 /** D13-I06: shared in-memory draft and explicit atomic Save. Server authority is decisive. */
-import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort,trainingSavePayload,reconcileTrainingDraft,trainingProgramLabel} from './training-group-model.mjs';
+import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,trainingChangeCount,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort,trainingSavePayload,reconcileTrainingDraft,trainingProgramLabel} from './training-group-model.mjs';
 import './routes-registry.js';
 const host=document.getElementById('training-page');
 const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
@@ -26,11 +26,11 @@ const iw=i=>individualWords[locale()][i];
 const attrLabel=key=>attributeWords[locale()].split('|')[attributeKeys.indexOf(key)]??key;
 const targetLabel=(p,target)=>target.mode==='Position'?iw(2)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
 const saveWords={
- en:['Unsaved changes','Save','Saving…','Configuration changed','Review changes','Save failed. Your draft is retained.','Retry same Save','Keep my change','Use server value','Continue editing','World changed. Draft discarded.','Leave without saving?','Departed / new membership','New member','Focus completed','Select group','Group layout','Name','Program','Group','Individual target','Reload to verify access','Changes may have been saved; retry the identical request.','Configuration is not ready.','Resolve every item first.','Discard draft'],
- it:['Modifiche non salvate','Salva','Salvataggio…','Configurazione modificata','Rivedi modifiche','Salvataggio fallito. Bozza conservata.','Riprova stesso salvataggio','Mantieni la mia modifica','Usa valore del server','Continua a modificare','Mondo cambiato. Bozza annullata.','Uscire senza salvare?','Uscita / nuova appartenenza','Nuovo giocatore','Focus completato','Seleziona gruppo','Struttura gruppi','Nome','Programma','Gruppo','Obiettivo individuale','Ricarica per verificare l’accesso','Il salvataggio potrebbe essere riuscito; riprova la richiesta identica.','Configurazione non pronta.','Risolvi prima ogni elemento.','Annulla bozza'],
- de:['Ungespeicherte Änderungen','Speichern','Wird gespeichert…','Konfiguration geändert','Änderungen prüfen','Speichern fehlgeschlagen. Entwurf erhalten.','Gleiche Anfrage erneut senden','Meine Änderung behalten','Serverwert verwenden','Weiter bearbeiten','Welt geändert. Entwurf verworfen.','Ohne Speichern verlassen?','Abgang / neue Mitgliedschaft','Neuer Spieler','Fokus abgeschlossen','Gruppe wählen','Gruppenstruktur','Name','Programm','Gruppe','Individuelles Ziel','Zugriff erneut prüfen','Speichern möglicherweise erfolgt; identische Anfrage wiederholen.','Konfiguration nicht bereit.','Zuerst alle Konflikte lösen.','Entwurf verwerfen'],
- es:['Cambios sin guardar','Guardar','Guardando…','Configuración modificada','Revisar cambios','Error al guardar. Borrador conservado.','Repetir la misma solicitud','Mantener mi cambio','Usar valor del servidor','Seguir editando','Mundo cambiado. Borrador descartado.','¿Salir sin guardar?','Salida / nueva afiliación','Nuevo jugador','Enfoque completado','Elegir grupo','Estructura de grupos','Nombre','Programa','Grupo','Objetivo individual','Recargar para verificar acceso','Es posible que se haya guardado; repite la solicitud idéntica.','Configuración no disponible.','Resuelve todos los conflictos primero.','Descartar borrador'],
- fr:['Modifications non enregistrées','Enregistrer','Enregistrement…','Configuration modifiée','Revoir les modifications','Échec. Brouillon conservé.','Répéter la même requête','Garder ma modification','Utiliser la valeur serveur','Continuer les modifications','Monde modifié. Brouillon abandonné.','Quitter sans enregistrer ?','Départ / nouvelle affiliation','Nouveau joueur','Cible atteinte','Choisir un groupe','Structure des groupes','Nom','Programme','Groupe','Cible individuelle','Recharger pour vérifier l’accès','Enregistrement possible ; répéter la requête identique.','Configuration non disponible.','Résoudre tous les conflits d’abord.','Abandonner le brouillon']
+ en:['Unsaved changes','Save','Saving…','Configuration changed','Review changes','Save failed. Your draft is retained.','Retry same Save','Keep my change','Use server value','Continue editing','World changed. Draft discarded.','You have unsaved changes','Departed / new membership','New member','Focus completed','Select group','Group layout','Name','Program','Group','Individual target','Reload to verify access','Changes may have been saved; retry the identical request.','Configuration is not ready.','Resolve every item first.','Discard draft'],
+ it:['Modifiche non salvate','Salva','Salvataggio…','Configurazione modificata','Rivedi modifiche','Salvataggio fallito. Bozza conservata.','Riprova stesso salvataggio','Mantieni la mia modifica','Usa valore del server','Continua a modificare','Mondo cambiato. Bozza annullata.','Hai modifiche non salvate','Uscita / nuova appartenenza','Nuovo giocatore','Focus completato','Seleziona gruppo','Struttura gruppi','Nome','Programma','Gruppo','Obiettivo individuale','Ricarica per verificare l’accesso','Il salvataggio potrebbe essere riuscito; riprova la richiesta identica.','Configurazione non pronta.','Risolvi prima ogni elemento.','Annulla bozza'],
+ de:['Ungespeicherte Änderungen','Speichern','Wird gespeichert…','Konfiguration geändert','Änderungen prüfen','Speichern fehlgeschlagen. Entwurf erhalten.','Gleiche Anfrage erneut senden','Meine Änderung behalten','Serverwert verwenden','Weiter bearbeiten','Welt geändert. Entwurf verworfen.','Du hast ungespeicherte Änderungen','Abgang / neue Mitgliedschaft','Neuer Spieler','Fokus abgeschlossen','Gruppe wählen','Gruppenstruktur','Name','Programm','Gruppe','Individuelles Ziel','Zugriff erneut prüfen','Speichern möglicherweise erfolgt; identische Anfrage wiederholen.','Konfiguration nicht bereit.','Zuerst alle Konflikte lösen.','Entwurf verwerfen'],
+ es:['Cambios sin guardar','Guardar','Guardando…','Configuración modificada','Revisar cambios','Error al guardar. Borrador conservado.','Repetir la misma solicitud','Mantener mi cambio','Usar valor del servidor','Seguir editando','Mundo cambiado. Borrador descartado.','Tienes cambios sin guardar','Salida / nueva afiliación','Nuevo jugador','Enfoque completado','Elegir grupo','Estructura de grupos','Nombre','Programa','Grupo','Objetivo individual','Recargar para verificar acceso','Es posible que se haya guardado; repite la solicitud idéntica.','Configuración no disponible.','Resuelve todos los conflictos primero.','Descartar borrador'],
+ fr:['Modifications non enregistrées','Enregistrer','Enregistrement…','Configuration modifiée','Revoir les modifications','Échec. Brouillon conservé.','Répéter la même requête','Garder ma modification','Utiliser la valeur serveur','Continuer les modifications','Monde modifié. Brouillon abandonné.','Vous avez des modifications non enregistrées','Départ / nouvelle affiliation','Nouveau joueur','Cible atteinte','Choisir un groupe','Structure des groupes','Nom','Programme','Groupe','Cible individuelle','Recharger pour vérifier l’accès','Enregistrement possible ; répéter la requête identique.','Configuration non disponible.','Résoudre tous les conflits d’abord.','Abandonner le brouillon']
 };
 const sw=i=>saveWords[locale()][i];
 const programLabel=id=>trainingProgramLabel(id,locale());
@@ -269,12 +269,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function programHelp(selected,group){
   const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).map(attrLabel).join(', '));
-  popup.hidden=true;popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');
-  const control=button('',()=>{popup.hidden=!popup.hidden;control.setAttribute('aria-expanded',String(!popup.hidden))});
+  popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');
+  const control=button('',()=>{control.setAttribute('aria-expanded',String(control.getAttribute('aria-expanded')!=='true'))});
   control.classList.add('training-info-button');control.dataset.trainingInfo=group.id;
   control.innerHTML='<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r=".8" fill="currentColor" stroke="none"/></svg>';
   control.setAttribute('aria-label',w('program')+' · '+groupName(group));control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popup.id);
-  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){popup.hidden=true;control.setAttribute('aria-expanded','false');control.focus()}});
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){control.setAttribute('aria-expanded','false');control.focus()}});
   wrapper.append(control,popup);return wrapper;
  }
  function groupCard({group,players}){
@@ -454,7 +454,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
   draftStatus.replaceChildren();
   const verifying=saving&&saveError==='verifying';
   const posting=saving&&!verifying;
-  const label=el('span','training-save-label',verifying?({en:'Checking saved changes…',it:'Verifica delle modifiche salvate…',de:'Gespeicherte Änderungen werden geprüft…',es:'Comprobando los cambios guardados…',fr:'Vérification des modifications enregistrées…'}[locale()]):posting?sw(0):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
+  const count=trainingChangeCount(base,draft);
+  const forms={en:['unsaved change','unsaved changes'],it:['modifica non salvata','modifiche non salvate'],de:['ungespeicherte Änderung','ungespeicherte Änderungen'],es:['cambio sin guardar','cambios sin guardar'],fr:['modification non enregistrée','modifications non enregistrées']};
+  const changes=count+' '+forms[locale()][Number(count!==1)];
+  const label=el('span','training-save-label',verifying?({en:'Checking saved changes…',it:'Verifica delle modifiche salvate…',de:'Gespeicherte Änderungen werden geprüft…',es:'Comprobando los cambios guardados…',fr:'Vérification des modifications enregistrées…'}[locale()]):posting?changes:review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||changes);
   const actions=el('div','training-save-actions');
   const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';
   if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
@@ -534,8 +537,20 @@ export function mountTrainingPage({transport,simulated=false}={}){
  host.querySelector('[data-training-tabs]').addEventListener('click',e=>{
   const link=e.target.closest('[data-training-view]');if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();if(link.href!==location.href)history.pushState(history.state,'',link.href);dismissDialog(true);render();
  });
- host.addEventListener('click',e=>{for(const popup of host.querySelectorAll('.training-help-popup:not([hidden])'))if(!popup.parentElement.contains(e.target)){popup.hidden=true;popup.previousElementSibling.setAttribute('aria-expanded','false')}});
+ host.addEventListener('click',e=>{for(const control of host.querySelectorAll('.training-info-button[aria-expanded=true]'))if(!control.parentElement.contains(e.target))control.setAttribute('aria-expanded','false')});
  window.addEventListener('popstate',()=>{dismissDialog(true);render()});
+ function confirmLeave(trigger,proceed){
+  openTrainingDialog(sw(11),trigger,(panel,state)=>{
+   const actions=el('div','training-dialog-actions training-save-actions');actions.dataset.savingLabel=sw(2);
+   const stay=button(({en:'Stay',it:'Resta',de:'Bleiben',es:'Quedarme',fr:'Rester'})[locale()],()=>dismissDialog());
+   const leave=button(({en:'Leave',it:'Esci',de:'Verlassen',es:'Salir',fr:'Quitter'})[locale()],()=>{
+    if(state.closing)return;
+    dismissDialog(false,proceed);
+   });
+   leave.classList.add('app-link-primary');stay.dataset.trainingStay='';leave.dataset.trainingLeave='';
+   actions.append(stay,leave);panel.append(actions);return stay;
+  });
+ }
  const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
  window.addEventListener('click',e=>{
   const link=e.target.closest?.('a[href]');
@@ -543,16 +558,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const url=new URL(link.href,location.href);
   if(!['http:','https:'].includes(url.protocol)||url.origin===location.origin&&url.pathname===location.pathname)return;
   e.preventDefault();e.stopImmediatePropagation();
-  openTrainingDialog(sw(11),link,(panel,state)=>{
-   const actions=el('div','training-dialog-actions');
-   const stay=button(({en:'Stay',it:'Resta',de:'Bleiben',es:'Quedarme',fr:'Rester'})[locale()],()=>dismissDialog());
-   const leave=button(({en:'Leave',it:'Esci',de:'Verlassen',es:'Salir',fr:'Quitter'})[locale()],()=>{
-    if(state.closing)return;
-    dismissDialog(false,()=>{leaving=true;location.assign(url.href)});
-   });
-   stay.dataset.trainingStay='';leave.dataset.trainingLeave='';
-   actions.append(stay,leave);panel.append(actions);return stay;
-  });
+  confirmLeave(link,()=>{leaving=true;location.assign(url.href)});
  },true);
  window.addEventListener('beforeunload',e=>{if(pending()&&!leaving){e.preventDefault();e.returnValue=''}});
  window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render()});
@@ -565,5 +571,5 @@ export function mountTrainingPage({transport,simulated=false}={}){
  localized();updateTabs();void load();
  // Mode switches are full document navigations; never carry a real or
  // simulated draft/CSRF token across transports.
- return {prepareReload(commit){if(saving||typeof commit!=='function')return false;if(pending()&&!confirm(sw(11)))return false;if(!commit())return false;leaving=true;return true}};
+ return {prepareReload(commit){if(saving||typeof commit!=='function')return false;const reload=()=>{if(!commit())return false;leaving=true;location.reload();return true};if(!pending())return reload();confirmLeave(document.activeElement,reload);return false}};
 }
