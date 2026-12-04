@@ -26,6 +26,9 @@
 .app-player-detail-progression :is(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 /* Match the shared menu's rounded selected/hover states; keep keyboard
    focus inside the highlighted row rather than clipping at the menu edge. */
+/* Listbox options receive programmatic keyboard focus. Preserve the ring
+   even when the browser does not match :focus-visible. */
+.app-progression-filter .language-option:focus,
 .app-progression-filter .language-option:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 .app-player-detail-progression button:disabled{opacity:.55;cursor:default}
 .app-progression-legend-wrap{display:flex;align-items:center;flex:1 1 0;min-width:0;min-height:44px}
