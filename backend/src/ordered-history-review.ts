@@ -27,7 +27,7 @@ const batchSql=`SELECT json_array(d.world_generation,d.season_number,d.status,d.
  (SELECT MIN(id) FROM generated_players p WHERE p.batch_id=d.id),
  (SELECT MAX(id) FROM generated_players p WHERE p.batch_id=d.id)) AS snapshot
  FROM player_generation_drafts d WHERE d.id=?`;
-async function population(db:Database,baseline:BaselineManifest,scope:Scope){
+export async function prepareOrderedHistoryPopulation(db:Database,baseline:BaselineManifest,scope:Scope){
  const g=scope.generation,known=new Map(baseline.players.map(r=>[r[0],r])),baselineBatches=new Set(baseline.players.map(r=>r[2]));
  const high=baseline.players[baseline.players.length-1]?.[0]??0;
  const rows:Identity[]=[],byId=new Map<number,Identity>(),later=new Map<string,Identity[]>(),guards:Statement[]=[];
@@ -62,7 +62,7 @@ async function population(db:Database,baseline:BaselineManifest,scope:Scope){
   batches.push([batch,...b]);
  }
  const digest=await canonicalHash(['contract-current-identities-v1',g,rows,batches]);
- return {byId,digest,count:rows.length,laterCount:rows.length-baseline.players.length,guards};
+ return {byId,rows,batches,digest,count:rows.length,laterCount:rows.length-baseline.players.length,guards};
 }
 export async function prepareOrderedHistoryReview(db:Database,input:BaselineManifest,scopeInput:Scope,playerIds:readonly number[],targetInput:Target={kind:'latest'}){
  if(!Array.isArray(playerIds)||playerIds.length<1||playerIds.length>MAX_SELECTED||playerIds.some(id=>!whole(id,1))||new Set(playerIds).size!==playerIds.length||!targetInput||!['latest','sealed'].includes(targetInput.kind))return invalid();
@@ -70,7 +70,7 @@ export async function prepareOrderedHistoryReview(db:Database,input:BaselineMani
  const manifest=structuredClone(input),scope={...scopeInput};
  const baseline=await verifyOrderedBaseline(db,manifest),prefix=await prepareOrderedOperationPrefix(db,scope);
  if(baseline.source.generation!==prefix.scope.generation||baseline.source.revision!==prefix.epoch.baselineRevision||baseline.firstTick!==prefix.epoch.firstTick||baseline.digest!==prefix.epoch.baselineDigest)return invalid();
- const chain=await prepareOrderedCutoffChain(db,prefix),cohort=await population(db,manifest,prefix.scope);
+ const chain=await prepareOrderedCutoffChain(db,prefix),cohort=await prepareOrderedHistoryPopulation(db,manifest,prefix.scope);
  // All receipt participants must belong to the independently enumerated
  // population at an eligible entry season, not only the selected players.
  const eligible=(id:number,season:number)=>{const p=cohort.byId.get(id);return !!p&&p[1]<=season;};

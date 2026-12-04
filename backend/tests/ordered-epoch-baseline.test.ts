@@ -93,6 +93,9 @@ function installReviewSchema(f:ReturnType<typeof fixture>){
  ALTER TABLE player_contract_day_cutoffs ADD COLUMN policy_version TEXT;
  ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN event_order INTEGER;
  ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN contract_id INTEGER;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN end_tick INTEGER;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN end_order INTEGER;
+ ALTER TABLE player_contract_clock_renewal_overrides ADD COLUMN kind TEXT;
  ALTER TABLE pc_contract_term_events ADD COLUMN operation_order INTEGER;
  ALTER TABLE pc_contract_term_events ADD COLUMN contract_id INTEGER;
  ALTER TABLE pc_contract_term_events ADD COLUMN kind TEXT;
@@ -100,6 +103,9 @@ function installReviewSchema(f:ReturnType<typeof fixture>){
  ALTER TABLE pc_contract_term_events ADD COLUMN effective_order INTEGER;
  ALTER TABLE pc_contract_term_events ADD COLUMN successor_contract_id INTEGER;
  ALTER TABLE pc_contract_term_events ADD COLUMN retracts_renewal_order INTEGER;
+ ALTER TABLE player_signed_contracts ADD COLUMN clock_end_tick INTEGER;
+ ALTER TABLE player_signed_contracts ADD COLUMN clock_end_order INTEGER;
+ ALTER TABLE player_signed_contracts ADD COLUMN clock_end_kind TEXT;
  ALTER TABLE player_agent_mandates ADD COLUMN clock_end_tick INTEGER;
  ALTER TABLE player_agent_mandates ADD COLUMN clock_end_order INTEGER;
  ALTER TABLE player_agent_mandates ADD COLUMN clock_end_kind TEXT;
@@ -157,7 +163,7 @@ scenario('composed review binds real V3 receipts and guards a sealed result agai
   f.run('INSERT INTO pc_contract_term_events VALUES(?,?,?,?,?,?,?,?)',generation,o,1,v.kind,v.kind==='renewal'?57:56,v.kind==='renewal'?0:o,2,v.kind==='renewal'?null:1);
  };
  await store(p);
- f.run("INSERT INTO player_signed_contracts VALUES(2,1,?,'IT-1',2000001,57,2,168,100,40,100,200,'contract-draft-v1',1,NULL,?,NULL,NULL,0,1,NULL)",generation,'pc-clock:'+generation+':1:term');
+ f.run("INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,closed_tick,close_reason,clock_start_order,clock_signed_order,clock_end_event_order) VALUES(2,1,?,'IT-1',2000001,57,2,168,100,40,100,200,'contract-draft-v1',1,NULL,?,NULL,NULL,0,1,NULL)",generation,'pc-clock:'+generation+':1:term');
  const scope={...reviewScope,watermark:1};const live=await review(f.db,a.manifest,scope,[1,2]);await f.db.batch(live.guards);
  assert.equal(live.players[0].future?.id,2);assert.equal(live.players[0].current?.end.tick,57);
  const sealed=await review(f.db,a.manifest,scope,[1],{kind:'sealed',tick:56});assert.equal(sealed.players[0].current?.end.tick,112);
@@ -201,4 +207,154 @@ scenario('measures 6400-player composed review in one bounded final transaction'
  const m=meter.metrics();assert.equal(p.populationCount,6400);assert.equal(p.players.length,2);
  assert.ok(m.calls>50&&m.calls<1000);assert.equal(m.largestBatch,p.guards.length);assert.equal(m.finished,true);
  console.log('PC_F1_REVIEW_RESOURCE_PROBE',JSON.stringify(m));
+});
+
+import {prepareOrderedCheckpointReviewAdmission as admit} from '../src/ordered-checkpoint-review-admission.ts';
+// Disposable review schema only. Deliberately not a migration or trusted
+// checkpoint store; no reader is permitted to use it as activation evidence.
+const checkpointReviewSql=`CREATE TABLE pc_review_checkpoints(
+ generation TEXT NOT NULL,sequence INTEGER NOT NULL CHECK(sequence>0),digest TEXT NOT NULL CHECK(length(digest)=64),previous_digest TEXT NOT NULL,checkpoint_json TEXT NOT NULL CHECK(json_valid(checkpoint_json)),population_high_id INTEGER NOT NULL CHECK(population_high_id>0),
+ PRIMARY KEY(generation,sequence),UNIQUE(generation,sequence,digest),UNIQUE(generation,digest),
+ FOREIGN KEY(generation,sequence,digest) REFERENCES pc_review_checkpoint_completions(generation,sequence,digest) DEFERRABLE INITIALLY DEFERRED);
+ CREATE TABLE pc_review_checkpoint_completions(generation TEXT NOT NULL,sequence INTEGER NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(generation,sequence,digest),
+ FOREIGN KEY(generation,sequence,digest) REFERENCES pc_review_checkpoints(generation,sequence,digest));
+ CREATE TRIGGER pc_review_checkpoint_append BEFORE INSERT ON pc_review_checkpoints BEGIN
+ SELECT CASE WHEN EXISTS(SELECT 1 FROM pc_review_checkpoints WHERE generation=NEW.generation AND (sequence=NEW.sequence OR digest=NEW.digest))
+ OR NEW.sequence<>COALESCE((SELECT MAX(sequence) FROM pc_review_checkpoints WHERE generation=NEW.generation),0)+1
+ OR NEW.previous_digest IS NOT COALESCE((SELECT digest FROM pc_review_checkpoints WHERE generation=NEW.generation ORDER BY sequence DESC LIMIT 1),(SELECT baseline_digest FROM player_contract_clock_epochs WHERE generation=NEW.generation))
+ OR NOT EXISTS(SELECT 1 FROM world_state WHERE id=1 AND generation=NEW.generation)
+ OR json_extract(NEW.checkpoint_json,'$.schema') IS NOT 'contract-checkpoint-v1'
+ OR json_extract(NEW.checkpoint_json,'$.epoch.generation') IS NOT NEW.generation
+ OR json_extract(NEW.checkpoint_json,'$.sequence') IS NOT NEW.sequence
+ OR json_extract(NEW.checkpoint_json,'$.previousDigest') IS NOT NEW.previous_digest
+ THEN RAISE(ABORT,'invalid review checkpoint append') END; END;
+ CREATE TRIGGER pc_review_checkpoint_completion_insert BEFORE INSERT ON pc_review_checkpoint_completions BEGIN
+ SELECT CASE WHEN EXISTS(SELECT 1 FROM pc_review_checkpoint_completions WHERE generation=NEW.generation AND sequence=NEW.sequence)
+ OR NOT EXISTS(SELECT 1 FROM pc_review_checkpoints WHERE generation=NEW.generation AND sequence=NEW.sequence AND digest=NEW.digest)
+ THEN RAISE(ABORT,'invalid review completion') END; END;
+ CREATE TRIGGER pc_review_checkpoint_update BEFORE UPDATE ON pc_review_checkpoints BEGIN SELECT RAISE(ABORT,'immutable review checkpoint'); END;
+ CREATE TRIGGER pc_review_checkpoint_delete BEFORE DELETE ON pc_review_checkpoints BEGIN SELECT RAISE(ABORT,'immutable review checkpoint'); END;
+ CREATE TRIGGER pc_review_completion_update BEFORE UPDATE ON pc_review_checkpoint_completions BEGIN SELECT RAISE(ABORT,'immutable review completion'); END;
+ CREATE TRIGGER pc_review_completion_delete BEFORE DELETE ON pc_review_checkpoint_completions BEGIN SELECT RAISE(ABORT,'immutable review completion'); END;`;
+const {generation: _reviewGeneration,...checkpointScope}=reviewScope;
+async function checkpointFixture(f:ReturnType<typeof fixture>){
+ f.add(1);f.term(1,1);const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
+ f.s.exec('PRAGMA foreign_keys=ON;'+checkpointReviewSql);return a;
+}
+const advanceReviewDay=(f:ReturnType<typeof fixture>)=>{f.run('UPDATE world_state SET day=2,revision=6502');f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,57,0,6502,2000001,'contract-clock-v2')",generation);return {...checkpointScope,day:2,revision:6502};};
+scenario('review checkpoint append and completion are atomic, immutable and single-head',async f=>{
+ const a=await checkpointFixture(f),p=await admit(f.db,a.manifest,checkpointScope),race=await admit(f.db,a.manifest,checkpointScope);
+ assert.equal(p.reviewOnly,true);assert.equal(p.checkpoint.sequence,1);
+ await assert.rejects(f.db.batch(p.statements.slice(0,-2))); // missing deferred completion
+ assert.equal(f.s.prepare('SELECT COUNT(*) n FROM pc_review_checkpoints').get()!.n,0);
+ await f.db.batch(p.statements);await assert.rejects(f.db.batch(race.statements));
+ for(const sql of ['UPDATE pc_review_checkpoints SET digest=digest','DELETE FROM pc_review_checkpoints','UPDATE pc_review_checkpoint_completions SET digest=digest','DELETE FROM pc_review_checkpoint_completions','INSERT OR REPLACE INTO pc_review_checkpoints SELECT * FROM pc_review_checkpoints','INSERT OR REPLACE INTO pc_review_checkpoint_completions SELECT * FROM pc_review_checkpoint_completions'])assert.throws(()=>f.s.exec(sql));
+ await assert.rejects(admit(f.db,a.manifest,checkpointScope));
+ const scope=advanceReviewDay(f),next=await admit(f.db,a.manifest,scope);
+ assert.equal(next.checkpoint.sequence,2);assert.equal(next.checkpoint.previousDigest,p.digest);await f.db.batch(next.statements);
+ assert.equal(f.s.prepare('SELECT COUNT(*) n FROM pc_review_checkpoint_completions').get()!.n,2);
+});
+scenario('review checkpoint source and predecessor seal drift abort the final transaction',async f=>{
+ const a=await checkpointFixture(f),p=await admit(f.db,a.manifest,checkpointScope);
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000002');await assert.rejects(f.db.batch(p.statements));
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000000');await f.db.batch(p.statements);
+ const scope=advanceReviewDay(f),next=await admit(f.db,a.manifest,scope);
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000003 WHERE tick=56');await assert.rejects(f.db.batch(next.statements));
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000000 WHERE tick=56');
+ f.run('UPDATE world_state SET generation=?','00000000-0000-4000-8000-000000000002');await assert.rejects(f.db.batch(next.statements));
+ assert.equal(f.s.prepare('SELECT COUNT(*) n FROM pc_review_checkpoints').get()!.n,1);
+});
+scenario('review checkpoint checks actual V3 suffix receipt and rolls back on fact drift',async f=>{
+ f.add(1);f.term(1,1);f.run("INSERT INTO player_agent_mandates VALUES(1,1,?,'agent',0,NULL,1000,'mandate-1',0,NULL)",generation);f.run('UPDATE player_signed_contracts SET signed_mandate_id=1,ai_demand_cc=NULL WHERE id=1');
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);f.s.exec('PRAGMA foreign_keys=ON;'+checkpointReviewSql);
+ const first=await admit(f.db,a.manifest,checkpointScope);await f.db.batch(first.statements);
+ const {prepareOrderedRenewalReceipt:prepare}=await import('../src/ordered-renewal-receipt.ts');
+ const request={generation,playerId:1,clubKey:'IT-1',operationKey:'renew-1',consentDigest:hash,oldContractId:1,kind:'renewal' as const,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:1}};
+ const p=await prepare(f.db,{schema:'contract-renewal-facts-v3',request,operationOrder:1,observedTick:56,worldRevision:6501,recordedAtMs:2000001,successorContractId:2});
+ f.run('INSERT INTO player_contract_clock_operations(generation,operation_order,observed_tick,world_revision,recorded_at_ms,kind,operation_key,request_hash,result_digest,result_json) VALUES(?,1,56,6501,2000001,?,?,?,?,?)',generation,request.kind,request.operationKey,p.requestHash,p.resultDigest,p.resultJson);
+ f.run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',generation);f.run('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',generation);
+ f.run("INSERT INTO pc_contract_term_events VALUES(?,1,1,'renewal',57,0,2,NULL)",generation);
+ f.run("INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,closed_tick,close_reason,clock_start_order,clock_signed_order,clock_end_event_order) VALUES(2,1,?,'IT-1',2000001,57,2,168,100,40,100,200,'contract-draft-v1',1,NULL,?,NULL,NULL,0,1,NULL)",generation,'pc-clock:'+generation+':1:term');
+ const scope={...checkpointScope,watermark:1},next=await admit(f.db,a.manifest,scope);
+ assert.equal(next.checkpoint.previousDigest,first.digest);f.run('UPDATE player_signed_contracts SET annual_salary_cc=101 WHERE id=2');await assert.rejects(f.db.batch(next.statements));await assert.rejects(admit(f.db,a.manifest,scope));
+ f.run('UPDATE player_signed_contracts SET annual_salary_cc=100 WHERE id=2');await f.db.batch(next.statements);assert.equal(next.checkpoint.scope.watermark,1);
+ assert.notEqual(next.checkpoint.roots.terms,first.checkpoint.roots.terms);
+ assert.equal(next.checkpoint.roots.mandates,first.checkpoint.roots.mandates);
+ assert.equal(next.checkpoint.roots.population,first.checkpoint.roots.population);
+ f.run('UPDATE world_state SET day=2,revision=6502');
+ f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,57,1,6502,2000002,'contract-clock-v2')",generation);
+ const laterScope={...scope,day:2,revision:6502},later=await admit(f.db,a.manifest,laterScope);
+ // No new receipt in this segment: re-attestation must still detect a
+ // tampered signature owned by an earlier completed checkpoint.
+ f.run('UPDATE player_signed_contracts SET annual_salary_cc=101 WHERE id=2');
+ await assert.rejects(f.db.batch(later.statements));await assert.rejects(admit(f.db,a.manifest,laterScope));
+ f.run('UPDATE player_signed_contracts SET annual_salary_cc=100 WHERE id=2');
+ await f.db.batch(later.statements);assert.equal(later.checkpoint.roots.terms,next.checkpoint.roots.terms);
+
+});
+
+import {prepareOrderedCheckpointState as checkpointState} from '../src/ordered-checkpoint-state.ts';
+scenario('checkpoint state independently derives all roots and rejects stale source rows',async f=>{
+ const a=await checkpointFixture(f);
+ const state=await checkpointState(f.db,a.manifest,checkpointScope);assert.deepEqual(state.counts,{players:1,terms:1,mandates:0,overrides:0,events:0});
+ await f.db.batch(state.guards);const p=await admit(f.db,a.manifest,checkpointScope);assert.deepEqual(p.checkpoint.roots,state.roots);
+ newPlayer(f,2);newBatch(f,1);const after=await checkpointState(f.db,a.manifest,checkpointScope);
+ assert.notEqual(after.roots.population,state.roots.population);assert.equal(after.roots.terms,state.roots.terms);assert.equal(after.roots.mandates,state.roots.mandates);
+ await assert.rejects(f.db.batch(p.statements));
+ f.run('DELETE FROM generated_players WHERE id=2');await f.db.batch(p.statements);
+});
+scenario('checkpoint state rejects unreceipted historical rows even at existing order',async f=>{
+ const a=await checkpointFixture(f);const p=await admit(f.db,a.manifest,checkpointScope);await f.db.batch(p.statements);
+ const scope=advanceReviewDay(f);const next=await admit(f.db,a.manifest,scope);
+ f.run("UPDATE player_signed_contracts SET annual_salary_cc=126,ai_demand_cc=126 WHERE id=1");
+ await assert.rejects(f.db.batch(next.statements));await assert.rejects(checkpointState(f.db,a.manifest,scope));
+ f.run("UPDATE player_signed_contracts SET annual_salary_cc=125,ai_demand_cc=125 WHERE id=1");await f.db.batch(next.statements);
+});
+
+scenario('checkpoint predecessor roots reject internally consistent rewrites of prior seals and later entrant identities',async f=>{
+ const a=await checkpointFixture(f);newPlayer(f,2);newBatch(f,1);
+ const first=await admit(f.db,a.manifest,checkpointScope);await f.db.batch(first.statements);
+ const day2=advanceReviewDay(f),second=await admit(f.db,a.manifest,day2);await f.db.batch(second.statements);
+ f.run('UPDATE world_state SET day=3,revision=6503');f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,58,0,6503,2000002,'contract-clock-v2')",generation);
+ const day3={...day2,day:3,revision:6503};
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000099 WHERE tick=56');
+ await checkpointState(f.db,a.manifest,day3); // structurally valid but not the committed history
+ await assert.rejects(admit(f.db,a.manifest,day3));
+ f.run('UPDATE player_contract_day_cutoffs SET sealed_at_ms=2000000 WHERE tick=56');
+ f.run('UPDATE generated_players SET created_at=2002 WHERE id=2');f.run('UPDATE player_generation_drafts SET committed_at=2002');
+ await checkpointState(f.db,a.manifest,day3);
+ await assert.rejects(admit(f.db,a.manifest,day3));
+ f.run('UPDATE generated_players SET created_at=2001 WHERE id=2');f.run('UPDATE player_generation_drafts SET committed_at=2001');
+ const third=await admit(f.db,a.manifest,day3);await f.db.batch(third.statements);
+ assert.equal(third.checkpoint.previousDigest,second.digest);
+});
+scenario('checkpoint predecessor allows receipted season boundary closures without rewriting the old roots',async f=>{
+ f.add(1);f.term(1,1);f.run("INSERT INTO player_agent_mandates VALUES(1,1,?,'agent',0,NULL,1000,'mandate-1',0,NULL)",generation);
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);f.s.exec('PRAGMA foreign_keys=ON;'+checkpointReviewSql);
+ for(let tick=57;tick<=111;tick++)f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,?,0,?,2000001,'contract-clock-v2')",generation,tick,6501+tick-56);
+ f.run("UPDATE world_state SET day=56,revision=6557,phase='closed'");
+ const end={...checkpointScope,day:56,revision:6557,phase:'closed' as const};
+ const first=await admit(f.db,a.manifest,end);await f.db.batch(first.statements);
+ const {prepareOrderedBoundaryReceipt:prepare}=await import('../src/ordered-season-boundary-receipt.ts');
+ const receipt={schema:'contract-boundary-facts-v1',request:{generation,operationKey:'boundary-112',boundaryTick:112,qualificationDigest:hash},operationOrder:1,worldRevision:6557,recordedAtMs:2000002,termClosures:[[1,1,'retirement','primary']],mandateClosures:[[1,1]]};
+ const p=await prepare(f.db,receipt);
+ f.run("INSERT INTO player_contract_clock_operations(generation,operation_order,observed_tick,world_revision,recorded_at_ms,kind,operation_key,request_hash,result_digest,result_json) VALUES(?,1,112,6557,2000002,'season_boundary',?,?,?,?)",generation,receipt.request.operationKey,p.requestHash,p.resultDigest,p.resultJson);
+ f.run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',generation);f.run('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',generation);
+ f.run("UPDATE player_signed_contracts SET clock_end_tick=112,clock_end_order=0,clock_end_event_order=1,clock_end_kind='retirement' WHERE id=1");
+ f.run("UPDATE player_agent_mandates SET clock_end_tick=112,clock_end_order=0,clock_end_event_order=1,clock_end_kind='retirement' WHERE id=1");
+ f.run("UPDATE world_state SET season_number=3,day=1,revision=6558,phase='active'");
+ f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,112,1,6558,2000003,'contract-clock-v2')",generation);
+ const scope={...checkpointScope,seasonNumber:3,revision:6558,watermark:1};
+ const second=await admit(f.db,a.manifest,scope);await f.db.batch(second.statements);
+ assert.notEqual(second.checkpoint.roots.terms,first.checkpoint.roots.terms);assert.notEqual(second.checkpoint.roots.mandates,first.checkpoint.roots.mandates);
+ assert.equal(second.checkpoint.roots.population,first.checkpoint.roots.population);
+ f.run('UPDATE world_state SET day=2,revision=6559');f.run("INSERT INTO player_contract_day_cutoffs VALUES(?,113,1,6559,2000004,'contract-clock-v2')",generation);
+ const next={...scope,day:2,revision:6559};
+ // A fully rehashed old boundary receipt is internally consistent but cannot
+ // replace the previous checkpoint's certified receipt header.
+ const forged=await prepare(f.db,{...receipt,request:{...receipt.request,qualificationDigest:'f'.repeat(64)}});
+ f.run('UPDATE player_contract_clock_operations SET request_hash=?,result_digest=?,result_json=?',forged.requestHash,forged.resultDigest,forged.resultJson);
+ await checkpointState(f.db,a.manifest,next);await assert.rejects(admit(f.db,a.manifest,next));
+ f.run('UPDATE player_contract_clock_operations SET request_hash=?,result_digest=?,result_json=?',p.requestHash,p.resultDigest,p.resultJson);
+ await f.db.batch((await admit(f.db,a.manifest,next)).statements);
 });

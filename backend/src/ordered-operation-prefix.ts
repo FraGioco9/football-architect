@@ -51,7 +51,7 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
  if(!pin||!whole(pin.first_tick)||pin.first_tick%56!==0||!whole(pin.baseline_revision)||!hex(pin.baseline_digest))return invalid();
  const epoch={firstTick:pin.first_tick,baselineRevision:pin.baseline_revision,baselineDigest:pin.baseline_digest};
  const guards:Statement[]=[abortUnless(db,`SELECT 1 FROM (${pinSql}) WHERE first_tick=? AND baseline_revision=? AND baseline_digest=?`,[...args,epoch.firstTick,epoch.baselineRevision,epoch.baselineDigest])];
- const operations:(Ordinary|Boundary)[]=[],headers:unknown[][]=[];
+ const operations:(Ordinary|Boundary)[]=[],headers:(readonly [number,number,number,number,string,string,string,string])[]=[];
  let order=0,previousTick=epoch.firstTick,previousRevision=epoch.baselineRevision;
  const keys=new Set<string>(),boundaryTicks=new Set<number>();
  while(order<scope.watermark){
@@ -61,7 +61,7 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
    const {operation_order:o,observed_tick:t,world_revision:v,recorded_at_ms:ms,kind,operation_key:key,request_hash:request,result_digest:digest}=row;
    if(o!==order+1||o>scope.watermark||!whole(t,previousTick)||t>tick||!whole(v,previousRevision)||v>scope.revision||!whole(ms,1)||typeof key!=='string'||key.length===0||key.length>240||keys.has(key)||!hex(request)||!hex(digest))return invalid();
    keys.add(key);
-   const header=[o,t,v,ms,kind,key,request,digest];
+   const header=[o,t,v,ms,kind,key,request,digest] as const;
    headers.push(header);
    guards.push(abortUnless(db,`SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND kind=? AND operation_key=? AND request_hash=? AND result_digest=?`,[g,...header]));
    if(kind==='season_boundary'){
@@ -86,5 +86,5 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
  // The final guard batch rechecks all receipts; this digest is an anchor for
  // the verified prefix, not an independently authenticated epoch baseline.
  const digest=await canonicalHash(['contract-operation-prefix-v1',scope,epoch,headers]);
- return {scope,epoch,operations,digest,guards};
+ return {scope,epoch,operations,headers,digest,guards};
 }
