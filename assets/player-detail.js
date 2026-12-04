@@ -673,7 +673,7 @@
   const ticket=++request;
   // Protected draft detail must not expose bfcache-private candidate data
   // until rechecking the active session and server-side draft on return.
-  player=null;profileWorldLease=null;selectedPosition=null;state='loading';previewCommitted=false;resetPortrait();
+  player=null;selectedPosition=null;state='loading';profileWorldLease=null;previewCommitted=false;resetPortrait();
    contractData=null;contractState='loading';
   if(preview)root.hidden=true;
   const skeleton=(extra='')=>{const bar=document.createElement('span');bar.className='app-skeleton-bar'+(extra?' '+extra:'');bar.setAttribute('aria-hidden','true');return bar;};
