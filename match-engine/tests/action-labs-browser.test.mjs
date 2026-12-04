@@ -164,14 +164,23 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
    const result=[];
-   for(const id of ['brake','turn','turn-moderate','turn-sprint']){
-    select('action:carry-solo:'+id);el('step').click();const first=sample();el('reset').click();el('step').click();
-    result.push({id,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
+   for(const id of ['brake','turn','turn-moderate','turn-sprint','brake']){
+    select('action:carry-solo:'+id);
+    const initial=sample(),selected=el('preset-value').textContent;
+    const nodes=[...el('me-active-metrics').children];
+    el('step').click();const first=sample();
+    const reused=nodes.every((node,i)=>el('me-active-metrics').children[i]===node);
+    el('reset').click();const reset=sample();el('step').click();
+    result.push({id,selected,initial,reset,reused,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
    }
    select('action:carry-solo:moderate');return result;})()`);
-  assert.equal(carryMovementUI.length,4);
+  assert.equal(carryMovementUI.length,5);
   assert.equal(await evalJs("!!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
   for(const sample of carryMovementUI){
+    assert.equal(sample.selected,sample.label);
+    assert.match(sample.initial.tick,/Tick 0\b/);
+    assert.deepEqual(sample.initial,sample.reset);
+    assert.equal(sample.reused,true);
    assert.deepEqual(sample.first,sample.replay);assert.match(sample.first.tick,/Tick 1\b/);
    assert.equal(sample.attributesHidden,true);
    assert.deepEqual(sample.metrics,sample.id==='brake'?['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']:['Player speed','Ball speed','Ball gap / peak','Body / ball error','Entry / minimum speed','Old-line player drift','Old-line ball drift','First redirection']);

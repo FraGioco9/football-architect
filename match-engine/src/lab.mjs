@@ -843,6 +843,16 @@ function renderActiveMetrics(f){
    ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
    ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
  }
+ // Reconcile the active exercise's readout shape, then reuse the
+ // same nodes on every physical tick. No fixed six-slot assumption.
+ const metrics=byId('me-active-metrics');
+ while(metrics.children.length>entries.length)metrics.lastElementChild.remove();
+ while(metrics.children.length<entries.length){
+  const i=metrics.children.length,slot=document.createElement('div');
+  const label=document.createElement('dt'),value=document.createElement('dd');
+  label.id='me-metric-label-'+i;value.id='me-metric-value-'+i;
+  slot.append(label,value);metrics.append(slot);
+ }
  entries.forEach(([label,value],i)=>{
   byId('me-metric-label-'+i).textContent=label;
   byId('me-metric-value-'+i).textContent=value;
