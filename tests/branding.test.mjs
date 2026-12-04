@@ -532,3 +532,26 @@ test('brand audit retains complete legacy HTTP header identifiers for separate r
   assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[upper,1,['data.json']]]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('brand audit retains complete private underscore identifiers and excludes embedded tokens',async()=>{
+ const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-private-underscore-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ const lower='__'+'fa'+'_dev__',upper='__'+'FA'+'_DEV__',mixed='__'+'Fa'+'_Mixed__',other='__'+'fA'+'_probe__';
+ try{
+  git('init','-q');
+  writeFileSync(join(root,'source.js'),[lower,upper,mixed,other,'x'+lower,lower+'suffix','__fc_dev__',lower].join(' ')+'\n');
+  writeFileSync(join(root,'data.json'),JSON.stringify({id:upper,embedded:'x'+upper}));
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  writeFileSync(join(root,'untracked.js'),'__'+'FA'+'_UNTRACKED__');
+  const code=identifierInventory(root),nonCode=nonCodeIdentifierInventory(root,code.head);
+  assert.deepEqual(code.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),
+   [[upper,1,['source.js']],[mixed,1,['source.js']],[other,1,['source.js']],[lower,2,['source.js']]]);
+  assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[upper,1,['data.json']]]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
