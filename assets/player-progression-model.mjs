@@ -9,6 +9,16 @@ export const PROGRESSION_GROUPS=Object.freeze({
  goalkeeping:Object.freeze(['gk_reflexes','gk_handling','gk_positioning','gk_aerial'])
 });
 export const PROGRESSION_KEYS=Object.freeze(Object.values(PROGRESSION_GROUPS).flat());
+export function progressionArrowBand(delta){
+ if(!Number.isSafeInteger(delta)||delta<1||delta>98)return null;
+ return delta===1?{band:'low',angle:30}:delta<=3?{band:'medium',angle:60}:{band:'high',angle:90};
+}
+/** Summary of a selected, already validated chart series. Partial coverage is labelled by the view. */
+export function progressionSeriesSummary(line){
+ const start=line?.points?.[0]?.y,end=line?.points?.at(-1)?.y;
+ if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<1||end>99||end<start)return null;
+ const delta=end-start;return {end,delta,arrow:progressionArrowBand(delta)};
+}
 export const PROGRESSION_PERIODS=Object.freeze(['season','all_time','last_7','last_28','last_24h']);
 const keySet=new Set(PROGRESSION_KEYS);
 const integer=(n,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(n)&&n>=min&&n<=max;

@@ -1,5 +1,5 @@
 /** D12: public Player Detail chart mount, scoped to the existing shell lifetime. */
-import {PROGRESSION_KEYS,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
+import {PROGRESSION_KEYS,progressionArrowBand,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
 import {createProgressionChartView,createProgressionPointerMotion} from './player-progression-view.mjs';
 import {createProgressionReadSession,fetchProgressionJson,revalidateProgressionWorld} from './player-progression-read.mjs';
 export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,refreshProfile=()=>{}}){
@@ -126,10 +126,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
 }
 
 /** +1 yellow/30°, +2/+3 light green/60°, +4 or more green/90°. */
-export function progressionArrowBand(delta){
- if(!Number.isSafeInteger(delta)||delta<1||delta>98)return null;
- return delta===1?{band:'low',angle:30}:delta<=3?{band:'medium',angle:60}:{band:'high',angle:90};
-}
+export {progressionArrowBand} from './player-progression-model.mjs';
 const overviewCopy={
  en:['Last 28 sporting days','Progression unavailable','No increase'],
  it:['Ultimi 28 giorni sportivi','Progressione non disponibile','Nessun incremento'],

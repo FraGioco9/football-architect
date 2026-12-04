@@ -1,7 +1,7 @@
 /** D12 full-width chart renderer, independent of fetch, routing and page lifecycle.
  * Host supplies canonical localized attribute/group names and state callbacks.
  */
-import {PROGRESSION_GROUPS,PROGRESSION_KEYS,PROGRESSION_PERIODS,buildProgressionChart,selectedProgressionAttributes,toggleProgressionAttribute,toggleProgressionGroup} from './player-progression-model.mjs';
+import {PROGRESSION_GROUPS,PROGRESSION_KEYS,PROGRESSION_PERIODS,buildProgressionChart,progressionSeriesSummary,selectedProgressionAttributes,toggleProgressionAttribute,toggleProgressionGroup} from './player-progression-model.mjs';
 
 const strings={
  en:['Progression','Period','Season','All Time','Last 7d','Last 28d','Last 24h','Default season','Attributes','Select all','Clear','Loading progression…','Select attributes','No covered career interval','Progression history unavailable','Incomplete coverage','Unable to load progression','Retry','No recorded increases','Previous event','Next event','Close','Day','Natural Development','Training','Training','Match Experience','Initial value','Event details','Use left and right arrows to inspect changes, Enter to pin, Escape to close.'],
@@ -230,28 +230,36 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   let signature=null,value=null,choices=[];
   const entries=()=>[...menu.querySelectorAll('[role="option"]')];
   const close=(focus=false)=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus({preventScroll:true});};
-  const open=(last=false)=>{
+  const open=(last=false,focusOption=true)=>{
    if(trigger.disabled)return;
    for(const other of controls.querySelectorAll('[data-progression-filter]')){
     if(other!==control){other.querySelector('[role="listbox"]').hidden=true;other.querySelector('.language-trigger').setAttribute('aria-expanded','false');}
    }
    menu.hidden=false;trigger.setAttribute('aria-expanded','true');
    const options=entries(),selected=options.findIndex(e=>e.getAttribute('aria-selected')==='true');
-   options[last?options.length-1:Math.max(0,selected)]?.focus({preventScroll:true});
+   if(focusOption)options[last?options.length-1:Math.max(0,selected)]?.focus({preventScroll:true});
+   else if(selected>=0){const option=options[selected];if(option.offsetTop<menu.scrollTop||option.offsetTop+option.offsetHeight>menu.scrollTop+menu.clientHeight)menu.scrollTop=option.offsetTop;}
   };
-  const choose=next=>{if(trigger.disabled||!choices.some(c=>c[0]===next))return;close(true);if(next!==value)onChoose(next);};
-  trigger.addEventListener('click',()=>menu.hidden?open():close(),{signal});
-  trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open(e.key==='ArrowUp');}else if(e.key==='Escape')close();},{signal});
+  let pointerInput=false;
+  const choose=next=>{if(trigger.disabled||!choices.some(c=>c[0]===next))return;close(!pointerInput);if(next!==value)onChoose(next);};
+  trigger.addEventListener('click',e=>{pointerInput=e.detail!==0;menu.hidden?open(false,!pointerInput):close();},{signal});
+  trigger.addEventListener('keydown',e=>{pointerInput=false;if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open(e.key==='ArrowUp');}else if(e.key==='Escape')close();},{signal});
   menu.addEventListener('click',e=>{const option=e.target.closest?.('[data-menu-value]');if(option&&menu.contains(option))choose(option.dataset.menuValue);},{signal});
   menu.addEventListener('keydown',e=>{
+   pointerInput=false;
    const options=entries(),i=options.indexOf(document.activeElement);
    if(e.key==='Escape'){e.preventDefault();close(true);return;}
    if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?options.length-1:(i+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;options[n]?.focus();return;}
    if(e.key==='Enter'||e.key===' '){e.preventDefault();if(i>=0)choose(options[i].dataset.menuValue);}
    else if(e.key==='Tab'){close(true);}
   },{signal});
-  control.addEventListener('focusout',e=>{if(e.relatedTarget&&!control.contains(e.relatedTarget))close();},{signal});
-  document.addEventListener('pointerdown',e=>{if(!control.contains(e.target))close();},{signal});
+  // Touch focus can transiently leave the combobox before the synthetic click.
+  // Pointer dismissal runs in capture (including taps consumed by other UI).
+  const outside=e=>{if(menu.hidden)return;if(!control.contains(e.target))close();else pointerInput=true;};
+  control.addEventListener('focusout',e=>{if(!pointerInput&&e.relatedTarget&&!control.contains(e.relatedTarget))close();},{signal});
+  document.addEventListener('pointerdown',outside,{capture:true,signal});
+  document.addEventListener('touchstart',outside,{capture:true,passive:true,signal});
+  document.addEventListener('click',e=>{if(!menu.hidden&&!control.contains(e.target))close();},{capture:true,signal});
   return {sync(nextChoices,nextValue,aria,{reserved=false,disabled=false}={}){
    const key=JSON.stringify(nextChoices);
    if(signature!==key){const wasOpen=!menu.hidden;close(wasOpen&&!reserved&&!disabled);choices=nextChoices;signature=key;menu.replaceChildren(...choices.map(([v,t],i)=>node('div',{class:'language-option',role:'option',id:menu.id+'-option-'+i,'data-menu-value':v,tabindex:'-1'},t)));}
@@ -292,13 +300,23 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    b.append(swatch(key),node('span',{},attributeLabel(key)),node('span',{'aria-hidden':'true'},'×'));bindHighlight(b,key);return b;
   }));
   syncLegend();
+  const summaries=new Map((model?.series??[]).map(line=>[line.attribute,progressionSeriesSummary(line)]));
   groups.replaceChildren(...Object.entries(PROGRESSION_GROUPS).map(([group,keys])=>{
    const col=node('section',{class:'app-progression-group'}),head=button(groupLabel(group),()=>change(toggleProgressionGroup(data.state,group,data.keyAttributes),'selection'),
     {class:'app-progression-group-toggle','aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
    col.append(head,...keys.map(key=>{
     const checked=selected.includes(key),b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),
      {class:'app-progression-attribute','aria-pressed':String(checked),'data-progression-attribute':key});
-    b.append(swatch(key),node('span',{},attributeLabel(key)));if(checked)bindHighlight(b,key);return b;
+    b.append(swatch(key),node('span',{class:'app-progression-attribute-name'},attributeLabel(key)));
+    const summary=checked?summaries.get(key):null;
+    if(summary){
+     const gain=summary.delta?'(+'+summary.delta+')':'(0)',metric=node('span',{class:'app-progression-attribute-metric','aria-hidden':'true'});
+     const arrow=node('span',{class:'app-progression-attribute-arrow'});
+     if(summary.arrow){arrow.dataset.band=summary.arrow.band;const picture=svg('svg',{viewBox:'0 0 16 16'});picture.append(svg('path',{d:'M2 8H13M9 4L13 8L9 12',transform:'rotate(-'+summary.arrow.angle+' 8 8)'}));arrow.append(picture);}
+     metric.append(arrow,node('strong',{'data-progression-end':''},String(summary.end)),node('span',{'data-progression-gain':''},gain));b.append(metric);
+     const description=attributeLabel(key)+': '+summary.end+' '+gain+(model.status==='partial'?' · '+w.partial:'');b.setAttribute('aria-label',description);b.title=description;
+    }
+    if(checked)bindHighlight(b,key);return b;
    }));return col;
   }));
  }
@@ -359,14 +377,14 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   renderKey=key;hideTip(false,true);data=next;
   const w=progressionWords(lang),selected=selectedProgressionAttributes(data.state,data.keyAttributes);
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
+  model=null;
+  if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';}}
   fillControls(w,selected);
   if(focused)groups.querySelector('[data-progression-attribute="'+focused+'"]')?.focus();
   tip.setAttribute('aria-label',w.details);
   retry.textContent=w.retry;retry.hidden=data.status!=='error';
   plot.setAttribute('aria-label',w.title+' · '+w[data.state.period]+' · '+w.instructions);
   host.setAttribute('aria-busy',String(data.status==='loading'));
-  model=null;
-  if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';retry.hidden=false;}}
   const code=data.status==='ready'?model?.status??'unavailable':data.status;
   // A verified flat line already communicates zero increase.
   const msg=code==='available'?'':w[code]??w.unavailable;

@@ -89,6 +89,15 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-group-toggle{min-height:34px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
 .app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:34px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
 .app-progression-attribute:last-child{border-bottom:0}
+.app-progression-attribute-name{flex:1;min-width:0;overflow-wrap:anywhere}
+.app-progression-attribute:has(.app-progression-attribute-metric){gap:4px}
+.app-progression-attribute-metric{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex:none;white-space:nowrap;font-size:12px;line-height:19px;font-variant-numeric:tabular-nums}
+.app-progression-attribute-metric strong{min-width:2ch;text-align:right;font-weight:650;color:var(--text)}
+.app-progression-attribute-metric [data-progression-gain]{min-width:4ch;text-align:right;color:var(--muted);font-size:11px}
+.app-progression-attribute-arrow{display:grid;place-items:center;width:12px;height:16px;flex:none}
+.app-progression-attribute-arrow svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@container progression-attributes (min-width:800px){.app-progression-attribute:has(.app-progression-attribute-metric) .app-progression-attribute-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+.app-progression-filter .language-trigger,.app-progression-filter .language-option{touch-action:manipulation}
 /* The canonical groups have 8/4/4/4 attributes. In a sufficiently
    wide panel, Technical spans two columns and keeps one group toggle.
    Four balanced rows replace eight rows with three half-empty columns.
@@ -115,11 +124,11 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-arrow{appearance:none;display:grid;place-items:center;width:18px;height:24px;min-width:0;padding:0;border:0;background:transparent;cursor:pointer}
 .app-progression-arrow:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
 .app-progression-arrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.app-progression-arrow[data-band="low"]{color:#e4bd49}
-.app-progression-arrow[data-band="medium"]{color:#9edb77}
-.app-progression-arrow[data-band="high"]{color:#45b96c}
-html[data-theme="light"] .app-progression-arrow[data-band="low"]{color:#a67a00}
-html[data-theme="light"] .app-progression-arrow[data-band="medium"]{color:#568c28}
-html[data-theme="light"] .app-progression-arrow[data-band="high"]{color:#16803c}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="low"]{color:#e4bd49}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="medium"]{color:#9edb77}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="high"]{color:#45b96c}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="low"]{color:#a67a00}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="medium"]{color:#568c28}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="high"]{color:#16803c}
 .app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;min-width:40px;padding:7px 11px;text-align:center;border:1px solid var(--line);border-radius:7px;background:var(--surface,#182B2D);color:var(--text);font-size:16px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 12px #0002;pointer-events:none}
 .app-progression-tooltip[hidden],.app-progression-overview-tip[hidden]{display:none!important;transition:none!important}

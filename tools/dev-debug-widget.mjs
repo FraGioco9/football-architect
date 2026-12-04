@@ -78,7 +78,8 @@ export function createDebugWidget({controls=[],page="standings"}={}) {
 .fc-dev-select .language-trigger{width:100%;min-width:0;height:var(--fc-control-height-regular);font-size:var(--fc-text-control)}
 .fc-dev-select .language-trigger>span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fc-dev-dropdown-menu.language-menu{position:fixed;inset:auto;z-index:2147482999;min-width:0;overscroll-behavior:contain}
-.fc-dev-dropdown-menu .language-option{overflow-wrap:anywhere}
+.fc-dev-dropdown-menu .language-option{overflow-wrap:anywhere;touch-action:manipulation}
+.fc-dev-select .language-trigger{touch-action:manipulation}
 .fc-dev-widget-reset{width:100%;min-height:var(--fc-control-height-regular);margin-top:12px;padding:9px 12px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-weight:700;cursor:pointer;transition:var(--fc-field-transition)}
 .fc-dev-widget-reset:hover:not(:disabled){background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}
 .fc-dev-widget-option :is(input,select):disabled,.fc-dev-widget-reset:disabled{opacity:.6;cursor:not-allowed}
@@ -435,7 +436,11 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
   suppressClick=false;
   setOpen(button.getAttribute("aria-expanded")!=="true");
  });
- document.addEventListener("pointerdown",event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()});
+ // Capture dismissal before nested controls consume touch/click events.
+ const dismissDropdownOutside=event=>{if(openDropdown&&!openDropdown.contains(event.target))openDropdown.close()};
+ document.addEventListener("pointerdown",dismissDropdownOutside,{capture:true});
+ document.addEventListener("touchstart",dismissDropdownOutside,{capture:true,passive:true});
+ document.addEventListener("click",dismissDropdownOutside,{capture:true});
  panel.addEventListener("scroll",()=>openDropdown?.close(),{passive:true});
  document.addEventListener("keydown",event=>{
   if(event.key==="Escape"&&openDropdown){event.preventDefault();event.stopPropagation();openDropdown.close(true);return}

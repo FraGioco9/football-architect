@@ -45,6 +45,11 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
     return {width,height:e.getBoundingClientRect().height,rows:rows.map(r=>({x:r.x,y:r.y,h:r.height})),otherY:others.map(r=>r.y),columns:getComputedStyle(groups).gridTemplateColumns.split(' ').length,count:e.querySelectorAll('.app-progression-attribute').length};
    });
    assert.equal(attributeLayout.count,20);
+   const passingRow=panel.locator('[data-progression-attribute="passing"]');
+   assert.equal(await passingRow.locator('[data-progression-end]').innerText(),'61');
+   assert.equal(await passingRow.locator('[data-progression-gain]').innerText(),'(+1)');
+   assert.equal(await passingRow.locator('.app-progression-attribute-arrow').getAttribute('data-band'),'low');
+   assert.equal(await panel.locator('.app-progression-attribute-metric').count(),1);
    for(const selector of ['.app-progression-frame','.app-progression-attributes-panel']){
     const padding=await panel.locator(selector).evaluate(e=>{const s=getComputedStyle(e);return [s.paddingTop,s.paddingRight,s.paddingBottom,s.paddingLeft];});
     assert.deepEqual(padding,['12px','12px','12px','12px'],selector+' equal panel padding');
@@ -65,6 +70,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await panel.locator('[data-progression-attribute="technique"]').click();
    await page.waitForFunction(()=>document.querySelectorAll('.app-progression-series').length===2);
    assert.equal(requests.length,1,'local selection must not read API');
+   const techniqueRow=panel.locator('[data-progression-attribute="technique"]');
+   assert.equal(await techniqueRow.locator('[data-progression-end]').innerText(),'62');
+   assert.equal(await techniqueRow.locator('[data-progression-gain]').innerText(),'(+2)');
+   assert.equal(await techniqueRow.locator('.app-progression-attribute-arrow').getAttribute('data-band'),'medium');
    const chip=panel.locator('[data-progression-legend-key="passing"]');
    await chip.focus();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),true);
    await chip.blur();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),false);
@@ -139,6 +148,16 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
    assert.equal(await menu.isVisible(),false);
    assert.equal(await trigger.evaluate(e=>document.activeElement===e),true);
+   if(width<500){
+    await trigger.tap();await menu.waitFor({state:'visible'});
+    await trigger.tap();await menu.waitFor({state:'hidden'});
+    await trigger.tap();await menu.waitFor({state:'visible'});
+    await panel.locator('.app-progression-actions strong').tap();await menu.waitFor({state:'hidden'});
+    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
+    await trigger.tap();await menu.waitFor({state:'visible'});
+    await selectedPeriod.tap();await menu.waitFor({state:'hidden'});
+    assert.equal(requests.length,1,'dismissal and same-value tap do not read');
+   }
    await plot.press('Home');
    await choosePeriod('last_7');
    await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false');
@@ -223,7 +242,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.ok(highlightGeometry.radius>0);
    assert.notEqual(highlightGeometry.bg,'rgba(0, 0, 0, 0)');
    const beforeDefault=requests.length;
-   await seasonMenu.locator('[data-menu-value="1"]').click();
+   if(width<500){
+    await seasonTrigger.tap();await seasonMenu.waitFor({state:'hidden'});
+    await seasonTrigger.tap();await seasonMenu.waitFor({state:'visible'});
+    await trigger.tap();await seasonMenu.waitFor({state:'hidden'});await menu.waitFor({state:'visible'});
+    await trigger.tap();await menu.waitFor({state:'hidden'});
+    await seasonTrigger.tap();await seasonMenu.waitFor({state:'visible'});
+    await seasonMenu.locator('[data-menu-value="1"]').tap();
+   }else await seasonMenu.locator('[data-menu-value="1"]').click();
    assert.equal(new URL(page.url()).searchParams.has('season'),false);
    assert.equal(requests.length,beforeDefault,'selecting visible default does not read again');
    const selectAll=panel.locator('[data-progression-action="all"]'),clearAll=panel.locator('[data-progression-action="clear"]');
@@ -234,6 +260,11 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await selectAll.click();
    assert.equal(await selectAll.isDisabled(),true);
    assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),20);
+   assert.equal(await panel.locator('.app-progression-attribute-metric').count(),20);
+   const visionRow=panel.locator('[data-progression-attribute="vision"]');
+   assert.equal(await visionRow.locator('[data-progression-gain]').innerText(),'(0)');
+   assert.equal(await visionRow.locator('.app-progression-attribute-arrow svg').count(),0);
+   assert.equal(await panel.locator('[data-progression-attribute="dribbling"] .app-progression-attribute-arrow').getAttribute('data-band'),'high');
    const legend=panel.locator('.app-progression-legend'),legendWrap=panel.locator('.app-progression-legend-wrap');
    assert.equal(await panel.locator('.app-progression-legend-scroll').count(),0);
    assert.equal(await legend.evaluate(e=>getComputedStyle(e).scrollbarWidth),'none');
