@@ -978,3 +978,42 @@ test('gate cannot infer green from transient failure followed by absent evidence
  };
  await assert.rejects(verify(args),/BLOCKED.*PENDING/);
 });
+
+test('completed Browser core metadata is repaired only by an exact direct job read',async()=>{
+ const wf='int24-browser-qa.yml',base='b'.repeat(40),exact=run({id:42,pull_requests:[{number:1,base:{sha:base},head:{sha}}]});
+ const proof=withPlan(wf,jobs(wf));
+ proof[0].steps.push({name:'Verify browser lane results',conclusion:'success'});
+ proof.find(j=>j.name==='scope').steps.push({name:'Select browser lanes',conclusion:'success'},...['CSS parity required','Visual parity required'].map(name=>({name,conclusion:'skipped'})));
+ const exec='Run loopback preview and browser checks';
+ const known={name:'Assert exact PR checkout',number:4,status:'completed',conclusion:'success'};
+ const coreJob={id:99,run_id:42,run_attempt:1,head_sha:sha,name:'Browser lane (core)',status:'completed',conclusion:'success',steps:[known]};
+ proof.push(coreJob,...['responsive','webkit'].map(lane=>({name:'Browser lane ('+lane+')',conclusion:'success',steps:[{name:exec,conclusion:'success'}]})));
+ const full={...coreJob,steps:[known,{name:exec,number:8,status:'completed',conclusion:'success'}]};
+ let direct=full,calls=0;
+ const github={rest:{actions:{listWorkflowRuns:'runs',listJobsForWorkflowRun:'jobs',getJobForWorkflowRun:async ({job_id})=>{assert.equal(job_id,99);calls++;return {data:direct}}}},paginate:async(method,o)=>method==='runs'?(o.workflow_id===wf?[exact]:[]):proof};
+ const {observe}=await import('../tools/ci-full-evidence.cjs');
+ const read=async()=> (await observe({github,owner:'owner',repo:'repo',sha,prNumber:1,baseSha:base})).find(r=>r.workflow===wf);
+ assert.equal(evaluateRun(exact,proof,sha,wf,{requirePlan:true}).state,'MISSING');
+ assert.equal((await read()).state,'PASS');assert.equal(calls,1);
+ for(const wrong of [{...full,head_sha:base},{...full,id:100},{...full,run_id:43},{...full,run_attempt:2},{...full,name:'other'},{...full,steps:[{...known,conclusion:'failure'},full.steps[1]]},{...full,steps:[full.steps[1]]},{...full,steps:[known,{...full.steps[1],conclusion:'skipped'}]},{...full,steps:[known,{...full.steps[1],status:'in_progress'}]},{...full,steps:[known,full.steps[1],full.steps[1]]}]){
+  direct=wrong;const row=await read();assert.equal(row.state,'MISSING');assert.equal(row.completedEvidenceMissing,true);
+ }
+ direct=full;coreJob.steps.push({...full.steps[1],conclusion:'skipped'});const before=calls;
+ assert.equal((await read()).state,'MISSING');assert.equal(calls,before,'never repair an explicit skip');
+});
+test('completed missing metadata is bounded per exact run and attempt',async()=>{
+ const args=fake(),original=args.github.paginate;let calls=0;
+ args.maxWaitMs=100;args.completedEvidenceWaitMs=2;
+ args.github.paginate=async(method,opts)=>{if(method==='jobs'&&opts.run_id===2){calls++;return []}return original(method,opts)};
+ await assert.rejects(verify(args),/BLOCKED: completed workflow missing mandatory execution metadata/);assert.equal(calls,3);
+});
+test('completed missing metadata can recover during grace, and genuinely pending runs keep waiting',async()=>{
+ const args=fake(),original=args.github.paginate;let calls=0;
+ args.maxWaitMs=100;args.completedEvidenceWaitMs=2;
+ args.github.paginate=async(method,opts)=>method==='jobs'&&opts.run_id===2&&calls++===0?[]:original(method,opts);
+ assert.ok((await verify(args)).every(r=>r.state==='PASS'));
+ const pending=fake(),read=pending.github.paginate;let polls=0;
+ pending.maxWaitMs=100;pending.completedEvidenceWaitMs=1;
+ pending.github.paginate=async(method,opts)=>method==='runs'&&opts.workflow_id==='int24-browser-qa.yml'&&polls++<4?[run({id:2,status:'in_progress',conclusion:null})]:read(method,opts);
+ assert.ok((await verify(pending)).every(r=>r.state==='PASS'));
+});

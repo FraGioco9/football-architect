@@ -115,7 +115,7 @@ test('public rewards exposes only pool and season club table; admin retains sche
  assert.match(admin,/<h2 class="sr-only" id="admin-rewards-distribution-heading"/);
  assert.match(admin,/<th scope="col"><span data-app-i18n="rewardCreditSchedule">Planned payments<\/span><\/th>/);
  assert.equal((admin.match(/data-reward-state=/g)||[]).length,3);
- assert.doesNotMatch(admin,/rewardDraftNote|rewardCertifiedBeforePayment|fa-reward-footnote|fa-reward-note/);
+ assert.doesNotMatch(admin,/rewardDraftNote|rewardCertifiedBeforePayment|(?:fa|fc)-reward-(?:footnote|note)/);
  assert.match(admin,/rewardEvidenceConfigOnly" hidden>Planned amounts, not confirmed payments\./);
  assert.doesNotMatch(admin,/class="fa-rewards"/);
  assert.match(admin,/rewardDay">Day<\/span> 28/);
@@ -694,4 +694,14 @@ test('mounted Rewards follows the canonical world publisher and disposes with th
  state.setSource({kind:'dev',current:{season:0,day:0}});assert.equal(panel.hidden,false,'disposed scope never updates');
  const second=window.fcMountCompetitionRewards(competition);assert.notEqual(second,dispose);assert.equal(panel.hidden,true,'remount sees latest world');second();
  assert.equal(disconnected,2);
+});
+
+
+test('retired Rewards presentation selectors use the FC namespace without reviving removed markup',()=>{
+ const css=readFileSync('assets/competition-rewards.css','utf8');
+ const suffixes=["calculation","footnote","legend-split","list","note","per-club","schedule","season"];
+ for(const suffix of suffixes){
+  assert.match(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
+  assert.doesNotMatch(css,new RegExp('\\.fa-reward-'+suffix+'(?![\\w-])'));
+ }
 });
