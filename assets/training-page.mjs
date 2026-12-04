@@ -41,6 +41,7 @@ const failureWords={
  fr:{reconcile:['Réconciliation nécessaire','La configuration de l’entraînement doit être réconciliée avant utilisation.'],denied:['Accès refusé','Votre compte ne dispose pas des autorisations nécessaires pour accéder à l’entraînement de ce club.'],unavailable:['Entraînement indisponible','Impossible de charger l’entraînement. Réessayez.'],auth:['Connexion requise','Connectez-vous pour accéder à l’entraînement.'],retry:'Réessayer',back:'Retour au tableau de bord',signIn:'Se connecter'}
 };
 const trainingIconPaths={
+ saved:'<path d="m5 12 4 4L19 6"/>',
  rename:'<path d="m15 5 4 4M4 20l5-1 12-12a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/>',
  delete:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
  denied:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
@@ -124,7 +125,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  let renderedEditable=false;
  let sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
  let barAnimation=null;
- let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
+ let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null,savedCount=null,savedTimer=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
  // Clone only the generated neutral shell, never an authorized DOM.
  const neutral={grid:[...grid.children].map(n=>n.cloneNode(true)),toolbar:[...toolbar.children].map(n=>n.cloneNode(true)),individual:[...individual.children].map(n=>n.cloneNode(true))};
@@ -139,7 +140,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   else window.removeEventListener('beforeunload',guardUnload);
  }
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;syncUnloadGuard();grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){cancelSaved();clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;syncUnloadGuard();grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -235,9 +236,9 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const signal=viewLifetime.signal;
   const table=el('table','training-table training-individual-table');table.setAttribute('aria-label',iw(0));
   const head=el('thead'),header=el('tr');
-  for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),'training-name-col'],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['individual',iw(0),'training-target-col']]){
+  for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),'training-name-col'],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['spacer','','training-spacer-col'],['individual',iw(0),'training-target-col']]){
    const th=el('th',cls);th.scope='col';
-   if(key==='individual'){th.append(el('span','training-heading-text',label));}else{
+   if(key==='spacer'){th.setAttribute('aria-hidden','true');}else if(key==='individual'){th.append(el('span','training-heading-text',label));}else{
     th.setAttribute('aria-sort',sort===key?(order==='desc'?'descending':'ascending'):'none');
     const control=button('',()=>{({sort,order}=nextIndividualSort(sort,order,key));render();individual.querySelector('[data-individual-sort="'+key+'"]')?.focus({preventScroll:true})});
     control.className='app-players-sort-button training-sort';control.dataset.individualSort=key;control.setAttribute('aria-label',label);
@@ -274,9 +275,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
      try{draft=editIndividualDraft(draft,p,key,editable());render();queueMicrotask(()=>individual.querySelector('[data-individual-trigger="'+p.id+'"]')?.focus({preventScroll:true}))}catch{status.textContent=w('invalid')}
     },wrapper,{signal,fitViewport:true,scrollSafeHighlight:true,boundary:document.querySelector('.fc-shell-content-scroll')});
    }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);targetCell.append(value)}
-   row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),targetCell);tbody.append(row);
+   const spacer=el('td','training-spacer-col');spacer.setAttribute('aria-hidden','true');
+   row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),spacer,targetCell);tbody.append(row);
   }
-  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=5;row.append(td);tbody.append(row)}
+  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=6;row.append(td);tbody.append(row)}
   table.append(head,tbody);individual.append(table);
  }
  // Native dialog gives keyboard focus containment and inert background.
@@ -497,7 +499,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   return next;
  }
  function accept(value,next,token){
-  snapshot=value;base=next;draft=createTrainingDraft(value);csrf=value.authority.canEdit?token:'';
+  cancelSaved();snapshot=value;base=next;draft=createTrainingDraft(value);csrf=value.authority.canEdit?token:'';
   attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;phase='ready';
   if(!simulated)window.fcClubTrainingNavigation?.accept(value);
  }
@@ -546,18 +548,29 @@ export function mountTrainingPage({transport,simulated=false}={}){
    if(draftStatus.inert){draftStatus.hidden=true;draftStatus.replaceChildren()}
   };
  }
+ function cancelSaved(){
+  clearTimeout(savedTimer);savedTimer=null;savedCount=null;
+ }
+ function showSaved(count){
+  cancelSaved();savedCount=count;
+  savedTimer=setTimeout(()=>{cancelSaved();renderSaveBar()},1400);
+ }
  function renderSaveBar(){
   syncUnloadGuard();
+  if(savedCount!==null&&(dirty()||saving||attempt||review||saveError||snapshot?.authority?.canEdit!==true))cancelSaved();
+  const saved=savedCount!==null;
   for(const node of [grid,individual,toolbar])node.inert=saving||!!attempt;
   reviewLifetime?.abort();reviewLifetime=new AbortController();
-  const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
+  const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError||saved);
   setSaveBarVisible(visible);if(!visible)return;
   draftStatus.replaceChildren();
   const verifying=saving&&saveError==='verifying';
   const posting=saving&&!verifying;
-  const count=trainingChangeCount(base,draft);
+  const count=saved?savedCount:trainingChangeCount(base,draft);
   const forms={en:['unsaved change','unsaved changes'],it:['modifica non salvata','modifiche non salvate'],de:['ungespeicherte Änderung','ungespeicherte Änderungen'],es:['cambio sin guardar','cambios sin guardar'],fr:['modification non enregistrée','modifications non enregistrées']};
-  const changes=count+' '+forms[locale()][Number(count!==1)];
+  const savedForms={en:['change saved','changes saved'],it:['modifica salvata','modifiche salvate'],de:['Änderung gespeichert','Änderungen gespeichert'],es:['cambio guardado','cambios guardados'],fr:['modification enregistrée','modifications enregistrées']};
+  const savedWord={en:'Saved',it:'Salvato',de:'Gespeichert',es:'Guardado',fr:'Enregistré'}[locale()];
+  const changes=count+' '+(saved?savedForms:forms)[locale()][Number(count!==1)];
   const label=el('span','training-save-label',verifying?({en:'Checking saved changes…',it:'Verifica delle modifiche salvate…',de:'Gespeicherte Änderungen werden geprüft…',es:'Comprobando los cambios guardados…',fr:'Vérification des modifications enregistrées…'}[locale()]):posting?changes:review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||changes);
   if(posting||(!verifying&&!review&&!attempt&&!saveError)){
    // Reserve the plural label at the supported world's maximum digit count.
@@ -568,12 +581,13 @@ export function mountTrainingPage({transport,simulated=false}={}){
    label.replaceChildren(el('span','training-save-count',changes),reserve);
   }
   const actions=el('div','training-save-actions');
-  const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';
+  const discard=button(w('discard'),discardDraft);discard.disabled=saving||saved;discard.dataset.trainingDiscard='';
   if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
-  else if(dirty()||attempt){
-   const save=button(posting?sw(2):attempt&&!saving?sw(6):sw(1),()=>void saveDraft());
+  else if(dirty()||attempt||saving||saved){
+   const save=button(saved?savedWord:posting?sw(2):attempt&&!saving?sw(6):sw(1),()=>void saveDraft());
    save.classList.add('app-link-primary');save.dataset.trainingSave='';
-   save.setAttribute('aria-busy',String(posting));save.disabled=saving||!csrf;
+   save.setAttribute('aria-busy',String(posting));save.disabled=saving||saved||!csrf;
+   if(saved){save.dataset.trainingSaved='';save.prepend(trainingIcon('saved'));}
    actions.dataset.savingLabel=sw(2);actions.append(discard,save);
   }else{actions.append(button(w('cancel'),()=>{saveError='';renderSaveBar()}))}
   draftStatus.append(label,actions);
@@ -617,7 +631,9 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const sameView=renderedView===viewLifetime&&!groupDraftDirty(draft,next)
     &&['authority','roster','catalog'].every(key=>JSON.stringify(snapshot[key])===JSON.stringify(value[key]))
     &&renderedEditable;
+   const confirmedCount=trainingChangeCount(createTrainingDraft(attempt.original),attempt.local);
    accept(value,next,csrf);
+   if(value.authority.canEdit)showSaved(confirmedCount);
    if(sameView){sessionLabel.textContent=sessionText(value.session);renderSaveBar()}else render();
   }catch{if(mine===ticket&&!suspended){saving=false;saveError='ambiguous';renderSaveBar()}}
  }

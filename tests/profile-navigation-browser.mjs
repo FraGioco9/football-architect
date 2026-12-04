@@ -1003,7 +1003,10 @@ try{
    assert.equal(await saveAction.getAttribute('aria-busy'),'true');
    assert.ok(await saveAction.isDisabled()&&await discardAction.isDisabled());
   }finally{releasePost()}
-  await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);assert.equal(await editedRow.evaluate(node=>node.isConnected),true);
+  await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();
+  const savedAction=page.locator('[data-training-saved]');await savedAction.waitFor();assert.equal(await savedAction.innerText(),'Saved');assert.equal(await savedAction.locator('svg').count(),1);assert.equal(await savedAction.isDisabled(),true);
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Saved retains Saving menu geometry');
+  await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);assert.equal(await editedRow.evaluate(node=>node.isConnected),true);
   await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();assert.equal(await page.locator('[data-training-dialog]').count(),0);await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,2);
   configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
   const trainingUrl=page.url();
@@ -1111,13 +1114,14 @@ try{
    else assert.ok(menuBox.width>=targetBox.width-1,'Narrow layout menu remains readable '+width);
    assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
    await edgeTarget.press('Escape');
-   assert.ok(individual.headers[1]>=48,'Individual player column '+width);
+   assert.equal(individual.headers.length,6,'Individual includes a spacer before its target');assert.ok(individual.headers[1]>=48,'Individual player column '+width);
    const identityWidths=await page.locator('.training-individual-table').evaluate(table=>{
     const ref=document.createElement('table');ref.className='app-players-table';ref.dataset.playersPublic='';ref.dataset.playersTableMode='overview';ref.hidden=true;document.body.append(ref);
     const s=getComputedStyle(ref),expected=['flag','name','positions','age'].map(key=>parseFloat(s.getPropertyValue('--app-players-'+key+'-width')));ref.remove();
     return {expected,content:table.parentElement.clientWidth};
    });
    const exact=identityWidths.content>(width>720?727:481);
+   if(width>=1440)assert.ok(individual.headers[4]>0,'Wide Individual layout uses elastic spacer');
    if(exact)assert.ok(individual.headers.slice(0,4).every((v,i)=>Math.abs(v-identityWidths.expected[i])<=1),'Individual columns match Players '+width+': '+individual.headers.slice(0,4)+' vs '+identityWidths.expected);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();

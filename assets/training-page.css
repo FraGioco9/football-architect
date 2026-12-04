@@ -174,9 +174,11 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-target-col-width:auto}
+.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-spacer-col-width:auto;--training-target-col-width:min(344px,calc(100% - var(--training-flag-col-width) - var(--training-name-col-width) - var(--training-positions-col-width) - var(--training-age-col-width)))}
 .training-individual-table :is(th,td).training-name-col{width:var(--training-name-col-width)}
-.training-individual-table .training-individual-control{max-width:312px}
+.training-individual-table .training-individual-control{max-width:312px;margin-inline-start:auto}
+.training-individual-table :is(th,td).training-spacer-col{width:var(--training-spacer-col-width);padding:0}
+.training-individual-table .training-target-col .training-heading-text{max-width:312px;margin-inline-start:auto}
 .training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
 .training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
 .training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
@@ -311,7 +313,7 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-individual-table :is(th,td).training-flag-col{padding-inline:8px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:8px}
  @container(max-width:727px){
-  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-target-col-width:clamp(148px,30%,210px)}
+  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(148px,30%,210px)}
   .training-individual-table :is(th,td){padding-inline:6px}
  }
 }
@@ -320,7 +322,7 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:4px}
  @container(max-width:481px){
-  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-target-col-width:clamp(104px,35%,148px)}
+  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(104px,35%,148px)}
   .training-individual-table :is(th,td){padding-inline:4px}
  }
 }
@@ -328,3 +330,7 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-individual-table :is(th,td){padding-inline:6px}
  @container(max-width:481px){.training-individual-table :is(th,td){padding-inline:4px}}
 }
+
+/* Success replaces the Saving indicator without changing the action grid. */
+.training-save-actions [data-training-saved]{opacity:1;cursor:default}
+.training-save-actions [data-training-saved] svg{width:12px;height:12px;flex:0 0 12px}
