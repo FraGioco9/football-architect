@@ -74,34 +74,13 @@ test('#578 seven numeric header tooltips reuse the site animation and show expan
  assert.match(site,/\.app-players-nationality-tooltip\.is-closing\{animation:app-world-tooltip-out 130ms/);
  assert.match(site,/\.app-players-nationality-tooltip\{[^}]+animation:app-world-tooltip-in 170ms/);
 });
-test('#578 parser-time Stats skeleton uses the same responsive cells as loaded values',()=>{
+test('#983 parser-time Player Stats table is hidden with an empty body',()=>{
  const html=read('players/_shared/index.html'),css=read('assets/player-detail.css');
  const tbody=html.match(/<tbody data-detail-stats-rows>([\s\S]*?)<\/tbody>/)?.[1];
- assert.ok(tbody,'the first paint must reserve a table row');
- assert.match(tbody,/app-player-stats-season-row app-player-stats-loading/);
- assert.match(tbody,/app-player-stats-chevron-space/);
- assert.match(tbody,/app-player-stats-skeleton-season/);
- assert.match(tbody,/app-player-stats-skeleton-total/);
- assert.doesNotMatch(tbody,/data-stats-toggle=/,'loading rows must not expose a fake disclosure');
- const fields=['apps','minutes','score','assists','yellow','red','mvp','rating'];
- assert.equal((tbody.match(/class="app-player-stats-number"/g)||[]).length,16,
-  'first paint reserves season and career numeric cells');
- assert.equal((tbody.match(/app-player-stats-loading/g)||[]).length,2);
- assert.match(tbody,/data-player-stats-career-skeleton="true"/);
- assert.match(tbody,/app-player-stats-skeleton-career/);
- assert.ok(tbody.indexOf('app-player-stats-skeleton-career')<tbody.indexOf('app-player-stats-skeleton-season'),
-  'Career skeleton is first on parser-time HTML');
- assert.equal((tbody.match(/class="app-player-stats-value"/g)||[]).length,16,
-  'both skeleton rows reserve exactly seven shared numeric value slots');
- assert.equal((tbody.match(/class="app-player-stats-total-value"/g)||[]).length,2,
-  'both total labels reserve the same left-aligned value slot as hydrated rows');
- for(const key of fields){
-  assert.match(tbody,new RegExp('data-metric="'+key+'" data-mobile-label="'+(key==='score'?'':'[^"]+')+'"'));
-  assert.ok(tbody.includes('data-metric="'+key+'"'),
-   'loading markup retains the verified '+key+' cell');
-  assert.match(tbody,new RegExp('data-metric="'+key+'"[^>]*><span class="app-player-stats-value"><span class="app-skeleton-bar" data-skeleton-sample="'),
-   'parser-time '+key+' uses glyph-measured skeleton sizing');
- }
+ assert.equal(tbody,'','no speculative Career or Season rows before the response');
+ assert.match(html,/data-detail-stats role="tabpanel"[^>]*aria-busy="true"/);
+ assert.ok(css.includes('[data-detail-stats][aria-busy="true"] .app-player-stats-table-wrap{display:none!important}'));
+
  assert.match(css,/--player-stats-row-height:56px/);
  assert.ok(css.includes('.app-player-stats-table .app-player-stats-number .app-player-stats-value'));
  assert.match(css,/display:flex;box-sizing:border-box;width:100%;min-width:0;height:24px;min-height:24px;/,
@@ -442,19 +421,8 @@ test('#578 History/Stats table gap is 5px on desktop and mobile',()=>{
 test('#578 numeric skeletons use rendered font metrics rather than guessed widths',()=>{
  const css=read('assets/player-detail.css'),club=read('assets/club-page.css');
  const html=read('players/_shared/index.html'),clubShell=read('clubs/_shared/index.html');
- const rows=[...html.matchAll(/<tr class="app-player-stats-season-row[^"]*app-player-stats-loading"[^>]*>[\s\S]*?<\/tr>/g)].map(hit=>hit[0]);
- assert.equal(rows.length,2,'Career and Season use separate loading rows');
+ assert.equal((html.match(/class="app-player-stats-season-row[^"]*app-player-stats-loading"/g)||[]).length,0,'no generated placeholder rows');
  const samples={apps:'128 (24)',minutes:'9870',score:'32',assists:'21',yellow:'17',red:'2',rating:'7.5'};
- const samplesByRow=rows.map((row,index)=>Object.fromEntries(Object.keys(samples).map(metric=>{
-  const at=row.indexOf('data-metric="'+metric+'"');
-  assert.ok(at>=0,metric+' exists on '+(index===0?'Career':'Season'));
-  const match=row.slice(at,at+220).match(/data-skeleton-sample="([^"]+)"/);
-  assert.ok(match,'glyph-measured bar for '+metric);
-  return [metric,match[1]];
- })));
- assert.deepEqual(samplesByRow[0],samples,'Career reserves representative digit widths');
- assert.deepEqual(samplesByRow[1],samples,
-  'each metric column has precisely the same skeleton width in Career and Season');
  assert.match(css,/\.app-player-stats-loading :is\(\.app-player-stats-skeleton-season,\.app-player-stats-skeleton-career\)\{width:70px\}/,
   'even nonnumeric season/Career placeholder widths are identical');
  for(const metric of Object.keys(samples)){
@@ -504,7 +472,7 @@ test('#578 initial Stats score is neutral until profile, then GK is CS in all la
  const cells=[{dataset:{mobileLabel:''}},{dataset:{mobileLabel:''}}];
  const host={querySelector:s=>s==='[data-detail-stats-heading="5"]'?scoreHeader:null,
   querySelectorAll:s=>s==='.app-player-stats-loading [data-metric="score"]'?cells:[]};
- assert.equal((html.match(/data-metric="score" data-mobile-label=""/g)||[]).length,2);
+ assert.equal((html.match(/data-metric="score" data-mobile-label=""/g)||[]).length,0);
  for(const [lang,outfield] of Object.entries({en:'Gls',it:'Gol',de:'Tor.',es:'Gol',fr:'Bts'})){
   const identitySync=new Function('statsHost','player','language',implementation+'\nreturn syncStatsScoreLabel;');
   identitySync(host,{primary_position:'GK'},()=>lang)();
