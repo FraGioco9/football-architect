@@ -100,8 +100,10 @@ function valueVector(v){
 }
 /** Model in actual sporting-day or UTC coordinates. Equal-coordinate events
  * retain distinct marker IDs and canonical order; no jitter or invented time.
- * The renderer must draw each path only between the coverage boundaries.
- * Partial coverage never stretches to the full requested domain.
+ * Connect observed baseline, after-event values and final boundary with
+ * straight segments for presentation only. Do not invent intermediate events.
+ * The renderer must draw only within verified coverage; coincident changes
+ * keep their true shared coordinate and order (a vertical segment is unavoidable).
  */
 export function buildProgressionChart(response,selected){
  if(!response||response.view!=='chart'||!response.interval||!response.coverage||!Array.isArray(response.events))throw Error('invalid_progression_response');
@@ -134,14 +136,17 @@ export function buildProgressionChart(response,selected){
    changed.add(c.attribute);values[c.attribute]=c.after;
    const line=byKey.get(c.attribute);
    if(line){
-    line.points.push({x,y:c.before},{x,y:c.after});
+    line.points.push({x,y:c.after});
     markers.push({id:event.eventRef+':'+c.attribute,eventRef:event.eventRef,order,x,y:c.after,attribute:c.attribute,
      season:event.season,day:event.day,committedAt:event.committedAt,before:c.before,after:c.after,delta:c.delta,sources:[...c.sources]});
    }
   }
  }
  if(PROGRESSION_KEYS.some(k=>values[k]!==last[k]))throw Error('invalid_progression_end');
- for(const line of series)line.points.push({x:to,y:last[line.attribute]});
+ for(const line of series){
+  const end={x:to,y:last[line.attribute]},prior=line.points.at(-1);
+  if(prior.x!==end.x||prior.y!==end.y)line.points.push(end);
+ }
  return {status:keys.length?coverage.status:'no_selection',series,markers,
   domain:{min:requestedFrom,max:requestedTo,coverageMin:from,coverageMax:to,clock:utc?'utc':'sporting'},
   yAxis:progressionYAxis(series.flatMap(s=>s.points.map(p=>p.y)))};

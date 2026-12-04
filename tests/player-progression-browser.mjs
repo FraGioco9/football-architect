@@ -38,6 +38,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(await plot.locator('.app-progression-series').count(),1);
+   const path=await plot.locator('[data-progression-series="passing"]').getAttribute('d');
+   assert.equal((path.match(/[ML]/g)||[]).length,3,'baseline, after-event value, final boundary — no step vertex');
    assert.deepEqual(requests,['?period=last_28']);
    const bounds=await plot.boundingBox();assert.ok(bounds&&bounds.height>200);
    const initialPlotOffset=await plot.evaluate(e=>e.getBoundingClientRect().top-e.closest('[data-detail-progression]').getBoundingClientRect().top);
@@ -48,7 +50,11 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await plot.focus();await plot.press('Home');await plot.press('Enter');
    const tip=panel.locator('.app-progression-tooltip');
    await tip.waitFor({state:'visible'});
-   assert.match(await tip.innerText(),/60 → 61 \(\+1\)/);
+   assert.match(await tip.locator('.app-progression-tip-title').innerText(),/60 → 61 \(\+1\)/);
+   assert.match(await tip.locator('.app-progression-tip-time').innerText(),/03\/12\/2026/);
+   assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
+   const card=await tip.boundingBox();assert.ok(card&&card.width<=229&&card.x>=0&&card.x+card.width<=width+2);
+   assert.equal(await tip.locator('.app-progression-tip-nav button[aria-label]').count(),3);
    await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);
    await plot.press('Escape');
    assert.equal(await tip.isVisible(),false);

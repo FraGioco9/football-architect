@@ -58,10 +58,10 @@ test('D12 shared absolute integer axis stays within 1–99 with minimum span',()
  assert.equal(progressionYAxis([]),null);
  assert.throws(()=>progressionYAxis([100]),/invalid_progression_values/);
 });
-test('D12 step model clips coverage and preserves distinct coincident events',()=>{
+test('D12 linear model clips coverage and preserves distinct coincident events',()=>{
  const m=buildProgressionChart(chart(),['passing','vision']);
  assert.deepEqual(m.domain,{min:0,max:7,coverageMin:2,coverageMax:5,clock:'sporting'});
- assert.deepEqual(m.series[0].points,[{x:2,y:60},{x:3,y:60},{x:3,y:61},{x:3,y:61},{x:3,y:63},{x:5,y:63}]);
+ assert.deepEqual(m.series[0].points,[{x:2,y:60},{x:3,y:61},{x:3,y:63},{x:5,y:63}]);
  assert.deepEqual(m.series[1].points,[{x:2,y:60},{x:5,y:60}]);
  assert.deepEqual(m.markers.map(x=>[x.id,x.order,x.x,x.committedAt]),[['p1:passing',0,3,time],['p2:passing',1,3,time]]);
  assert.equal(buildProgressionChart(chart(),[]).status,'no_selection');
@@ -224,4 +224,13 @@ test('D12 first paint uses the site dropdown and shared control geometry',()=>{
  assert.match(css,/\.app-progression-filter \.language-trigger\{[^}]*height:44px/);
  assert.match(css,/\.app-progression-filter\.is-reserved\{visibility:hidden/);
  assert.match(css,/border-radius:var\(--fc-radius-panel\)/);
+});
+
+test('D12 distinct change days connect directly, without fabricated before-value vertices',()=>{
+ const c=chart();c.events=[change('p1',60,61,3),change('p2',61,63,4)];
+ const m=buildProgressionChart(c,['passing']);
+ assert.deepEqual(m.series[0].points,[{x:2,y:60},{x:3,y:61},{x:4,y:63},{x:5,y:63}]);
+ assert.deepEqual(m.markers.map(x=>[x.before,x.after,x.delta]),[[60,61,1],[61,63,2]]);
+ c.coverage.end=boundary(4,'after_events');
+ assert.equal(buildProgressionChart(c,['passing']).series[0].points.length,3,'no redundant terminal vertex');
 });
