@@ -34,3 +34,16 @@ test('general test inventory references canonical owners, not issue changes',()=
  for(const required of ['auth-boundaries-runtime','http-contract-runtime','economic-ledger-runtime','d1-integration'])assert.ok(policy.runtime.includes('backend/tests/'+required+'.test.ts'));
  for(const required of ['publication-gate','routes-registry','dev-preview-02d-security'])assert.ok(policy.site.includes('tests/'+required+'.test.mjs'));
 });
+
+test('diagnostics are opt-in, fixed and exact-head; automatic specialist workflows are retired',()=>{
+ const source=readFileSync(new URL('../.github/workflows/ci-diagnostics.yml',import.meta.url),'utf8');
+ assert.match(source,/^  workflow_dispatch:$/m);
+ assert.doesNotMatch(source,/^  (?:pull_request|pull_request_target|push|schedule|workflow_run):/m);
+ assert.match(source,/\$EXPECTED_SHA.*\$GITHUB_SHA/);
+ assert.match(source,/GITHUB_ACTOR.*FraGioco9/);
+ assert.equal(source.split('needs: verify').length-1,6);
+ assert.equal(source.split('persist-credentials: false').length-1,6);
+ for(const command of ['players-generation-phase1-qa.mjs','players-generation-audit.mjs','players-suitability-extremes-qa.mjs','audit:regulation-90','audit:natural-concurrent-pairs','audit:expanded-native-pairs','audit:contact-dynamics','audit:secondary-press','audit:role-continuity'])assert.ok(source.includes(command),command);
+ for(const name of ['players-generation-trial','match-engine-b06b-long','match-engine-m17','match-engine-m18','match-engine-m19','match-engine-m20'])assert.throws(()=>readFileSync(new URL('../.github/workflows/'+name+'.yml',import.meta.url)),{code:'ENOENT'});
+ assert.doesNotMatch(source,/continue-on-error|wrangler deploy|--remote/);
+});
