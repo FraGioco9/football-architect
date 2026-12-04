@@ -302,3 +302,33 @@ test('canonical API inventory covers static methods and public/private shared DE
   assert.equal(denied.status,404,route.path);assert.equal(calls,0);
  }
 });
+
+test('shared proxy response caps are exact, including query-bearing ordinary routes',async()=>{
+ for(const [path,cap] of [
+  ['/api/players?offset=0',524288],
+  ['/api/admin/contracts?playerId=23',65536],
+  ['/api/account/session',65536],
+  ['/api/admin/club-licenses',262144],
+  ['/api/admin/players',2097152]
+ ]){
+  for(const excess of [0,1]){
+   let calls=0;
+   const body=Buffer.from('{"data":"'+'x'.repeat(cap+excess-11)+'"}');
+   assert.equal(body.length,cap+excess);
+   const res=await run(req({path,headers:{cookie:'fa_player_local='+token}}),async(url,options)=>{
+    if(++calls===1)return context();
+    assert.equal(options.limit,cap,path);
+    return {status:200,headers:{},body};
+   });
+   assert.equal(calls,2,path);
+   assert.equal(res.status,excess?503:200,path);
+   if(excess)assert.deepEqual(JSON.parse(res.body),{error:{code:'environment_unavailable'}});
+   else assert.equal(res.body.length,cap);
+  }
+ }
+});
+test('shared proxy rejects ambiguous Admin queries before handshake',async()=>{
+ for(const path of ['/api/admin/matches?season=1&season=2','/api/admin/matches?competition=IT-3','/api/admin/contracts?playerId=9007199254740992','/api/admin/economy/summary?season=1000000001','/api/admin/economy/ledger?season=1000000001','/api/admin/economy/clubs?club=IT-41']){
+  let calls=0;const res=await run(req({path}),async()=>{calls++;throw Error('must not send')});assert.equal(res.status,403,path);assert.equal(calls,0,path);
+ }
+});

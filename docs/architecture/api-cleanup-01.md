@@ -15,7 +15,9 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
 - [ ] A04 — Query semantics and pagination review.
   - [x] A04.1 — Review directory projection selector and pagination; retain existing contracts pending measured evidence for changing the projection.
   - [x] A04.2a — Preserve optional contract projection (distinct SQL and payload); add paired 6,400-player local D1 measurement and shared match directory query contract.
-  - [ ] A04.2b — Review measured exact-head evidence, complete non-directory caller scan and protected query inventory; reconsider selector only if evidence supports a change.
+  - [x] A04.2b — Measured local D1 benchmark reviewed; retain explicit contractSummary selector.
+  - [x] A04.2c — Harden Admin Matches, Contracts and Economy proxy query boundaries; preserve Worker semantic checks.
+  - [ ] A04 verification — Complete non-directory caller scan and remaining query-less/encoding policy; exact-head regression.
 - [ ] A05 — Shared route contract and DEV proxy parity.
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
@@ -25,7 +27,9 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
   - [x] A06.1 — Source-derived inventory, shared static protected route registry and executable Worker/shared DEV route matrix.
-  - [ ] A06.2 — Execute exact-head matrix, audit query/response bounds and dynamic patterns, reconcile active PRs and full callers; final approval.
+  - [x] A06.2a — Concurrent PR intersection and incompatible caller audit recorded.
+  - [x] A06.2b — Explicit local/shared proxy response-bound regression tests for ordinary public/private, club licenses and Admin players.
+  - [ ] A06.2c — Execute current exact-head matrix, review actual non-directory response sizes, operator boundary, dynamic patterns and remaining query policies; reconcile active PRs and full callers; final approval.
 
 ## A01 — intervention log
 Base: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
@@ -130,6 +134,24 @@ Parent: `352ff10cadbd6d113a71fc98551caa02d63b6ed3`. Parent FULL running and othe
 - Compare exact static Worker/DEV maps before replacing; all 40 Admin and 14 static Account path/method pairs matched. Share immutable maps and own-property lookup; preserve DEV operator exception and all dynamic matchers/auth/query checks. No change to HTTP paths or access grants.
 - Existing owned Site test iterates inventory examples with mock shared upstream, checks exact path/method, public stripping/private forwarding, wrong-method rejection and private LAN denial. Existing Worker runtime checks unsupported DELETE resolves to 405 for every non-DEV route, without executing mutation. No new test ownership registration required. This is representative positive-path transport and method evidence, not full dynamic pattern, authorization or payload verification; new exact-head tests pending.
 - A04.2b, A05 verification and A06.2 remain open; superseded CI not considered PASS. Full tracked caller and active PR reconciliation, Preview cutover and final approval required. No merge/deploy/DB or rerun.
+
+## A04.2b/c and A06.2a/b — measured projection and residual query/response boundaries
+
+Parent `7093abefef0d738a412b6bee4d3f379ee6e02102`. Admin foundation job [145165182226](https://github.com/FraGioco9/football-conductor/actions/runs/47368434040/job/145165182226): 86 runtime files, 425 tests PASS; public directory 17/17, HTTP public 7/7. Site discovery/head-exact, final operator, Admin access UI Chromium/WebKit, Account UI Chromium/WebKit, Browser responsive/WebKit jobs PASS. Site landing, Browser core, ongoing world and FULL still running at last inspection; no full PASS inferred. Parent benchmark evidence:
+
+| 6,400 synthetic players | Base bytes | Summary bytes | Base median ms | Summary median ms |
+|---|---:|---:|---:|---:|
+| offset=0 | 31085 | 37701 | 13 | 26 |
+| offset=50 | 31089 | 37733 | 12 | 31 |
+| market value descending | 31296 | 37996 | 13 | 28 |
+
+Three alternating pairs per query; all projection equality assertions passed. Approximately 21.3–21.4% more bytes, local end-to-end timings not production latency or SQL-only execution. Retain contractSummary as meaningful optional projection. No forced expansion.
+
+- Admin Matches: reject repeated keys, malformed/unsafe numeric season, unknown competition/status and >180-character cursor at DEV boundary. Preserve Worker world/revision binding and cursor semantics; Season 0 allowed by proxy and checked by Worker.
+- Admin Contracts: positive safe playerId, including exact MAX_SAFE_INTEGER boundary. Economy: club range 1–40, season cap 1,000,000,000, canonical encodings retained; do not copy finance authorization or world-dependent semantics into proxy. Remaining query-less Worker and encoded query differences require caller review.
+- Keep existing response caps; add exact-bound and +1 byte local/shared tests with synthetic JSON for 64 KiB, 256 KiB, 512 KiB, 2 MiB. Fail closed on incomplete/over-limit local upstream response. No new response cap, no new route exposure; operator exception and actual large endpoint payloads still require evidence. These new tests authored, execution pending.
+- Cross-PR audit (parent heads at prior inspection): #974 80edbab4, 10 overlaps (training legacy path and Account callers); #954 ebbf14a5, 7 overlaps (public progression route and obsolete namespace/denomination); #951 a73799cd, 21 overlaps (branding callers); #943 4c4b398f, 2 overlaps (economy selector runtime and ownership); #976 bbcb7560, 1 ownership overlap; #981 77ebb9af and #935 dce59835, no intersections at inspection. No concurrent branches modified. Recheck all heads after integration; Training and Progression inventory additions remain pending. See PR checklist and evidence comment 7416567254.
+- Explicit next implementation requested while parent CI running; new HEAD supersedes it and requires fresh exact-head checks. No rerun of green, merge, deploy or remote database changes.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

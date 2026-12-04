@@ -69,7 +69,8 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  // Contracts is a protected Admin route. Forward only the exact, bounded GET
  // filters the Worker understands; never turn it into an anonymous LAN read.
  const contractsListQuery=req.method==='GET'&&
-  /^\/api\/admin\/contracts\?(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})$/.test(raw);
+  /^\/api\/admin\/contracts\?(?:page=[1-9][0-9]{0,3}|playerId=[1-9][0-9]{0,15})$/.test(raw)&&
+  (!raw.includes('?playerId=')||Number.isSafeInteger(Number(raw.slice(raw.indexOf('=')+1))));
  const contractsPath=contractsListQuery?'/api/admin/contracts':raw;
  // Protected licensee lookup: only a canonical, single encoded q value may pass.
  // This does not widen anonymous or LAN access, and prevents query/path ambiguity.
@@ -89,12 +90,13 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
   if(!match)return false;
   const keys={summary:['season','view'],reconciliation:[],clubs:['page','checkpoint','country','club','status'],ledger:['cursor','checkpoint','season','day','purpose','accountKind','reversal','from','to']}[match[1]];
   const q=new URLSearchParams(match[2]);
-  const shapes={season:/^[1-9][0-9]{0,8}$/,view:/^periods$/,page:/^[1-7]$/,checkpoint:/^[0-9a-f]{64}$/,country:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)$/,club:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[1-9][0-9]?$/,status:/^(?:ready|uninitialized)$/,cursor:/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i,day:/^(?:[0-9]|[1-4][0-9]|5[0-6])$/,purpose:/^[A-Z_]{1,40}$/,accountKind:/^(?:CLUB_TREASURY|USER_WALLET|PLATFORM_RESERVE|ISSUANCE_CONTROL)$/,reversal:/^(?:reversal|reversed|unreversed)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,to:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/};
+  const shapes={season:/^[1-9][0-9]{0,9}$/,view:/^periods$/,page:/^[1-7]$/,checkpoint:/^[0-9a-f]{64}$/,country:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)$/,club:/^(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)$/,status:/^(?:ready|uninitialized)$/,cursor:/^[1-9][0-9]{0,14}:[0-9a-f-]{36}$/i,day:/^(?:[0-9]|[1-4][0-9]|5[0-6])$/,purpose:/^[A-Z_]{1,40}$/,accountKind:/^(?:CLUB_TREASURY|USER_WALLET|PLATFORM_RESERVE|ISSUANCE_CONTROL)$/,reversal:/^(?:reversal|reversed|unreversed)$/,from:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/,to:/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/};
   for(const segment of match[2].split('&')){
    const pair=/^([A-Za-z]+)=([A-Za-z0-9_:-]+|[0-9]+%3A[0-9a-f-]+)$/.exec(segment);
    if(!pair)return false;
    const [,key]=pair,value=q.get(key);
    if(q.getAll(key).length!==1)return false;
+   if(key==='season'&&Number(value)>1000000000)return false;
    if(!keys.includes(key)||!(key==='season'&&match[1]==='ledger'?/^(?:0|[1-9][0-9]{0,9})$/:shapes[key]).test(value))return false;
   }
   if(q.has('view')&&!q.has('season')||(q.has('cursor')||q.has('page')&&q.get('page')!=='1')&&!q.has('checkpoint'))return false;
@@ -106,7 +108,17 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  })();
  const inboxDetail=/^\/api\/account\/inbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/read)?$/.exec(raw);
  const inboxMethod=inboxList?'GET':inboxDetail?(inboxDetail[1]?'POST':'GET'):null;
- const matchesAdminQuery=req.method==='GET'&&/^\/api\/admin\/matches\?(?:season|competition|status|cursor)=[A-Za-z0-9._-]+(?:&(?:season|competition|status|cursor)=[A-Za-z0-9._-]+){0,3}$/.test(raw)&&raw.length<=512;
+ const matchesAdminQuery=req.method==='GET'&&/^\/api\/admin\/matches\?(?:season|competition|status|cursor)=[A-Za-z0-9._-]+(?:&(?:season|competition|status|cursor)=[A-Za-z0-9._-]+){0,3}$/.test(raw)&&raw.length<=512&&(()=>{
+  const q=new URLSearchParams(raw.slice('/api/admin/matches'.length));
+  for(const [key,value] of q){
+   if(q.getAll(key).length!==1)return false;
+   if(key==='season'&&(!/^(?:0|[1-9][0-9]*)$/.test(value)||!Number.isSafeInteger(Number(value))))return false;
+   if(key==='competition'&&!/^(?:all|(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(value))return false;
+   if(key==='status'&&!/^(?:all|scheduled|awaiting_participants|completed|evidence_unavailable)$/.test(value))return false;
+   if(key==='cursor'&&value.length>180)return false;
+  }
+  return true;
+ })();
  const auditQuery=req.method==='GET'&&raw.startsWith('/api/admin/audit?')&&raw.length<=1024&&(()=>{
   const encoded=raw.slice('/api/admin/audit?'.length);
   if(!/^(?:[a-z]+=[A-Za-z0-9._:%-]+)(?:&[a-z]+=[A-Za-z0-9._:%-]+)*$/.test(encoded))return false;
@@ -146,9 +158,10 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  return new Promise(resolve=>{
   const upstream=httpRequest({hostname:url.hostname.replace(/^\[|\]$/g,''),port:url.port,path:raw,method:req.method,headers,timeout:devOperator?300000:upstreamTimeoutMs(raw,req.method)},response=>{
    const parts=[];let bytes=0;
-   response.on('data',chunk=>{bytes+=chunk.length;if(bytes>maxResponseBytes)upstream.destroy();else parts.push(chunk)});
+   response.on('data',chunk=>{bytes+=chunk.length;if(bytes>maxResponseBytes)upstream.destroy(new Error('response too large'));else parts.push(chunk)});
    response.on('end',()=>{
     if(res.writableEnded)return;
+    if(!response.complete||bytes>maxResponseBytes){resolve(reply(res,503,'admin_unavailable'));return}
     if(response.statusCode>=300&&response.statusCode<400){resolve(reply(res,503,'admin_unavailable'));return}
     const out={'Content-Type':inbox&&response.headers['content-type']?.startsWith('text/html')?'text/html; charset=utf-8':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
     if(inboxMethod||clubRoleMethod)Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});

@@ -353,16 +353,17 @@ test('Admin Contracts bridge forwards only bounded authenticated list and mutati
   assert.equal((await send('/api/admin/contracts?page=1')).status,200);
   assert.equal((await send('/api/admin/contracts?page=9999')).status,200);
   assert.equal((await send('/api/admin/contracts?playerId=23')).status,200);
+  assert.equal((await send('/api/admin/contracts?playerId=9007199254740991')).status,200);
   assert.equal((await send('/api/admin/contracts')).status,200);
   assert.equal((await send('/api/admin/contracts','POST',{playerId:23,clubKey:'IT-1'})).status,405);
-  for(const path of ['/api/admin/contracts?page=0','/api/admin/contracts?page=01','/api/admin/contracts?page=1&page=2','/api/admin/contracts?playerId=0','/api/admin/contracts?playerId=01','/api/admin/contracts?playerId=99999999999999999','/api/admin/contracts?unused=1','/api/admin/contracts?playerId=%31','/api/admin/contracts?playerId=23#x']){
+  for(const path of ['/api/admin/contracts?page=0','/api/admin/contracts?page=01','/api/admin/contracts?page=1&page=2','/api/admin/contracts?playerId=0','/api/admin/contracts?playerId=01','/api/admin/contracts?playerId=99999999999999999','/api/admin/contracts?playerId=9007199254740992','/api/admin/contracts?unused=1','/api/admin/contracts?playerId=%31','/api/admin/contracts?playerId=23#x']){
    assert.equal((await send(path)).status,403,path);
   }
   assert.equal((await send('/api/admin/contracts?page=1','POST',{})).status,403);
   assert.equal((await send('/api/admin/contracts','DELETE')).status,405);
   assert.deepEqual(seen.map(x=>[x.path,x.method]),[
    ['/api/admin/contracts?page=1','GET'],['/api/admin/contracts?page=9999','GET'],
-   ['/api/admin/contracts?playerId=23','GET'],['/api/admin/contracts','GET']]);
+   ['/api/admin/contracts?playerId=23','GET'],['/api/admin/contracts?playerId=9007199254740991','GET'],['/api/admin/contracts','GET']]);
   assert.ok(seen.every(x=>x.cookie==='fa_player_local='+'f'.repeat(64)));
   assert.ok(seen.every(x=>x.csrf===undefined));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();
@@ -583,12 +584,12 @@ test('Admin Matches proxy forwards bounded GET filters only on loopback',async()
  upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
  const target='http://127.0.0.1:'+upstream.address().port;
  try{
-  for(const path of ['/api/admin/matches','/api/admin/matches?season=1&competition=IT-1&status=awaiting_participants','/api/admin/matches?status=evidence_unavailable']){
+  for(const path of ['/api/admin/matches','/api/admin/matches?season=1&competition=IT-1&status=awaiting_participants','/api/admin/matches?status=evidence_unavailable','/api/admin/matches?season=0','/api/admin/matches?season=1&competition=int-2&status=completed']){
    const request={...req(path),headers:{host:'localhost:2000',cookie:'fa_player_local=synthetic'},async *[Symbol.asyncIterator](){}};
    const res=response();await proxyAdminApi(request,res,{target});assert.equal(res.status,200,path);
    assert.equal(JSON.parse(res.body.toString()).path,path);
   }
-  for(const path of ['/api/admin/matches?status=%31','/api/admin/matches?debug=1','/api/admin/matches?season=1#x']){
+  for(const path of ['/api/admin/matches?status=%31','/api/admin/matches?debug=1','/api/admin/matches?season=1#x','/api/admin/matches?season=1&season=2','/api/admin/matches?status=all&status=scheduled','/api/admin/matches?season=01','/api/admin/matches?season=9007199254740992','/api/admin/matches?competition=IT-3','/api/admin/matches?status=failed','/api/admin/matches?cursor='+'x'.repeat(181)]){
    const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
   }
   const post=response();await proxyAdminApi({...req('/api/admin/matches'),method:'POST'},post,{target});assert.equal(post.status,405);
@@ -635,10 +636,10 @@ test('economy period and filter query envelopes stay protected and bounded',asyn
  upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
  const target='http://127.0.0.1:'+upstream.address().port;
  try{
-  const valid=['/api/admin/economy/summary?view=periods&season=1','/api/admin/economy/clubs?country=IT&status=ready','/api/admin/economy/ledger?season=0&day=0&purpose=PAYROLL_AI&from=2026-01-01&to=2026-01-02'];
+  const valid=['/api/admin/economy/summary?view=periods&season=1','/api/admin/economy/summary?season=1000000000','/api/admin/economy/clubs?club=BR-40','/api/admin/economy/ledger?season=1000000000','/api/admin/economy/clubs?country=IT&status=ready','/api/admin/economy/ledger?season=0&day=0&purpose=PAYROLL_AI&from=2026-01-01&to=2026-01-02'];
   for(const path of valid){const res=response();await proxyAdminApi({...req(path),async *[Symbol.asyncIterator](){}},res,{target});assert.equal(res.status,200,path);}
   assert.deepEqual(seen,valid);
-  for(const path of ['/api/admin/economy/summary?denomination=cc2','/api/admin/economy/summary?view=periods&season=1&denomination=cc2','/api/admin/economy/clubs?denomination=cc2','/api/admin/economy/ledger?denomination=cc2','/api/admin/economy/reconciliation?denomination=cc2','/api/admin/economy/summary?view=periods','/api/admin/economy/clubs?country=IT&country=BR','/api/admin/economy/ledger?actorId=secret','/api/admin/economy/ledger?day=57','/api/admin/economy/ledger?purpose=%50AYROLL_AI','/api/admin/economy/summary?denomination=cc2&season=1']){
+  for(const path of ['/api/admin/economy/summary?denomination=cc2','/api/admin/economy/summary?view=periods&season=1&denomination=cc2','/api/admin/economy/clubs?denomination=cc2','/api/admin/economy/ledger?denomination=cc2','/api/admin/economy/reconciliation?denomination=cc2','/api/admin/economy/summary?view=periods','/api/admin/economy/clubs?country=IT&country=BR','/api/admin/economy/ledger?actorId=secret','/api/admin/economy/ledger?day=57','/api/admin/economy/ledger?purpose=%50AYROLL_AI','/api/admin/economy/summary?denomination=cc2&season=1','/api/admin/economy/summary?season=1000000001','/api/admin/economy/ledger?season=1000000001','/api/admin/economy/clubs?club=IT-41','/api/admin/economy/clubs?club=BR-99']){
    const res=response();await proxyAdminApi(req(path),res,{target});assert.equal(res.status,403,path);
   }
   const lan=response();await proxyAdminApi(req(valid[0],'192.168.1.30','192.168.1.10:2000'),lan,{target,lanEnabled:true,lanHosts:['192.168.1.10']});assert.equal(lan.status,403);
@@ -766,4 +767,29 @@ test('retired Admin archive history query cannot reach local DEV upstream',async
   const r=response();await proxyAdminApi({...req('/api/admin/seasons/history'+query,'127.0.0.1','app.localhost:2000'),method},r,{target:'http://127.0.0.1:8787'});
   assert.equal(r.status,403);
  }
+});
+
+test('local proxy accepts exact response caps and rejects a single excess byte without a partial success',async()=>{
+ const cases=[
+  ['/api/world','GET',524288],
+  ['/api/account/session','GET',65536],
+  ['/api/admin/club-licenses','GET',262144],
+  ['/api/admin/players','GET',2097152]
+ ];
+ let size=0;
+ const upstream=createServer((r,res)=>{res.writeHead(200,{'Content-Type':'application/json'});res.end('{"data":"'+'x'.repeat(size-11)+'"}')});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port,pool:''}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ const send=(path,method)=>new Promise((resolve,reject)=>{
+  const r=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers:{Host:'app.localhost:2000'}},res=>{
+   const chunks=[];res.on('data',chunk=>chunks.push(chunk));res.on('error',reject);res.on('end',()=>resolve({status:res.statusCode,body:Buffer.concat(chunks)}));
+  });r.on('error',reject);r.end();
+ });
+ try{
+  for(const [path,method,cap] of cases){
+   size=cap;const accepted=await send(path,method);assert.equal(accepted.status,200,path);assert.equal(accepted.body.length,cap,path);
+   size=cap+1;const denied=await send(path,method);assert.equal(denied.status,503,path);assert.deepEqual(JSON.parse(denied.body),{error:{code:'admin_unavailable'}});
+  }
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
