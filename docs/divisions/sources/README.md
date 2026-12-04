@@ -20,3 +20,9 @@ The published candidate artwork now occupies the canonical paths under `assets/c
 - [x] Club Overview and History resolve both domestic and international Compact SVGs from the actual canonical paths. The current theme selects Light/Dark at render time and the theme handler updates mounted images. Unreplaced domestic files retain their existing single image; no speculative Dark URL.
 - [x] Update regression tests for archive-free validation, tampered Dark asset rejection, Club theme paths and international History imagery.
 - [ ] Execute site/browser checks; no deploy or merge.
+
+## ENG-1 naming consistency and ES-1 source cleanup
+
+- Fixed stale name in the static ENG-1 page (document title, first-paint heading, rules aria-label), both Club manifests and the generated admin rewards page. The source catalogue already uses Sword League; all names continue to resolve by stable ENG-1 identity. The old name is no longer retained in the active identity registry. The original ENG-1 artwork is still pending its Sword replacement; no invented logo.
+- ES-1 now has exactly the same two source files as the other four identities: source.svg and master.svg. Removed original.svg, measurements.json, and rebuild.py from the working tree; prior evidence remains in Git history at 741f9031214b483c0346901b6a170a0e6facec53. The generator verifies the approved master hash and recorded provenance/font hashes, not the removed original bytes. Prior approved crossing gap exception remains 20.42 / 20.23 units. No geometry, font paths, metadata or runtime asset bytes changed.
+- Added regression checks for all canonical domestic names in the Club and Competition full/compact catalogues, first-paint headings/titles, and ENG-1 rewards copy. Also checks uniform source directory contents and absence of obsolete input dependency. Full checkout generation and native browser CI still required.

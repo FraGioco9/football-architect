@@ -136,12 +136,17 @@ for(const [id,pin] of Object.entries(pins)){
  const sha=createHash("sha256").update(bytes).digest("hex");
  const raw=bytes.toString("utf8");
  if(id==="ES-1"){
-  const original=readFileSync(new URL(id+"/original.svg",root));
-  const originalSha=createHash("sha256").update(original).digest("hex");
+  // Previously verified artwork provenance recorded in the approved master.
+  // The original input and reconstruction report are available in Git history,
+  // not in the canonical source directory. Verify the pinned master bytes and
+  // recorded metadata; do not claim a fresh hash of the removed input.
+  const originalSha="5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a";
+  const approvedFontSha="3192c4e40421bf2824f40f5b0eba1047eacfa7b08d6e8ba6941b803e701a29bf";
+  if(sha!=="26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753")throw Error("approved master SHA-256 drift");
   const header=raw.match(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n(<svg [^<>]+>\n)  <title>[^<>]+<\/title>\n  <desc>[^<>]+<\/desc>\n  <metadata>([\s\S]*?)<\/metadata>\n/);
   if(!header)throw Error("approved master metadata missing");
   const meta=JSON.parse(header[2]);
-  if(meta.competitionId!==id||meta.competitionName!==p.name||meta.palette.light.primary!==p.primaryLight||meta.palette.dark.primary!==p.primaryDark||meta.typography.provenanceStatus!=="verified"||meta.provenance.sourceSha256!==originalSha)throw Error("approved master metadata drift");
+  if(meta.competitionId!==id||meta.competitionName!==p.name||meta.palette.light.primary!==p.primaryLight||meta.palette.dark.primary!==p.primaryDark||meta.typography.provenanceStatus!=="verified"||meta.provenance.sourceSha256!==originalSha||meta.typography.fontSha256!==approvedFontSha)throw Error("approved master metadata drift");
   normalize(header[1]+raw.slice(header[0].length),id,p.primaryLight);
   for(const [name,svg] of Object.entries(approvedVariants(raw))){
    const file=outputFile(id,name);
