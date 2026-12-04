@@ -1,5 +1,5 @@
 /** D13-I06: shared in-memory draft and explicit atomic Save. Server authority is decisive. */
-import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort,trainingSavePayload,reconcileTrainingDraft} from './training-group-model.mjs';
+import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort,trainingSavePayload,reconcileTrainingDraft,trainingProgramLabel} from './training-group-model.mjs';
 import './routes-registry.js';
 const host=document.getElementById('training-page');
 const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
@@ -33,6 +33,7 @@ const saveWords={
  fr:['Modifications non enregistrées','Enregistrer','Enregistrement…','Configuration modifiée','Revoir les modifications','Échec. Brouillon conservé.','Répéter la même requête','Garder ma modification','Utiliser la valeur serveur','Continuer les modifications','Monde modifié. Brouillon abandonné.','Quitter sans enregistrer ?','Départ / nouvelle affiliation','Nouveau joueur','Cible atteinte','Choisir un groupe','Structure des groupes','Nom','Programme','Groupe','Cible individuelle','Recharger pour vérifier l’accès','Enregistrement possible ; répéter la requête identique.','Configuration non disponible.','Résoudre tous les conflits d’abord.','Abandonner le brouillon']
 };
 const sw=i=>saveWords[locale()][i];
+const programLabel=id=>trainingProgramLabel(id,locale());
 const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,action)=>{const n=el('button','training-control',text);n.type='button';n.onclick=action;return n};
@@ -47,10 +48,15 @@ function mount(){
  let filter='all',sort=null,order='desc',individualLifetime=null;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
+ // Clone only the generated neutral shell, never an authorized DOM.
+ const neutral={grid:[...grid.children].map(n=>n.cloneNode(true)),toolbar:[...toolbar.children].map(n=>n.cloneNode(true)),individual:[...individual.children].map(n=>n.cloneNode(true))};
+ function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
  function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;individualLifetime?.abort();individualLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
  function localized(){
+  host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
+  document.title=w('title')+' — Football Conductor';
   for(const node of host.querySelectorAll('[data-training-label]'))if(node!==status)node.textContent=w(node.dataset.trainingLabel);
   for(const node of host.querySelectorAll('[data-individual-heading]'))node.textContent=iw(0);
   for(const node of host.querySelectorAll('[data-training-group-label]'))node.textContent=labels[locale()][PERMANENT_GROUPS.indexOf(node.dataset.trainingGroupLabel)];
@@ -77,6 +83,7 @@ function mount(){
  function apply(action){
   try{draft=editGroupDraft(draft,action,snapshot.catalog.programs,editable());editor=null;render();
    if(action.type==='move')grid.querySelector('[data-player-id="'+action.playerId+'"] select')?.focus({preventScroll:true});
+   else if(action.type==='program')grid.querySelector('[data-training-group="'+CSS.escape(action.groupId)+'"] .training-program select')?.focus({preventScroll:true});
   }catch{status.textContent=w('invalid')}
  }
  function render(){
@@ -152,7 +159,7 @@ function mount(){
   form.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();editor=null;render()}});return form;
  }
  function programHelp(selected,group){
-  const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).join(', '));
+  const wrapper=el('div','training-help'),popup=el('div','training-help-popup',selected?.targetType==='natural_position'?w('positions'):(selected?.attributes||[]).map(attrLabel).join(', '));
   popup.hidden=true;popup.id='training-program-help-'+group.id;popup.setAttribute('role','tooltip');
   const control=button('ⓘ',()=>{popup.hidden=!popup.hidden;control.setAttribute('aria-expanded',String(!popup.hidden))});
   control.setAttribute('aria-label',w('program')+' · '+groupName(group));control.setAttribute('aria-expanded','false');control.setAttribute('aria-controls',popup.id);
@@ -170,11 +177,11 @@ function mount(){
    const control=select(w('program')+' · '+groupName(group));
    for(const category of ['general','department','technical','mental_tactical','physical','goalkeeping']){
     const opt=el('optgroup');opt.label=w(category);
-    for(const p of snapshot.catalog.programs.filter(p=>p.category===category))opt.append(option(p.id,p.id));
+    for(const p of snapshot.catalog.programs.filter(p=>p.category===category))opt.append(option(p.id,programLabel(p.id)));
     if(opt.children.length)control.append(opt);
    }
    control.value=group.program;control.onchange=()=>apply({type:'program',groupId:group.id,program:control.value});program.append(control);
-  }else program.append(el('span','training-program-value',group.program));
+  }else program.append(el('span','training-program-value',programLabel(group.program)));
   program.append(programHelp(selected,group));card.append(program);
   const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');
   const cols=[['training-grip-col','move'],['training-flag-col','nationality'],['','player'],['training-positions-col','positions'],['training-age-col','age'],['training-move-col','move']];
@@ -261,7 +268,8 @@ function mount(){
    const panel=el('section','training-review-panel');panel.setAttribute('aria-label',sw(4));
    const kindText={name:sw(17),program:sw(18),group:sw(19),member:sw(19),target:sw(20),missing:sw(15),layout:sw(16),occupied:sw(17),departed:sw(12),entrant:sw(13),completed:sw(14)};
    const groupLabel=id=>[...review.latest.configuration.groups,...review.local.groups].find(g=>g.id===id)?.name??id;
-   const describe=v=>v===undefined?'—':Array.isArray(v)?v.map(g=>g.name).join(', '):typeof v==='object'?v.mode==='Position'?iw(2)+' - '+v.position:v.mode==='Focus'?attrLabel(v.attribute):v.name+' · '+v.program:groupLabel(v);
+   const issueProgramLabel=v=>snapshot.catalog.programs.some(p=>p.id===v)?programLabel(v):groupLabel(v);
+   const describe=v=>v===undefined?'—':Array.isArray(v)?v.map(g=>g.name).join(', '):typeof v==='object'?v.mode==='Position'?iw(2)+' - '+v.position:v.mode==='Focus'?attrLabel(v.attribute):groupName(v)+' · '+programLabel(v.program):issueProgramLabel(v);
    for(const notice of result.notices)panel.append(el('p','training-review-notice',kindText[notice.kind]+' · '+notice.entity));
    for(const issue of result.conflicts){
     const row=el('div','training-review-item');row.append(el('strong','',kindText[issue.kind]+' · '+groupLabel(issue.entity)));
@@ -298,7 +306,7 @@ function mount(){
   const previous=retained??(mode==='review'?stash():mode==='restore'?resume:mode==='discard'?(stash()??resume):null);
   const old=previous;
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  if(phase!=='loading')clearPrivate();resume=old;phase='loading';grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
+  if(phase!=='loading')clearPrivate();resume=old;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
   if(!clubKey){phase='unavailable';render();return}
   try{
    const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal});
@@ -320,12 +328,12 @@ function mount(){
  const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
  document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||a.target&&a.target!=='_self'||a.hasAttribute('download'))return;const url=new URL(a.href,location.href);if(url.pathname===location.pathname&&url.origin===location.origin)return;if(pending()){if(!confirm(sw(11))){e.preventDefault();e.stopImmediatePropagation()}else leaving=true}},true);
  window.addEventListener('beforeunload',e=>{if(pending()&&!leaving){e.preventDefault();e.returnValue=''}});
- window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading'});
+ window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render()});
  window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;leaving=false;void load('restore')}});
  window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const pane=document.querySelector('.fc-shell-content-scroll')??host;
- const positionBar=()=>{const rect=pane.getBoundingClientRect();host.style.setProperty('--training-popup-center',(rect.left+rect.width/2)+'px')};
+ const positionBar=()=>{const rect=pane.getBoundingClientRect();host.style.setProperty('--training-popup-center',(rect.left+rect.width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,rect.width-24)+'px')};
  new ResizeObserver(positionBar).observe(pane);window.addEventListener('resize',positionBar);positionBar();
  localized();updateTabs();void load();
 }

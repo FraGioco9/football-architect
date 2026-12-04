@@ -405,3 +405,33 @@ test('D13 group removal, structural conflict and reset reconciliation cannot res
  const server2=structuredClone(original);server2.configuration.groups.push({...extra,id:'remote-2',name:'Remote 2'});result=reconcileTrainingDraft(original,local2,server2);assert.equal(result.conflicts.some(x=>x.id==='layout'),true);
  result=reconcileTrainingDraft(original,local2,server2,{layout:'server'});assert.equal(result.conflicts.length,0);assert.equal(result.draft.groups.length,6);
 });
+
+import {trainingProgramLabel} from '../assets/training-group-model.mjs';
+test('D13 catalog translations preserve canonical IDs in all five locales',()=>{
+ const ids=["General Training","Goalkeeping","Defending","Midfield Play","Attacking","Ball Control","Passing","Crossing","Finishing","Aerial Play","Defensive Duels","Tactical Awareness","Decision Making","Playing Under Pressure","Defensive Organisation","Speed Training","Strength Training","Endurance Training","Agility Training","Shot Stopping","Handling","Goalkeeping Positioning","Aerial Command"];
+ for(const locale of ['en','de','es','fr','it']){
+  const labels=ids.map(id=>trainingProgramLabel(id,locale));
+  assert.equal(labels.length,23);assert.equal(new Set(labels).size,23);assert.ok(labels.every(Boolean));
+  if(locale==='en')assert.deepEqual(labels,ids);
+ }
+ assert.equal(trainingProgramLabel('General Training','it'),'Allenamento generale');
+ assert.equal(trainingProgramLabel('Passing','fr'),'Passes');
+ assert.equal(trainingProgramLabel('Passing','unknown'),'Passing');
+});
+test('D13 isolated browser model benchmark: 256 clubs, 6400 synthetic players',()=>{
+ const ids=['goalkeepers','defenders','midfielders','forwards'],programs=["General Training","Goalkeeping","Defending","Midfield Play","Attacking","Ball Control","Passing","Crossing","Finishing","Aerial Play","Defensive Duels","Tactical Awareness","Decision Making","Playing Under Pressure","Defensive Organisation","Speed Training","Strength Training","Endurance Training","Agility Training","Shot Stopping","Handling","Goalkeeping Positioning","Aerial Command"].map(id=>({id}));
+ const attributes=Object.fromEntries(['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'].map(k=>[k,50]));
+ const start=Date.now();let players=0,bytes=0;
+ for(let club=0;club<256;club++){
+  const roster=Array.from({length:25},(_,i)=>({id:club*25+i+1,displayName:'Fixture '+i,nationality:'ITA',age:18+i%12,primaryPosition:['GK','CB','CM','ST'][i%4],secondaryPositions:[],attributes,affiliationToken:'fixture-'+club+'-'+i}));
+  const snapshot={clubKey:'fixture-'+club,authority:{canRead:true,canEdit:true},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},catalog:{programs},roster,configuration:{status:'ready',groups:ids.map((id,i)=>({id,name:id,permanent:true,program:programs[i+1].id})),assignments:roster.map((p,i)=>({playerId:p.id,groupId:ids[i%4],individual:{mode:'Position',position:p.primaryPosition}}))}};
+  const base=createTrainingDraft(snapshot),moved=editGroupDraft(base,{type:'move',playerId:roster[0].id,groupId:'defenders'},programs,true);
+  const local=editIndividualDraft(moved,roster[0],'Focus:shooting',true);
+  const latest={...snapshot,version:{...snapshot.version,token:'c'.repeat(64)}};
+  const merged=reconcileTrainingDraft(snapshot,local,latest);
+  assert.equal(merged.conflicts.length,0);assert.equal(trainingGroupRows(merged.draft,roster).reduce((n,g)=>n+g.players.length,0),25);
+  assert.equal(trainingIndividualRows(merged.draft,roster,'Focus').length,1);assert.equal(merged.draft.assignments[0].groupId,'defenders');
+  const payload=JSON.stringify(trainingSavePayload(latest,merged.draft));assert.ok(payload.length<256*1024);bytes+=payload.length;players+=roster.length;
+ }
+ assert.equal(players,6400);console.log('D13 model synthetic benchmark: 256 clubs, '+players+' players, '+(Date.now()-start)+'ms, '+bytes+' ASCII payload bytes (aggregate, not per request)');
+});
