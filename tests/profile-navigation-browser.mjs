@@ -921,7 +921,7 @@ try{
   page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-player-id="42"] a').click();assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
   page.on('dialog',dialog=>dialog.accept());
   postMode='network';await page.locator('[data-training-save]').click();await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);
-  await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,3);
+  await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();await page.locator('[data-training-confirm-discard]').click();await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,3);
   configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
   mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
@@ -973,6 +973,17 @@ try{
   await page.setViewportSize({width:390,height:844});
   const flag=page.locator('[data-player-country="GER"]').first();await flag.focus();await page.locator('#app-players-nationality-tooltip').waitFor();assert.equal(await page.locator('#app-players-nationality-tooltip').innerText(),'Germany');await flag.press('Escape');
 
+  const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
+  await add.scrollIntoViewIfNeeded();const gridBefore=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);await add.click();await dialog.waitFor();
+  assert.equal(await dialog.evaluate(el=>el.open),true);assert.equal(await name.evaluate(el=>document.activeElement===el),true);
+  assert.equal(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName),'app-search-in');
+  const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
+  await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
+  await add.click();await name.fill('Goalkeepers');await page.locator('[data-training-name-submit]').click();await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.evaluate(el=>el.open),true);
+  await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
+  const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
+  await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
+  assert.equal(writes,0);assert.equal(reads,1);
   const program=page.locator('[data-training-program="forwards"]');
   await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
   await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
