@@ -1,13 +1,13 @@
 /** D12: public Player Detail chart mount, scoped to the existing shell lifetime. */
 import {PROGRESSION_KEYS,parseProgressionState,writeProgressionState,progressionChartQuery} from './player-progression-model.mjs';
 import {createProgressionChartView} from './player-progression-view.mjs';
-import {createProgressionReadSession,fetchProgressionJson} from './player-progression-read.mjs';
+import {createProgressionReadSession,fetchProgressionJson,revalidateProgressionWorld} from './player-progression-read.mjs';
 export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel,groupLabel,keyAttributes,refreshProfile=()=>{}}){
  const lifetime=new AbortController(),signal=lifetime.signal;
  const canonical=globalThis.fcWorldState,adapter=globalThis.fcWorldClockAdapter;
  let presentation=parseProgressionState(location.search),visible=false,player=null,profileState='loading';
  let response=null,result=null,status='loading',readKey=null,ticket=0,availableSeasons=[];
- let lastLease=null,disposed=false,suspended=false,rememberedSelection=null,hasRememberedSelection=false;
+ let lastLease=null,disposed=false,suspended=false,rememberedSelection=null,hasRememberedSelection=false,publishingWorld=false;
  let overviewVisible=false,profileWorldLease=null,overviewTicket=0,overviewKey=null,overviewResult=null,profileRefreshLease=null;
  const arrows=createProgressionOverview({host:overviewHost,locale,attributeLabel});
  const getState=()=>canonical?.get?.();
@@ -15,14 +15,14 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  const session=createProgressionReadSession({id,getState,waitForWorld:args=>{
   if(!canonical?.waitForWorld)throw Error('World unavailable');
   return canonical.waitForWorld(args);
- },revalidateWorld:async({signal:readSignal})=>{
-  const data=await fetchProgressionJson('/api/world',{signal:readSignal});
-  if(!adapter?.validPublicWorld(data?.world))throw Error('World unavailable');
-  const current=getState();
-  if(current?.source!=='authoritative')throw Error('World source changed');
-  if(!adapter.sameWorld(current.world,data.world))canonical.acceptWorld(data.world,canonical.beginRead());
-  return data.world;
- },fetchJson:fetchProgressionJson});
+ },revalidateWorld:({signal:readSignal})=>revalidateProgressionWorld({canonical,adapter,signal:readSignal,
+  publish:world=>{
+   // This acceptance synchronously notifies the host. Do not cancel the
+   // very request that discovered the new world; it owns its single retry.
+   publishingWorld=true;
+   try{return canonical.acceptWorld(world,canonical.beginRead());}
+   finally{publishingWorld=false;}
+  }}),fetchJson:fetchProgressionJson});
  const view=createProgressionChartView({host,locale,attributeLabel,groupLabel,onStateChange:(next,kind)=>{
   if(!visible||disposed)return;
   presentation=next;rememberedSelection=next.selection;hasRememberedSelection=true;write(kind==='period'?'push':'replace');
@@ -46,6 +46,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
   if(profileState!=='ready'||!player){status=profileState==='loading'?'loading':'unavailable';paint();return;}
   const s=getState();
   if(s?.source==='dev'||s?.worldStatus==='unavailable'||!canonical){status='unavailable';paint();return;}
+  if(s?.worldStatus!=='ready'){status='loading';paint();return;}
   if(s?.worldStatus==='ready'&&presentation.period==='season'&&presentation.season!==null&&presentation.season>s.world.seasonNumber){presentation={...presentation,season:null};write();}
   const key=progressionChartQuery(presentation).toString();
   if(readKey===key){paint();return;}
@@ -76,20 +77,32 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
   const attributes=player.attributes;
   void session.overview(attributes).then(value=>{
    if(disposed||suspended||!overviewVisible||current!==overviewTicket)return;
-   if(!session.isCurrent(value)||profileWorldLease!==lease()){arrows.render(null,player.attributes);return;}
+   if(!session.isCurrent(value)||profileWorldLease!==lease()){arrows.render(null,player.attributes);if(session.isCurrent(value))loadOverview();return;}
    overviewResult=value;arrows.render(value.deltas,player.attributes);
   }).catch(()=>{if(!disposed&&!suspended&&overviewVisible&&current===overviewTicket)arrows.render(null,player?.attributes);});
  }
  function invalidated(){if(disposed)return;clear();paint();if(!suspended){if(visible)load();if(overviewVisible)loadOverview();}}
  const unsubscribe=canonical?.subscribe?.(()=>{
   const next=lease();
-  if(next!==lastLease){lastLease=next;invalidated();}
+  if(next===lastLease)return;
+  lastLease=next;
+  if(publishingWorld){
+   // Hide superseded display data without starting another request or
+   // incrementing the current ticket. The read session owns the retry.
+   response=null;result=null;overviewResult=null;overviewKey=null;availableSeasons=[];status='loading';arrows.clear();paint();return;
+  }
+  invalidated();
  });
  lastLease=lease();
- window.addEventListener('fc:source-change',invalidated,{signal});
- window.addEventListener('fc:world-invalidated',invalidated,{signal});
+ function explicitInvalidation(){
+  // A restore can retain the same generation/revision/day. An old profile
+  // lease must not certify arrows on an explicitly invalidated world.
+  profileWorldLease=null;profileRefreshLease=null;lastLease=lease();invalidated();
+ }
+ window.addEventListener('fc:source-change',explicitInvalidation,{signal});
+ window.addEventListener('fc:world-invalidated',explicitInvalidation,{signal});
  window.addEventListener('pagehide',()=>{suspended=true;clear();paint();},{signal});
- window.addEventListener('pageshow',event=>{if(event.persisted){suspended=false;invalidated();}},{signal});
+ window.addEventListener('pageshow',event=>{if(event.persisted){suspended=false;explicitInvalidation();}},{signal});
  let historyState=null;
  window.addEventListener('popstate',()=>{historyState=parseProgressionState(location.search);},{capture:true,signal});
  window.addEventListener('popstate',()=>{

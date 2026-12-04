@@ -59,7 +59,7 @@
  const matchesHost=preview?null:panel.querySelector('[data-detail-matches]');
  const historyHost=preview?null:panel.querySelector('[data-detail-history]');
  const progressionHost=preview?null:panel.querySelector('[data-detail-progression]');
- let progressionController=null,progressionPromise=null,profileWorldLease=null;
+ let progressionController=null,progressionPromise=null,profileWorldLease=null,profileFence=0;
  const historyScroll=historyHost?.querySelector('.app-player-history-scroll');
  let disposeHistoryScroll=historyScroll?.fcDisposePlayerHistoryScroll||null;
  const contractHost=preview?null:panel.querySelector('[data-detail-contract]');
@@ -701,13 +701,13 @@
      try{await canonical.waitForWorld({signal});}catch{}
     }
     if(!active()||ticket!==request)throw Error('error');
-    const before=canonical?.get?.();
+    const before=canonical?.get?.(),fence=profileFence;
     const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
     if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
     const data=await res.json();
     const after=globalThis.fcWorldState?.get?.();
-    if(before?.source==='authoritative'&&before.worldStatus==='ready'&&after?.source==='authoritative'&&after.worldStatus==='ready'&&before.sourceRevision===after.sourceRevision&&globalThis.fcWorldClockAdapter?.sameWorld(before.world,after.world)&&ticket===request)profileWorldLease=JSON.stringify([after.sourceRevision,after.world.generation,after.world.revision,after.world.seasonNumber,after.world.day,after.world.phase]);
+    if(before?.source==='authoritative'&&before.worldStatus==='ready'&&after?.source==='authoritative'&&after.worldStatus==='ready'&&before.sourceRevision===after.sourceRevision&&before.readRevision===after.readRevision&&fence===profileFence&&globalThis.fcWorldClockAdapter?.sameWorld(before.world,after.world)&&ticket===request)profileWorldLease=JSON.stringify([after.sourceRevision,after.world.generation,after.world.revision,after.world.seasonNumber,after.world.day,after.world.phase]);
     return data;
    })();
    if(!active()||ticket!==request)return;
@@ -769,7 +769,10 @@
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
  }
  window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':!preview&&new URLSearchParams(location.search).get('view')==='progression'?'progression':'overview');normalizeViewUrl();render();},{signal});
- window.addEventListener('pageshow',e=>{if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
+ const invalidateProfileLease=()=>{profileFence++;profileWorldLease=null;};
+ window.addEventListener('fc:source-change',invalidateProfileLease,{signal});
+ window.addEventListener('fc:world-invalidated',invalidateProfileLease,{signal});
+ window.addEventListener('pageshow',e=>{if(e.persisted)invalidateProfileLease();if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
  const observer=new MutationObserver(render);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){

@@ -109,10 +109,11 @@ function sportingSlice(segments:Segment[],interval:ProgressionInterval,career:Ve
  // silently discard positive events from another verified segment.
  const withEvents=candidates.filter(c=>c.steps.some(x=>x.event!==null));
  const selected=withEvents.length===1?withEvents[0]:candidates[candidates.length-1];
+ const selectedIds=new Set(selected.steps.map(x=>x.receipt.internalId));
  const omitted=s.publishedReceipts.some(r=>{
   const t=sportingTick(r);
   return t>=startTick&&t<=endTick&&(interval.kind!=='season'||r.season===interval.season)&&r.changes.length>0&&
-   !selected.steps.some(x=>x.receipt.internalId===r.internalId);
+   !selectedIds.has(r.internalId);
  });
  if(omitted){
   if(overview)return absent('unavailable','incomplete_history');
@@ -154,8 +155,9 @@ function utcSlice(segments:Segment[],s:ProgressionSnapshot,career:VerifiedCareer
  const eligible=seg.steps.filter(x=>x.receipt.committedAtMs>from&&x.receipt.committedAtMs>=segStart);
  // UTC windows may also span disjoint evidence. Never silently omit a
  // positive event (including a legacy isolated receipt) from the window.
+ const eligibleIds=new Set(eligible.map(x=>x.receipt.internalId));
  if(s.publishedReceipts.some(r=>r.committedAtMs>from&&r.committedAtMs<=to&&r.changes.length>0&&
-  !eligible.some(x=>x.receipt.internalId===r.internalId)))return fail();
+  !eligibleIds.has(r.internalId)))return fail();
  const preceding=seg.steps.filter(x=>x.receipt.committedAtMs<=from);
  const first=eligible[0]?.before??preceding.at(-1)?.after??seg.first;
  const last=eligible.at(-1)?.after??first;

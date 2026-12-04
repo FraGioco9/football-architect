@@ -143,3 +143,21 @@ export async function fetchProgressionJson(path,{signal,fetcher=globalThis.fetch
  if(!response.ok)throw Object.assign(Error(response.status===409?'stale_world':'player_progression_unavailable'),{status:response.status});
  return response.json();
 }
+
+/** Accept only a world read which still owns the canonical source and read
+ * revision. A late GET cannot replace a newer shell refresh/reset. */
+export async function revalidateProgressionWorld({canonical,adapter,fetchJson=fetchProgressionJson,signal,publish}){
+ const before=canonical?.get?.();
+ if(before?.source!=='authoritative'||before.worldStatus!=='ready')throw stale();
+ const payload=await fetchJson('/api/world',{signal});
+ if(signal?.aborted)throw abort();
+ const current=canonical.get();
+ if(current.source!=='authoritative'||current.sourceRevision!==before.sourceRevision||
+  current.readRevision!==before.readRevision||current.worldStatus!=='ready'||
+  !sameWorld(current.world,before.world))throw stale();
+ if(!adapter?.validPublicWorld(payload?.world))throw unavailable();
+ if(!sameWorld(current.world,payload.world)){
+  if(publish(payload.world)===false)throw stale();
+ }
+ return payload.world;
+}

@@ -15,7 +15,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
  let count=0;
  for(const {width,theme,language} of [{width:1440,theme:'dark',language:'en'},{width:390,theme:'light',language:'it'}]){
   const context=await browser.newContext({viewport:{width,height:844},locale:language,hasTouch:width<500,reducedMotion:'reduce'});
-  const page=await context.newPage(),requests=[],errors=[];
+  const page=await context.newPage(),requests=[],errors=[];let forceConflict=false;
   page.on('pageerror',e=>errors.push(e.message));
   try{
    await context.addInitScript(({theme,language})=>{
@@ -27,6 +27,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await page.route('**/api/players/7/progression*',r=>{
     const u=new URL(r.request().url()),q=u.searchParams,view=q.get('view')??'chart',kind=view==='overview'?'last_28':q.get('period')??'season';
     assert.equal(r.request().method(),'GET');assert.equal(q.has('attributes'),false);requests.push(u.search);
+    if(forceConflict&&kind==='all_time')return r.fulfill({status:409,json:{error:{code:'stale_world'}}});
     const first=kind==='season'?0:1;
     const base={playerId:7,world:wireWorld,asOfUtc:stamp,interval:{kind,season:kind==='season'?1:null,firstDay:day(first),lastDay:day(7),fromUtc:null,toUtc:null},
      coverage:{status:'available',reason:null,start:{...day(first),atUtc:null,edge:'before_events'},end:{...day(7),atUtc:null,edge:'after_events'}}};
@@ -72,6 +73,15 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await page.locator('[data-detail-view="progression"]').click();
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(new URL(page.url()).searchParams.get('attributes'),'passing,technique');
+   forceConflict=true;
+   const beforeConflict=requests.length;
+   await panel.locator('.app-progression-controls select').first().selectOption('all_time');
+   const retry=panel.locator('.app-progression-message button');
+   await retry.waitFor({state:'visible',timeout:15000});
+   assert.deepEqual(requests.slice(beforeConflict),['?period=all_time','?period=all_time'],'one bounded retry after 409');
+   forceConflict=false;await retry.click();
+   await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
+   assert.equal(requests.length,beforeConflict+3,'explicit retry only');
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
    count++;
   }finally{await context.close();}

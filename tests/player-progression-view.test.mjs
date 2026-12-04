@@ -192,3 +192,22 @@ test('D12 Overview text distinguishes unknown, verified zero and exact before/af
   assert.doesNotMatch(progressionArrowDescription({...base,delta:63}),/→/);
  }
 });
+
+import {revalidateProgressionWorld} from '../assets/player-progression-read.mjs';
+test('D12 revalidation cannot overwrite a newer canonical shell read',async()=>{
+ const pending=deferred();let state={source:'authoritative',sourceRevision:0,readRevision:1,worldStatus:'ready',world:leaseWorld};
+ let publications=0;
+ const read=revalidateProgressionWorld({canonical:{get:()=>state},adapter:{validPublicWorld:()=>true},fetchJson:()=>pending.promise,
+  publish:()=>{publications++;return true;}});
+ const rejected=assert.rejects(read,{status:409});
+ state={...state,readRevision:2,world:{...leaseWorld,revision:8,day:8}};
+ pending.resolve({world:leaseWorld});await rejected;assert.equal(publications,0);
+});
+test('D12 self-observed canonical change publishes once, unchanged world never republishes',async()=>{
+ let state={source:'authoritative',sourceRevision:0,readRevision:1,worldStatus:'ready',world:leaseWorld};
+ const changed={...leaseWorld,revision:8,day:8};let publications=0;
+ const args={canonical:{get:()=>state},adapter:{validPublicWorld:()=>true},fetchJson:async()=>({world:changed}),
+  publish:world=>{publications++;state={...state,readRevision:state.readRevision+1,world};return true;}};
+ assert.deepEqual(await revalidateProgressionWorld(args),changed);
+ assert.deepEqual(await revalidateProgressionWorld(args),changed);assert.equal(publications,1);
+});
