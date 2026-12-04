@@ -80,3 +80,29 @@ describe('D12 verified chart and Overview projection',()=>{
   expect(projectPublicProgression(s,query('period=last_24h'),now)).toMatchObject({coverage:{status:'unavailable',reason:'incomplete_history'}});
  });
 });
+
+it('D12 maximum positive history plus long verified zero receipts fits DEV response bound without truncation',()=>{
+ // Synthetic projection stress only; the native read benchmark measures
+ // the actual D1 query plan and row cost separately.
+ const positive=1960,zeros=560,start=vector(1),end=vector(99);
+ const receipts:SnapshotReceipt[]=Array.from({length:positive+zeros},(_,i)=>{
+  const season=Math.floor(i/56)+1,day=i%56+1;
+  const before=1+Math.floor(i/PUBLIC_PROGRESSION_ATTRIBUTES.length);
+  return {internalId:'fixture-'+i,season,day,committedAtMs:now-3000000+i,verifiedDaily:true,
+   changes:i>=positive?[]:[{attribute:PUBLIC_PROGRESSION_ATTRIBUTES[i%PUBLIC_PROGRESSION_ATTRIBUTES.length],before,after:before+1,delta:1,
+    sources:['natural_development','group_training','individual_training','sporting_experience']}]};
+ });
+ const s:ProgressionSnapshot={...snapshot(),world:world(Math.ceil(receipts.length/56),((receipts.length-1)%56)+1,'active'),
+  baseline:{season:0,day:0,observedAtMs:now-4000000,attributes:start},publishedReceipts:receipts,currentAttributes:end};
+ const a=performance.now(),chart=projectPublicProgression(s,query('period=all_time'),now),elapsedMs=performance.now()-a;
+ expect(chart.view).toBe('chart');
+ if(chart.view!=='chart')throw Error('expected chart');
+ expect(chart.coverage.status).toBe('available');
+ expect(chart.events).toHaveLength(positive);
+ expect(chart.endAttributes).toEqual(end);
+ const bytes=new TextEncoder().encode(JSON.stringify(chart)).length;
+ expect(bytes).toBeLessThan(512*1024);
+ const overview=projectPublicProgression(s,query('view=overview'),now);
+ expect(overview).toMatchObject({view:'overview',coverage:{status:'available'},deltas:{passing:0,vision:0}});
+ console.log('D12-PUBLIC-PROJECTION-STRESS '+JSON.stringify({scope:'synthetic verified projector input, no D1',positive,zeros,bytes,elapsedMs}));
+});

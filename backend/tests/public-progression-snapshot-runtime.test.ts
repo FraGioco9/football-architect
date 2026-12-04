@@ -9,6 +9,7 @@ import {openIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDail
 import {readProgressionSnapshot} from '../src/public-progression-snapshot.ts';
 import worker from '../src/index.ts';
 import {PUBLIC_PROGRESSION_ATTRIBUTES} from '../src/public-progression-contract.ts';
+import {measurePublicProgression} from './fixtures/public-progression-read-benchmark.ts';
 
 test('D12 native snapshot separates missing baseline, pending, completed and published receipts',async()=>{
  const bindings=env as any,db=bindings.DB as Database;
@@ -77,4 +78,7 @@ test('D12 native snapshot separates missing baseline, pending, completed and pub
  // Fixture deliberately skipped earlier days. A single completed receipt
  // proves this day only; the period coverage projector must not infer the gap.
  expect(published.publishedReceipts[0].changes.every(c=>c.after>c.before)).toBe(true);
+ const measured=await measurePublicProgression(db,1,'?period=season',{samples:3,label:'native-six-player-published'});
+ expect(measured.queries).toBe(12);
+ expect(measured.returnedRows.every(n=>n>=3&&n<=23)).toBe(true);
 });
