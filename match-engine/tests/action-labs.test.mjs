@@ -2553,6 +2553,7 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
  assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,bodyRelativeCarryStance:false,soloCarryPlayerAttributes:profiles[0]}),TypeError);
  assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,nativeSoleBrakeTrial:true,soloCarryPlayerAttributes:profiles[0]}),TypeError);
  assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,soloCarryPlayerAttributes:{...profiles[0],speed:100}}),RangeError);
+ const profileContacts=new Map(profiles.map(attrs=>[attrs,0]));
  for(const shotSide of ['home','away'])for(const phase of ['control','moderate','sprint']){
   const dir=shotSide==='home'?1:-1;
   for(const attrs of profiles)for(const angle of phase==='sprint'?[135,180]:[135]){
@@ -2574,11 +2575,38 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
       assert.deepEqual(f.action.decisionContext?.nativeCarryTouch?.phaseProposal?.attributes,attrs);
       assert.equal(f.action.nativeShoeContactVerified,true);touches++;if(i>=120)afterTurn++;
      }
-     if(i>=120){peakGap=Math.max(peakGap,o.gapM);if(o.cycleStage===null)missing++;}
+     if(i>=120){
+      peakGap=Math.max(peakGap,o.gapM);
+      if(!f.smallSidedMovementDecisions.find(d=>d.id===o.actorId)?.carryCycle)missing++;
+     }
     }
+    profileContacts.set(attrs,profileContacts.get(attrs)+touches);
     console.log('ME-893 TURN PROFILE '+JSON.stringify({shotSide,phase,angle,attrs,touches,afterTurn,peakGap,missing,
      episode:lab.snapshot().carryTurnEpisode}));
    }finally{lab.dispose();}
   }
+ }
+ for(const [attrs,touches] of profileContacts)assert.ok(touches>0,'No authenticated profile action: '+JSON.stringify(attrs));
+});
+
+test('#893 explicit reference-50 profile preserves the default native Turn trajectory',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ const attrs={speed:50,agility:50,dribbling:50,technique:50};
+ for(const shotSide of ['home','away']){
+  const dir=shotSide==='home'?1:-1,phase='sprint';
+  const opts={shotSide,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
+  const baseline=createCurrentActionLab(R,'carry-solo',opts);
+  let explicit;
+  try{
+   explicit=createCurrentActionLab(R,'carry-solo',{...opts,soloCarryPlayerAttributes:attrs});
+   for(let i=0;i<540;i++){
+    const intent=i<120?carryTurnLabIntent(shotSide,i,phase):{phase,heading:{x:-dir*Math.SQRT1_2,y:dir*Math.SQRT1_2},stop:false};
+    const a=baseline.step(intent),b=explicit.step(intent);
+    assert.deepEqual(b.ball,a.ball);
+    assert.deepEqual(b.observedMovementPlayers,a.observedMovementPlayers);
+    assert.deepEqual(b.carryMovementObservation,a.carryMovementObservation);
+    assert.deepEqual(b.carryTurnEpisode,a.carryTurnEpisode);
+   }
+  }finally{explicit?.dispose();baseline.dispose();}
  }
 });
