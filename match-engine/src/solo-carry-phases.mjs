@@ -222,60 +222,6 @@ export function refineDirectionalCarryPush({impulse,heading,ballForward,lateral,
  }
  return lo>1e-8?Object.freeze(candidate(lo)):impulse;
 }
-// At a real high-momentum transverse contact, allow the forward and
-// lateral components to share the same calibrated impulse disk. The
-// previous forward-only allocation is a legal fallback. Project the
-// requested velocity change onto the actual separating shoe cone and
-// blend continuously with the fallback as transverse momentum grows.
-// A larger impulse must improve bearing, remain recoverable and never
-// increase the existing planar cap. No contact or velocity authority.
-export function redistributeDirectionalCarryImpulse({impulse,heading,ballForward,lateral,budget,ballPosition,contactShoe,player,configuration,controlledTarget,planarCap}={}){
- if(!impulse||![impulse.x,impulse.y,heading?.x,heading?.y,ballForward,lateral,budget,
-  ballPosition?.x,ballPosition?.y,contactShoe?.x,contactShoe?.y,player?.x,player?.y,player?.vx,player?.vy,
-  controlledTarget,planarCap,configuration?.maxSpeedMps,configuration?.accelerationMps2].every(Number.isFinite)||
-  budget<=0||planarCap<=0||configuration.maxSpeedMps<=0||configuration.accelerationMps2<=0||
-  ballForward<-Math.max(.12,.12*Math.hypot(ballForward,lateral)))return impulse;
- const slow=referenceRunningCapacity('slow').maxSpeedMps;
- const w=Math.max(0,Math.min(1,(Math.abs(lateral)-slow)/slow));
- if(w<=0)return impulse;
- const mass=.43,rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y,gap=Math.hypot(rx,ry);
- if(gap<=1e-8)return impulse;
- const nx=rx/gap,ny=ry/gap,tx=-ny,ty=nx;
- const legal=j=>{const n=Math.hypot(j.x,j.y);return n>=.025&&n<=budget&&nx*j.x+ny*j.y>.1*n;};
- if(!legal(impulse))return impulse;
- const vx=heading.x*ballForward-heading.y*lateral,vy=heading.y*ballForward+heading.x*lateral;
- const dx=mass*(heading.x*controlledTarget-vx),dy=mass*(heading.y*controlledTarget-vy);
- const normal=dx*nx+dy*ny,tangent=dx*tx+dy*ty;
- const angle=Math.max(-Math.acos(.101),Math.min(Math.acos(.101),Math.atan2(tangent,normal)));
- const ux=nx*Math.cos(angle)+tx*Math.sin(angle),uy=ny*Math.cos(angle)+ty*Math.sin(angle);
- const amount=Math.max(0,Math.min(budget,dx*ux+dy*uy));
- const oldX=vx+impulse.x/mass,oldY=vy+impulse.y/mass,oldSpeed=Math.hypot(oldX,oldY);
- const proposalX=vx+ux*amount/mass,proposalY=vy+uy*amount/mass,proposalSpeed=Math.hypot(proposalX,proposalY);
- if(proposalSpeed<=.12)return impulse;
- const runnerForward=Math.max(0,(player.vx*proposalX+player.vy*proposalY)/proposalSpeed);
- const reachable=recoverableCarryReleaseSpeed({configuration,runnerForwardMps:runnerForward,
-  ballGapM:Math.hypot(ballPosition.x-player.x,ballPosition.y-player.y)});
- // Never reject the previously legal push merely because its observed
- // release is already faster than this conservative catch-up estimate.
- const cap=Math.min(planarCap,Math.max(oldSpeed,reachable));
- const candidate=f=>({x:impulse.x+(ux*amount-impulse.x)*f*w,
-  y:impulse.y+(uy*amount-impulse.y)*f*w,z:0});
- const bounded=j=>legal(j)&&Math.hypot(vx+j.x/mass,vy+j.y/mass)<=cap+1e-9;
- if(!bounded(impulse))return impulse;
- let j=candidate(1);
- if(!bounded(j)){
-  let lo=0,hi=1;
-  for(let i=0;i<32;i++){const mid=(lo+hi)/2;if(bounded(candidate(mid)))lo=mid;else hi=mid;}
-  if(lo<=1e-8)return impulse;
-  j=candidate(lo);
- }
- const ox=vx+j.x/mass,oy=vy+j.y/mass,n=Math.hypot(ox,oy);
- const oldForward=oldX*heading.x+oldY*heading.y,newForward=ox*heading.x+oy*heading.y;
- // Compare actual outgoing vectors, not merely the impulse bearing.
- // A weaker transverse release must not trade away the existing turn.
- return n>.12&&newForward>0&&newForward/n>oldForward/oldSpeed+1e-8?Object.freeze(j):impulse;
-}
-
 export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloCarryAttributes(50),player,attackingSide,ballVelocity,ballPosition=null,attackPolarity=1,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,unit=null,carryIntent=null,contactShoe=null}={}){
  if(!Object.hasOwn(CARRY_TOUCH_PROFILES,phase)||player?.team!==attackingSide||
     ![player.vx,player.vy,ballVelocity?.x,ballVelocity?.y].every(Number.isFinite)||
@@ -320,8 +266,6 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
    Math.min(budget,massKg*delta):0;
   impulseNs=amount>0?Object.freeze({x:heading.x*amount,y:heading.y*amount,z:0}):null;
   impulseNs=refineDirectionalCarryPush({impulse:impulseNs,heading,ballForward,lateral,budget,ballPosition,contactShoe});
-  impulseNs=redistributeDirectionalCarryImpulse({impulse:impulseNs,heading,ballForward,lateral,budget,ballPosition,contactShoe,
-   player,configuration:nativeReferenceCarryKinematics(phase,attrs),controlledTarget,planarCap});
  }else if(shortTouch){
   // Preserve the explicit historical and compact comparison.
   const lead=phase==='sprint'?(nativeFixedSprintLongStride?1.40:1.05):phase==='moderate'?0.85:0.48;
@@ -572,7 +516,7 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
 // approach. Rotate the existing waypoint around the runner (same stopping
 // distance); make space on the incoming side, then close toward the ball.
 // No new stage, timer, reach, strike permission, impulse or velocity write.
-export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle,configuration=null}){
+export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle}){
  const target=cycle.target;
  if(!requested||requested.stop||unit===requested.heading||
   !Number.isSafeInteger(cycle.witnessTick)||cycle.witnessTick<=0||cycle.rearRecovery||
@@ -590,18 +534,7 @@ export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,re
  // outside the normal release gap, open the approaching quarter by 8cm.
  // Within that gap turn the waypoint toward the requested push by 24cm
  // (the existing lateral strike tolerance); preserve the target radius.
- // At higher real momentum the same metre offset produces a much
- // smaller change of direction. Scale the virtual preparation by
- // stopping distance, not the requested pace label or a touch count.
- // The existing reference slow approach is the minimum; attribute
- // calibrated braking and the live transverse angle govern the extra.
- // This changes a waypoint only, never reach, readiness or the ball.
- const braking=(configuration??nativeReferenceCarryKinematics(requested.phase)).brakingMps2;
- const slow=referenceRunningCapacity('slow');
- const referenceDistance=slow.maxSpeedMps**2/(2*slow.brakingMps2);
- const stoppingDistance=(player.vx**2+player.vy**2)/(2*braking);
- const scale=1+Math.max(0,stoppingDistance/referenceDistance-1)*Math.abs(across);
- const shift=(cycle.stage==='roll'||cycle.stage==='intercept'&&gap>cycle.releaseGapM?-.08:.24)*scale*Math.sign(across);
+ const shift=(cycle.stage==='roll'||cycle.stage==='intercept'&&gap>cycle.releaseGapM?-.08:.24)*Math.sign(across);
  const side=Math.max(-distance*.9,Math.min(distance*.9,-tx*unit.y+ty*unit.x+shift));
  const forward=Math.sqrt(Math.max(0,distance**2-side**2));
  return Object.freeze({x:player.x+unit.x*forward-unit.y*side,y:player.y+unit.y*forward+unit.x*side});
@@ -768,7 +701,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // This is a geometric orientation intent, not a new turn state.
    const recovery=planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cycle,previousCycle,witnessTick});
    const approach=recovery!==cycle.target?recovery:
-    cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle,configuration});
+    cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle});
    const target=nativeCarryPursuitTarget({target:approach,player,ball,unit,team:player.team,polarity:attackPolarity});
    const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target,
     ...(cycle.stage==='strike'&&cycle.strikeReady?{directionalPreparation:requested.heading}:{})});

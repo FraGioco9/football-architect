@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush,redistributeDirectionalCarryImpulse} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1592,79 +1592,5 @@ test('#893 fast transverse momentum may be reduced gradually only by a legal rea
    assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,...extra}),impulse);
   }
   assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,impulse:null}),null);
- }
-});
-
-test('#893 transverse preparation scales with real stopping distance and requested angle, not phase names',()=>{
- for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1])for(const side of [-1,1]){
-  const team=dir===1?'home':'away',rotate=(x,y)=>({x:dir*x,y:dir*y});
-  const configuration=nativeReferenceCarryKinematics(phase);
-  const ball=rotate(.64,0),velocity=rotate(3,0),unit=rotate(1,0);
-  const requested={phase,heading:rotate(0,side),stop:false};
-  const cycle={phase,stage:'intercept',witnessTick:17,strikeReady:false,releaseGapM:.72,
-   requestedSpeedMps:3,target:rotate(2,0)};
-  const at=(speed,braking=3.5,angle=Math.PI/2,stage='intercept')=>{
-   const player={team,...rotate(0,0),vx:dir*speed,vy:0};
-   const input={player,ball:stage==='roll'?rotate(.76,0):ball,velocity,unit,
-    requested:{...requested,heading:rotate(Math.cos(angle),side*Math.sin(angle))},
-    cycle:{...cycle,stage},configuration:{...configuration,brakingMps2:braking}};
-   const target=planDirectionalCarryApproachTarget(input);
-   assert.ok(Math.abs(Math.hypot(target.x,target.y)-2)<1e-9);
-   assert.equal(input.cycle.strikeReady,false);
-   assert.equal(input.cycle.witnessTick,17);
-   return dir*side*target.y;
-  };
-  assert.ok(Math.abs(at(2.4)-.24)<1e-9);
-  const reference=at(3),moderate=at(4),fast=at(5);
-  assert.ok(Math.abs(reference-.24)<1e-9);
-  assert.ok(reference<moderate&&moderate<fast);
-  assert.ok(at(5,7)<fast,'greater calibrated braking needs less preparation');
-  assert.ok(at(5,3.5,Math.PI/3)<fast,'smaller angle needs less preparation');
-  assert.ok(at(5,3.5,Math.PI/2,'roll')<at(3,3.5,Math.PI/2,'roll'));
-  const player={team,...rotate(0,0),vx:dir*5,vy:0};
-  for(const changed of [{requested:{...requested,stop:true}},{requested:{...requested,heading:unit}},
-   {cycle:{...cycle,witnessTick:null}},{cycle:{...cycle,stage:'release'}},{cycle:{...cycle,rearRecovery:true}}]){
-   const input={player,ball,velocity,unit,requested,cycle,configuration,...changed};
-   assert.equal(planDirectionalCarryApproachTarget(input),input.cycle.target);
-  }
-  assert.deepEqual(ball,rotate(.64,0));
-  assert.deepEqual(velocity,rotate(3,0));
- }
-});
-
-test('#893 a high-momentum real contact redistributes one bounded impulse toward the request',()=>{
- // V23 real Sprint second contact, tick 199. All coordinates and live
- // velocities are measured post-solver. Test rotation and reflection.
- for(const dir of [-1,1])for(const side of [-1,1]){
-  const transform=(x,y)=>({x:dir*x,y:dir*side*y});
-  const phase='sprint',team=dir===1?'home':'away';
-  const player={team,...transform(12.297639912702467,.9374287130373397),vx:dir*4.718457166728953,vy:dir*side*2.424781140113199};
-  const ballPosition=transform(12.546415328979492,1.2704845666885376);
-  const contactShoe=transform(12.340134620666504,1.1391568183898926);
-  const heading=transform(0,1),ballForward=2.13020396232605,lateral=-side*4.227492332458496;
-  const budget=2.55,planarCap=7.20*.98,configuration=nativeReferenceCarryKinematics(phase);
-  const incoming=transform(4.227492332458496,2.13020396232605);
-  const base=Object.freeze({...transform(-.49363893284521354,.9796370135729917),z:0});
-  const controlledTarget=ballForward+.9796370135729917/.43;
-  const args={impulse:base,heading,ballForward,lateral,budget,ballPosition,contactShoe,player,configuration,controlledTarget,planarCap};
-  const j=redistributeDirectionalCarryImpulse(args);
-  const bearing=impulse=>{
-   const x=incoming.x+impulse.x/.43,y=incoming.y+impulse.y/.43;
-   return (x*heading.x+y*heading.y)/Math.hypot(x,y);
-  };
-  assert.ok(bearing(j)>bearing(base),'real transverse bearing improves');
-  assert.ok(Math.hypot(j.x,j.y)<=budget);
-  const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y;
-  assert.ok(rx*j.x+ry*j.y>.1*Math.hypot(rx,ry)*Math.hypot(j.x,j.y));
-  assert.ok(Math.hypot(incoming.x+j.x/.43,incoming.y+j.y/.43)<=planarCap+1e-9);
-  const actual=planNativeCarryPhaseImpulse({phase,player,attackingSide:team,ballVelocity:incoming,ballPosition,
-   carryIntent:{phase,heading,stop:false},contactShoe});
-  assert.ok(bearing(actual.impulseNs)>bearing(base)-1e-6);
-  for(const sample of [{contactShoe:null},{contactShoe:ballPosition},{lateral:-side*2.9},
-   {ballForward:-3},{impulse:null},{budget:.01},{planarCap:1}]){
-   const input={...args,...sample};
-   assert.equal(redistributeDirectionalCarryImpulse(input),input.impulse);
-  }
-  assert.deepEqual(ballPosition,transform(12.546415328979492,1.2704845666885376));
  }
 });

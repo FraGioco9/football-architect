@@ -2201,13 +2201,32 @@ test('#893 three requested paces expose measured turn approach, braking and ball
    const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')});
    try{
     let previous=lab.snapshot(),episode=null,first=null;
-    const contacts=[];
+    const contacts=[],trajectory=[];
+    let priorStage=null;
     for(let i=0;i<420;i++){
      const f=lab.step(carryTurnLabIntent(shotSide,i,phase)),o=f.carryMovementObservation;
      const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
      const prior=previous.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
      assert.equal(o.requested.phase,phase);
      assert.ok(Math.hypot(actor.x-prior.x,actor.y-prior.y)<=8/60+1e-5,'no player teleport');
+     if(i>=120){
+      const cycle=f.smallSidedMovementDecisions?.find(d=>d.id===actor.id)?.carryCycle;
+      const stage=cycle?.stage??null;
+      const ballSpeed=Math.hypot(f.ball.velocity.x,f.ball.velocity.y);
+      const runnerSpeed=Math.hypot(actor.vx,actor.vy);
+      const dx=f.ball.position.x-actor.x,dy=f.ball.position.y-actor.y;
+      // Negative rolling-frame lead means the runner is ahead of the ball.
+      // Near-rest has no meaningful bearing. These are observations only.
+      const lead=ballSpeed>.12?(dx*f.ball.velocity.x+dy*f.ball.velocity.y)/ballSpeed:null;
+      const heading=o.requested.heading;
+      const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
+      trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
+       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,
+       bodyErrorDeg:error(actor.vx,actor.vy,runnerSpeed),
+       ballErrorDeg:error(f.ball.velocity.x,f.ball.velocity.y,ballSpeed),
+       sample:i===120||i===300||i===299||i===419||i%15===0||stage!==priorStage||o.appliedCarryAction===true});
+      priorStage=stage;
+     }
      if(i>=120&&(o.appliedCarryAction||f.nativePairedFootEvidence?.[shotSide+'-10']?.exclusivePhysicalStart)){
       const e=f.nativePairedFootEvidence?.[shotSide+'-10'];
       contacts.push({tick:f.physicsTick,heading:o.requested.heading,playerVelocity:{x:actor.vx,y:actor.vy},
@@ -2227,7 +2246,23 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      assert.ok(e.peakOldLinePlayerM>=0&&e.peakOldLineBallM>=0);
      return {entryMps:e.entryPlayerSpeedMps,minMps:e.minPlayerSpeedMps,bodyDriftM:e.peakOldLinePlayerM,ballDriftM:e.peakOldLineBallM,peakGapM:e.peakGapM,redirectS:e.firstRedirectTick===null?null:(e.firstRedirectTick-e.requestTick+1)/60};
     };
-    rows.push({shotSide,first:report(first),second:report(episode),contacts});
+    const diagnose=(from,to)=>{
+     const ticks=trajectory.filter(x=>x.tick>=from&&x.tick<=to);
+     const behind=ticks.filter(x=>x.lead!==null&&x.lead<0);
+     const stalled=ticks.filter(x=>x.runnerSpeed<=.12);
+     const stages={};
+     for(const x of ticks)stages[x.stage??'none']=(stages[x.stage??'none']??0)+1;
+     const last=ticks.at(-1);
+     assert.equal(ticks.length,to-from+1);
+     assert.ok(ticks.every(x=>Number.isFinite(x.gap)&&Number.isFinite(x.runnerSpeed)&&Number.isFinite(x.ballSpeed)));
+     return {firstOverrunTick:behind[0]?.tick??null,overrunTicks:behind.length,
+      maxRearDistanceM:Math.max(0,...behind.map(x=>-x.lead)),nearRestRunnerTicks:stalled.length,
+      firstNearRestTick:stalled[0]?.tick??null,stageTicks:stages,
+      finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg,
+      finalGapM:last.gap,samples:ticks.filter(x=>x.sample).map(({sample,...x})=>x)};
+    };
+    rows.push({shotSide,first:report(first),second:report(episode),contacts,
+     firstTrajectory:diagnose(121,300),secondTrajectory:diagnose(301,420)});
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));
