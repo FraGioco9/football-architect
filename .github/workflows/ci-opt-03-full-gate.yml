@@ -508,16 +508,25 @@ jobs:
               rows.push(await engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,recent}));
              return rows;
             }
+            // Only transient read failures are retried. Authentication, authorization,
+            // invalid requests and evidence/identity violations must still fail immediately.
+            function transientEvidenceRead(error){
+             const status=error?.status??error?.response?.status;
+             if(status!==undefined)return [500,502,503,504].includes(status);
+             return ['ECONNRESET','ETIMEDOUT','EAI_AGAIN','ECONNREFUSED','UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET'].includes(error?.code??error?.cause?.code)||
+              error?.message==='Server Error';
+            }
             async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,discoveryWaitMs=10*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
              const {owner,repo}=context.repo;
              if(!Number.isSafeInteger(prNumber)||prNumber<1||!/^[0-9a-f]{40}$/.test(expected))throw Error('Invalid PR number or expected SHA');
-             const start=now();let last='',fileBase,undiscoveredSince;let files=[];
+             const start=now();let last='',fileBase,undiscoveredSince,unavailable=0;let files=[];
              async function current(){
               const {data:pr}=await github.rest.pulls.get({owner,repo,pull_number:prNumber});
               if(pr.state!=='open'||pr.head.repo?.full_name!==owner+'/'+repo||pr.head.sha!==expected||pr.base.ref!=='main')throw Error('BLOCKED: closed/foreign PR, stale HEAD or unexpected base');
               return pr;
              }
              while(true){
+              try{
               const live=await current();
               if(decision&&(!['run','skip'].includes(decision.ongoing)||(decision.backend!==undefined&&!['run','skip'].includes(decision.backend))||(decision.backend==='skip'&&decision.ongoing!=='skip')||(decision.finalSite!==undefined&&!['full','guide'].includes(decision.finalSite))||(decision.finalBrowser!==undefined&&!['full','guide'].includes(decision.finalBrowser))||(decision.engineScope!==undefined&&decision.engineScope!=='full')||decision.head!==expected||decision.base!==live.base.sha))
                throw Error('BLOCKED: trusted plan identity changed');
@@ -537,7 +546,17 @@ jobs:
                if(now()-undiscoveredSince>=discoveryWaitMs)throw Error('BLOCKED: no exact workflow runs discovered after bounded observation; inspect GitHub run discovery and retry only this gate. '+summary);
               }else undiscoveredSince=undefined;
               if(now()-start>=maxWaitMs)throw Error('BLOCKED: missing or PENDING CI evidence after observation deadline; rerun only this gate when FULL evidence is available. '+summary);
-              // Missing and PENDING evidence keep this required job in progress, never PASS.
+              unavailable=0;
+              }catch(error){
+               if(!transientEvidenceRead(error))throw error;
+               // Discard the incomplete observation; never reuse partial green rows.
+               fileBase=undefined;files=[];undiscoveredSince=undefined;
+               unavailable++;
+               core.info(JSON.stringify({head:expected,state:'UNAVAILABLE',reason:'transient GitHub evidence read',consecutive:unavailable}));
+               if(unavailable>=4||now()-start>=maxWaitMs)
+                throw Error('BLOCKED: GitHub evidence API unavailable after bounded observation retries');
+              }
+              // Missing, PENDING and transient unavailability never provide PASS.
               await wait(intervalMs);
              }
             }
