@@ -179,8 +179,8 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  // Exercise actual HTTP security boundary using the same funded world.
  const origin='http://localhost:2000',httpEnv={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
  const post=(path:string,who:typeof president,body:unknown,key:string,csrf=who.csrfToken,requestOrigin=origin)=>
-  handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
- const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/player/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
+  handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
+ const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
  const exitPath='contracts/'+replacedZero.contractId+'/dismiss',exitKey=crypto.randomUUID(),body={expectedVersion:1,confirmed:true};
  const beforeHttp=await snapshot();
  expect((await get(exitPath,president)).status).toBe(405);
@@ -318,7 +318,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  }
  const bounded=await prepareAccountRoleDeletion(db,many.actor.id,roleNow);
  expect(bounded.guards.length+bounded.effects.length).toBe(8);
- const deleteHttp=(pwd:string,csrf=many.csrfToken)=>handlePlayer(new Request(origin+'/api/player/account/delete',{method:'POST',
+ const deleteHttp=(pwd:string,csrf=many.csrfToken)=>handlePlayer(new Request(origin+'/api/account/delete',{method:'POST',
   headers:{Cookie:'fa_player_local='+many.token,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf},
   body:JSON.stringify({password:pwd,confirmation:'DELETE MY ACCOUNT'})}),httpEnv);
  const manyBefore=await snapshot();

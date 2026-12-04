@@ -21,11 +21,11 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST','/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/club-roles':'GET'};
+ const methods:Record<string,string>={'/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST','/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET','/api/account/club-roles':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
- const financialExit=/^\/api\/player\/club-roles\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(resign|dismiss)$/.exec(path);
+ const financialExit=/^\/api\/account\/club-roles\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(resign|dismiss)$/.exec(path);
  const method=inbox?.method??coach?.method??invitation?.method??(financialExit?'POST':undefined)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
@@ -33,17 +33,17 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(method==='POST'||request.headers.has('Origin'))requireMutationOrigin(request.headers.get('Origin'),c.origin);
   const token=readSessionCookie(request,c.cookie);
   const set=(value:string,clear=false)=>`${c.cookie}=${value}; ${c.flags}; Max-Age=${clear?0:2592000}`;
-  if(path==='/api/player/password-reset/request'){
+  if(path==='/api/account/password-reset/request'){
    if(typeof env.PLAYER_RESET_DELIVERY!=='function')throw new ApiError(503,'reset_unavailable');
    return json(202,await requestPasswordReset(db,await readJsonBody(request),c.source,now,env.PLAYER_RESET_DELIVERY,request.headers.get('Accept-Language')??'en'));
   }
-  if(path==='/api/player/password-reset/complete')return json(200,await completePasswordReset(db,await readJsonBody(request),now));
-  if(path==='/api/player/register'){
+  if(path==='/api/account/password-reset/complete')return json(200,await completePasswordReset(db,await readJsonBody(request),now));
+  if(path==='/api/account/register'){
    if(typeof env.PLAYER_VERIFICATION_DELIVERY!=='function')throw new ApiError(503,'verification_unavailable');
    return json(202,await registerPlayer(db,await readJsonBody(request),c.source,now,env.PLAYER_VERIFICATION_DELIVERY,request.headers.get('Accept-Language')??'en'));
   }
-  if(path==='/api/player/verify-email')return json(200,await verifyPlayerEmail(db,await readJsonBody(request),now));
-  if(path==='/api/player/login'){
+  if(path==='/api/account/verify-email')return json(200,await verifyPlayerEmail(db,await readJsonBody(request),now));
+  if(path==='/api/account/login'){
    const result=await playerLogin(db,await readJsonBody(request),c.source,now,token);
    // A successful explicit sign-in is interactive access; session GET and
    // permission polling never refresh durable Coach activity.
@@ -56,7 +56,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    }catch{activityStatus='unavailable'}
    return json(200,{actor:result.actor,csrfToken:result.csrfToken,expiresAt:result.expiresAt,...(activityStatus?{clubActivityStatus:activityStatus}:{})},{'Set-Cookie':set(result.token)});
   }
-  if(path==='/api/player/logout'){
+  if(path==='/api/account/logout'){
    await readJsonBody(request);
    const session=await playerAuthenticate(db,token,now);
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
@@ -65,7 +65,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
-  if(path==='/api/player/club-roles')return json(200,await readClubRoleAccount(db,session,now));
+  if(path==='/api/account/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){
    if(invitation.action==='detail')return json(200,await readCoachInvitation(db,session,invitation.id,now));
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
@@ -106,26 +106,26 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    }
    return json(200,inbox.id?await getInboxMessage(db,session.actor.id,inbox.id,url):await listInbox(db,session.actor.id,url));
   }
-  if(path==='/api/player/account/profile'||path==='/api/player/account/change-email'){
+  if(path==='/api/account/profile'||path==='/api/account/change-email'){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const payload=await readJsonBody(request);
-   if(path==='/api/player/account/profile')return json(200,await updatePlayerProfile(db,session,payload,now));
+   if(path==='/api/account/profile')return json(200,await updatePlayerProfile(db,session,payload,now));
    if(typeof env.PLAYER_VERIFICATION_DELIVERY!=='function')throw new ApiError(503,'verification_unavailable');
    return json(202,await requestPlayerEmailChange(db,session,ensureObject(payload,['email','currentPassword']),
     c.source,now,env.PLAYER_VERIFICATION_DELIVERY,request.headers.get('Accept-Language')??'en'));
   }
-  if(path==='/api/player/account/change-password'||path==='/api/player/account/revoke-other-sessions'||path==='/api/player/account/delete'){
+  if(path==='/api/account/change-password'||path==='/api/account/revoke-other-sessions'||path==='/api/account/delete'){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const payload=await readJsonBody(request);
-   if(path==='/api/player/account/change-password')return json(200,await changePlayerPassword(db,session,payload,now),{'Set-Cookie':set('',true)});
-   if(path==='/api/player/account/revoke-other-sessions')return json(200,await revokeOtherSessions(db,session,now));
+   if(path==='/api/account/change-password')return json(200,await changePlayerPassword(db,session,payload,now),{'Set-Cookie':set('',true)});
+   if(path==='/api/account/revoke-other-sessions')return json(200,await revokeOtherSessions(db,session,now));
    return json(200,await deletePlayerAccount(db,session,payload,now),{'Set-Cookie':set('',true)});
   }
-  if(path==='/api/player/sessions'){
+  if(path==='/api/account/sessions'){
    const rows=await db.prepare('SELECT token_digest,created_at,last_seen_at,expires_at FROM player_sessions WHERE account_id=? AND credential_version=(SELECT credential_version FROM player_accounts WHERE id=?) AND created_at>0 AND created_at<=? AND last_seen_at>=created_at AND last_seen_at<=? AND last_seen_at>? AND expires_at>? AND expires_at<=created_at+2592000 ORDER BY created_at DESC LIMIT 100').bind(session.actor.id,session.actor.id,now,now,now-604800,now).all<{token_digest:string;created_at:number;last_seen_at:number;expires_at:number}>();
    return json(200,{sessions:rows.results.map(row=>({current:row.token_digest===session.digest,createdAt:row.created_at,lastSeenAt:row.last_seen_at,expiresAt:row.expires_at}))});
   }
-  if(path==='/api/player/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
+  if(path==='/api/account/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
   return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
  }catch(error){
   if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});

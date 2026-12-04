@@ -43,7 +43,7 @@ it('#791 shared DEV Worker gates real authenticated HTTP requests on isolated D1
   // Exercise the real password service inside workerd, not a test-only replacement.
   const password='synthetic-dev-operator-password-2026',verifier=await hashPassword(password);
   await db.prepare('UPDATE player_accounts SET password_verifier=? WHERE id=?').bind(verifier,operator.playerId).run();
-  const login=await sharedWorker.fetch(new Request(origin+'/api/player/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'dev-http@example.invalid',password})}),config);
+  const login=await sharedWorker.fetch(new Request(origin+'/api/account/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'dev-http@example.invalid',password})}),config);
   assert.equal(login.status,200,await login.clone().text());
   const auth=await login.json() as {csrfToken:string};
   assert.ok(auth.csrfToken);

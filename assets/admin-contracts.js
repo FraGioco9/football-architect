@@ -179,7 +179,7 @@
    const ticket=++epoch;host.dataset.adminAccess='pending';
    const accept=permissions=>{const ok=['admin.access','admin.world.read'].every(k=>permissions.includes(k));writer=ok&&permissions.includes('admin.world.write');form.hidden=!writer;paint(ok);if(ok)void load()};
    const cached=permissionCache?.read();if(cached!==undefined&&cached!==null){accept(cached);return}
-   try{const res=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+   try{const res=await win.fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
     if(!res.ok){if(res.status===401){permissionCache?.write([]);win.fcInboxNavigation?.clear()}throw Error('permission_denied')}
     const data=await res.json();if(ticket!==epoch)return;win.fcInboxNavigation?.accept(data);const perms=Array.isArray(data.permissions)?data.permissions:[];permissionCache?.write(perms);accept(perms)
    }catch{if(ticket===epoch)paint(false)}

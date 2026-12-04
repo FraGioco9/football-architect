@@ -207,7 +207,7 @@ jobs:
             fi
             echo "PASS $path"
           done
-          for path in /api/player/session /api/player/permissions; do
+          for path in /api/account/session /api/account/permissions; do
             status="$(curl --silent --show-error --max-time 25 --max-redirs 0 --output "$RUNNER_TEMP/fa-response.json" --write-out '%{http_code}' "$PREVIEW_ORIGIN$path")"
             [[ "$status" == 401 ]] || { echo "Expected native auth 401 (no cookie): $path, got $status"; exit 1; }
             echo "PASS $path (unauthenticated)"

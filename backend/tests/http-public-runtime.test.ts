@@ -41,7 +41,7 @@ test('anonymous public world does not depend on unified Player configuration or 
  assert.equal(withOldAdminCookie.status,200);
  assert.deepEqual(await plain.json(),await withInvalidPlayerCookie.json());
  assert.deepEqual(await withOldAdminCookie.json(),{world:{schemaVersion:1,generation:row.generation,revision:0,seasonNumber:0,day:0,phase:'unstarted'}});
- assert.equal((await fetch('/api/player/session')).status,503);
+ assert.equal((await fetch('/api/account/session')).status,503);
  assert.equal((await fetch('/api/world')).status,200);
 });
 

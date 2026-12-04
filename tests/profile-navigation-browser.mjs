@@ -44,17 +44,17 @@ try{
    await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let permissionReads=0;
-   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
+   await page.route('**/api/account/permissions',r=>{permissionReads++;return r.fulfill({status:authenticated?200:401,json:authenticated?{permissions:[]}:{}})});
    let sessions=0, sessionLists=0;const sessionOrigins=[];
    const delayProfile=authenticated&&language==='en'&&width===1440;
    let releaseProfile;
    const profileGate=new Promise(resolve=>{releaseProfile=resolve;});
-   await page.route('**/api/player/session',async r=>{
+   await page.route('**/api/account/session',async r=>{
     sessions++;sessionOrigins.push(new URL(r.request().frame().url()).pathname);
     if(delayProfile&&sessions===1)await profileGate;
     await r.fulfill({status:authenticated?200:401,contentType:'application/json',body:authenticated?JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[],profile:width===1440?{username:null,nationality:null,city:null}:{username:'synthetic_player',nationality:'IT',city:'Rome'}}):'{}'});
    });
-   await page.route('**/api/player/sessions',r=>{
+   await page.route('**/api/account/sessions',r=>{
     sessionLists++;
     return r.fulfill({status:200,contentType:'application/json',body:'{"sessions":[]}'});
    });
@@ -66,7 +66,7 @@ try{
    if(language==='en')assert.equal(new URL(await profile.getAttribute('href'),page.url()).searchParams.has('lang'),false);
    assert.equal(await page.locator('.fc-shell-nav #app-nav-profile').count(),0);
    assert.equal(sessions,0,'Public page load does not probe player session');
-   await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/permissions').length===1);
+   await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/account/permissions').length===1);
    assert.equal(permissionReads,1,'One permission read on the public page');
    await profile.click();
    if(authenticated){
@@ -145,7 +145,7 @@ try{
     assert.equal(await page.locator('#change-form').isVisible(),false);
     assert.equal(await page.locator('#change-title').getAttribute('aria-expanded'),'false');
     if(language==='en'&&width===390){
-     await page.route('**/api/player/account/change-email',async route=>{
+     await page.route('**/api/account/change-email',async route=>{
       assert.equal(route.request().headers()['x-csrf-token'],'a'.repeat(64));
       assert.deepEqual(route.request().postDataJSON(),{email:'updated@example.invalid',currentPassword:'current-password-2026'});
       await route.fulfill({status:202,json:{accepted:true,verificationRequired:true}});
@@ -160,7 +160,7 @@ try{
      let current={username:'synthetic_player',nationality:'IT',city:'Rome'};
      for(const [field,value,display] of [['username','renamed_player','renamed_player'],['city','Milan','Milan'],['nationality','FR','France']]){
       const expected={...current,[field]:value};
-      await page.route('**/api/player/account/profile',async route=>{
+      await page.route('**/api/account/profile',async route=>{
        assert.deepEqual(route.request().postDataJSON(),{[field]:value});
        await route.fulfill({status:200,json:{profile:expected}});
       },{times:1});
@@ -199,7 +199,7 @@ try{
     assert.ok(sessions<=1,'anonymous path never duplicates session GET');
     assert.ok(sessionOrigins.every(path=>path==='/account'||path==='/account/login'),'no source session GET');
     assert.equal(new URL(page.url()).searchParams.get('next'),null);
-    await page.route('**/api/player/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
+    await page.route('**/api/account/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
     await page.locator('[name=email]').fill('synthetic@example.invalid');
     await page.locator('[name=password]').fill('synthetic-password-123');
     await page.locator('#submit').click();await page.waitForURL(url=>url.pathname==='/dashboard');
@@ -212,8 +212,8 @@ try{
  const journey=await browser.newContext();
  try{
   const page=await journey.newPage();let attempts=0;
-  await page.route('**/api/player/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-  await page.route('**/api/player/login',r=>r.fulfill({status:++attempts===1?401:200,contentType:'application/json',body:'{}'}));
+  await page.route('**/api/account/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await page.route('**/api/account/login',r=>r.fulfill({status:++attempts===1?401:200,contentType:'application/json',body:'{}'}));
   await page.goto('http://app.localhost:2000/calendar?season=1&week=3');
   const previous=page.url();await page.locator('#app-nav-profile').click();
   await page.waitForURL(url=>url.pathname==='/account/login');
@@ -230,9 +230,9 @@ try{
  }finally{await journey.close()}
  const tabs=await browser.newContext();
  try{
-  await tabs.route('**/api/player/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
+  await tabs.route('**/api/account/session',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
   await tabs.route('**/api/admin/**',r=>r.fulfill({status:401,contentType:'application/json',body:'{}'}));
-  await tabs.route('**/api/player/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
+  await tabs.route('**/api/account/login',r=>r.fulfill({status:200,contentType:'application/json',body:'{}'}));
   const pages=[];
   for(const route of ['/calendar?season=1&week=3','/clubs?q=Rome','/admin']){
    const page=await tabs.newPage();await page.goto('http://app.localhost:2000'+route);const previous=page.url();
@@ -249,9 +249,9 @@ try{
  const fallback=await browser.newContext();
  try{
   const page=await fallback.newPage(),visited=[],origins=[];
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:503,json:{}}));
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
-  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:404,contentType:'application/json',body:'{}'})});
+  await page.route('**/api/account/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:404,contentType:'application/json',body:'{}'})});
   await page.goto('http://app.localhost:2000/dashboard');await page.locator('#app-nav-profile').click();
   await page.waitForURL(url=>url.pathname==='/account');await page.locator('#login-link').waitFor();
   assert.deepEqual(origins,['/account']);assert.deepEqual(visited,['/dashboard','/account']);assert.equal(await page.locator('#protected').isVisible(),false);checks++;
@@ -261,8 +261,8 @@ try{
  const expired=await browser.newContext({viewport:{width:390,height:844}});
  try{
   const page=await expired.newPage(),origins=[],visited=[];
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:200,json:{permissions:[]}}));
-  await page.route('**/api/player/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:200,json:{permissions:[]}}));
+  await page.route('**/api/account/session',r=>{origins.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
   await page.goto('http://app.localhost:2000/calendar?season=1&week=3');
   const source=new URL(page.url());
@@ -283,8 +283,8 @@ try{
   await guest.addInitScript(()=>sessionStorage.setItem('fc:player:anonymous:v1','1'));
   const page=await guest.newPage(),visited=[];let sessionProbes=0,releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
-  await page.route('**/api/player/session',r=>{sessionProbes++;return r.fulfill({status:401,json:{}})});
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/account/session',r=>{sessionProbes++;return r.fulfill({status:401,json:{}})});
   await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
   await page.goto('http://app.localhost:2000/dashboard');
@@ -320,8 +320,8 @@ try{
   const page=await unknownGuest.newPage(),api=[],visited=[];
   let releaseLogin,loginRequested;
   const gate=new Promise(resolve=>{releaseLogin=resolve}),requested=new Promise(resolve=>{loginRequested=resolve});
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:503,json:{}}));
-  await page.route('**/api/player/session',r=>{api.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:503,json:{}}));
+  await page.route('**/api/account/session',r=>{api.push(new URL(r.request().frame().url()).pathname);return r.fulfill({status:401,json:{}})});
   await page.route('**/account/login',async r=>{loginRequested();await gate;await r.continue()});
   page.on('request',r=>{if(r.isNavigationRequest())visited.push(new URL(r.url()).pathname)});
   await page.goto('http://app.localhost:2000/dashboard');
@@ -342,7 +342,7 @@ try{
    assert.equal(frame.svg,svg);assert.deepEqual(frame.position,position);
   }
   await page.waitForFunction(()=>document.readyState==='complete');
-  await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/player/session').length===1);
+  await page.waitForFunction(()=>performance.getEntriesByName(location.origin+'/api/account/session').length===1);
   assert.deepEqual(api,['/account/login'],'one destination restore GET');
   assert.deepEqual(visited,['/dashboard','/account/login']);checks++;
  }finally{await unknownGuest.close()}
@@ -351,7 +351,7 @@ try{
  const clubHover=await browser.newContext({viewport:{width:1440,height:900}});
  try{
   const page=await clubHover.newPage();
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:401,json:{}}));
   await page.goto('http://app.localhost:2000/dashboard');
   const sidebar=page.locator('#shell-sidebar'),inactive=sidebar.locator('#app-nav-settings'),active=sidebar.locator('#app-nav-dashboard');
   const appearance=el=>el.evaluate(n=>{const s=getComputedStyle(n);return [s.backgroundColor,s.backgroundImage,s.boxShadow,s.color]});
@@ -585,7 +585,7 @@ try{
   let gate,seen;
   const wait=async()=>{if(hold){requestSeen();await gate}};
   await page.route('**/api/world',async route=>{worldReads++;await wait();await route.fulfill({json:{world}})});
-  await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
+  await page.route('**/api/account/permissions',r=>r.fulfill({status:401,json:{}}));
   await page.route('**/api/players?*',async route=>{playerReads++;await wait();await route.fulfill({status:503,json:{}})});
   await page.route('**/clubs/_shared/identity.json',async route=>{clubReads++;await wait();await route.continue()});
   await page.goto('http://app.localhost:2000/dashboard');
@@ -667,7 +667,7 @@ try{
   assert.equal(await page.locator('#user-profile-name').textContent(),'Agent01');
   assert.equal(new URL(page.url()).pathname,'/profile/Agent01');
   assert.equal(await page.locator('#protected,#identity,#security-panel').count(),0);
-  assert.equal(requests.includes('/api/player/account/career'),false);
+  assert.equal(requests.includes('/api/account/career'),false);
   // A directly loaded Profile must also own the persistent Settings controls,
   // rather than only supporting warm arrival from Dashboard.
   if(language==='en'){
@@ -723,12 +723,12 @@ try{
    const cursor1='1699999976.'+allRows[24].id,cursor2='1699999952.'+allRows[48].id;
    let hold=false;const gate=new Promise(r=>release=r),entered=new Promise(r=>seen=r);
    const count=()=>item.readAt===null?1:0;
-   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill(signedIn?{json:{permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
-   await page.route('**/api/player/session',r=>{sessionReads++;return r.fulfill(signedIn?{json:{authenticated:true,actor:{id:'isolated-inbox-fixture'},csrfToken:csrf,permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
-   await page.route('**/api/player/inbox**',async r=>{
+   await page.route('**/api/account/permissions',r=>{permissionReads++;return r.fulfill(signedIn?{json:{permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/account/session',r=>{sessionReads++;return r.fulfill(signedIn?{json:{authenticated:true,actor:{id:'isolated-inbox-fixture'},csrfToken:csrf,permissions:[],inboxUnreadCount:count()}}:{status:401,json:{}})});
+   await page.route('**/api/account/inbox**',async r=>{
     if(!signedIn)return r.fulfill({status:401,json:{}});
     const url=new URL(r.request().url()),path=url.pathname;
-    if(path==='/api/player/inbox'){
+    if(path==='/api/account/inbox'){
      listReads++;if(hold){seen();await gate}
      if(progressive&&url.searchParams.get('filter')==='all'){
       const cursor=url.searchParams.get('cursor');
@@ -740,8 +740,8 @@ try{
      const messages=url.searchParams.get('filter')==='unread'&&!count()?[]:[{...item}];
      return r.fulfill({json:{messages,unreadCount:count(),nextCursor:null}});
     }
-    if(path==='/api/player/inbox/'+id)return r.fulfill({json:{message:{...item}}});
-    if(path==='/api/player/inbox/'+id+'/read'){
+    if(path==='/api/account/inbox/'+id)return r.fulfill({json:{message:{...item}}});
+    if(path==='/api/account/inbox/'+id+'/read'){
      assert.equal(r.request().method(),'POST');assert.equal(r.request().headers()['x-csrf-token'],csrf);
      const read=r.request().postDataJSON().read;assert.equal(typeof read,'boolean');writeCount++;
      item.readAt=read?1700000001:null;return r.fulfill({json:{message:{...item},unreadCount:count()}});

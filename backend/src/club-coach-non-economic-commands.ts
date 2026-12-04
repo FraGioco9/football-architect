@@ -10,8 +10,8 @@ import {sessionClubAuthority,type ClubSessionIdentity} from './club-role-authori
 import {coachContractInboxStatements} from './inbox.ts';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 export function coachNonEconomicRoute(path:string){
- if(path==='/api/player/club-roles/activity')return {kind:'activity' as const,contractId:null,method:'POST'};
- const match=/^\/api\/player\/club-roles\/contracts\/([^/]+)\/disable-renewal$/.exec(path);
+ if(path==='/api/account/club-roles/activity')return {kind:'activity' as const,contractId:null,method:'POST'};
+ const match=/^\/api\/account\/club-roles\/contracts\/([^/]+)\/disable-renewal$/.exec(path);
  if(match&&uuid.test(match[1]))return {kind:'disable-renewal' as const,contractId:match[1],method:'POST'};
  return null;
 }

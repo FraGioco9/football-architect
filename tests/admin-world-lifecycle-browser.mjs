@@ -19,13 +19,13 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   assert.equal(new URL(admin.url()).origin,origin);
   assert.equal(new URL(admin.url()).searchParams.has('next'),false);
   // The old Admin password must not authenticate the distinct Player identity.
-  assert.equal(await admin.evaluate(async({email,legacyPassword})=>fetch('/api/player/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:legacyPassword})}).then(r=>r.status),{email,legacyPassword}),401);
+  assert.equal(await admin.evaluate(async({email,legacyPassword})=>fetch('/api/account/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:legacyPassword})}).then(r=>r.status),{email,legacyPassword}),401);
   await admin.locator('#account-login input[name="email"]').fill(email);
   await admin.locator('#account-login input[name="password"]').fill(password);
   const successfulLoginRequests=[];
   const watchLogin=request=>{
    const url=new URL(request.url());
-   if(url.origin===origin&&url.pathname==='/api/player/login')
+   if(url.origin===origin&&url.pathname==='/api/account/login')
     successfulLoginRequests.push(request.method());
   };
   admin.on('request',watchLogin);
@@ -65,7 +65,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    assert.equal(countNav(contractsNav,'/api/admin/contracts'),1,'Contracts reads its list exactly once');
    assert.equal(contractsNav.filter(row=>row.path.startsWith('/api/admin/')&&row.path!=='/api/admin/contracts').length,0,
     'Contracts navigation does not fetch Calendar world/session/events');
-   assert.equal(countNav(contractsNav,'/api/player/permissions'),0,
+   assert.equal(countNav(contractsNav,'/api/account/permissions'),0,
     'Established same-tab UI permission cache avoids a second read');
    const playersAt=navHttp.length;
    await admin.goto(origin+'/admin/players',{waitUntil:'load'});
@@ -74,7 +74,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    playersNav=navHttp.slice(playersAt);
    assert.equal(playersNav.filter(row=>row.path.startsWith('/api/admin/')).length,0,
     'Opening the Players generator does not trigger a privileged read or mutation');
-   assert.equal(countNav(playersNav,'/api/player/permissions'),0,
+   assert.equal(countNav(playersNav,'/api/account/permissions'),0,
     'Players generator reuses the per-tab permission snapshot');
    const calendarAt=navHttp.length;
    await admin.goto(origin+'/admin/calendar',{waitUntil:'load'});
@@ -89,7 +89,7 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
     'Calendar reads the authenticated world once');
    assert.equal(countNav(calendarNav,'/api/admin/seasons/events'),1,
     'Calendar reads protected events authority once');
-   assert.equal(countNav(calendarNav,'/api/player/permissions'),0,
+   assert.equal(countNav(calendarNav,'/api/account/permissions'),0,
     'Known per-tab UI grants do not need another permissions fetch');
    assert.equal(navHttp.filter(row=>row.method!=='GET').length,0,
     'Read-only Admin route changes never execute a mutation');
@@ -98,8 +98,8 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
     players:playersNav.length,playersAdminGets:playersNav.filter(row=>row.path.startsWith('/api/admin/')).length,
     calendar:calendarNav.length,calendarAdminWorldGets:countNav(calendarNav,'/api/admin/world'),
     calendarEventsGets:countNav(calendarNav,'/api/admin/seasons/events'),
-    repeatedPermissionsGets:countNav(contractsNav,'/api/player/permissions')+
-     countNav(playersNav,'/api/player/permissions')+countNav(calendarNav,'/api/player/permissions')
+    repeatedPermissionsGets:countNav(contractsNav,'/api/account/permissions')+
+     countNav(playersNav,'/api/account/permissions')+countNav(calendarNav,'/api/account/permissions')
    }));
   }finally{admin.off('request',recordNav)}
   const read=()=>admin.evaluate(()=>fetch('/api/world',{cache:'no-store'}).then(r=>r.json()).then(x=>x.world));
@@ -248,31 +248,31 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   const accountCount=(path,method='GET')=>accountRequests.filter(x=>x.path===path&&x.method===method).length;
   admin.on('request',observe);
   try{
-   const session=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/player/session'&&
+   const session=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/session'&&
     r.request().method()==='GET'&&r.status()===200);
    await admin.goto(origin+'/account',{waitUntil:'load'});
    await session;
    await admin.locator('#protected[aria-busy="false"]').waitFor({state:'visible'});
-   assert.equal(accountCount('/api/player/session'),1,'Profile has one required authenticated session read');
-   assert.equal(accountCount('/api/player/permissions'),0,'Profile must not duplicate Admin UI permission reads');
+   assert.equal(accountCount('/api/account/session'),1,'Profile has one required authenticated session read');
+   assert.equal(accountCount('/api/account/permissions'),0,'Profile must not duplicate Admin UI permission reads');
    assert.equal(accountCount('/api/admin/session'),0,'Profile does not fetch privileged Admin sessions');
-   const logout=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/player/logout'&&
+   const logout=admin.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/logout'&&
     r.request().method()==='POST');
    await admin.locator('#logout-button').click();
    assert.equal((await logout).status(),200);
    await admin.waitForURL(url=>url.pathname==='/account/login');
    await admin.waitForFunction(()=>document.documentElement.dataset.accountReady==='true'&&
     sessionStorage.getItem('fc:player:skip-login-session-probe:v1')===null);
-   assert.equal(accountCount('/api/player/logout','POST'),1,'one guarded logout POST');
-   assert.equal(accountCount('/api/player/session'),1,
+   assert.equal(accountCount('/api/account/logout','POST'),1,'one guarded logout POST');
+   assert.equal(accountCount('/api/account/session'),1,
     'Login consumes logout marker without immediately repeating a 401 session probe');
-   assert.equal(accountCount('/api/player/permissions'),0,'Account handoff avoids extra permissions GETs');
+   assert.equal(accountCount('/api/account/permissions'),0,'Account handoff avoids extra permissions GETs');
    assert.equal(await admin.evaluate(()=>sessionStorage.getItem('fc:admin:permissions:v1')),null,
     'Logout purges the per-tab UI grant snapshot');
    const previous=accountRequests.length;
    const codes=await admin.evaluate(async()=>{
     const [player,operator]=await Promise.all([
-     fetch('/api/player/session',{cache:'no-store'}),
+     fetch('/api/account/session',{cache:'no-store'}),
      fetch('/api/admin/session',{cache:'no-store'})
     ]);
     return {player:player.status,operator:operator.status};
@@ -282,8 +282,8 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
    assert.equal(accountRequests.length-previous,2,'Only the explicit 401 verification probes followed logout');
    console.log('PERF-API-01 real login/profile/logout HTTP PASS: '+JSON.stringify({
     loginPosts:successfulLoginRequests.length,profileSessionGets:1,
-    logoutPosts:accountCount('/api/player/logout','POST'),redundantLoginSessionGets:0,
-    redundantProfilePermissionGets:accountCount('/api/player/permissions'),
+    logoutPosts:accountCount('/api/account/logout','POST'),redundantLoginSessionGets:0,
+    redundantProfilePermissionGets:accountCount('/api/account/permissions'),
     revokedPlayerStatus:codes.player,revokedAdminStatus:codes.operator
    }));
   }finally{admin.off('request',observe)}

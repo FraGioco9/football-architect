@@ -650,7 +650,7 @@
   const permissionCache=window.fcAdminPermissionsCache?.create(window);
   let rights=permissionCache?.read();
   if(!Array.isArray(rights)){
-   const perms=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+   const perms=await fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
    if(!perms.ok){if(perms.status===401||perms.status===403)permissionCache?.clear();throw Error('denied');}
    rights=(await perms.json()).permissions||[];permissionCache?.write(rights);
   }

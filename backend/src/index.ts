@@ -46,7 +46,7 @@ export default {
         return json(200,{schemaVersion:1,pool:'dev-preview',origin:c.origin,sharedWorld:true,separateSignIn:true});
       }catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
-    if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/player/')&&!url.pathname.startsWith('/api/admin/')){
+    if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/account/')&&!url.pathname.startsWith('/api/admin/')){
       try{await assertEnvironmentPool(env)}catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
     // #858: public handle only, independently of sporting-world publication.
@@ -307,7 +307,7 @@ export default {
         return json(503,{error:{code:'sporting_data_unavailable'}});
       }
     }
-    if (url.pathname === '/api/player' || url.pathname.startsWith('/api/player/')) {
+    if (url.pathname === '/api/account' || url.pathname.startsWith('/api/account/')) {
       const delivery=env.PLAYER_MODE==='local'?localInboxDeliveries(env):env.PLAYER_EMAIL_DELIVERY_ENABLED==='gmail-preview'?gmailEmailDeliveries(env):cloudflareEmailDeliveries(env);
       return handlePlayer(request,{
         ...env,

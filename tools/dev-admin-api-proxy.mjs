@@ -26,7 +26,7 @@ const lanHostAllowed=(host,lanHosts)=>{
 const reply=(res,status,code)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));return true};
 export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TARGET,pool=process.env.FC_ADMIN_API_POOL,send,lanEnabled=process.env.FC_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FC_DEV_OPERATOR_SOURCE}={}){
  const raw=req.url||'';
- if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|player(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
+ if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|account(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
  if(!target)return false;
  // Validate original text too: URL normalizes alternative numeric IP spellings.
  const shared=pool==='dev-preview';
@@ -96,10 +96,10 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
   return true;
  })();
  // Private account Inbox: only bounded canonical query values and UUID paths.
- const inboxList=raw==='/api/player/inbox'||/^\/api\/player\/inbox\?(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})){0,2}$/.test(raw)&&(()=>{
+ const inboxList=raw==='/api/account/inbox'||/^\/api\/account\/inbox\?(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(?:&(?:filter=(?:all|unread)|limit=(?:[1-9]|[1-4][0-9]|50)|cursor=[1-9][0-9]{0,14}\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})){0,2}$/.test(raw)&&(()=>{
   const keys=raw.split('?')[1].split('&').map(v=>v.split('=')[0]);return new Set(keys).size===keys.length;
  })();
- const inboxDetail=/^\/api\/player\/inbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/read)?$/.exec(raw);
+ const inboxDetail=/^\/api\/account\/inbox\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\/read)?$/.exec(raw);
  const inboxMethod=inboxList?'GET':inboxDetail?(inboxDetail[1]?'POST':'GET'):null;
  const matchesAdminQuery=req.method==='GET'&&/^\/api\/admin\/matches\?(?:season|competition|status|cursor)=[A-Za-z0-9._-]+(?:&(?:season|competition|status|cursor)=[A-Za-z0-9._-]+){0,3}$/.test(raw)&&raw.length<=512;
  const auditQuery=req.method==='GET'&&raw.startsWith('/api/admin/audit?')&&raw.length<=1024&&(()=>{
@@ -123,9 +123,9 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
   req.headers.host==='app.localhost:2000'&&target.replace(/\/$/,'')==='http://127.0.0.1:8787'&&
   typeof operatorSource==='string'&&/^[a-f0-9]{40}$/.test(operatorSource);
  if(devOperator)adminRoutes[raw]='GET|POST';
- const playerRoutes={'/api/player/login':'POST','/api/player/logout':'POST','/api/player/session':'GET','/api/player/sessions':'GET','/api/player/permissions':'GET','/api/player/register':'POST','/api/player/verify-email':'POST','/api/player/password-reset/request':'POST','/api/player/password-reset/complete':'POST','/api/player/account/change-password':'POST','/api/player/account/change-email':'POST','/api/player/account/profile':'POST','/api/player/account/revoke-other-sessions':'POST','/api/player/account/delete':'POST'};
+ const playerRoutes={'/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST'};
  const inbox=raw==='/api/local-dev/inbox';
- const player=raw.startsWith('/api/player/');
+ const player=raw.startsWith('/api/account/');
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');
  const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:inboxMethod;
  if(!method)return reply(res,404,'not_found');

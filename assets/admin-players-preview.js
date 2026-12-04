@@ -239,7 +239,7 @@
   try{
    let p=permissionCache?.read();
    if(p===null||p===undefined){
-    const permitted=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+    const permitted=await fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
     if(!permitted.ok){if(permitted.status===401){permissionCache?.write([]);window.fcInboxNavigation?.clear()}throw new Error('permission_denied');}
     const data=await permitted.json();window.fcInboxNavigation?.accept(data);p=Array.isArray(data.permissions)?data.permissions:[];
     permissionCache?.write(p);

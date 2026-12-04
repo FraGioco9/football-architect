@@ -154,3 +154,20 @@ test('Account browser global and its direct consumers use the canonical FC names
   assert.doesNotMatch(html,/\bfaAccountUI\b/,route);
  }
 });
+
+test('A03 account API namespace is canonical across tracked request producers and routers',async()=>{
+ const {execFileSync}=await import('node:child_process');
+ const {readFileSync}=await import('node:fs');
+ const {fileURLToPath}=await import('node:url');
+ const root=fileURLToPath(new URL('../',import.meta.url));
+ const files=execFileSync('git',['ls-files','-z'],{cwd:root,encoding:'utf8'}).split('\0').filter(path=>/^(?:assets|backend\/src|backend\/tools|tools|templates|\.github\/workflows)\//.test(path)&&/\.(?:js|mjs|ts|html|yml|ps1)$/.test(path));
+ assert.ok(files.includes('backend/src/index.ts')&&files.includes('assets/account-login.js'));
+ for(const path of files){
+  const source=readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\\/','/');
+  assert.doesNotMatch(source,/\/api\/player(?:\/|['"\x60])/,'retired account namespace: '+path);
+  assert.doesNotMatch(source,/\/api\/account\/account\//,'duplicate account segment: '+path);
+ }
+ const router=readFileSync(new URL('../backend/src/index.ts',import.meta.url),'utf8');
+ assert.ok(router.includes("url.pathname.startsWith('/api/account/')"));
+ assert.ok(router.includes("url.pathname==='/api/players'"),'footballer collection is unchanged');
+});

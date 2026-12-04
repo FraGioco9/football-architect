@@ -15,7 +15,7 @@ function request(path:string,body?:unknown,headers:Record<string,string>={},meth
  return worker.fetch(new Request(origin+path,{method,headers:{Origin:origin,...(body===undefined?{}:{'Content-Type':'application/json'}),...headers},
  body:body===undefined?undefined:JSON.stringify(body)}),config);
 }
-const login=()=>request('/api/player/login',{email,password});
+const login=()=>request('/api/account/login',{email,password});
 const cookie=(r:Response)=>r.headers.get('set-cookie')!.split(';')[0];
 const csrf=async(r:Response)=>(await r.json() as {csrfToken:string}).csrfToken;
 const grant=async(...permissions:string[])=>db.batch(permissions.map(permission=>db.prepare(
@@ -51,28 +51,28 @@ describe('Unified Admin HTTP contract — replacement for the legacy login',()=>
   const signed=await login();
   expect(signed.status).toBe(200);
   const c=cookie(signed);
-  const session=await request('/api/player/session',undefined,{Cookie:c});
+  const session=await request('/api/account/session',undefined,{Cookie:c});
   expect(session.status).toBe(200);
   expect((await session.json() as any).permissions).toEqual([]);
   expect((await request('/api/admin/session',undefined,{Cookie:c})).status).toBe(403);
   expect((await request('/api/admin/world',undefined,{Cookie:c})).status).toBe(403);
   await grant('admin.access','admin.world.read','admin.world.write');
-  const stillPlayer=await request('/api/player/permissions',undefined,{Cookie:c});
+  const stillPlayer=await request('/api/account/permissions',undefined,{Cookie:c});
   expect(stillPlayer.status).toBe(200);
   expect((await stillPlayer.json() as any).permissions).toEqual([]);
   expect((await request('/api/admin/world',undefined,{Cookie:c})).status).toBe(403);
   await db.prepare('INSERT INTO player_admin_operator_links(player_account_id,legacy_admin_account_id,linked_at) VALUES(?,?,?)')
    .bind('operator-player','operator-legacy',now()).run();
-  const authorized=await request('/api/player/permissions',undefined,{Cookie:c});
+  const authorized=await request('/api/account/permissions',undefined,{Cookie:c});
   expect(authorized.status).toBe(200);
   expect((await authorized.json() as any).permissions).toEqual(['admin.access','admin.world.read','admin.world.write']);
   expect((await request('/api/admin/world',undefined,{Cookie:c})).status).toBe(200);
   await db.prepare("DELETE FROM account_permissions WHERE permission='admin.access'").run();
-  const revoked=await request('/api/player/permissions',undefined,{Cookie:c});
+  const revoked=await request('/api/account/permissions',undefined,{Cookie:c});
   expect(revoked.status).toBe(200);
   expect((await revoked.json() as any).permissions).toEqual([]);
   expect((await request('/api/admin/world',undefined,{Cookie:c})).status).toBe(403);
-  expect((await request('/api/player/session',undefined,{Cookie:c})).status).toBe(200);
+  expect((await request('/api/account/session',undefined,{Cookie:c})).status).toBe(200);
   expect((await request('/api/world')).status).toBe(200);
  });
  it('rejects legacy login and logout even if supplied an old credential cookie',async()=>{
@@ -106,7 +106,7 @@ describe('Unified Admin HTTP contract — replacement for the legacy login',()=>
   expect((await request('/api/world')).status).toBe(200);
   expect((await request('/api/admin/world')).status).toBe(401);
   expect((await request('/api/admin/world',undefined,{Cookie:'fa_admin_local=old'})).status).toBe(401);
-  expect((await request('/api/player/logout',{}, {Cookie:c,'X-CSRF-Token':token})).status).toBe(200);
+  expect((await request('/api/account/logout',{}, {Cookie:c,'X-CSRF-Token':token})).status).toBe(200);
   expect((await request('/api/admin/session',undefined,{Cookie:c})).status).toBe(401);
  });
  it('enforces separate access, read and write grants and immediate revocation',async()=>{

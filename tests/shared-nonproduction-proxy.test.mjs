@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {proxyAdminApi} from '../tools/dev-admin-api-proxy.mjs';
 const origin='https://preview.example.invalid',token='a'.repeat(64);
 const response=()=>({status:0,writeHead(status,headers){this.status=status;this.headers=headers},end(body=''){this.body=body}});
-const req=({path='/api/player/session',method='GET',headers={},body=''}={})=>({url:path,method,headers:{host:'app.localhost:2000',...headers},socket:{remoteAddress:'127.0.0.1'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
+const req=({path='/api/account/session',method='GET',headers={},body=''}={})=>({url:path,method,headers:{host:'app.localhost:2000',...headers},socket:{remoteAddress:'127.0.0.1'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
 const context=()=>({status:200,headers:{'content-type':'application/json'},body:Buffer.from(JSON.stringify({schemaVersion:1,pool:'dev-preview',origin,sharedWorld:true,separateSignIn:true}))});
 const run=async(r,send,options={})=>{const res=response();await proxyAdminApi(r,res,{target:origin,pool:'dev-preview',send,...options});return res};
 test('opt-in bridge handshakes without credentials then narrows cookie/headers and rewrites exact origin',async()=>{
@@ -42,12 +42,12 @@ test('shared DEV proxy forwards the extended timeout only for an authorized V2 s
 
 test('bad target handshake never receives login credentials',async()=>{
  for(const change of [{pool:'production'},{origin:'https://different.invalid'},{sharedWorld:false},{separateSignIn:false},{schemaVersion:2}]){
-  let n=0;const res=await run(req({method:'POST',path:'/api/player/login',headers:{origin:'http://app.localhost:2000'},body:'{"password":"secret"}'}),async()=>{n++;const c=context();c.body=Buffer.from(JSON.stringify({...JSON.parse(c.body),...change}));return c});
+  let n=0;const res=await run(req({method:'POST',path:'/api/account/login',headers:{origin:'http://app.localhost:2000'},body:'{"password":"secret"}'}),async()=>{n++;const c=context();c.body=Buffer.from(JSON.stringify({...JSON.parse(c.body),...change}));return c});
   assert.equal(res.status,503);assert.equal(n,1);
  }
 });
 test('local cross-origin requests and malformed session cookies are denied before network',async()=>{
- for(const r of [req({method:'POST',path:'/api/player/login'}),req({headers:{origin:'https://evil.invalid'}}),req({headers:{cookie:`fa_player_local=${token}; fa_player_local=${token}`}}),req({headers:{cookie:'fa_player_local=bad'}}),req({path:'/api/admin/session',headers:{host:'localhost:2000'}})]){
+ for(const r of [req({method:'POST',path:'/api/account/login'}),req({headers:{origin:'https://evil.invalid'}}),req({headers:{cookie:`fa_player_local=${token}; fa_player_local=${token}`}}),req({headers:{cookie:'fa_player_local=bad'}}),req({path:'/api/admin/session',headers:{host:'localhost:2000'}})]){
   let n=0;const res=await run(r,async()=>{n++;return context()});assert.equal(res.status,403);assert.equal(n,0);
  }
 });
@@ -91,7 +91,7 @@ test('redirects, malformed/oversize context, upstream failures and unsafe cookie
 });
 test('same-origin commands retain CSRF/idempotency and logout clears only the local session cookie',async()=>{
  let n=0;
- const res=await run(req({path:'/api/player/logout',method:'POST',body:'{}',headers:{origin:'http://app.localhost:2000',cookie:`fa_player_local=${token}`,'content-type':'application/json','x-csrf-token':'csrf','idempotency-key':'key','accept-language':'it'}}),async(url,options)=>{
+ const res=await run(req({path:'/api/account/logout',method:'POST',body:'{}',headers:{origin:'http://app.localhost:2000',cookie:`fa_player_local=${token}`,'content-type':'application/json','x-csrf-token':'csrf','idempotency-key':'key','accept-language':'it'}}),async(url,options)=>{
   if(++n===1)return context();
   assert.equal(options.method,'POST');assert.equal(options.headers.origin,origin);assert.equal(options.headers['x-csrf-token'],'csrf');assert.equal(options.headers['idempotency-key'],'key');assert.equal(options.headers['accept-language'],'it');assert.equal(options.body.toString(),'{}');
   return {status:200,headers:{'set-cookie':['__Host-fa_player=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']},body:Buffer.from('{"signedOut":true}')};

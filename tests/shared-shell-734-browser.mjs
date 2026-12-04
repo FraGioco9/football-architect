@@ -64,15 +64,15 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const body=history?{schemaVersion:1,providerId:'authoritative-world-history',provenance:{kind:'authoritative',source:'closed-season-archive'},status:'empty',world,seasons:[]}:players?{ccDenomination:'cc-denomination-v2',page:1,pageSize:50,count:0,totalPages:1,players:[]}:preview?{schemaVersion:1,providerId:'authoritative-world',world,
     selectedSeason:world.seasonNumber,day:Number(url.searchParams.get('day')),
     publication:'published',fixtures:[]}:path==='/api/world'?worldPayload:
-    path==='/api/player/permissions'?(authorized?grants:denial):
-    path==='/api/player/session'?denial:null;
-   return route.fulfill({status:history||players||preview||path==='/api/world'||(authorized&&path==='/api/player/permissions')?200:401,
+    path==='/api/account/permissions'?(authorized?grants:denial):
+    path==='/api/account/session'?denial:null;
+   return route.fulfill({status:history||players||preview||path==='/api/world'||(authorized&&path==='/api/account/permissions')?200:401,
     contentType:'application/json',body:JSON.stringify(body??denial)});
   });
   const count=(when,path)=>requests.filter(r=>r.stage===when&&r.method==='GET'&&r.path===path).length;
   const apiCount=when=>requests.filter(r=>r.stage===when&&r.path.startsWith('/api/')).length;
   const waitWorld=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/world'&&r.status()===200,{timeout:15000});
-  const waitPermission=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/player/permissions'&&
+  const waitPermission=()=>page.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/permissions'&&
    r.status()===(authorized?200:401),{timeout:15000});
   const ready=async()=>page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',
    null,{timeout:15000});
@@ -104,7 +104,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.waitForTimeout(130);
    await assertPageInset(name+' hydrated');
    assert.equal(count(name,'/api/world'),1,name+' world read');
-   assert.equal(count(name,'/api/player/permissions'),permissionExpected?1:0,name+' permission read');
+   assert.equal(count(name,'/api/account/permissions'),permissionExpected?1:0,name+' permission read');
    const previews=requests.filter(r=>r.stage===name&&r.path==='/api/matches');
    const expectedPreviews=path==='/dashboard'?4:0;
    assert.equal(previews.length,expectedPreviews,name+' bounded published match previews');
@@ -120,7 +120,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    assert.equal(new Set(previews.map(item=>item.search)).size,previews.length,name+' distinct days');
    assert.equal(apiCount(name),1+(permissionExpected?1:0)+expectedPreviews,name+' total API reads');
    observations.push({case:name,worldGets:count(name,'/api/world'),
-    permissionGets:count(name,'/api/player/permissions'),matchPreviewGets:previews.length,
+    permissionGets:count(name,'/api/account/permissions'),matchPreviewGets:previews.length,
     totalApiGets:apiCount(name),distinctApiPaths:1+(permissionExpected?1:0)+(expectedPreviews?1:0)});
   };
   try{
@@ -497,7 +497,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
    assert.equal(await page.evaluate(()=>window.__profileSettings===document.getElementById('app-settings')),true);
    assert.equal(await page.locator('[data-user-profile]').count(),0);
-   assert.equal(count(stage,'/api/player/account/career'),0);
+   assert.equal(count(stage,'/api/account/career'),0);
    // Global search must use the final canonical competition URL, including
    // keyboard activation, without relying on a server redirect.
    await page.locator('#app-search-trigger').click();
@@ -544,7 +544,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/dashboard');
    }finally{releaseSlow();await page.unroute('**/transfers',holdTransfer)}
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
-   assert.equal(count(stage,'/api/player/permissions'),0,'persistent navigation does not remount account/admin shell');
+   assert.equal(count(stage,'/api/account/permissions'),0,'persistent navigation does not remount account/admin shell');
    observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
    if(localClub)await page.evaluate(()=>window.faNavigationPreview.reset());
    // A deliberately failed public document GET must fall back exactly once
@@ -604,7 +604,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     assert.equal(reload?.status(),200,'settings reload document');
     await worldReadReload;await permissionReload;await ready();
     assert.equal(count(stage,'/api/world'),1,'reload world');
-    assert.equal(count(stage,'/api/player/permissions'),1,'reload rechecks permission');
+    assert.equal(count(stage,'/api/account/permissions'),1,'reload rechecks permission');
     assert.equal(apiCount(stage),2,'reload API count');
     observations.push({case:stage,totalApiGets:2,distinctApiPaths:2});
    }
@@ -619,7 +619,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const bfcache=await page.evaluate(()=>
     (window.__faShellPageshow||[]).includes(true));
    assert.equal(count(stage,'/api/world'),1,'Back revalidates canonical world');
-   assert.equal(count(stage,'/api/player/permissions'),0,'Back reuses validated UI hint');
+   assert.equal(count(stage,'/api/account/permissions'),0,'Back reuses validated UI hint');
    assert.equal(apiCount(stage),1,'Back API count');
    observations.push({case:'back',bfcacheHit:bfcache,totalApiGets:1,distinctApiPaths:1});
    if(!authorized){
@@ -630,9 +630,9 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     await page.waitForURL(url=>url.pathname==='/account/login',{timeout:15000});
     await loginWorld;await ready();
     await page.waitForTimeout(150);
-    assert.equal(count(stage,'/api/player/session'),0,'confirmed anonymous skips redundant session');
+    assert.equal(count(stage,'/api/account/session'),0,'confirmed anonymous skips redundant session');
     assert.equal(count(stage,'/api/world'),1,'Login shell revalidates canonical public world');
-    assert.equal(count(stage,'/api/player/permissions'),0,'Login does not repeat Admin hint');
+    assert.equal(count(stage,'/api/account/permissions'),0,'Login does not repeat Admin hint');
     assert.equal(apiCount(stage),1,'anonymous Profile click loads Login shell world only');
     observations.push({case:stage,totalApiGets:1,distinctApiPaths:1,
      loginShellWorldGets:1,sessionGets:0});

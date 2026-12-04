@@ -32,8 +32,8 @@ export async function runArea(browser,area,engine='chromium',{afterInt24=false}=
    // The Admin denial scenario is specifically a signed-out visitor, not
    // an unavailable backend or an authenticated user without Admin rights.
    if(area==='admin'){
-    await page.route('**/api/player/permissions',r=>r.fulfill({status:401,json:{}}));
-    await page.route('**/api/player/session',r=>r.fulfill({status:401,json:{}}));
+    await page.route('**/api/account/permissions',r=>r.fulfill({status:401,json:{}}));
+    await page.route('**/api/account/session',r=>r.fulfill({status:401,json:{}}));
    }
    const errors=[];
    page.on('pageerror',e=>errors.push(e.message));

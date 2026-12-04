@@ -47,7 +47,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
    window.__faBfcachePageshow=[];
    window.addEventListener('pageshow',event=>window.__faBfcachePageshow.push(event.persisted));
   });
-  await page.route('**/api/player/permissions',route=>route.fulfill({
+  await page.route('**/api/account/permissions',route=>route.fulfill({
    status:401,contentType:'application/json',body:'{}'
   }));
   for(const [path,payload] of payloads){

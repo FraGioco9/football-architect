@@ -11,7 +11,7 @@ test('only an exact V2 sporting advance can outlive the default 15-second local 
  for(const [path,method] of [
   ['/api/admin/seasons/advance','GET'],['/api/admin/seasons/events/advance','POST'],
   ['/api/admin/seasons/prepare','POST'],['/api/admin/world','GET'],
-  ['/api/player/session','GET'],['/api/competitions/IT-1/seasons/1','GET'],
+  ['/api/account/session','GET'],['/api/competitions/IT-1/seasons/1','GET'],
   ['/api/admin/seasons/advance?unexpected=true','POST']
  ])assert.equal(upstreamTimeoutMs(path,method),15000,path+' '+method);
 });
@@ -39,7 +39,7 @@ test('forwards bounded same-origin API requests, Origin and cookies, without red
  const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target:'http://127.0.0.1:'+upstream.address().port}));bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
  try{
   const result=await new Promise((resolve,reject)=>{
-   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/player/login',method:'POST',headers:{Host:'app.localhost:2000',Origin:'http://app.localhost:2000','Content-Type':'application/json',Cookie:'fa_admin_local=synthetic','X-Forwarded-For':'evil'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,cookie:res.headers['set-cookie']}))});r.on('error',reject);r.end(JSON.stringify({email:'synthetic@example.invalid',password:'test-only-password'}));
+   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/account/login',method:'POST',headers:{Host:'app.localhost:2000',Origin:'http://app.localhost:2000','Content-Type':'application/json',Cookie:'fa_admin_local=synthetic','X-Forwarded-For':'evil'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body,cookie:res.headers['set-cookie']}))});r.on('error',reject);r.end(JSON.stringify({email:'synthetic@example.invalid',password:'test-only-password'}));
   });assert.equal(result.status,200);assert.equal(result.body,'{"ok":true}');assert.match(result.cookie[0],/HttpOnly/);
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
@@ -119,7 +119,7 @@ test('LAN opt-in serves only anonymous world and competition GETs on a verified 
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);
    assert.equal(res.status,200,path);assert.equal(JSON.parse(res.body).ok,true);assert.equal(res.headers['set-cookie'],undefined);
   }
-  for(const path of ['/api/admin/world','/api/player/session','/api/local-dev/inbox']){
+  for(const path of ['/api/admin/world','/api/account/session','/api/local-dev/inbox']){
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);assert.equal(res.status,403,path);
   }
   for(const [reason,request,options] of [
@@ -166,24 +166,24 @@ test('protected next-season routes enforce exact method and forward only to the 
 test('Player bridge is app-only and enforces exact routes and methods',async()=>{
  const target='http://127.0.0.1:8787';
  for(const [path,method,host,expected] of [
-  ['/api/player/login','POST','localhost:2000',403],
-  ['/api/player/login','GET','app.localhost:2000',405],
-  ['/api/player/unknown','POST','app.localhost:2000',404],
-  ['/api/player/register?next=evil','POST','app.localhost:2000',403]
+  ['/api/account/login','POST','localhost:2000',403],
+  ['/api/account/login','GET','app.localhost:2000',405],
+  ['/api/account/unknown','POST','app.localhost:2000',404],
+  ['/api/account/register?next=evil','POST','app.localhost:2000',403]
  ]){
   const result=response();await proxyAdminApi({...req(path,'127.0.0.1',host),method},result,{target});assert.equal(result.status,expected);
  }
 });
 test('Player bridge preserves validated app host and session cookie for Worker origin checks',async()=>{
  const upstream=createServer(async(req,res)=>{
-  assert.equal(req.url,'/api/player/session');assert.equal(req.headers.host,'app.localhost:2000');
+  assert.equal(req.url,'/api/account/session');assert.equal(req.headers.host,'app.localhost:2000');
   assert.equal(req.headers.cookie,'fa_player_local=synthetic');assert.equal(req.headers['x-forwarded-host'],undefined);
   res.writeHead(200,{'Content-Type':'application/json'});res.end('{"authenticated":true}');
  });upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
  const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target:'http://127.0.0.1:'+upstream.address().port}));bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
  try{
   const result=await new Promise((resolve,reject)=>{
-   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/player/session',headers:{Host:'app.localhost:2000',Cookie:'fa_player_local=synthetic','X-Forwarded-Host':'evil.invalid'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body}))});r.on('error',reject);r.end();
+   const r=request({hostname:'127.0.0.1',port:bridge.address().port,path:'/api/account/session',headers:{Host:'app.localhost:2000',Cookie:'fa_player_local=synthetic','X-Forwarded-Host':'evil.invalid'}},res=>{let body='';res.on('data',c=>body+=c);res.on('end',()=>resolve({status:res.statusCode,body}))});r.on('error',reject);r.end();
   });assert.equal(result.status,200);assert.equal(JSON.parse(result.body).authenticated,true);
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))]);}
 });
@@ -597,7 +597,7 @@ test('private Inbox bridge forwards only canonical list, detail and read-state p
  upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
  const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target:'http://127.0.0.1:'+upstream.address().port}));
  bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
- const id='00000000-0000-4000-8000-000000000001',base='/api/player/inbox';
+ const id='00000000-0000-4000-8000-000000000001',base='/api/account/inbox';
  const send=(path,method='GET',host='app.localhost:2000')=>new Promise((resolve,reject)=>{
   const headers={Host:host,Cookie:'fa_player_local=fixture'};
   if(method==='POST')Object.assign(headers,{Origin:'http://app.localhost:2000','Content-Type':'application/json','X-CSRF-Token':'fixture-csrf'});
@@ -686,10 +686,21 @@ test('#675 Season 0 confirmations use the exact protected POST through the local
 
 // API-CLEANUP-01 A02: retired paths must not be forwarded, even with credentials.
 test('retired Admin routes and duplicate World read are not proxied',async()=>{
- const paths=['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/player/admin/world'];
+ const paths=['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/account/admin/world'];
  for(const path of paths)for(const method of ['GET','POST']){
   const res=response();
   await proxyAdminApi({...req(path,'127.0.0.1','app.localhost:2000'),method},res,{target:'http://127.0.0.1:8787'});
   assert.equal(res.status,404,path+' '+method);
+ }
+});
+
+test('retired singular Player namespace is not routed by the DEV bridge',async()=>{
+ for(const path of ['/api/player/login','/api/player/session','/api/player/admin/world','/api/player/account/profile','/api/player/inbox']){
+  for(const method of ['GET','POST']){
+   const res=response();
+   const handled=await proxyAdminApi({...req(path,'127.0.0.1','app.localhost:2000'),method},res,{target:'http://127.0.0.1:8787'});
+   assert.equal(handled,false,path+' '+method);
+   assert.equal(res.status,0);
+  }
  }
 });

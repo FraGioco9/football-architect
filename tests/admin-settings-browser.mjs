@@ -27,7 +27,7 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    let adminCalls=0;
    await page.route('**/api/admin/**',async route=>{adminCalls++;return route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'});});
-   await page.route('**/api/player/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'}));
+   await page.route('**/api/account/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'}));
    await page.route('**/api/world',route=>route.fulfill({status:503,contentType:'application/json',body:'{"error":{"code":"world_unavailable"}}'}));
    const routeStart=timing.now();
    await page.goto('http://localhost:2000/settings');
@@ -68,7 +68,7 @@ try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};
    const page=await context.newPage(),errors=[];
    page.on('pageerror',e=>errors.push(e.message));
-   await page.route('**/api/player/permissions',route=>{
+   await page.route('**/api/account/permissions',route=>{
     permissionReads++;
     return route.fulfill({status:revoked?401:grant==='unavailable'?503:200,contentType:'application/json',body:JSON.stringify({permissions:revoked?[]:permissions})});
    });
@@ -163,7 +163,7 @@ try{
   try{
    const page=await context.newPage(),errors=[];let adminCalls=0,permissionReads=0,previewCalls=0,commitCalls=0,sessionReads=0;
    page.on('pageerror',error=>errors.push(error.message));
-   await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
+   await page.route('**/api/account/permissions',route=>{permissionReads++;return route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:permissionSet})})});
    await page.route('**/api/admin/**',route=>{adminCalls++;return route.fulfill({status:503,body:'not allowed'})});
    // An isolated API fixture; the real Worker/D1 transactions are tested separately.
    await page.route('**/api/admin/inspection/access',route=>route.fulfill({status:200,contentType:'application/json',body:JSON.stringify({reset:permissionSet.includes('admin.world.write'),economy:false,monitoring:true,audit:true})}));
@@ -507,7 +507,7 @@ try{
   try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:20,seasonNumber:1,day:15,phase:'active'},stale=false,writes=0,pendingActions=[];
    const page=await context.newPage(),errors=[];page.on('pageerror',error=>errors.push(error.message));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.route('**/api/admin/**',async route=>{
     const path=new URL(route.request().url()).pathname;let payload;
@@ -561,8 +561,8 @@ try{
    const page=await context.newPage();
    let permissionReads=0,sessionReads=0;
    const unauthorized={status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'};
-   await page.route('**/api/player/permissions',route=>{permissionReads++;return route.fulfill(unauthorized)});
-   await page.route('**/api/player/session',route=>{sessionReads++;return route.fulfill(unauthorized)});
+   await page.route('**/api/account/permissions',route=>{permissionReads++;return route.fulfill(unauthorized)});
+   await page.route('**/api/account/session',route=>{sessionReads++;return route.fulfill(unauthorized)});
    await page.route('**/api/world',route=>route.fulfill({status:503,contentType:'application/json',body:'{}'}));
    await page.goto('http://app.localhost:2000/dashboard',{waitUntil:'networkidle'});
    assert.equal(permissionReads,1,'First public page checks Admin link visibility once');
@@ -592,7 +592,7 @@ try{
    let initial=true,hold=false,permissionReads=0,writes=0;
    const initialGate=new Promise(resolve=>releaseInitial=resolve),pageGate=new Promise(resolve=>releasePage=resolve);
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>{permissionReads++;return r.fulfill({status:200,contentType:'application/json',
+   await page.route('**/api/account/permissions',r=>{permissionReads++;return r.fulfill({status:200,contentType:'application/json',
     body:JSON.stringify({permissions:['admin.access','admin.world.read']})})});
    await page.route('**/api/admin/contracts*',async r=>{
     if(r.request().method()!=='GET'){writes++;return r.fulfill({status:405,contentType:'application/json',body:'{}'})}
@@ -659,7 +659,7 @@ try{
    let previews=0,previewFailure='',listFailure=false,signable=false,signed=false,signCalls=0,signKey='';
    const quoteHash='a'.repeat(64);
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',async r=>{await permissionGate;return r.fulfill({json:{permissions:['admin.access','admin.world.read','admin.world.write']}})});
+   await page.route('**/api/account/permissions',async r=>{await permissionGate;return r.fulfill({json:{permissions:['admin.access','admin.world.read','admin.world.write']}})});
    await page.route('**/api/admin/session',r=>r.fulfill({json:{csrfToken:'test-csrf'}}));
    await page.route(/\/api\/admin\/contracts(?:\/(?:preview|sign)|\?[^#]*)?$/,async r=>{
     const request=r.request();
@@ -784,7 +784,7 @@ try{
    const page=await context.newPage(),errors=[];
    page.on('pageerror',error=>errors.push(error.message));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read']})}));
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({permissions:['admin.access','admin.world.read']})}));
    await page.route('**/api/admin/world',r=>{
     assert.equal(r.request().method(),'GET');
     return r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({world:{seasonNumber:3}})});
@@ -823,7 +823,7 @@ try{
     accountEmail:i===0?'holder@example.invalid':null,updatedAt:null,version:0
    }));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',r=>r.fulfill({status:200,contentType:'application/json',
+   await page.route('**/api/account/permissions',r=>r.fulfill({status:200,contentType:'application/json',
     body:JSON.stringify({permissions:['admin.access','admin.world.read','admin.world.write']})}));
    await page.route('**/api/admin/club-licenses**',route=>{
     const url=new URL(route.request().url());
@@ -935,7 +935,7 @@ try{
    const clubs=Array.from({length:320},(_,i)=>({clubKey:'FA-'+(i+1),name:'Club '+(i+1),
     accountId:null,accountEmail:null,updatedAt:null,version:0}));
    await page.route('**/api/world',r=>r.fulfill({status:503,contentType:'application/json',body:'{}'}));
-   await page.route('**/api/player/permissions',async r=>{
+   await page.route('**/api/account/permissions',async r=>{
     permissionReads++;
     if(hold&&authGate)await authGate;
     return r.fulfill({status:authorized?200:401,contentType:'application/json',
@@ -985,7 +985,7 @@ try{
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:0,seasonNumber:0,day:0,phase:'unstarted'};const paydayRequests=[],listRequests=[];let ledgerFailure=false,ledgerStale=false;
    const cursor='1770000000:11111111-1111-4111-8111-111111111111';
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
+   await page.route('**/api/account/permissions',route=>ok(route,{permissions:base?['admin.access','admin.world.read',...(write?['admin.world.write']:[])]:[]}));
    await page.route('**/api/world',route=>ok(route,{},503));
    await page.route('**/api/admin/**',route=>{
     const p=new URL(route.request().url()).pathname;
@@ -1206,7 +1206,7 @@ try{
    let denied=false,held=false,release=()=>{},requests=[];
    const world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:3,day:28,phase:'active'};
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/matches?*',async r=>{
     assert.equal(r.request().method(),'GET');
@@ -1291,7 +1291,7 @@ try{
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let world={schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision:90,seasonNumber:49,day:56,phase:'closed'},approved=false,ready=false,writes=0;
    const hash='a'.repeat(64),ok=(r,data,status=200)=>r.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read','admin.world.write']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read','admin.world.write']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/**',r=>{
     const p=new URL(r.request().url()).pathname;
@@ -1337,7 +1337,7 @@ try{
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
    let release,gate=new Promise(resolve=>{release=resolve}),calls=0,status=200;
    const fixture={checkedAt:1770000000,services:{environment:'local',databasePool:'unmarked',apiResponse:'received',databaseAccess:'read_verified'},world:{seasonNumber:0,day:0,phase:'unstarted',revision:0,calendarPublished:false,sportingDaysProcessed:null,lastSportingRecordedAt:null},processing:{mode:'season-zero',completed:0,remaining:2,nextEvent:null,blocked:false,lastCompleted:null}};
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/monitoring',async r=>{assert.equal(r.request().method(),'GET');calls++;if(gate)await gate;return ok(r,status===200?fixture:{error:{code:'fixture'}},status)});
    await page.goto('http://app.localhost:2000/admin/monitoring',{waitUntil:'domcontentloaded'});
@@ -1372,7 +1372,7 @@ try{
    const page=await context.newPage(),errors=[],reads=[];let denied=false,hold=true,gate=new Promise(resolve=>{release=resolve});
    page.on('pageerror',e=>errors.push(e.message));
    const ok=(route,data,status=200)=>route.fulfill({status,contentType:'application/json',body:JSON.stringify(data)});
-   await page.route('**/api/player/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
+   await page.route('**/api/account/permissions',r=>ok(r,{permissions:['admin.access','admin.world.read']}));
    await page.route('**/api/world',r=>ok(r,{},503));
    await page.route('**/api/admin/audit*',async r=>{
     assert.equal(r.request().method(),'GET');

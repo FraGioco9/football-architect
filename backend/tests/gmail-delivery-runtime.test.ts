@@ -28,29 +28,29 @@ it('uses the configured Gmail transport through real registration, one-time veri
   links.push(atob(part.replace(/\s/g,'')).match(/https:\/\/[^\s]+/)![0]);
   return Response.json({id:'synthetic-message',threadId:'synthetic-thread',labelIds:['SENT']});
  });
- const created=await call('/api/player/register',{email:'tester@example.invalid',password,username:'Gmail_Tester'});
+ const created=await call('/api/account/register',{email:'tester@example.invalid',password,username:'Gmail_Tester'});
  expect(created.status,JSON.stringify({body:await created.clone().json(),requests,links})).toBe(202);expect(await created.json()).toEqual({accepted:true,verificationRequired:true});
  const verify=new URL(links[0]);expect(verify.origin).toBe(origin);expect(verify.pathname).toBe('/account/verify-email');expect(verify.searchParams.get('lang')).toBe('it');
  const token=verify.searchParams.get('token')!;
  expect((await db.prepare('SELECT token_digest FROM player_one_time_tokens').first<{token_digest:string}>())?.token_digest).not.toBe(token);
- expect((await call('/api/player/verify-email',{token})).status).toBe(200);
- expect((await call('/api/player/verify-email',{token})).status).toBe(400);
- const login=await call('/api/player/login',{email:'tester@example.invalid',password});expect(login.status).toBe(200);
+ expect((await call('/api/account/verify-email',{token})).status).toBe(200);
+ expect((await call('/api/account/verify-email',{token})).status).toBe(400);
+ const login=await call('/api/account/login',{email:'tester@example.invalid',password});expect(login.status).toBe(200);
  const cookie=login.headers.get('set-cookie')!.split(';')[0];
- expect((await call('/api/player/password-reset/request',{email:'tester@example.invalid'})).status).toBe(202);
+ expect((await call('/api/account/password-reset/request',{email:'tester@example.invalid'})).status).toBe(202);
  const reset=new URL(links[1]);expect(reset.pathname).toBe('/account/recover');expect(reset.searchParams.get('lang')).toBe('it');
  const resetBody={token:reset.searchParams.get('token'),newPassword:password+'-new'};
- expect((await call('/api/player/password-reset/complete',resetBody)).status).toBe(200);
- expect((await call('/api/player/password-reset/complete',resetBody)).status).toBe(400);
- expect((await worker.fetch(new Request(origin+'/api/player/session',{headers:{'CF-Connecting-IP':'192.0.2.45',Cookie:cookie}}),config)).status).toBe(401);
+ expect((await call('/api/account/password-reset/complete',resetBody)).status).toBe(200);
+ expect((await call('/api/account/password-reset/complete',resetBody)).status).toBe(400);
+ expect((await worker.fetch(new Request(origin+'/api/account/session',{headers:{'CF-Connecting-IP':'192.0.2.45',Cookie:cookie}}),config)).status).toBe(401);
  expect((await db.prepare('SELECT COUNT(*) AS n FROM account_permissions').first<{n:number}>())?.n).toBe(0);
 });
 it('removes pending registration for blocked recipients and OAuth failure',async()=>{
  vi.spyOn(globalThis,'fetch').mockImplementation(async()=>Response.json({error:'private-provider-response'},{status:401}));
- const failed=await call('/api/player/register',{email:'other@example.invalid',password,username:'No_Gmail_Delivery'});
+ const failed=await call('/api/account/register',{email:'other@example.invalid',password,username:'No_Gmail_Delivery'});
  expect(failed.status).toBe(503);expect(await failed.json()).toEqual({error:{code:'verification_unavailable'}});
  expect((await db.prepare("SELECT count(*) AS n FROM player_accounts WHERE username='No_Gmail_Delivery'").first<{n:number}>())?.n).toBe(0);
- expect((await call('/api/player/register',{email:'tester@example.invalid',password,username:'Failed_Gmail_Delivery'})).status).toBe(503);
+ expect((await call('/api/account/register',{email:'tester@example.invalid',password,username:'Failed_Gmail_Delivery'})).status).toBe(503);
  expect((await db.prepare("SELECT count(*) AS n FROM player_accounts WHERE username='Failed_Gmail_Delivery'").first<{n:number}>())?.n).toBe(0);
  expect((await db.prepare('SELECT count(*) AS n FROM player_one_time_tokens').first<{n:number}>())?.n).toBe(0);
 });
@@ -58,7 +58,7 @@ it('never activates Gmail from local or Production configurations or absent reci
  const transport=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('no_external_calls'));
  for(const extra of [{PLAYER_MODE:'local',PLAYER_ORIGIN:'http://app.localhost:2000'},{PLAYER_MODE:'production'},
   {PLAYER_EMAIL_PREVIEW_RECIPIENTS:''},{GMAIL_REFRESH_TOKEN:''}]){
-  expect((await call('/api/player/register',{email:'blocked@example.invalid',password,username:'Blocked_Gmail'},{...config,...extra})).status).toBe(503);
+  expect((await call('/api/account/register',{email:'blocked@example.invalid',password,username:'Blocked_Gmail'},{...config,...extra})).status).toBe(503);
  }
  expect(transport).not.toHaveBeenCalled();
 });

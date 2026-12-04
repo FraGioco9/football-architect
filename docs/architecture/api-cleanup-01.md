@@ -7,7 +7,10 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
 - [ ] A01 verification — exact-head CI and browser/runtime QA; reconcile open PR overlaps before merge; confirm repository-wide request caller scan (GitHub code search incomplete at initial audit).
 - [x] A02 — Retired and duplicate endpoints: remove four retired routes and duplicate Admin World read from Worker and DEV proxy.
 - [ ] A02 verification — exact-head CI, full tracked caller scan and open PR reconciliation.
-- [ ] A03 — Canonical namespaces and names: approve target mapping before migration; account vs footballer, club training, DEV isolation.
+- [ ] A03 — Canonical namespaces and names.
+  - [x] A03.1 — Move the account HTTP surface from singular Player to Account; flatten the duplicated account segment. Preserve public footballer APIs.
+  - [ ] A03.1 verification — exact-head runtime/browser CI, full tracked caller scan and active PR reconciliation.
+  - [ ] A03.2 — Canonical DEV namespace; decide coordinated preview handshake migration and #974 Training route integration before cutover.
 - [ ] A04 — Query semantics and pagination review: preserve necessary filters; assess contractSummary, page/offset/cursor, sort/order, season and match context semantics.
 - [ ] A05 — Shared route contract and DEV proxy parity: reconcile ghost club overview, missing match events/context and obsolete Players page probe; preserve authorization, origin, CSRF, idempotency, environment and anonymous-read boundaries.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
@@ -30,6 +33,15 @@ Parent: `e93d0b93be4b835b43ef8f871597aed216cea99a`. Main remains `d8e2b7290e8df2
 - Targeted consumer scan found no calls in inspected production assets; historical/negative test references remain intentional. Tests exercise removed routes and canonical authorization. No database or deployment changes.
 - A01 workflows were still running when A02 was implemented; do not mark either verification complete. Full caller scan and open PR overlap reconciliation remain gates.
 - Test execution pending exact-head CI.
+
+## A03.1 — intervention log
+Parent: `bf4470e788e41768200ffd09b9eb127cb2222910`. Main at review: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
+
+- Replace the singular `/api/player/*` account namespace with `/api/account/*`. Flatten old `/api/player/account/*` into `/api/account/*`. Login/logout/registration/email verification/password reset/session/permissions, profile/settings, Inbox and club-role actions move as one coherent macro intervention.
+- Public footballer `/api/players` and protected `/api/admin/*` paths remain unchanged. Internal class/function names, cookie names, database tables, session hashing, CSRF, Origin, environment and idempotency contracts remain unchanged.
+- Update Worker, route helper regexes, DEV proxy allowlist and shared proxy Inbox cache behavior, application fetch callers, runtime/browser fixtures and manual Preview workflow. Add regression guards for retired paths and tracked production request producers; old namespace is not an alias.
+- Training #974 is not part of this branch and must adopt the approved canonical path on integration; DEV endpoints and Preview handshake stay unchanged pending coordinated cutover. No deployment, database, main or other PR mutation.
+- Prior A01/A02 CI still pending at inspection (one superseded FULL run cancelled, replacement running); do not mark PASS. GitHub static scan is targeted and code search incomplete; tracked-source guard authored, execution pending. Reconcile #951/#954/#974 and other active branches before merge.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
