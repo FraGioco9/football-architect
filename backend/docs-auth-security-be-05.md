@@ -14,19 +14,20 @@ Issue #352. Starting point: `main@2b7a671aad738a7ac0b8645b39fb32d0761514b1`; squ
 
 ## Threat boundaries and endpoint permission matrix
 
+> **Route reconciliation (#973, 2026-12-05):** account route names and retired Admin status below follow the canonical route inventory and current HTTP handlers at `main@fcdac32f49d3427dd49aca37451b90acbee395a0`. Earlier `/api/player/*` examples and the former 410 expectation were historical; they are not current API contracts. This correction does not change runtime behavior or certify hosted QA.
+
 | Exact route group | Anonymous | Player without Admin grants | Linked Admin with grants | Gate |
 | --- | --- | --- | --- | --- |
 | `GET /api/world`; `GET /api/competitions/{IT,ENG,ES,DE,FR,PT,NL,BR}-{1,2}/seasons/{n}`; `GET /api/competitions/int-{1,2}/seasons/{n}`; `GET /api/calendar/seasons/{n}/days/{1..56}` | Read | Read | Read | Public projection, input check, environment pool guard; no bearer authority |
-| `POST /api/player/login` | Yes | Yes | Yes | JSON, exact Origin, hashed source+account throttling, active verified identity, Argon2id, new opaque cookie |
-| `POST /api/player/register`, `/api/player/verify-email` | Yes | Yes | Yes | Exact Origin, registration limits, pending/verified transition, generic duplicate-email result, single-use verification digest; delivery gate |
-| `POST /api/player/password-reset/request`, `/api/player/password-reset/complete` | Yes | Yes | Yes | Origin, reset throttle and generic unknown-email result, expiring single-use token, password rotation/revocation; delivery gate |
-| `GET /api/player/session`, `/api/player/sessions`, `/api/player/permissions` | 401 | Own account | Own account | Valid Player cookie, account version, verification, 30d absolute/7d idle session and DB recheck |
-| `POST /api/player/logout`, `/api/player/account/change-password`, `/api/player/account/revoke-other-sessions`, `/api/player/account/delete` | 401 | Own account only | Own account; linked Admin deletion denied | Player session, Origin, CSRF, atomic preconditions; password changes revoke linked legacy sessions |
-| `GET /api/player/admin/world` | 401 | 403 | `admin.access` + `admin.world.read` | Verified enabled audit link, same email, current D1 grants |
+| `POST /api/account/login` | Yes | Yes | Yes | JSON, exact Origin, hashed source+account throttling, active verified identity, Argon2id, new opaque cookie |
+| `POST /api/account/register`, `/api/account/verify-email` | Yes | Yes | Yes | Exact Origin, registration limits, pending/verified transition, generic duplicate-email result, single-use verification digest; delivery gate |
+| `POST /api/account/password-reset/request`, `/api/account/password-reset/complete` | Yes | Yes | Yes | Origin, reset throttle and generic unknown-email result, expiring single-use token, password rotation/revocation; delivery gate |
+| `GET /api/account/session`, `/api/account/sessions`, `/api/account/permissions` | 401 | Own account | Own account | Valid Player cookie, account version, verification, 30d absolute/7d idle session and DB recheck |
+| `POST /api/account/logout`, `/api/account/change-password`, `/api/account/revoke-other-sessions`, `/api/account/delete` | 401 | Own account only | Own account; linked Admin deletion denied | Player session, Origin, CSRF, atomic preconditions; password changes revoke linked legacy sessions |
 | `GET /api/admin/session`, `/api/admin/world`, `/api/admin/monitoring`, `/api/admin/seasons/events`, `/api/admin/seasons/archives`, `/api/admin/seasons/history`, `/api/admin/seasons/next-candidate` | 401 | 403 | `admin.access` + `admin.world.read` | Unified Player session + linked historical audit identity |
 | `POST /api/admin/seasons/next-approve`, `/next-prepare`, `/prepare`, `/calendar`, `/start`, `/advance`, `/archive`, `/close` | 401 | 403 | `admin.access` + `admin.world.write` | Origin + Player CSRF, current D1 grants, transaction-time guard and sporting/idempotency preconditions |
 | `POST /api/admin/seasons/events/reschedule`, `/initialize`, `/confirm`, `/start`, `/advance`, `/domestic-calendar`, `/international-draw`, `/international-calendar`; `POST /api/admin/world/reset` | 401 | 403 | `admin.access` + `admin.world.write` | Same Admin mutation boundary with domain-specific commands |
-| `POST /api/admin/login`, `POST /api/admin/logout` | 410 | 410 | 410 | Legacy Admin credentials retired: no session issuance or revocation |
+| `POST /api/admin/login`, `POST /api/admin/logout` | 404 | 404 | 404 | Retired, unlisted routes: no session issuance or revocation |
 | `GET /api/environment` | Preview pool metadata | Same | Same | Preview only, `dev-preview` D1 marker, no query or private identity fields |
 | `GET /api/local-dev/inbox` | Local opt-in | Local opt-in | Local opt-in | Local loopback, origin/fetch-site restrictions, private headers + HTML CSP |
 | Unrecognized API route or wrong method | 404/405 | 404/405 | 404/405 | Exact match before auth; no fallback dispatch |
