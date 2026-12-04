@@ -405,3 +405,26 @@ test('B17e native audit log verification fails closed on incomplete or corrupted
  assert.throws(()=>parse(parts.map((line,i)=>i===6?line.replace('"records":4','"records":5'):line)));
  assert.throws(()=>parse(parts.map((line,i)=>i===5?line.replace('noncode-symbol:','symbol:'):line)));
 });
+
+test('brand audit retains exact case variants of underscore identifiers for review',async()=>{
+ const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-underscore-prefix-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ const lower='fa'+'_legacy',upper='FA'+'_RUN_2',mixed='Fa'+'_Mixed',other='fA'+'_probe',operator='__'+'fa'+'_dev__';
+ try{
+  git('init','-q');
+  writeFileSync(join(root,'source.js'),[lower,lower,upper,mixed,other,'x'+upper,'fc_legacy',operator].join(' ')+'\n');
+  writeFileSync(join(root,'data.json'),JSON.stringify({id:lower}));
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  writeFileSync(join(root,'untracked.js'),'fa'+'_untracked');
+  const code=identifierInventory(root),nonCode=nonCodeIdentifierInventory(root,code.head);
+  assert.deepEqual(code.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),
+   [[upper,1,['source.js']],[mixed,1,['source.js']],[operator,1,['source.js']],[other,1,['source.js']],[lower,2,['source.js']]]);
+  assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[lower,1,['data.json']]]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
