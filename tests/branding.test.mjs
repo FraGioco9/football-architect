@@ -195,6 +195,13 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  const seasonCss=read('assets/world-history.css');
  for(const suffix of ['{',':hover',':focus-visible','[aria-expanded="false"]'])assert.ok(seasonCss.includes('.fc-world-history-season-toggle'+suffix),'season toggle '+suffix);
 
+ // Rewards row helper and its CSS are a separate presentation-only namespace.
+ const retiredRewardRow='fa'+'-reward-row',canonicalRewardRow='fc-reward-row';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRewardRow||value.identifier.startsWith(retiredRewardRow+':')),false,retiredRewardRow+' must not remain in tracked sources');
+ assert.ok(read('assets/competition-rewards.css').includes('.'+canonicalRewardRow+'{'),canonicalRewardRow+' CSS');
+ assert.ok(read('assets/competition-rewards.css').includes('.'+canonicalRewardRow+':last-child{'),canonicalRewardRow+' last child CSS');
+ assert.ok(read('tools/render-competition-rewards.mjs').includes('class="'+canonicalRewardRow+'"'),canonicalRewardRow+' helper');
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');

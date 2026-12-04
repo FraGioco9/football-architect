@@ -8,7 +8,7 @@ export function refreshRewardAmounts(html){
  return html.replace(/<span data-reward-amount="(\d+(?:\.\d+)?)"( data-reward-average)?>[^<]*<\/span>/g,(_,value,average)=>amount(Number(value),!!average));
 }
 export function renderRewardCard(id){const r=competitionRewards(id);return r?'<small class="fa-reward-card-pool">'+amount(r.pool)+'</small>':'';}
-const row=(key,en,value)=>'<div class="fa-reward-row"><dt>'+label(key,en)+'</dt><dd>'+value+'</dd></div>';
+const row=(key,en,value)=>'<div class="fc-reward-row"><dt>'+label(key,en)+'</dt><dd>'+value+'</dd></div>';
 const states=()=>'<div class="fa-reward-evidence" aria-live="polite">'+[
  ['rewardEvidenceHistory','Historical rewards unavailable.'],
  ['rewardEvidenceZero','Season not started; planned amounts only.'],
