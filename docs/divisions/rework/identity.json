@@ -55,7 +55,7 @@
       "name": "Liga de la Unión",
       "primaryLight": "#B13927",
       "primaryDark": "#FF927D",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "ES-2",

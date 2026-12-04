@@ -6,7 +6,8 @@ const pins={
   "int-1": "b194782c6ae023a22be5f8a80f72171f9554b22e",
   "int-2": "da1fd17d04a09b6b8a955e45d2a5b695ad34056b",
   "IT-1": "9e036a3450a8621457e28f639c23e4b45a0311e4",
-  "IT-2": "665281ea686b3a9d39e76ab1b9a4b64bf952f059"
+  "IT-2": "665281ea686b3a9d39e76ab1b9a4b64bf952f059",
+  "ES-1": "bec7ae97066f777a6e76fc359d313a2ab8b5df71"
 };
 function normalize(raw,id,primary){
  let source=raw.trim().replace(/^<\?xml[^?]*\?>\s*/,"");
@@ -103,6 +104,23 @@ function annotate(svg,p,sha,role,variant,theme){
  if(depth!==1)throw Error("graph nesting");
  return '<?xml version="1.0" encoding="UTF-8"?>\n'+lines[0]+'\n  <title>'+xml(title)+'</title>\n  <desc>'+xml(desc)+'</desc>\n  <metadata>'+meta+'</metadata>\n'+graph+'\n</svg>\n';
 }
+function approvedVariants(raw) {
+ const outputs={master:raw};
+ for(const variant of ["primary","compact"])for(const theme of ["light","dark"]){
+  const height=variant==="primary"?1480:1024;
+  let svg=raw.replace(' — Primary Light</title>',` — ${variant==="primary"?"Primary":"Compact"} ${theme==="light"?"Light":"Dark"}</title>`)
+   .replace("logo master. Symbol and outlined wordmark.",variant==="primary"?"logo variant. Symbol and outlined wordmark.":"logo variant. Symbol only.")
+   .replace('"assetRole": "master"','"assetRole": "variant"')
+   .replace('"variant": "primary"',`"variant": "${variant}"`)
+   .replace('"theme": "light"',`"theme": "${theme}"`)
+   .replace('viewBox="0 0 1024 1480" width="1024" height="1480"',`viewBox="0 0 1024 ${height}" width="1024" height="${height}"`)
+   .replace(/("viewBox": \[\s*0,\s*0,\s*1024,\s*)1480(\s*\])/,"$1"+String(height)+"$2");
+  if(variant==="compact")svg=svg.replace(/  <g id="Wordmark">[\s\S]*<\/g>\n(?=<\/svg>\n$)/,"");
+  if(theme==="dark")svg=svg.replaceAll('fill="#B13927"','fill="#FF927D"').replaceAll('fill="#243039"','fill="#F5F1E8"');
+  outputs[variant+"-"+theme]=svg;
+ }
+ return outputs;
+}
 const registry=JSON.parse(readFileSync(new URL("identity.json",root),"utf8"));
 const check=process.argv[2]==="--check";
 if(process.argv.length>(check?3:2))throw Error("Usage: node tools/generate-competition-identity-variants.mjs [--check]");
@@ -113,7 +131,23 @@ for(const [id,pin] of Object.entries(pins)){
  const hash=createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
  if(hash!==pin)throw Error("unreviewed master bytes: "+id);
  const sha=createHash("sha256").update(bytes).digest("hex");
- const geometry=normalize(bytes.toString("utf8"),id,p.primaryLight);
+ const raw=bytes.toString("utf8");
+ if(id==="ES-1"){
+  const original=readFileSync(new URL(id+"/original.svg",root));
+  const originalSha=createHash("sha256").update(original).digest("hex");
+  const header=raw.match(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n(<svg [^<>]+>\n)  <title>[^<>]+<\/title>\n  <desc>[^<>]+<\/desc>\n  <metadata>([\s\S]*?)<\/metadata>\n/);
+  if(!header)throw Error("approved master metadata missing");
+  const meta=JSON.parse(header[2]);
+  if(meta.competitionId!==id||meta.competitionName!==p.name||meta.palette.light.primary!==p.primaryLight||meta.palette.dark.primary!==p.primaryDark||meta.typography.provenanceStatus!=="verified"||meta.provenance.sourceSha256!==originalSha)throw Error("approved master metadata drift");
+  normalize(header[1]+raw.slice(header[0].length),id,p.primaryLight);
+  for(const [name,svg] of Object.entries(approvedVariants(raw))){
+   const file=new URL(id+"/"+name+".svg",root);
+   if(check){if(readFileSync(file,"utf8")!==svg)throw Error("variant drift "+id+"/"+name);}
+   else writeFileSync(file,svg);
+  }
+  continue;
+ }
+ const geometry=normalize(raw,id,p.primaryLight);
  const v=variants(geometry,p.primaryLight,p.primaryDark);
  const outputs={master:annotate(geometry,p,sha,"master","primary","light")};
  for(const [name,svg] of Object.entries(v)){
@@ -126,4 +160,4 @@ for(const [id,pin] of Object.entries(pins)){
   else writeFileSync(file,svg);
  }
 }
-console.log("4 pinned sources / 4 canonical masters / 16 deterministic pilot variants "+(check?"verified":"generated"));
+console.log(`${Object.keys(pins).length} pinned sources / ${Object.keys(pins).length} canonical masters / ${Object.keys(pins).length*4} deterministic pilot variants `+(check?"verified":"generated"));
