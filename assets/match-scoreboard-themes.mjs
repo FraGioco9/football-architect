@@ -34,7 +34,7 @@ const approvedPrimary=Object.freeze({
  'FR-1':'#393F98','FR-2':'#6651A1',
  'IT-1':'#087047','IT-2':'#006C69',
  'NL-1':'#8B5129','NL-2':'#88683C',
- 'PT-1':'#745064','PT-2':'#675F7D'
+ 'PT-1':'#752D81','PT-2':'#675F7D'
 });
 const validHex=/^#[0-9A-F]{6}$/;
 const neutral=Object.freeze({backgroundHex:'#243039',foregroundHex:'#F5F1E8',accentHex:'#F5F1E8',logoAsset:null,kind:'neutral'});

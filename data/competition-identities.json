@@ -97,7 +97,7 @@
       "name": "Liga Lusitana",
       "primaryLight": "#752D81",
       "primaryDark": "#D999E4",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "PT-2",
