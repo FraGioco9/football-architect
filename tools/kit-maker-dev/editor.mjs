@@ -13,7 +13,7 @@ function translatePage(){
 }
 function refresh(){
  const k=state.current(),slot=state.selected();
- for(const b of $('slots').querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.slot===slot));
+ for(const b of $('slots').querySelectorAll('button')){const active=b.dataset.slot===slot;b.setAttribute('aria-pressed',String(active));b.classList.toggle('is-active',active);}
  $('third-tools').hidden=slot!=='third';$('create-third').hidden=!!k;$('remove-third').hidden=!k;$('empty').hidden=!!k;
  for(const view of ['front','back'])$(view).innerHTML=k?renderKitSvg(k,{club,crestCatalog,view,instanceId:'editor',label:t(slot)+' — '+t(view),name:'PLAYER',number:10}):'';
  $('warnings').textContent=previewWarnings(state.snapshot(),slot).map(t).join(' ');
@@ -24,7 +24,7 @@ function buildFields(){
  const add=(parent,section,key,type,values)=>{
   const id='field-'+section+'-'+key,value=kit[section][key],row=element('div',{class:'field'});row.append(element('label',{for:id},t(key)));
   let input;
-  if(type==='select'||type==='color'){input=element('select',{id});for(const v of values)input.append(element('option',{value:v},type==='color'?v:t(v)));input.value=String(value);}
+  if(type==='select'||type==='color'){input=element('select',{id,class:'language-trigger'});for(const v of values)input.append(element('option',{value:v},type==='color'?v:t(v)));input.value=String(value);}
   else if(type==='boolean'){input=element('input',{id,type:'checkbox'});input.checked=value;}
   else input=element('input',{id,type:'range',min:values[0],max:values[1],step:values[2],value});
   let swatch,output;

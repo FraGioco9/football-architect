@@ -34,7 +34,10 @@ test('standalone loopback server allows only editor, canonical context and exact
  const origin='http://127.0.0.1:'+server.address().port;
  try{
   const page=await fetch(origin);assert.equal(page.status,200);assert.match(page.headers.get('content-security-policy'),/frame-ancestors 'none'/);
-  assert.match(await page.text(),/\/tools\/kit-maker-dev\/editor\.mjs/);
+  const markup=await page.text();assert.match(markup,/\/tools\/kit-maker-dev\/editor\.mjs/);
+  assert.match(markup,/href="\/assets\/landing\.css"/);assert.match(markup,/href="\/assets\/app\.css"/);
+  assert.match(markup,/class="app-competition-tab is-active"/);assert.match(markup,/class="preview app-panel"/);assert.match(markup,/class="app-link app-link-primary"/);
+  for(const path of ['/assets/landing.css','/assets/app.css']){const response=await fetch(origin+path);assert.equal(response.status,200);assert.match(response.headers.get('content-type'),/text\/css/);}
   const context=await (await fetch(origin+'/context.json')).json();assert.equal(context.club.countryId,'IT');assert.equal(context.club.clubId,1);
   for(const path of ['/tools/kit-maker-dev/editor.mjs','/tools/kit-maker-dev/state.mjs','/tools/kit-maker-dev/labels.mjs','/assets/kit-renderer.mjs','/assets/kit-geometry.mjs'])assert.equal((await fetch(origin+path)).status,200);
   for(const path of ['/AGENTS.md','/data/clubs.json','/api/players','/tools/kit-maker-dev/server.mjs','/backend/wrangler.toml','/assets/kit-renderer.mjs?x=1'])assert.equal((await fetch(origin+path)).status,404);

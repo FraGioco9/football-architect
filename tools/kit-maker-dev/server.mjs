@@ -4,7 +4,7 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {resolve} from 'node:path';
 import {clubCrestAssets} from '../club-crest-assets.mjs';
 const root=new URL('../../',import.meta.url),dir='tools/kit-maker-dev/';
-const fixed=new Map([['/',dir+'index.html'],...['editor.css','editor.mjs','state.mjs','labels.mjs'].map(p=>['/'+dir+p,dir+p]),...['kit-renderer.mjs','kit-geometry.mjs'].map(p=>['/assets/'+p,'assets/'+p])]);
+const fixed=new Map([['/',dir+'index.html'],['/assets/landing.css','assets/landing.css'],['/assets/app.css','assets/app.css'],...['editor.css','editor.mjs','state.mjs','labels.mjs'].map(p=>['/'+dir+p,dir+p]),...['kit-renderer.mjs','kit-geometry.mjs'].map(p=>['/assets/'+p,'assets/'+p])]);
 const types={html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',mjs:'text/javascript; charset=utf-8',svg:'image/svg+xml',json:'application/json; charset=utf-8'};
 export async function createKitDevServer(){
  const clubs=JSON.parse(await readFile(new URL('data/clubs.json',root),'utf8'));
