@@ -33,6 +33,25 @@ const saveWords={
  fr:['Modifications non enregistrées','Enregistrer','Enregistrement…','Configuration modifiée','Revoir les modifications','Échec. Brouillon conservé.','Répéter la même requête','Garder ma modification','Utiliser la valeur serveur','Continuer les modifications','Monde modifié. Brouillon abandonné.','Vous avez des modifications non enregistrées','Départ / nouvelle affiliation','Nouveau joueur','Cible atteinte','Choisir un groupe','Structure des groupes','Nom','Programme','Groupe','Cible individuelle','Recharger pour vérifier l’accès','Enregistrement possible ; répéter la requête identique.','Configuration non disponible.','Résoudre tous les conflits d’abord.','Abandonner le brouillon']
 };
 const sw=i=>saveWords[locale()][i];
+const failureWords={
+ en:{reconcile:['Requires reconciliation','Training configuration must be reconciled before it can be used.'],denied:['Access denied','Your account does not have permission to access this club’s training.'],unavailable:['Training unavailable','Training could not be loaded. Please try again.'],auth:['Sign in required','Sign in to access Training.'],retry:'Try again',back:'Back to dashboard',signIn:'Sign in'},
+ it:{reconcile:['Riconciliazione necessaria','La configurazione degli allenamenti deve essere riconciliata prima di poter essere utilizzata.'],denied:['Accesso negato','Il tuo account non ha il permesso di accedere agli allenamenti di questo club.'],unavailable:['Allenamento non disponibile','Impossibile caricare gli allenamenti. Riprova.'],auth:['Accesso richiesto','Accedi per visualizzare gli allenamenti.'],retry:'Riprova',back:'Torna alla dashboard',signIn:'Accedi'},
+ de:{reconcile:['Abgleich erforderlich','Die Trainingskonfiguration muss vor der Nutzung abgeglichen werden.'],denied:['Zugriff verweigert','Dein Konto hat keinen Zugriff auf das Training dieses Vereins.'],unavailable:['Training nicht verfügbar','Das Training konnte nicht geladen werden. Bitte versuche es erneut.'],auth:['Anmeldung erforderlich','Melde dich für das Training an.'],retry:'Erneut versuchen',back:'Zum Dashboard',signIn:'Anmelden'},
+ es:{reconcile:['Requiere reconciliación','La configuración de entrenamiento debe reconciliarse antes de utilizarla.'],denied:['Acceso denegado','Tu cuenta no tiene permiso para acceder al entrenamiento de este club.'],unavailable:['Entrenamiento no disponible','No se pudo cargar el entrenamiento. Inténtalo de nuevo.'],auth:['Inicio de sesión requerido','Inicia sesión para acceder al entrenamiento.'],retry:'Reintentar',back:'Volver al panel',signIn:'Iniciar sesión'},
+ fr:{reconcile:['Réconciliation nécessaire','La configuration de l’entraînement doit être réconciliée avant utilisation.'],denied:['Accès refusé','Votre compte ne dispose pas des autorisations nécessaires pour accéder à l’entraînement de ce club.'],unavailable:['Entraînement indisponible','Impossible de charger l’entraînement. Réessayez.'],auth:['Connexion requise','Connectez-vous pour accéder à l’entraînement.'],retry:'Réessayer',back:'Retour au tableau de bord',signIn:'Se connecter'}
+};
+const trainingIconPaths={
+ rename:'<path d="m15 5 4 4M4 20l5-1 12-12a2.8 2.8 0 0 0-4-4L5 15l-1 5Z"/>',
+ delete:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
+ denied:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/>',
+ reconcile:'<path d="M20 11a8 8 0 0 0-14-5L3 9m0-5v5h5m-4 4a8 8 0 0 0 14 5l3-3m0 5v-5h-5"/>',
+ unavailable:'<circle cx="12" cy="12" r="9"/><path d="M12 7v6m0 4h.01"/>'
+};
+function trainingIcon(key){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+ for(const [name,value] of Object.entries({viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':'1.7','stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'}))svg.setAttribute(name,value);
+ svg.innerHTML=trainingIconPaths[key];return svg;
+}
 const programLabel=id=>trainingProgramLabel(id,locale());
 const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
 function trainingFlagCell(player){
@@ -155,11 +174,25 @@ export function mountTrainingPage({transport,simulated=false}={}){
  }
  function render(){
   syncUnloadGuard();localized();const view=updateTabs();host.dataset.trainingPhase=phase;
+  const failed=phase!=='loading'&&phase!=='ready';
+  host.querySelector('[data-training-tabs]').hidden=failed;
+  host.querySelector('.training-topline').hidden=failed;
+  status.classList.toggle('training-failure',failed);
   if(phase==='loading'){status.textContent=w('loading');setSaveBarVisible(false,true);return}
   clearDrag();window.fcPlayersNationality?.hide();viewLifetime?.abort();viewLifetime=new AbortController();
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
-  if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load(resume?'restore':'discard')));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
+  if(failed){
+   grid.hidden=true;individual.hidden=true;setSaveBarVisible(false,true);
+   const words=failureWords[locale()],copy=words[phase]??words.unavailable;
+   const symbol=el('span','training-failure-symbol');symbol.append(trainingIcon(phase==='auth'?'denied':phase in trainingIconPaths?phase:'unavailable'));
+   const heading=el('span','training-failure-heading',copy[0]);heading.setAttribute('role','heading');heading.setAttribute('aria-level','2');
+   const description=el('span','training-failure-description',copy[1]),actions=el('span','training-failure-actions');
+   if(phase==='auth'){const link=el('a','app-link app-link-primary',words.signIn);link.href='/account/login';actions.append(link)}
+   else if(phase==='denied'){const link=el('a','app-link',words.back);link.href='/dashboard';actions.append(link)}
+   else{const retry=button(words.retry,()=>void load(resume?'restore':'discard'));retry.classList.add('app-link-primary');retry.dataset.trainingRetry='';actions.append(retry)}
+   status.replaceChildren(symbol,heading,description,actions);return;
+  }
   sessionLabel.textContent=sessionText(snapshot.session);readOnly.hidden=snapshot.authority.canEdit===true;
   renderedEditable=editable();
   if(view==='individual')renderIndividual();
@@ -285,19 +318,31 @@ export function mountTrainingPage({transport,simulated=false}={}){
   wrapper.addEventListener('keydown',e=>{if(e.key==='Escape'){control.setAttribute('aria-expanded','false');control.focus()}});
   wrapper.append(control,popup);return wrapper;
  }
+ function groupAction(key,group,action){
+  const wrapper=el('span','training-group-action'),control=button('',action),tooltip=el('span','training-action-tooltip',w(key));
+  control.classList.add('training-icon-action');control.dataset[key==='rename'?'trainingRename':'trainingDelete']=group.id;
+  control.setAttribute('aria-label',w(key));control.append(trainingIcon(key));
+  if(key==='rename')control.setAttribute('aria-haspopup','dialog');
+  // The accessible name already contains the same localized text.
+  tooltip.setAttribute('aria-hidden','true');
+  wrapper.addEventListener('keydown',e=>{if(e.key==='Escape')wrapper.classList.add('is-tooltip-dismissed')});
+  wrapper.addEventListener('pointerenter',()=>wrapper.classList.remove('is-tooltip-dismissed'));
+  control.addEventListener('focus',()=>wrapper.classList.remove('is-tooltip-dismissed'));
+  wrapper.append(control,tooltip);return wrapper;
+ }
  function groupCard({group,players}){
   const card=el('section','training-group');card.dataset.trainingGroup=group.id;
   const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count','('+players.length+')'));
   if(editable()&&!group.permanent&&!players.length){
-   const actions=el('div','training-group-actions'),rename=button(w('rename'),()=>openNameDialog({type:'rename',groupId:group.id,name:group.name},'[data-training-rename="'+CSS.escape(group.id)+'"]'));
-   rename.dataset.trainingRename=group.id;rename.setAttribute('aria-haspopup','dialog');actions.append(rename,button(w('delete'),()=>apply({type:'delete',groupId:group.id})));head.append(actions)
+   const actions=el('div','training-group-actions');
+   actions.append(groupAction('rename',group,()=>openNameDialog({type:'rename',groupId:group.id,name:group.name},'[data-training-rename="'+CSS.escape(group.id)+'"]')),groupAction('delete',group,()=>{apply({type:'delete',groupId:group.id});host.querySelector('[data-training-new-group]')?.focus({preventScroll:true})}));head.append(actions)
   }
   card.append(head);
   const program=el('div','training-program'),selected=snapshot.catalog.programs.find(p=>p.id===group.program);
   if(editable()&&!group.permanent){
    const sections=['general','department','technical','mental_tactical','physical','goalkeeping'].map(category=>({label:w(category),options:snapshot.catalog.programs.filter(p=>p.category===category).map(p=>({key:p.id,label:programLabel(p.id)}))})).filter(s=>s.options.length);
    const control=trainingMenu('program-'+group.id,w('program')+' · '+groupName(group),group.program,sections,key=>apply({type:'program',groupId:group.id,program:key}),{signal:viewLifetime.signal,align:'start'});
-   control.trigger.dataset.trainingProgram=group.id;program.append(control.wrapper);
+   control.trigger.dataset.trainingProgram=group.id;control.wrapper.classList.add('training-program-menu');program.append(control.wrapper);
   }else program.append(el('span','training-program-value',programLabel(group.program)));
   program.append(programHelp(selected,group));card.append(program);
   const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');

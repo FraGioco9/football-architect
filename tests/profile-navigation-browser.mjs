@@ -874,7 +874,7 @@ try{
   const trainingProjection=()=>({clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:version,worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Alessandro Massimiliano Castellammare',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'fixture-episode',attributes:{passing:99,technique:50,dribbling:50,shooting:84,crossing:50,tackling:50,marking:50,heading:50,vision:50,positioning:50,decisions:50,composure:50,speed:50,strength:50,stamina:50,agility:50,gk_reflexes:50,gk_handling:50,gk_positioning:50,gk_aerial:50}}],catalog:{programs}});
   await page.route('**/api/player/clubs/*/training',r=>{
    if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return pendingPost.then(()=>r.abort())}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
-   reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:trainingProjection()})});
+   reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):mode==='unavailable'?r.fulfill({status:503,json:{error:{code:'training_unavailable'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:mode==='reconcile'?{...trainingProjection(),configuration:{status:'reconciliation_required'}}:trainingProjection()})});
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
   assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
@@ -904,10 +904,19 @@ try{
   const bar=page.locator('[data-training-draft-status]');
   const barGeometry=()=>bar.evaluate(node=>[node.offsetWidth,node.offsetHeight,node.querySelector('.training-save-actions').offsetLeft]);
   const singleChangeGeometry=await barGeometry();
+  const renameAction=page.getByRole('button',{name:'Rename',exact:true}),deleteAction=page.getByRole('button',{name:'Delete',exact:true});
+  assert.equal(await renameAction.locator('svg').count(),1);assert.equal(await deleteAction.locator('svg').count(),1);
+  assert.equal(await renameAction.innerText(),'');assert.equal(await deleteAction.innerText(),'');
+  await renameAction.hover();const renameTooltip=renameAction.locator('..').locator('.training-action-tooltip');
+  await renameTooltip.waitFor();assert.equal(await renameTooltip.innerText(),'Rename');
+  await deleteAction.focus();const deleteTooltip=deleteAction.locator('..').locator('.training-action-tooltip');await deleteTooltip.waitFor();assert.equal(await deleteTooltip.innerText(),'Delete');await deleteAction.press('Escape');await deleteTooltip.waitFor({state:'hidden'});
   const groupProgram=page.locator('[data-training-program]').first();
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
   await groupProgram.click();const programMenu=page.locator('[id="'+await groupProgram.getAttribute('aria-controls')+'"]');
+  assert.deepEqual(await programMenu.getByRole('group').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['General','Department','Technical','Mental / tactical','Physical','Goalkeeping']);
+  const separators=programMenu.locator('.training-choice-group+.training-choice-group');
+  assert.equal(await separators.count(),5);assert.ok(await separators.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).borderTopWidth)>0)));
   const programBounds=await programMenu.boundingBox(),triggerBounds=await groupProgram.boundingBox();
   assert.ok(programBounds&&triggerBounds&&Math.abs(programBounds.width-triggerBounds.width)<=1,'Program dropdown matches trigger width');
   await groupProgram.press('Escape');
@@ -965,6 +974,7 @@ try{
   assert.notEqual(await saveAction.evaluate(background),await discardAction.evaluate(background));
   const dimensions=node=>[node.offsetWidth,node.offsetHeight];
   const idleSize=await saveAction.evaluate(dimensions);
+  assert.ok(idleSize[1]<=36,'Compact Save/Discard control height');
   assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
   await saveAction.click();
   try{
@@ -994,6 +1004,18 @@ try{
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
   assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
   assert.equal(await page.locator('[data-training-authority-link]').count(),0);
+  const failure=page.locator('[data-training-status].training-failure');
+  const assertFailure=async title=>{
+   await failure.getByRole('heading',{name:title,exact:true}).waitFor();
+   assert.equal(await page.locator('[data-training-tabs]').isVisible(),false);
+   assert.equal(await page.locator('.training-topline').isVisible(),false);
+   assert.equal(await page.locator('[data-player-id],[data-individual-player],[data-training-group]').count(),0);
+   assert.equal(await bar.isVisible(),false);
+  };
+  await assertFailure('Access denied');assert.equal(await failure.getByRole('link',{name:'Back to dashboard'}).getAttribute('href'),'/dashboard');
+  mode='unavailable';await page.reload();await assertFailure('Training unavailable');
+  mode='reconcile';await failure.getByRole('button',{name:'Try again'}).click();await assertFailure('Requires reconciliation');
+  mode='write';await failure.getByRole('button',{name:'Try again'}).click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await failure.count(),0);assert.equal(await page.locator('[data-training-tabs]').isVisible(),true);
   assert.deepEqual(unexpectedDialogs,[],'Confirmed internal Leave and clean reload must not show a native warning');
   page.off('dialog',onUnexpectedDialog);
   // Accepting the native warning discards only the unsaved in-memory draft.
