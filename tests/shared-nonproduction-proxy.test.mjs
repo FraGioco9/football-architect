@@ -308,6 +308,7 @@ test('shared proxy response caps are exact, including query-bearing ordinary rou
   ['/api/players?offset=0',524288],
   ['/api/admin/contracts?playerId=23',65536],
   ['/api/account/session',65536],
+  ['/api/clubs/IT-1/training',262144],
   ['/api/admin/club-licenses',262144],
   ['/api/admin/players',2097152]
  ]){
@@ -340,5 +341,29 @@ test('all query-less canonical routes reject unexpected selectors before DEV ups
    const res=await run(req({path:route.example+'?unexpected=1',method,headers:{origin:'http://app.localhost:2000'},body:method==='POST'?'{}':''}),async()=>{calls++;throw Error('must not send')});
    assert.equal(res.status,403,method+' '+route.path);assert.equal(calls,0,route.path);
   }
+ }
+});
+
+test('D13 private Training bridge preserves CSRF, exact path and 256 KiB request bound',async()=>{
+ const path='/api/clubs/IT-1/training',headers={origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'content-type':'application/json','x-csrf-token':'fixture','idempotency-key':'fixture'};
+ let calls=0;
+ const get=await run(req({path,headers}),async(url,options)=>{
+  if(++calls===1)return context();
+  assert.equal(url.pathname,path);assert.equal(options.limit,262144);assert.equal(options.headers.cookie,'__Host-fa_player='+token);
+  return {status:200,headers:{'x-csrf-token':'fixture-csrf'},body:Buffer.from('{}')};
+ });
+ assert.equal(get.status,200);assert.equal(get.headers['X-CSRF-Token'],'fixture-csrf');assert.match(get.headers['Cache-Control'],/private, no-store/);
+ for(const size of [262144,262145]){
+  calls=0;const body=' '.repeat(size);
+  const result=await run(req({path,method:'POST',headers,body}),async(url,options)=>{
+   if(++calls===1)return context();assert.equal(options.body.length,size);assert.equal(options.headers['x-csrf-token'],'fixture');assert.equal(options.headers['idempotency-key'],'fixture');
+   return {status:200,headers:{},body:Buffer.from('{}')};
+  });
+  assert.equal(result.status,size===262144?200:413);assert.equal(calls,size===262144?2:0);
+ }
+ for(const invalid of ['/api/player/clubs/IT-1/training',path+'?unexpected=1','/api/clubs/IT-41/training']){
+  calls=0;const result=await run(req({path:invalid,headers}),async()=>{calls++;throw Error('invalid Training path forwarded')});
+  // The retired namespace is outside this proxy's admission entirely.
+  assert.ok([0,403,404].includes(result.status));assert.equal(calls,0);
  }
 });

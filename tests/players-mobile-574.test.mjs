@@ -6,7 +6,7 @@ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
 const css=read('assets/app.css'),admin=read('assets/admin-settings.css');
 
 test('#574 desktop player-table dimensions remain at owner-approved #567 baseline',()=>{
- assert.match(css,/\.app-players-table\{--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px;width:100%;min-width:782px/);
+ assert.match(css,/\.app-players-table,\.training-individual-table\{--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px;--app-players-age-width:78px\}/);
  assert.match(css,/\.app-players-table thead th\{height:42px;padding-block:2px;[^}]*font-size:12px/);
  assert.match(css,/\.app-players-table tbody tr:not\(\.app-players-empty-row\)\{height:36px\}/);
  assert.match(admin,/\.app-admin-view \.admin-contracts-table\{box-sizing:border-box;width:100%;min-width:1000px;[^}]*font-size:14px/);
@@ -18,8 +18,8 @@ test('#574 four mobile tables have independent bounded touch scrolling and fixed
  assert.match(css,/\.app-players-table-scroll\{width:100%;max-width:100%;min-width:0;[^}]*overflow-x:auto/);
  assert.match(css,/@media\(max-width:720px\)\{\s*\.app-players-table-scroll\{box-sizing:border-box;scroll-padding-inline:10px\}/);
  assert.match(css,/\.app-players-table-scroll\{overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch\}/);
- assert.match(css,/\.app-players-table\{--app-players-flag-width:32px;--app-players-name-width:128px;--app-players-positions-width:112px;min-width:484px\}/);
- assert.match(css,/\.app-players-table\{--app-players-flag-width:30px;--app-players-name-width:120px;--app-players-positions-width:104px;min-width:464px\}/);
+ assert.match(css,/\.app-players-table,\.training-individual-table\{--app-players-flag-width:32px;--app-players-name-width:128px;--app-players-positions-width:112px;--app-players-age-width:62px\}/);
+ assert.match(css,/\.app-players-table,\.training-individual-table\{--app-players-flag-width:30px;--app-players-name-width:120px;--app-players-positions-width:104px;--app-players-age-width:60px\}/);
  for(const path of ['players/index.html','admin/players/preview/index.html','admin/contracts/index.html']){
   assert.match(read(path),/<div class="app-players-table-scroll[^"]*" role="region"[^>]*tabindex="0"/,path+' keyboard-scrollable region');
  }
@@ -209,7 +209,9 @@ test('#574 position tooltip opens and closes with site animation, respecting red
  assert.match(css,/\.fc-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
  assert.match(css,/\.fc-positions-popup\[hidden\]\{display:none\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fc-positions-popup,\.fc-positions-popup\.is-closing\{animation:none!important\}\}/);
- assert.match(code,/event\.animationName==='app-world-tooltip-out'&&!activeButton/);
+ assert.match(code,/event\.target===popup&&\['app-world-tooltip-out','training-touch-out'\]\.includes\(event\.animationName\)&&!activeButton/);
+ assert.match(code,/closeTimer=setTimeout\(finishClose,200\)/);
+ assert.match(code,/clearTimeout\(closeTimer\);closeTimer=null;popup\.classList\.remove\('is-closing'\)/);
  assert.match(code,/popup\.classList\.add\('is-closing'\)/);
  assert.match(code,/popup\.classList\.remove\('is-closing'\)/);
  assert.match(code,/\(prefers-reduced-motion: reduce\)/);

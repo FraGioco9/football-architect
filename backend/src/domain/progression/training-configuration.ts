@@ -4,7 +4,7 @@
  * changes on departure/re-entry; contract ID alone is NOT an episode ID. */
 import {PROGRESSION_ATTRIBUTES} from './attribute-xp.ts';
 import {validateProgressionAttributes} from './position-allocation.ts';
-import {DEFAULT_TRAINING_GROUPS,GENERAL_TRAINING,defaultTrainingGroup,isTrainingProgram,type TrainingProgram} from './training-catalog.ts';
+import {DEFAULT_TRAINING_GROUPS,defaultTrainingGroup,isTrainingProgram,type TrainingProgram} from './training-catalog.ts';
 export type IndividualTraining=Readonly<{mode:'Position';position:string}|{mode:'Focus';attribute:string}>;
 export type TrainingGroup=Readonly<{id:string;name:string;program:TrainingProgram}>;
 export type TrainingAssignment=Readonly<{playerId:number;affiliationEpisode:string;groupId:string;individual:IndividualTraining}>;
@@ -27,11 +27,20 @@ function rosterMap(roster:readonly TrainingRosterPlayer[]){
  }
  return map;
 }
+/** Normalize user-provided custom names; canonical names and IDs remain stable. */
+export function normalizeTrainingGroupName(value:unknown):string{
+ if(typeof value!=='string'||/[\p{Cc}\p{Cs}]/u.test(value))throw Error('invalid training group name');
+ const name=value.trim().normalize('NFC');
+ check([...name].length>=1&&[...name].length<=32,'invalid training group name');
+ return name;
+}
 function groupsMap(groups:readonly TrainingGroup[]){
  check(groups.length>=4&&groups.length<=8,'invalid training group count');
- const map=new Map<string,TrainingGroup>();
+ const map=new Map<string,TrainingGroup>(),names=new Set<string>();
  for(const g of groups){
-  check(clean(g.id)&&clean(g.name)&&isTrainingProgram(g.program)&&!map.has(g.id),'invalid training group');
+  check(clean(g.id)&&!/[\p{Cc}\p{Cs}]/u.test(g.id)&&clean(g.name)&&normalizeTrainingGroupName(g.name)===g.name&&isTrainingProgram(g.program)&&!map.has(g.id),'invalid training group');
+  const name=g.name.toLowerCase().normalize('NFC');
+  check(!names.has(name),'duplicate training group name');names.add(name);
   map.set(g.id,g);
  }
  for(const fixed of DEFAULT_TRAINING_GROUPS)check(map.get(fixed.id)?.name===fixed.name,'permanent group missing or renamed');
@@ -85,20 +94,23 @@ export function reconcileTrainingConfiguration(c:TrainingConfiguration,roster:re
 }
 /** Whole-config prospective save validator; caller must use #855 effective
  * Coach proof, exact roster/authority/cutoff guards and an atomic revision CAS.
- * Custom creation starts General; rename/delete only when empty (committed
- * group must be empty before this save; an occupied group must first be cleared).
- * The latter is a conservative interpretation of the approved empty rule. */
+ * D13-03 (owner revision): occupied custom groups may be renamed.
+ * Deleting a group in the UI moves its members to primary-position defaults;
+ * the whole-config Save validates final coverage, including subsequent explicit
+ * moves. No intermediate draft gesture is persisted. Unchanged Save is a no-op. */
 export function prepareTrainingConfigurationSave(committed:TrainingConfiguration,draft:TrainingConfiguration,roster:readonly TrainingRosterPlayer[]){
  const current=validateTrainingConfiguration(committed,roster);
  check(draft.clubKey===current.clubKey&&draft.revision===current.revision,'stale training configuration');
  const next=validateTrainingConfiguration(draft,roster);
- const previous=groupsMap(current.groups),proposed=groupsMap(next.groups);
+ const proposed=groupsMap(next.groups);
  for(const g of current.groups){
-  if(defaultIds.has(g.id))continue;
   const candidate=proposed.get(g.id);
-  if(!candidate||candidate.name!==g.name)
-   check(!current.assignments.some(a=>a.groupId===g.id)&&!next.assignments.some(a=>a.groupId===g.id),'custom group must be empty');
+  if(defaultIds.has(g.id)){
+   check(candidate?.program===g.program,'permanent group program is fixed');
+   continue;
+  }
+  // Custom names and memberships may change together; validation above rejects dangling assignments.
  }
- for(const g of next.groups)if(!previous.has(g.id))check(g.program===GENERAL_TRAINING,'new custom group starts General Training');
+ if(JSON.stringify(current)===JSON.stringify(next))return current;
  return seal({...next,revision:nextRevision(current.revision)});
 }

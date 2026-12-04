@@ -36,7 +36,22 @@ function element(tag,className,text) {
  if(text)node.textContent = text;
  return node;
 }
-export function createDebugWidget({controls=[],page="standings"}={}) {
+// Optional local-page obstacle: keep the draggable control reachable without
+// intercepting a protected action. Coordinates are CSS viewport pixels.
+export function resolveDebugWidgetPosition(left,top,width,height,obstacle=null){
+ const maxX=Math.max(EDGE,width-SIZE-EDGE),maxY=Math.max(EDGE,height-SIZE-EDGE);
+ const clampPoint=(x,y)=>({x:clamp(x,EDGE,maxX),y:clamp(y,EDGE,maxY)});
+ const desired=clampPoint(left,top),gap=8;
+ if(!obstacle||obstacle.width<=0||obstacle.height<=0)return desired;
+ const intersects=({x,y})=>x<obstacle.right+gap&&x+SIZE>obstacle.left-gap&&y<obstacle.bottom+gap&&y+SIZE>obstacle.top-gap;
+ if(!intersects(desired))return desired;
+ const candidates=[
+  clampPoint(desired.x,obstacle.top-SIZE-gap),clampPoint(desired.x,obstacle.bottom+gap),
+  clampPoint(obstacle.left-SIZE-gap,desired.y),clampPoint(obstacle.right+gap,desired.y)
+ ].filter(point=>!intersects(point));
+ return candidates.sort((a,b)=>Math.hypot(a.x-desired.x,a.y-desired.y)-Math.hypot(b.x-desired.x,b.y-desired.y))[0]??desired;
+}
+export function createDebugWidget({controls=[],page="standings",avoidRect=null}={}) {
  controls=[...(window.fcNavigationPreview?.controls||[]),...getDebugControls("general"),...getDebugControls(page),...controls];
  if(!Array.isArray(controls)||!controls.length)return null;
  const style=element("style");
@@ -368,10 +383,14 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
   const offsetLeft=Math.max(0,vv?.offsetLeft||0),offsetTop=Math.max(0,vv?.offsetTop||0);
   const width=Math.max(0,Math.min((doc.clientWidth||innerWidth)-offsetLeft,vv?.width||innerWidth));
   const height=Math.max(0,Math.min((doc.clientHeight||innerHeight)-offsetTop,vv?.height||innerHeight));
-  ({x,y}=debugWidgetPosition(left,top,{width,height,offsetLeft,offsetTop}));
+  const obstacle=avoidRect?.();
+  const relative=obstacle?{left:obstacle.left-offsetLeft,right:obstacle.right-offsetLeft,top:obstacle.top-offsetTop,bottom:obstacle.bottom-offsetTop,width:obstacle.width,height:obstacle.height}:null;
+  const position=resolveDebugWidgetPosition(left-offsetLeft,top-offsetTop,width,height,relative);
+  x=position.x+offsetLeft;y=position.y+offsetTop;
   root.style.left=x+"px";root.style.top=y+"px";placePanel();
  }
  move(x,y);
+ root.reposition=()=>move(x,y);
  let press=null,suppressClick=false,touchHandledUntil=0;
  button.addEventListener("pointerdown",event=>{button.classList.remove("dismiss-focus");
   if(event.pointerType==="mouse"&&event.button!==0)return;

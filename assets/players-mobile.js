@@ -2,7 +2,7 @@
 ((root,factory)=>{
  const ui=factory();
  if(typeof module!=='undefined'&&module.exports)module.exports=ui;
- if(root?.document)ui.mount(root);
+ if(root?.document){root.fcPlayersMobile=ui;ui.mount(root);}
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';
  const abbreviate=name=>{
@@ -58,20 +58,21 @@
   const max=Math.max(0,width-viewport),scrollable=max>1;
   return {left:scrollable&&offset>1,right:scrollable&&offset<max-1};
  };
+ let refreshTraining=()=>{};
  function mount(win){
   const doc=win.document;
   if(doc.getElementById('fc-positions-popup'))return;
   const start=()=>{
    const known=new Map(),positionCells=new WeakMap();
+   const regionSelector='.app-players-table-scroll';
    const popup=doc.createElement('div');
    popup.className='fc-positions-popup';popup.id='fc-positions-popup';
    popup.setAttribute('role','tooltip');popup.hidden=true;
    doc.body.append(popup);
-   let activeButton=null;
+   let activeButton=null,closeTimer=null;
+   const finishClose=()=>{clearTimeout(closeTimer);closeTimer=null;if(!activeButton){popup.hidden=true;popup.classList.remove('is-closing')}};
    popup.addEventListener('animationend',event=>{
-    if(event.animationName==='app-world-tooltip-out'&&!activeButton){
-     popup.hidden=true;popup.classList.remove('is-closing');
-    }
+    if(event.target===popup&&['app-world-tooltip-out','training-touch-out'].includes(event.animationName)&&!activeButton)finishClose();
    });
    const closePopup=(restoreFocus=false)=>{
     if(!activeButton)return;
@@ -80,14 +81,15 @@
     previous.removeAttribute('aria-describedby');
     if(win.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
      popup.hidden=true;popup.classList.remove('is-closing');
-    }else popup.classList.add('is-closing');
+    }else{popup.classList.add('is-closing');clearTimeout(closeTimer);closeTimer=setTimeout(finishClose,200)}
     if(restoreFocus&&previous.isConnected)previous.focus({preventScroll:true});
    };
    const showPopup=button=>{
     const cell=button.closest('.fc-positions-cell'),full=cell&&positionCells.get(cell)?.full;
     if(!full)return;
     closePopup();
-    popup.classList.remove('is-closing');
+    clearTimeout(closeTimer);closeTimer=null;popup.classList.remove('is-closing');
+    popup.toggleAttribute('data-training-tooltip',!!button.closest('#training-page'));
     activeButton=button;button.setAttribute('aria-expanded','true');
     button.setAttribute('aria-describedby',popup.id);
     popup.textContent=full;popup.hidden=false;
@@ -123,11 +125,11 @@
     return state;
    };
    const updatePositions=region=>{
-    const table=region.querySelector('table.app-players-table,table.admin-contracts-table');
+    const table=region.querySelector('table.app-players-table,table.admin-contracts-table,table.training-table');
     if(!table?.tBodies.length)return;
     const isMobile=mobile(),index=table.classList.contains('admin-contracts-table')?3:2;
     for(const row of table.tBodies[0].rows){
-     const cell=row.cells[index];
+     const cell=table.classList.contains('training-table')?row.querySelector('.training-positions-col'):row.cells[index];
      if(!cell)continue;
      const previous=positionCells.get(cell);
      if(!isMobile){
@@ -146,6 +148,11 @@
      if(!hidden&&activeButton&&cell.contains(activeButton))closePopup();
     }
    };
+   refreshTraining=host=>{
+    if(activeButton&&!activeButton.isConnected)closePopup();
+    if(!host?.isConnected)return;
+    for(const region of host.querySelectorAll('.training-group,[data-training-individual]'))if(region.clientWidth)updatePositions(region);
+   };
    const mobile=()=>!!win.matchMedia?.('(max-width:720px)').matches;
    const updateFade=(region,measurePositions=true)=>{
     // Keep the first-paint CSS right fade while a table is still unmeasurable.
@@ -163,7 +170,7 @@
     for(const [old,listener] of known){
      if(!old.isConnected){old.removeEventListener('scroll',listener);observer?.unobserve(old);known.delete(old);}
     }
-    for(const region of doc.querySelectorAll('.app-players-table-scroll')){
+    for(const region of doc.querySelectorAll(regionSelector)){
      if(!known.has(region)){
       // Horizontal scrolling changes fade edges, not column widths.
       const listener=()=>updateFade(region,false);
@@ -189,9 +196,9 @@
      // Measuring candidates updates text inside our own layout. Never
      // schedule another frame for those internal, non-data changes.
      if(mutation.target.closest?.('.fc-positions-layout'))continue;
-     if(mutation.target.closest?.('.app-players-table-scroll')){schedule();return;}
+     if(mutation.target.closest?.(regionSelector)){schedule();return;}
      for(const node of mutation.addedNodes){
-      if(node.nodeType===1&&(node.matches?.('.app-players-table-scroll')||node.querySelector?.('.app-players-table-scroll'))){schedule();return;}
+      if(node.nodeType===1&&(node.matches?.(regionSelector)||node.querySelector?.(regionSelector))){schedule();return;}
      }
     }
    }).observe(doc.body,{childList:true,subtree:true});
@@ -199,5 +206,5 @@
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});
   else start();
  }
- return {abbreviate,scrollState,positionsNeedCompact,positionCodes,visiblePositionPlan,tooltipPlacement,updatePositionCompact,mount};
+ return {abbreviate,scrollState,positionsNeedCompact,positionCodes,visiblePositionPlan,tooltipPlacement,updatePositionCompact,mount,refreshTraining:host=>refreshTraining(host)};
 });

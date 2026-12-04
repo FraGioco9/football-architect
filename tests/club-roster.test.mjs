@@ -395,7 +395,8 @@ test('#763 Roster Overview matches Players columns except the redundant Club col
   for(const view of ['stats','attributes'])assert.doesNotMatch(model.renderRoster('IT-1',lang,model.copies[lang],snapshot,'?view='+view),/app-market-value-col|app-players-club-col|app-players-club-cell/);
  }
  const css=read('assets/app.css');
- assert.match(css,/\.app-players-table:is\(\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\),\.club-roster-table\[data-players-table-mode="overview"\]\)\{--app-players-age-width:78px/);
+ assert.match(css,/\.app-players-table,\.training-individual-table\{--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px;--app-players-age-width:78px\}/);
+ assert.match(css,/\.app-players-table:is\(\[data-players-public\]:not\(\[data-players-table-mode="attributes"\]\),\.club-roster-table\[data-players-table-mode="overview"\]\)\{[^}]*min-width:calc\([^}]*var\(--app-players-age-width\)/);
  assert.match(css,/\.app-players-table\.club-roster-table\[data-players-table-mode="overview"\]\{--app-players-club-min:0px;/);
 });
 

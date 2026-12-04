@@ -29,6 +29,7 @@ const VIRTUAL = Object.freeze({
   "/__fc_dev__/progression-preview.mjs": "dev-progression-preview.mjs",
   "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
+  "/__fc_dev__/training-preview.mjs": "dev-training-preview.mjs",
   "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
   "/__fc_dev__/dev-world-clock.mjs": "dev-world-clock.mjs",
   "/__fc_dev__/standings-data.mjs": "dev-standings-preview-data.mjs",
@@ -345,6 +346,11 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       if(/^\/__fc_match_engine__(?:\/|$)/.test(raw))return reject(res,404);
       // Club aliases share ROUTE-02 validation; only Fixtures accepts matchday, while Records retains season.
       const clubPath=raw.replace(/\/index\.html$/,"");
+      const trainingRoute=parseRoute(clubPath);
+      if(trainingRoute?.kind==='club-training'&&raw!==trainingRoute.canonical){
+        const query=req.url.includes('?')?req.url.slice(req.url.indexOf('?')):'';
+        res.writeHead(308,{Location:trainingRoute.canonical+query,'Cache-Control':'private, no-store'});res.end();return;
+      }
       const clubRoute=resolveSubpage(clubPath);
       if(clubRoute?.kind==="club"){
         const params=new URL(req.url,"http://localhost").searchParams;
@@ -391,6 +397,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fc_dev__/training-preview.mjs"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         if(raw==="/__fc_dev__/progression-preview.mjs"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
@@ -486,19 +493,28 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       // A match navigation always returns the already reserved static shell.
       // Official identity/theme are fetched by match-detail.js after first paint.
       if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
-      // Mark all preview HTML routes, including dashboard and settings, before their scripts execute.
-      if(devPreview && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
+      // The local Training fixture is an isolated browser transport, not a
+      // private API override. Public/hosted Preview keep the original shell.
+      const privateTraining= parseRoute(raw)?.kind==='club-training'||raw==='/clubs/_training/index.html';
+      if(parseRoute(raw)?.kind==='club-training'&&type===TYPES[".html"]&&allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host})){
+        const html=body.toString("utf8"),entry='<script type="module" src="/assets/training-page.mjs"></script>';
+        if(html.split(entry).length!==2)throw Error('Invalid local Training entrypoint');
+        body=Buffer.from(html.replace(entry,DEBUG_MODE_BOOTSTRAP+'<script type="module" data-training-local-entry src="/__fc_dev__/training-preview.mjs"></script>'),"utf8");
+      }
+      // Mark other preview HTML routes before their scripts execute.
+      if(devPreview && !privateTraining && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.
       if(type===TYPES[".html"]){
         body=insertLocalDevelopmentSidebar(body,devPreview&&subdomains&&
           isLoopback(remote)&&req.headers.host==='app.localhost:2000');
-        body=insertNavigationPreview(body,allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}));
+        if(!privateTraining)body=insertNavigationPreview(body,allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}));
       }
       res.writeHead(200, {
         "Content-Type": type,
         "Cache-Control": raw === "/favicon.ico" || raw === "/favicon.svg" ? "public, max-age=86400" : "no-store",
         "X-Content-Type-Options": "nosniff",
-        "X-Frame-Options": "DENY"
+        "X-Frame-Options": "DENY",
+        ...(parseRoute(raw)?.kind==='club-training'||raw==='/clubs/_training/index.html'?{'Cache-Control':'private, no-store','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}:{})
       });
       res.end(req.method === "HEAD" ? undefined : body);
     } catch {

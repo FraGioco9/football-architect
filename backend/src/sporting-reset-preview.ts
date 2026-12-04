@@ -8,7 +8,7 @@ import {captureRetainedOpeningEvidence,retainedCatalogueGuards} from './opening-
 import {openingDigest,readOpeningObservation} from './opening-world-store.ts';
 import {resetWorld} from './reset-world-command.ts';
 
-const tables=['economic_control','economic_transactions','economic_holds','economic_hold_releases','player_signed_contracts','player_agent_mandates','opening_world_runs','payroll_runs','payroll_claims','payroll_allocations','payroll_run_milestones','payroll_payment_receipts','player_progression_state','player_progression_event_receipts','club_training_revisions','progression_generation_pins','progression_daily_events','player_career_milestones'] as const;
+const tables=['economic_control','economic_transactions','economic_holds','economic_hold_releases','player_signed_contracts','player_agent_mandates','opening_world_runs','payroll_runs','payroll_claims','payroll_allocations','payroll_run_milestones','payroll_payment_receipts','player_progression_state','player_progression_event_receipts','club_training_revisions','club_training_save_receipts','club_training_frozen_sessions','player_training_applied_sessions','progression_generation_pins','progression_daily_events','player_career_milestones'] as const;
 // Even partial genesis, an unfinished opening run, or earned obligations require
 // a separately approved recovery protocol. Provisioned empty accounts are retained.
 const noPermanentActivity=`SELECT 1 WHERE ${tables.map(t=>'NOT EXISTS(SELECT 1 FROM '+t+')').join(' AND ')}

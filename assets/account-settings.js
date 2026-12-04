@@ -121,6 +121,7 @@ let fromNavigation=false;
 try{fromNavigation=sessionStorage.getItem(accountEntryKey)==='1';sessionStorage.removeItem(accountEntryKey)}catch{/* storage disabled */}
 function redirectToLogin(preserveReturn=false){
  window.fcInboxNavigation?.invalidate();
+ window.fcClubTrainingNavigation?.invalidate();
  try{
   window.sessionStorage.removeItem('fc:admin:permissions:v1');
   for(const key of ['fa:admin:permissions:v1','fa:admin:nav-visible:v1','fa:player:anonymous:v1','fa:player:skip-login-session-probe:v1','fa:player:account-entry:v1'])window.sessionStorage.removeItem(key);
@@ -139,6 +140,7 @@ async function init(){try{
  if(fromNavigation)window.fcLoginReturn.clear();
  fromNavigation=false;
  window.fcInboxNavigation?.accept(value);
+ window.fcClubTrainingNavigation?.accept(value);
  csrf=value.csrfToken;
  document.getElementById('identity').textContent=value.actor.email;
  document.getElementById('security-email-value').textContent=value.actor.email;
