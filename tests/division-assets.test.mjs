@@ -4,15 +4,16 @@ import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,copyFileSync,rmSync,sym
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateDivisionAssets,validateDivisionSvg,validateModernSvg,legacyDivisionArchivePath,divisionAssetPath,renderDivisionLogo} from '../tools/validate-division-assets.mjs';
+import {validateDivisionAssets,validateDivisionSvg,validateModernSvg,divisionAssetPath,renderDivisionLogo} from '../tools/validate-division-assets.mjs';
 import {isAllowlistedPublicPath} from '../tools/publication-guard.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const canonical=JSON.parse(readFileSync(join(root,'data/divisions.json'),'utf8'));
 
-test('ASSET-01: canonical legacy and theme-specific SVGs use deterministic paths and pass ZIP integrity',()=>{
+test('ASSET-01: canonical original and theme-specific SVGs use deterministic paths and exact blob integrity',()=>{
  const verified=validateDivisionAssets();
  assert.deepEqual([...verified.divisions.keys()],[...canonical.map(d=>d.id),'int-1','int-2']);
  assert.equal(verified.paths.size,46);
+ assert.equal(existsSync(join(root,"docs/divisions/legacy-original")),false,"replaced originals must not remain in the working tree");
  for(const d of canonical)for(const variant of ['primary','compact']){
   const path=divisionAssetPath(d,variant);
   assert.equal(isAllowlistedPublicPath(path),true);
@@ -30,7 +31,6 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
  const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fa-division-svg-'));
  try{
   for(const path of verified.paths){const dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
-  for(const id of ["IT-1","IT-2","ES-1"])for(const v of ["primary","compact"]){const path=legacyDivisionArchivePath(id,v),dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
   assert.equal(validateDivisionAssets(temp).paths.size,46);
   const first=[...verified.paths][0],path=join(temp,first),original=readFileSync(path);
   writeFileSync(path,Buffer.concat([original,Buffer.from('\n')]));
@@ -38,6 +38,10 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
   rmSync(path);assert.throws(()=>validateDivisionAssets(temp),/ENOENT/);
   symlinkSync(join(root,first),path);assert.throws(()=>validateDivisionAssets(temp),/ordinary file/);
   rmSync(path);writeFileSync(path,original);
+  const modern=join(temp,"assets/competitions/IT-1/compact-dark.svg"),modernOriginal=readFileSync(modern);
+  writeFileSync(modern,Buffer.concat([modernOriginal,Buffer.from("\n")]));
+  assert.throws(()=>validateDivisionAssets(temp),/integrity/);
+  writeFileSync(modern,modernOriginal);
   writeFileSync(join(dirname(path),'legacy.png'),'legacy');
   assert.throws(()=>validateDivisionAssets(temp),/unexpected division asset/);
  }finally{rmSync(temp,{recursive:true,force:true});}

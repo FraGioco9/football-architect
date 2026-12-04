@@ -6,10 +6,62 @@ import {fileURLToPath} from "node:url";
 import {competitionLogoUrl,themedCompetitionIds} from "../assets/public-image-urls.mjs";
 const ROOT=fileURLToPath(new URL("../",import.meta.url));
 const CANONICAL=JSON.parse(readFileSync(new URL("../data/divisions.json",import.meta.url),"utf8"));
-// SHA-256 of sorted (UTF-8 relative path + NUL + original bytes), approved ZIP.
-const APPROVED_SHA256="5850305468a3e61a1f5a88a2d427f3f86fdb9cd4a0e7063ab61a64ced7e80e8d";
-// Preserve the historical 32-file approved SHA-256 using the six archived originals.
-// New files are pinned to exact Git blob IDs and validated against a separate narrow grammar.
+// Pin remaining original files to exact blob identities from the pre-rework
+// approved main tree. Replaced assets no longer require archived copies.
+const ORIGINAL_PINS=Object.freeze({
+  "BR-1": {
+    "compact": "7f5a07c3e807e71e88e77efda68e093f3aa76f1c",
+    "primary": "3be6489e1838f3285fcda5d018df76b4635e22d5"
+  },
+  "BR-2": {
+    "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
+    "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
+  },
+  "DE-1": {
+    "compact": "6b878c48954a044a17b5723775ec7828548ceb3d",
+    "primary": "be7bac2dc55d905c235663f7e468635f063c3479"
+  },
+  "DE-2": {
+    "compact": "499464b643c1f01652e4e19fcb1982e4f5b4c585",
+    "primary": "f2e96f85a72642f9d67d4ae5ef6e6859858cc97a"
+  },
+  "ENG-1": {
+    "compact": "a7117d36f0eb001be79908ed91730ae41d55f809",
+    "primary": "aad72009ea89001a1bb6c1377270a6bbf788ef39"
+  },
+  "ENG-2": {
+    "compact": "ba597428bdddaf5847d97c077bde02a6deab54dc",
+    "primary": "d589fc75573537692dacfa894db19dbc657a8232"
+  },
+  "ES-2": {
+    "compact": "69c3d7506b9ab14ce905d3304a7df963db4e2345",
+    "primary": "d2775f18a5c392c43cf513ffeca76261545ac3e6"
+  },
+  "FR-1": {
+    "compact": "bd7610aca32f51014f510571320c73ebdde3891e",
+    "primary": "9df6e9508884a6c8b22d49b9624a8f7215c3030a"
+  },
+  "FR-2": {
+    "compact": "a9cabb386f4ae1cced6399d6bf18e897db1f2805",
+    "primary": "9121e56240e89fc7dc88dfd975050b516761b3d1"
+  },
+  "NL-1": {
+    "compact": "bfa3c84266feadea77a0f212b41c51422405ce5f",
+    "primary": "01c42b08ceb82334d7d3fba17dd2488d5c92a511"
+  },
+  "NL-2": {
+    "compact": "a75d99833a7f2677a28bdbf1ee28df1376d8e510",
+    "primary": "5716c5200e2cbb6687c02d671d2abc6695fa26f1"
+  },
+  "PT-1": {
+    "compact": "633d429cb338f5c907a376076f6c9273cb6783e3",
+    "primary": "a105d18cef1ebadf70513bc73e42ecb3e2b593d7"
+  },
+  "PT-2": {
+    "compact": "fca55c83cd033d867b87591a50e9f0344e34f8a9",
+    "primary": "728bdecc4be970e2a547197e2a3a11d31aafdb0a"
+  }
+});
 const NEW_PINS=Object.freeze({
   "int-1": {
     "primary": "e13e0ffa23b0be8183160548acc5bc04fcf79050",
@@ -45,11 +97,6 @@ const NEW_PINS=Object.freeze({
 const identities=JSON.parse(readFileSync(new URL("../data/competition-identities.json",import.meta.url),"utf8"));
 const newIdentities=new Map(identities.competitions.filter(d=>themedCompetitionIds.includes(d.id)).map(d=>[d.id,d]));
 const fail=message=>{throw Error("Division assets invalid: "+message);};
-// Original approved ZIP names are digest labels, not published URL paths.
-const approvedArchivePath=(division,variant)=>{
- const slug=division.id.toLowerCase()+"-"+(division.id==="ENG-1"?"Crown League":division.name).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
- return 'assets/divisions/'+slug+'/'+variant+'.svg';
-};
 export const divisionAssetPath=(division,variant)=>{
  const url=competitionLogoUrl(division?.id,variant);
  if(!url)fail("division ID or variant");
@@ -128,9 +175,9 @@ export function validateModernSvg(raw,id,variant,theme){
  validateDivisionSvg(header[1]+'<style>.s0 { fill: '+primary+' } .s1 { fill: '+secondary+' }</style>\n'+checked,{primaryHex:primary,secondaryHex:secondary,ivoryHex:secondary},{modern:true});
  return (header[1]+graph).trim();
 }
-export function legacyDivisionArchivePath(id,variant){return "docs/divisions/legacy-original/"+id+"/"+variant+".svg";}
 export function validateDivisionAssets(root=ROOT){
- const divisions=new Map(),paths=new Set(),bytes=new Map();
+ const divisions=new Map(),paths=new Set();
+ const blobHash=raw=>createHash("sha1").update("blob "+raw.length+"\0").update(raw).digest("hex");
  function readOrdinary(path){
   const dirs=path.split("/");dirs.pop();let directory="";
   for(const part of dirs){directory+=(directory?"/":"")+part;if(lstatSync(join(root,directory)).isSymbolicLink())fail("directory symlink");}
@@ -145,18 +192,14 @@ export function validateDivisionAssets(root=ROOT){
     variants[variant]=validateModernSvg(raw,division.id,variant,"light");
     const dark=competitionLogoUrl(division.id,variant,"dark").slice(1);
     variants[variant+"-dark"]=validateModernSvg(readOrdinary(dark),division.id,variant,"dark");paths.add(dark);
-    bytes.set(approvedArchivePath(division,variant),readOrdinary(legacyDivisionArchivePath(division.id,variant)));
    }else{
     variants[variant]=validateDivisionSvg(raw,division);
-    bytes.set(approvedArchivePath(division,variant),raw);
+    if(blobHash(raw)!==ORIGINAL_PINS[division.id]?.[variant])fail("original SVG integrity "+division.id+"/"+variant);
    }
    paths.add(path);
   }
   divisions.set(division.id,variants);
  }
- const hash=createHash("sha256");
- for(const path of [...bytes.keys()].sort())hash.update(path+"\0").update(bytes.get(path));
- if(hash.digest("hex")!==APPROVED_SHA256)fail("approved SVG integrity");
  for(const id of themedCompetitionIds.filter(id=>!divisions.has(id))){
   const variants={};
   for(const variant of ["primary","compact"])for(const theme of ["light","dark"]){
