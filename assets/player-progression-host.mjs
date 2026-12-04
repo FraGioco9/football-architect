@@ -147,16 +147,26 @@ export function createProgressionOverview({host,locale,attributeLabel,slotAttrib
  if(slots.length)host.append(tip);
  let anchor=null,pinned=false,lastKey=null;
  function hide(immediate=false){anchor?.removeAttribute('aria-describedby');anchor=null;pinned=false;tip.dataset.open='false';tip.setAttribute('aria-hidden','true');if(immediate===true)tip.hidden=true;}
+ function position(){
+  if(!anchor)return false;
+  const a=anchor.getBoundingClientRect();
+  if(!anchor.isConnected||!a.width||!a.height||a.bottom<=0||a.right<=0||a.top>=window.innerHeight||a.left>=window.innerWidth){hide(true);return false;}
+  const b=tip.getBoundingClientRect();
+  const left=Math.max(8,Math.min(window.innerWidth-b.width-8,a.left+a.width/2-b.width/2));
+  tip.style.left=left+'px';tip.style.top=Math.max(8,a.top>b.height+8?a.top-b.height-6:Math.min(window.innerHeight-b.height-8,a.bottom+6))+'px';
+  return true;
+ }
  function show(button,text,pin=false){
   if(anchor!==button)hide();
   anchor=button;pinned=pin||pinned;tip.textContent=text;tip.hidden=false;
   button.setAttribute('aria-describedby',tip.id);
-  const a=button.getBoundingClientRect(),b=tip.getBoundingClientRect();
-  const left=Math.max(8,Math.min(window.innerWidth-b.width-8,a.left+a.width/2-b.width/2));
-  tip.style.left=left+'px';tip.style.top=Math.max(8,a.top>b.height+8?a.top-b.height-6:Math.min(window.innerHeight-b.height-8,a.bottom+6))+'px';
+  if(!position())return;
   void getComputedStyle(tip).opacity;
   tip.dataset.open='true';tip.setAttribute('aria-hidden','false');
  }
+ // Native focus or scrollIntoView can deliver a scroll event after the click.
+ // Follow the live anchor instead of dismissing the just-opened inspection.
+ function onGeometryChange(){if(anchor)position();}
  function clear(){hide(true);lastKey=null;for(const slot of slots)slot.replaceChildren();}
  function render(deltas,attributes){
   const key=JSON.stringify([locale(),PROGRESSION_KEYS.map(k=>[deltas?.[k],attributes?.[k]])]);
@@ -185,7 +195,7 @@ export function createProgressionOverview({host,locale,attributeLabel,slotAttrib
    b.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hide();}});
   }
  }
- window.addEventListener('resize',hide,{signal});document.addEventListener('scroll',hide,{capture:true,signal});
+ window.addEventListener('resize',onGeometryChange,{signal});document.addEventListener('scroll',onGeometryChange,{capture:true,signal,passive:true});
  document.addEventListener('pointerdown',e=>{if(anchor&&!anchor.contains(e.target))hide();},{signal});
  return {clear,render,dispose(){clear();lifetime.abort();tip.remove();}};
 }

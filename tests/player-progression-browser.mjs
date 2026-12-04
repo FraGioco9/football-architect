@@ -285,7 +285,17 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await overviewTip.waitFor({state:'visible'});
    assert.equal(await overviewTip.innerText(),'+4');
    assert.equal(await overviewTip.evaluate(e=>getComputedStyle(e).fontSize),'16px');
+   // Reproduce a delayed geometry notification after click/focus.
+   await page.evaluate(()=>{
+    document.dispatchEvent(new Event('scroll'));
+    window.dispatchEvent(new Event('resize'));
+   });
+   assert.equal(await overviewTip.getAttribute('data-open'),'true');
+   assert.equal(await overviewTip.getAttribute('aria-hidden'),'false');
+   assert.equal(await arrow.getAttribute('aria-describedby'),'player-progression-overview-tooltip');
    await arrow.press('Escape');await overviewTip.waitFor({state:'hidden'});
+   assert.equal(await overviewTip.getAttribute('aria-hidden'),'true');
+   assert.equal(await arrow.getAttribute('aria-describedby'),null);
    const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(geometry.scroll<=geometry.width+2,JSON.stringify(geometry));
    await page.locator('[data-detail-view="progression"]').click();
