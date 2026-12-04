@@ -355,9 +355,12 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   seasonPicker.sync(seasonOptions.choices,seasonOptions.value,w.season,{reserved:data.state.period!=='season',disabled:seasonOptions.choices.length===0});
   legend.setAttribute('aria-label',w.attributes);
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
+  bulk.dataset.allLabel=w.all;bulk.dataset.clearLabel=w.clear;
   const loading=data.status==='loading';
   const full=selected.length===PROGRESSION_KEYS.length;
+  const bulkFocused=document.activeElement===all||document.activeElement===clear;
   all.hidden=full;clear.hidden=!full;all.disabled=loading||full;clear.disabled=loading||!full;
+  if(bulkFocused&&!loading)(full?clear:all).focus({preventScroll:true});
   for(const [control,keys,label] of [[keyFilter,data.keyAttributes,w.keyAttributes],[supportFilter,data.supportingAttributes,w.supporting]]){
    control.textContent=label;control.disabled=loading||!keys.length;
    control.setAttribute('aria-pressed',String(!loading&&keys.length>0&&keys.length===selected.length&&keys.every(k=>selected.includes(k))));

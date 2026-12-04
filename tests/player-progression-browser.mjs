@@ -291,7 +291,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await seasonMenu.locator('[data-menu-value="0"]').count(),0);
    assert.equal(await seasonMenu.locator('[data-menu-value="1"]').innerText(),'1');
    assert.equal(await seasonMenu.locator('[data-menu-value="1"]').getAttribute('aria-selected'),'true');
-   assert.match(await seasonTrigger.innerText(),/1$/);
+   assert.equal((await seasonTrigger.locator('[data-progression-value]').innerText()).trim(),'1');
    const alignment=await seasonTrigger.evaluate(el=>{const s=el.querySelector('[data-progression-value]'),icon=el.querySelector('.language-chevron'),a=s.getBoundingClientRect(),b=icon.getBoundingClientRect();return {text:getComputedStyle(s).textAlign,vertical:Math.abs(a.top+a.height/2-b.top-b.height/2)};});
    assert.equal(alignment.text,'center');assert.ok(alignment.vertical<=1);
    const centers=await seasonPicker.evaluate(el=>{
@@ -351,12 +351,20 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await supportFilter.click();
    assert.deepEqual((await panel.locator('.app-progression-attribute[aria-pressed="true"]').evaluateAll(rows=>rows.map(r=>r.dataset.progressionAttribute))).sort(),['agility','speed','strength','technique']);
    await selectAll.click();
-   assert.equal(await selectAll.isVisible(),false);
+   await clearAll.waitFor({state:'visible'});
+   await selectAll.waitFor({state:'hidden'});
+   assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),20);
+   assert.equal(await selectAll.evaluate(e=>e.hidden&&getComputedStyle(e).display==='none'),true);
    assert.equal(await clearAll.isEnabled(),true);
    const clearRect=await clearAll.boundingBox();assert.ok(Math.abs(clearRect.width-bulkRect.width)<=1);
    assert.deepEqual(await actionRowGeometry(),{singleRow:true,fits:true,nowrap:true});
-   await clearAll.click();assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),0);
+   await clearAll.click();
+   await selectAll.waitFor({state:'visible'});
+   await clearAll.waitFor({state:'hidden'});
+   assert.equal(await clearAll.evaluate(e=>e.hidden&&getComputedStyle(e).display==='none'),true);
+   assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),0);
    await selectAll.click();
+   await clearAll.waitFor({state:'visible'});
    assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),20);
    assert.equal(await panel.locator('.app-progression-attribute-metric').count(),20);
    const visionRow=panel.locator('[data-progression-attribute="vision"]');

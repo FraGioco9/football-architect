@@ -86,11 +86,18 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}
 /* Secondary bulk actions belong to the heading, not a second toolbar. */
 .app-progression-text-action{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 2px;border:0;border-radius:4px;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap;cursor:pointer}
+/* Reserve the widest localized label independently of either button.
+   Only the current action participates in hit testing and accessibility. */
 .app-progression-bulk{display:grid;flex:none}
-.app-progression-bulk>.app-progression-text-action{grid-area:1/1}
-.app-progression-bulk>.app-progression-text-action[hidden]{display:inline-flex!important;visibility:hidden;pointer-events:none}
+.app-progression-bulk>.app-progression-text-action,.app-progression-bulk::before,.app-progression-bulk::after{grid-area:1/1}
+.app-progression-bulk::before,.app-progression-bulk::after{visibility:hidden;pointer-events:none;padding:4px 2px;font:inherit;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap}
+.app-progression-bulk::before{content:attr(data-all-label)}
+.app-progression-bulk::after{content:attr(data-clear-label)}
+.app-progression-bulk:not([data-all-label])::before{content:"All"}
+.app-progression-bulk:not([data-clear-label])::after{content:"Clear"}
+.app-progression-bulk>.app-progression-text-action[hidden]{display:none!important}
 .app-progression-text-action[aria-pressed="true"]{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
+@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action,.app-progression-bulk::before,.app-progression-bulk::after{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
 .app-progression-text-action:not(:disabled):hover,.app-progression-text-action:not(:disabled):focus-visible{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .app-progression-text-action:disabled{opacity:.45;cursor:default}
 .app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
