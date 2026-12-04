@@ -9,16 +9,18 @@ const CANONICAL=JSON.parse(readFileSync(new URL("../data/divisions.json",import.
 // Pin remaining original files to exact blob identities from the pre-rework
 // approved main tree. Replaced assets no longer require archived copies.
 const ORIGINAL_PINS=Object.freeze({
-  "BR-1": {
-    "compact": "7f5a07c3e807e71e88e77efda68e093f3aa76f1c",
-    "primary": "3be6489e1838f3285fcda5d018df76b4635e22d5"
-  },
   "BR-2": {
     "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
     "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
   }
 });
 const NEW_PINS=Object.freeze({
+  "BR-1": {
+    "primary": "c767da67192ea0835c4b922d310171204deb7083",
+    "primary-dark": "910b5c41f31c6a5b1a9e09bd85187d791007c996",
+    "compact": "0d41ec484b6f6ef61e6d579c5283f25457804140",
+    "compact-dark": "4b74f369362b712e91567acf7be422a3264e4b4b"
+  },
   "PT-2": {
     "primary": "480378f40def1f2788d6479019f91cd4e44b3686",
     "primary-dark": "be69d1c56a09c3d4423b95ca4190886df1c86386",

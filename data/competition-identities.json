@@ -125,7 +125,7 @@
       "name": "Liga das Associações",
       "primaryLight": "#365E26",
       "primaryDark": "#94D278",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "BR-2",
