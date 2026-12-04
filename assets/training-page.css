@@ -174,14 +174,15 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:clamp(76px,10%,112px);--training-age-col-width:36px;--training-flag-col-width:40px;--training-target-col-width:clamp(210px,32%,312px)}
+.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-target-col-width:auto}
+.training-individual-table :is(th,td).training-name-col{width:var(--training-name-col-width)}
+.training-individual-table .training-individual-control{max-width:312px}
 .training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
 .training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
 .training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
 .training-individual-menu .language-option{padding-inline-start:14px;min-height:32px;font-size:var(--fc-text-control,13px)}
 .training-individual-menu .language-option[aria-disabled=true]{cursor:default}
 @container(max-width:600px){
- .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:34px;--training-positions-col-width:clamp(60px,12%,80px);--training-target-col-width:clamp(148px,38%,210px)}
  .training-individual-control .language-menu{width:max(100%,184px);max-width:calc(100vw - 48px)}
 }
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
@@ -193,7 +194,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  .training-group .training-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-group .training-table :is(th,td).training-age-col{padding-inline:2px}
  .training-group .training-table .training-move-col{padding-inline:2px}
- .training-individual-table{font-size:12px;--training-flag-col-width:28px;--training-age-col-width:30px;--training-positions-col-width:clamp(52px,16%,64px);--training-target-col-width:clamp(104px,35%,140px)}
+ .training-individual-table{font-size:12px}
  .training-individual-table :is(th,td){padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
  .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:4px;gap:3px}
@@ -301,3 +302,29 @@ html[data-theme="light"] .training-individual-menu .language-option[aria-disable
 html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent}
 .training-individual-menu[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
 html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
+
+/* Exact Players widths whenever the four identity columns and a readable
+   target fit. Compress only in a narrow content pane; never introduce a
+   horizontal scrollbar just to keep the desktop widths. */
+@media(min-width:721px){
+ .training-individual-table :is(th,td){padding-inline:16px}
+ .training-individual-table :is(th,td).training-flag-col{padding-inline:8px}
+ .training-individual-table :is(th,td).training-age-col{padding-inline:8px}
+ @container(max-width:727px){
+  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-target-col-width:clamp(148px,30%,210px)}
+  .training-individual-table :is(th,td){padding-inline:6px}
+ }
+}
+@media(max-width:720px){
+ .training-individual-table :is(th,td){padding-inline:7px}
+ .training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
+ .training-individual-table :is(th,td).training-age-col{padding-inline:4px}
+ @container(max-width:481px){
+  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-target-col-width:clamp(104px,35%,148px)}
+  .training-individual-table :is(th,td){padding-inline:4px}
+ }
+}
+@media(max-width:420px){
+ .training-individual-table :is(th,td){padding-inline:6px}
+ @container(max-width:481px){.training-individual-table :is(th,td){padding-inline:4px}}
+}

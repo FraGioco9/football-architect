@@ -1111,7 +1111,14 @@ try{
    else assert.ok(menuBox.width>=targetBox.width-1,'Narrow layout menu remains readable '+width);
    assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
    await edgeTarget.press('Escape');
-   assert.ok(individual.headers[1]>=48,'Individual player column '+width);assert.ok(individual.headers[2]<=113&&individual.headers[3]<=37,'Compact Positions/Age '+width);
+   assert.ok(individual.headers[1]>=48,'Individual player column '+width);
+   const identityWidths=await page.locator('.training-individual-table').evaluate(table=>{
+    const ref=document.createElement('table');ref.className='app-players-table';ref.dataset.playersPublic='';ref.dataset.playersTableMode='overview';ref.hidden=true;document.body.append(ref);
+    const s=getComputedStyle(ref),expected=['flag','name','positions','age'].map(key=>parseFloat(s.getPropertyValue('--app-players-'+key+'-width')));ref.remove();
+    return {expected,content:table.parentElement.clientWidth};
+   });
+   const exact=identityWidths.content>(width>720?727:481);
+   if(exact)assert.ok(individual.headers.slice(0,4).every((v,i)=>Math.abs(v-identityWidths.expected[i])<=1),'Individual columns match Players '+width+': '+individual.headers.slice(0,4)+' vs '+identityWidths.expected);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   }
