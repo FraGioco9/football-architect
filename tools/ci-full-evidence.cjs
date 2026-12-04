@@ -380,7 +380,7 @@ async function engineEvidence({github,owner,repo,sha,prNumber,baseSha,headRef,re
  const legacyScopedStep='Locomotion core tests (integrated goal deferred #900)';
  const executed=job?.conclusion==='success'&&engineSteps.every(name=>step(name)==='success')&&
   (step(legacyScopedStep)===undefined||step(legacyScopedStep)==='skipped');
- return {workflow,run:run.id,state:executed?'PASS':'MISSING',discovery};
+ return {workflow,run:run.id,attempt:run.run_attempt,state:executed?'PASS':'MISSING',discovery,...(!executed?{completedEvidenceMissing:true}:{})};
 }
 function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  if(!baseSha||run.head_sha!==sha||run.event!=='pull_request'||run.status!=='completed'||run.conclusion!=='success'||
@@ -398,6 +398,31 @@ function selectedPublicEvidence(workflow,run,jobs,sha,prNumber,baseSha){
  return lanes.length===1&&step(job('Browser lane (core)'),'Run loopback preview and browser checks')==='success'&&
   step(aggregate,'Run loopback preview and browser checks')==='success';
 }
+// Repair only incomplete Browser lane step metadata, never failed/skipped
+// evidence. Re-read the same job, with exact run/attempt/HEAD identity and
+// all previously observed terminal step conclusions intact. Do not infer a
+// PASS from logs, a green aggregate, or a different attempt.
+async function refreshIncompleteBrowserCore({github,owner,repo,run,jobs}){
+ const name='Browser lane (core)',execution='Run loopback preview and browser checks';
+ const matching=jobs.filter(j=>j.name===name||j.name.endsWith(' / '+name));
+ if(matching.length!==1||typeof github.rest.actions.getJobForWorkflowRun!=='function')return jobs;
+ const j=matching[0],step=j.steps?.find(s=>s.name===execution);
+ if(!Number.isSafeInteger(j.id)||j.id<1||j.run_id!==run.id||j.run_attempt!==run.run_attempt||j.head_sha!==run.head_sha||
+  j.status!=='completed'||j.conclusion!=='success'||!Array.isArray(j.steps)||step?.conclusion!=null)return jobs;
+ const {data:fresh}=await github.rest.actions.getJobForWorkflowRun({owner,repo,job_id:j.id});
+ if(!fresh||fresh.id!==j.id||fresh.name!==j.name||fresh.run_id!==run.id||fresh.run_attempt!==run.run_attempt||
+  fresh.head_sha!==run.head_sha||fresh.status!=='completed'||fresh.conclusion!=='success'||!Array.isArray(fresh.steps))return jobs;
+ const byNumber=new Map(fresh.steps.map(s=>[s.number,s]));
+ if(byNumber.size!==fresh.steps.length||fresh.steps.some(s=>!Number.isSafeInteger(s.number)||s.number<1)||
+  new Set(j.steps.map(s=>s.number)).size!==j.steps.length)return jobs;
+ for(const old of j.steps){
+  const next=byNumber.get(old.number);
+  if(!next||next.name!==old.name||(old.conclusion!=null&&next.conclusion!==old.conclusion))return jobs;
+ }
+ const executionSteps=fresh.steps.filter(s=>s.name===execution);
+ if(executionSteps.length!==1||executionSteps[0].status!=='completed'||executionSteps[0].conclusion!=='success')return jobs;
+ return jobs.map(x=>x===j?fresh:x);
+}
 async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],ongoingExcluded=false,backendExcluded=false,finalSite='full',finalBrowser='full'}){
  const rows=[];
  const recent=recentLiveRuns({github,owner,repo,sha,prNumber,baseSha,headRef});
@@ -407,9 +432,14 @@ async function observe({github,owner,repo,sha,prNumber,baseSha,headRef,files=[],
   for(let run of runs.filter(r=>r.head_sha===sha&&r.event==='pull_request').sort((a,b)=>b.id-a.id)){
    if(confirm){const direct=await confirm(run);if(!direct){row={workflow:workflow_id,run:run.id,state:'MISSING',discovery:'direct-run-mismatch'};break;}run=direct;}
    const jobs=await github.paginate(github.rest.actions.listJobsForWorkflowRun,{owner,repo,run_id:run.id,filter:'latest',per_page:100});
-   const value=evaluateRun(run,jobs,sha,workflow_id,{prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser});
+   const options={prNumber,baseSha,requireOngoing:workflow_id==='admin-world-checks.yml',requirePlan:true,ongoingExcluded,backendExcluded,finalSite,finalBrowser};
+   let value=evaluateRun(run,jobs,sha,workflow_id,options);
+   if(value.state==='MISSING'&&workflow_id==='int24-browser-qa.yml'&&run.status==='completed'&&run.conclusion==='success'){
+    const refreshed=await refreshIncompleteBrowserCore({github,owner,repo,run,jobs});
+    if(refreshed!==jobs)value=evaluateRun(run,refreshed,sha,workflow_id,options);
+   }
    if(['NARROW','IGNORED','STALE','REUSED'].includes(value.state))continue;
-   row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,discovery,...value};break;
+   row={workflow:workflow_id,run:run.id,attempt:run.run_attempt,discovery,...value,...(value.state==='MISSING'&&run.status==='completed'&&run.conclusion==='success'?{completedEvidenceMissing:true}:{})};break;
   }
   rows.push(row);
  }
@@ -425,10 +455,10 @@ function transientEvidenceRead(error){
  return ['ECONNRESET','ETIMEDOUT','EAI_AGAIN','ECONNREFUSED','UND_ERR_CONNECT_TIMEOUT','UND_ERR_SOCKET'].includes(error?.code??error?.cause?.code)||
   error?.message==='Server Error';
 }
-async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,discoveryWaitMs=10*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
+async function verify({github,core,context,prNumber,expected,decision=null,maxWaitMs=45*60*1000,discoveryWaitMs=10*60*1000,completedEvidenceWaitMs=3*60*1000,intervalMs=30000,now=Date.now,wait=ms=>new Promise(r=>setTimeout(r,ms))}){
  const {owner,repo}=context.repo;
  if(!Number.isSafeInteger(prNumber)||prNumber<1||!/^[0-9a-f]{40}$/.test(expected))throw Error('Invalid PR number or expected SHA');
- const start=now();let last='',fileBase,undiscoveredSince,unavailable=0;let files=[];
+ const start=now();let last='',fileBase,undiscoveredSince,unavailable=0;let files=[];const incompleteSince=new Map();
  async function current(){
   const {data:pr}=await github.rest.pulls.get({owner,repo,pull_number:prNumber});
   if(pr.state!=='open'||pr.head.repo?.full_name!==owner+'/'+repo||pr.head.sha!==expected||pr.base.ref!=='main')throw Error('BLOCKED: closed/foreign PR, stale HEAD or unexpected base');
@@ -450,6 +480,16 @@ async function verify({github,core,context,prNumber,expected,decision=null,maxWa
   if(summary!==last){core.info(summary);last=summary;await core.summary.addHeading('Exact-head workflow evidence').addCodeBlock(summary,'json').write();}
   if(rows.every(r=>r.state==='PASS')){const fresh=await current();if(fresh.base.sha!==live.base.sha)throw Error('BLOCKED: PR base changed during verification');for(const field of ['finalSite','finalBrowser'])if(rows.some(r=>r[field]==='guide')&&!finalAllowed(fresh,field))throw Error('BLOCKED: final public authorization changed: '+field);if(rows.some(r=>r.ongoingExcluded||r.finalSite==='guide'||r.finalBrowser==='guide')&&fresh.mergeable!==true)throw Error('BLOCKED: main compatibility unconfirmed');return rows;}
   if(rows.some(r=>['FAIL','CANCELLED'].includes(r.state)))throw Error('CI evidence FAIL/CANCELLED (not an inferred product regression): '+summary);
+  // A completed successful run with missing mandatory execution metadata is
+  // not a pending workload. Give the same attempt a short bounded grace
+  // period; never exhaust the API quota waiting for a terminal record.
+  const incomplete=new Set(rows.filter(r=>r.state==='MISSING'&&r.completedEvidenceMissing).map(r=>JSON.stringify([r.workflow,r.run,r.attempt])));
+  for(const key of incompleteSince.keys())if(!incomplete.has(key))incompleteSince.delete(key);
+  for(const key of incomplete){
+   if(!incompleteSince.has(key))incompleteSince.set(key,now());
+   if(now()-incompleteSince.get(key)>=completedEvidenceWaitMs)
+    throw Error('BLOCKED: completed workflow missing mandatory execution metadata; inspect exact run/attempt. '+summary);
+  }
   if(rows.every(r=>r.state==='MISSING'&&!r.run)){
    undiscoveredSince??=now();
    if(now()-undiscoveredSince>=discoveryWaitMs)throw Error('BLOCKED: no exact workflow runs discovered after bounded observation; inspect GitHub run discovery and retry only this gate. '+summary);
