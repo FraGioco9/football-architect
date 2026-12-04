@@ -14,7 +14,7 @@ import { runInNewContext } from "node:vm";
 const runWithModel=(source,context={})=>{context.debugEnabled??=()=>true;context.sharedPath??=false;return runInNewContext(source,Object.assign(context,{competitionModel,DEBUG_MAX_MATCHDAY:33,DEBUG_CONTROL_LIMITS}))};
 import { fileURLToPath } from "node:url";
 import { createPreviewStandings, createPreviewClubHistory } from "../tools/dev-standings-preview-data.mjs";
-import { createPreviewServer, allowsNavigationPreview } from "../tools/dev-standings-preview.mjs";
+import { createPreviewServer, allowsNavigationPreview, resetPlayerProgressionDebugOnReload } from "../tools/dev-standings-preview.mjs";
 import { isAllowlistedPublicPath, planPublicFiles, stagePublicArtifact,
   assertPublicArtifact } from "../tools/publication-guard.mjs";
 
@@ -1083,14 +1083,14 @@ test('D12 local Debug fixture has bounded deterministic chart chronology for eve
  assert.equal(planPublicFiles().includes('tools/dev-progression-preview.mjs'),false);
  assert.doesNotMatch(read('players/_shared/index.html').toString(),/progression-preview\.mjs|localProgressionDebug/);
  assert.doesNotMatch(read('assets/player-progression-host.mjs').toString(),/buildProgressionDebugFixture|localProgressionDebug/);
- assert.match(serverSource,/file==="players\/_shared\/index\.html"&&isLoopback\(remote\)&&req\.headers\.host==="app\.localhost:2000"/);
+ assert.match(serverSource,/file==="players\/_shared\/index\.html"&&allowsNavigationPreview\(/);
 });
 
 test('D12 Debug module and player shell injection are isolated to the local app host',async()=>{
  const host='app.localhost:2000',asset='/__fc_dev__/progression-preview.mjs';
  await withServer(async get=>{
   const page=await get('/players/42?view=progression',{host});
-  assert.equal(page.status,200);assert.match(page.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
+  assert.equal(page.status,200);assert.match(page.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);assert.match(page.body,/data-fc-local-player-progression/);
   const overview=await get('/players/42?view=overview',{host});
   assert.equal(overview.status,200);assert.match(overview.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
   const module=await get(asset,{host});assert.equal(module.status,200);assert.match(module.body,/buildProgressionDebugFixture/);
@@ -1133,4 +1133,30 @@ test('D12 Debug Overview owns distinct selectors and restores original columns',
  assert.match(source,/slotAttribute:'data-local-progression-arrow'/);
  assert.match(source,/el\.removeAttribute\(attr\.name\)/);
  assert.match(source,/renderer\.dispose\(\);copy\.remove\(\);real\.style\.display=oldDisplay/);
+});
+
+import {debugWidgetPosition} from '../tools/dev-debug-widget.mjs';
+test('D12 local player reload resets fictional clock, panel geometry and disclosures only',()=>{
+ const keys=['standings-dev-preview','standings-dev-season','standings-dev-matchdays','calendar-dev-world-day','dev-debug-widget-position','dev-debug-sections'];
+ const data=new Map(keys.flatMap(k=>['football-conductor:','football-architect:'].map(p=>[p+k,'changed'])));
+ data.set('football-conductor:debug-enabled','on');data.set('football-conductor:language','it');
+ const storage={removeItem:k=>data.delete(k)};
+ assert.equal(resetPlayerProgressionDebugOnReload(storage,'navigate'),false);
+ assert.equal(data.size,14);
+ assert.equal(resetPlayerProgressionDebugOnReload(storage,'reload'),true);
+ assert.deepEqual([...data],[['football-conductor:debug-enabled','on'],['football-conductor:language','it']]);
+});
+test('D12 Debug mobile launcher is clamped into the current visual viewport',()=>{
+ assert.deepEqual(debugWidgetPosition(1200,900,{width:390,height:700}),{x:334,y:644});
+ assert.deepEqual(debugWidgetPosition(0,0,{width:300,height:500,offsetLeft:40,offsetTop:100}),{x:48,y:108});
+ assert.deepEqual(debugWidgetPosition(1200,900,{width:300,height:500,offsetLeft:40,offsetTop:100}),{x:284,y:544});
+});
+test('D12 local player fixture uses the existing private LAN opt-in and canonical defaults',()=>{
+ const source=read('tools/dev-progression-preview.mjs').toString();
+ assert.match(serverSource,/progression-preview\.mjs"&&!allowsNavigationPreview\(/);
+ assert.match(client,/window\.fcDevPlayerProgression===true/);
+ assert.match(source,/player\.dataset\.progressionDefaultKeys/);
+ assert.doesNotMatch(source,/keyAttributes:\['passing','technique','dribbling'\]/);
+ const nav=read('assets/persistent-navigation.mjs').toString();
+ assert.match(nav,/Local player Debug requires native navigation/);
 });

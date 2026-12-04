@@ -1,4 +1,4 @@
-// Isolated loopback DEV-only fictional chart and Overview. No API interception, no writes,
+// Isolated DEV-only fictional chart and Overview (loopback / opted-in private LAN). No API interception, no writes,
  // no synthetic state in the public progression reader or real player profile.
 import {PROGRESSION_KEYS,PROGRESSION_PERIODS} from '../assets/player-progression-model.mjs';
 import {createProgressionChartView} from '../assets/player-progression-view.mjs';
@@ -74,7 +74,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
  let scenario='growth',state={period:'season',season:null,selection:null},mounted=null,overview=null,started=false;
  const root=()=>document.querySelector('[data-player-detail-mode="public"]');
  const visible=()=>/^\/players\/[1-9]\d*\/?$/.test(location.pathname)&&['overview','progression'].includes(document.documentElement.dataset.playerDetailView)&&!!root();
- const active=()=>window.fcDevPreviewMode===true&&location.host==='app.localhost:2000'&&window.fcDebugEnabled===true&&visible();
+ const active=()=>window.fcDevPreviewMode===true&&window.fcDevPlayerProgression===true&&window.fcDebugEnabled===true&&visible();
  const locale=()=>document.documentElement.lang.toLowerCase().slice(0,2)||'en';
  function unmount(){
   if(!mounted)return;
@@ -178,7 +178,8 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(state.season!==null&&state.season>season)state={...state,season:null};
   const result=buildProgressionDebugFixture({season,day},state,scenario);
   mounted.wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
-  mounted.view.render({state,keyAttributes:['passing','technique','dribbling'],...result,worldSeason:season});
+  const keyAttributes=(player.dataset.progressionDefaultKeys||'').split(' ').filter(k=>PROGRESSION_KEYS.includes(k));
+  mounted.view.render({state,keyAttributes,...result,worldSeason:season});
  }
  const controls=[{type:'select',id:'progression-scenario',label:'Progression scenario',scope:'general',
   stringValue:true,syncValue:true,options:PROGRESSION_DEBUG_SCENARIOS,optionLabel:value=>({growth:'Growth',flat:'No increases',partial:'Partial history',empty:'No covered interval',unavailable:'Unavailable',error:'Read error',loading:'Loading'})[value],
@@ -187,7 +188,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(started)return;started=true;
   const refresh=()=>queueMicrotask(sync);
   for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:navigation-change','popstate','pageshow'])window.addEventListener(event,refresh);
-  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-player-detail-view','lang']});
+  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-player-detail-view','lang','data-progression-default-keys']});
   window.addEventListener('pagehide',()=>{unmount();unmountOverview();});
   sync();
  }};

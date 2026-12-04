@@ -26,6 +26,10 @@ export function registerDebugControls(namespace, controls) {
 export function getDebugControls(namespace) { return [...(REGISTRY.get(namespace)||[])]; }
 const EDGE = 8, SIZE = 48;
 const clamp = (value,min,max) => Math.max(min,Math.min(value,max));
+export function debugWidgetPosition(left,top,{width,height,offsetLeft=0,offsetTop=0}){
+ const xMin=offsetLeft+EDGE,yMin=offsetTop+EDGE;
+ return {x:clamp(left,xMin,Math.max(xMin,offsetLeft+width-SIZE-EDGE)),y:clamp(top,yMin,Math.max(yMin,offsetTop+height-SIZE-EDGE))};
+}
 function element(tag,className,text) {
  const node = document.createElement(tag);
  node.className = className;
@@ -359,10 +363,11 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
  }
   function move(left,top){
   const doc=document.documentElement;
-  const visibleWidth=Math.max(0,doc.clientWidth||innerWidth);
-  const visibleHeight=Math.max(0,doc.clientHeight||innerHeight);
-  x=clamp(left,EDGE,Math.max(EDGE,visibleWidth-SIZE-EDGE));
-  y=clamp(top,EDGE,Math.max(EDGE,visibleHeight-SIZE-EDGE));
+  const vv=window.visualViewport;
+  const offsetLeft=Math.max(0,vv?.offsetLeft||0),offsetTop=Math.max(0,vv?.offsetTop||0);
+  const width=Math.max(0,Math.min((doc.clientWidth||innerWidth)-offsetLeft,vv?.width||innerWidth));
+  const height=Math.max(0,Math.min((doc.clientHeight||innerHeight)-offsetTop,vv?.height||innerHeight));
+  ({x,y}=debugWidgetPosition(left,top,{width,height,offsetLeft,offsetTop}));
   root.style.left=x+"px";root.style.top=y+"px";placePanel();
  }
  move(x,y);
@@ -441,7 +446,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
  });
  window.addEventListener("fc:stats-dialog-open",()=>{if(!panel.hidden)setOpen(false)});
  window.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
- window.visualViewport?.addEventListener("resize",()=>openDropdown?.close());
- window.visualViewport?.addEventListener("scroll",()=>openDropdown?.close());
+ window.visualViewport?.addEventListener("resize",()=>{openDropdown?.close();move(x,y)});
+ window.visualViewport?.addEventListener("scroll",()=>{openDropdown?.close();move(x,y)});
  return root;
 }

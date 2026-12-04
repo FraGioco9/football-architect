@@ -268,6 +268,26 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
     }finally{view.dispose();host.remove();}
    },{event,end,stamp});
    assert.deepEqual(lifecycle,{opened:true,retained:true,hidden:true});
+   // A reload ignores previously selected filters but a direct deep link
+   // remains supported (the initial fixture above exercises that link).
+   const reload=await page.reload({waitUntil:'domcontentloaded'});
+   assert.equal(reload?.status(),200);
+   const defaultPlot=page.locator('[data-detail-progression] .app-progression-plot');
+   await page.waitForFunction(()=>document.querySelectorAll('[data-detail-progression] .app-progression-series').length===4);
+   const defaultKeys=await defaultPlot.locator('[data-progression-series]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-progression-series')).sort());
+   assert.deepEqual(defaultKeys,['composure','heading','positioning','shooting']);
+   const reloadURL=new URL(page.url());
+   for(const key of ['period','season','attributes'])assert.equal(reloadURL.searchParams.has(key),false);
+   if(width<500&&await page.evaluate(()=>window.fcDevPlayerProgression===true)){
+    const launcher=page.locator('.fc-dev-widget-button');await launcher.waitFor({state:'visible'});
+    const rect=await launcher.boundingBox();assert.ok(rect&&rect.x>=0&&rect.y>=0&&rect.x+rect.width<=width+1&&rect.y+rect.height<=844+1);
+    await launcher.tap();const settings=page.locator('.fc-dev-widget-panel');await settings.waitFor({state:'visible'});
+    const enabled=settings.locator('[data-dev-control="debug-enabled"]');
+    await enabled.check();const simulated=page.locator('[data-local-progression-debug]');
+    await simulated.waitFor({state:'visible'});
+    await page.waitForFunction(()=>document.querySelectorAll('[data-local-progression-debug] .app-progression-series').length===4);
+    assert.deepEqual(await simulated.locator('[data-progression-series]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-progression-series')).sort()),defaultKeys);
+   }
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
    count++;
   }finally{await context.close();}

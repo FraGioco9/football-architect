@@ -2,6 +2,7 @@
 (()=>{'use strict';
  if(window.fcMountPlayerDetail)return;
  const mounted=new WeakMap();
+ let consumedProgressionReload=false;
  function mount(root,{allowPreview=false,mountTabs=null,mountHistoryScroll=null}={}){
  if(!root)return null;
  const preview=root.dataset.playerDetailMode==='preview',panel=root.querySelector('[data-player-detail]');
@@ -134,6 +135,7 @@
   LW:['speed dribbling agility technique','crossing shooting passing vision'],
   ST:['shooting positioning composure heading','speed strength technique agility']
  });
+ const defaultProgressionKeys=p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean);
  const attrGroups=['technical','mental','physical','goalkeeping'];
  let player=null,state='loading',request=0,selectedPosition=null,clubCatalog=null,clubCatalogPromise=null,clubCatalogResolved=false,previewCommitted=false;
  function previewReturnUrl(){
@@ -559,7 +561,7 @@
    progressionController=module.mountProgressionHost({host:progressionHost,overviewHost:panel,id,locale:language,
     attributeLabel:key=>(attrLabels[language()]||attrLabels.en).split('|')[attrKeys.indexOf(key)]||key,
     groupLabel:key=>tr().groups[attrGroups.indexOf(key)]||key,
-    keyAttributes:p=>(roleAttributeProfiles[p?.primary_position]?.[0]||'').split(' ').filter(Boolean),
+    keyAttributes:defaultProgressionKeys,
     refreshProfile:()=>{if(active()&&state==='ready'&&view==='overview')void load();}});
    progressionController.update({visible:view==='progression',overviewVisible:view==='overview',player,state,profileWorldLease});
   }).catch(()=>{
@@ -619,6 +621,9 @@
    if(!tab.disabled)tab.tabIndex=selected?0:-1;
   });
   syncViewEdges();
+  // Publish the exact same role-derived defaults to the local fictional renderer.
+  // Before profile hydration this stays empty, rather than inventing a position.
+  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;}
   syncProgression();
   syncStatsScoreLabel();
   if(view==='stats')void ensurePlayerStats();else statsController?.render();
@@ -814,6 +819,17 @@
   mounted.delete(root);
  }
  mounted.set(root,dispose);
+ // A true document refresh restores Progression defaults. Direct deep links,
+ // same-document navigation and Back/Forward retain their requested state.
+ if(!preview&&!consumedProgressionReload){
+  consumedProgressionReload=true;
+  const entry=performance.getEntriesByType?.('navigation')?.[0];
+  if(entry?.type==='reload'&&view==='progression'&&new URL(entry.name,location.href).pathname===location.pathname){
+   const url=new URL(location.href);
+   for(const key of ['period','season','attributes'])url.searchParams.delete(key);
+   if(url.href!==location.href)history.replaceState(history.state,'',url.pathname+url.search+url.hash);
+  }
+ }
  normalizeViewUrl();render();
  if(!disposeTabs&&mountTabs)disposeTabs=mountTabs(viewBar,preview,{warm:true});
  if(!disposeHistoryScroll&&mountHistoryScroll)disposeHistoryScroll=mountHistoryScroll(historyScroll);

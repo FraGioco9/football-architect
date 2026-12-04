@@ -473,16 +473,16 @@ if(historyPath){
  void refreshWorldHistory();
 }
 
-const localProgressionDebug=window.fcDevPreviewMode===true&&window.location?.host==="app.localhost:2000";
+const localProgressionDebug=window.fcDevPreviewMode===true&&window.fcDevPlayerProgression===true;
 const sharedPath=/^\/(?:dashboard|settings|calendar|clubs|players)(?:\/index\.html|\/)?$/.test(location.pathname)||(localProgressionDebug&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname));
 if(validPath||indexPath||clubPath||sharedPath){
  if(debugSeason===0){try{sessionStorage.removeItem(FLAG)}catch{}}
  if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fa:fictional-standings-change'))}
  syncCompetitionLinks();
  Promise.resolve().then(async () => {
-  // Only the isolated loopback DEV server exposes this module. Hosted protected
-  // Debug retains its existing manifest and public player detail is unchanged.
-  const progressionDebug=window.fcDevPreviewMode===true&&window.location?.host==="app.localhost:2000"?
+  // The local server emits this marker only within the existing fixture boundary.
+  // Hosted protected Debug retains its existing manifest.
+  const progressionDebug=typeof localProgressionDebug!=="undefined"&&localProgressionDebug?
    await import("./progression-preview.mjs").then(m=>m.createProgressionDebug({readClock:()=>devWorldClock.read(),syncControls:()=>widgetRoot?.syncVisibility?.()})).catch(error=>{console.error("DEV Progression preview unavailable",error);return null}):null;
   registerDebugControls("general",[{
    type:'switch',id:'debug-enabled',label:'Debug',scope:'general',checked:debugEnabled,onChange:async enabled=>{
