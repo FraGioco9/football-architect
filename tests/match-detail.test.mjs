@@ -36,7 +36,8 @@ test('#577 scoreboard is the first independently reusable match section',()=>{
   assert.equal(meta.variant,'compact');
   assert.equal(meta.theme,'light');
   assert.deepEqual(meta.palette.light,{primary:competition.primaryHex,secondary:competition.secondaryHex});
-  const fills=new Set([...svg.matchAll(/<path\b[^>]*\bfill="([^"]+)"/g)].map(m=>m[1]));
+  // SVG permits the canonical fill on the path or its enclosing Symbol group.
+  const fills=new Set([...svg.matchAll(/<(?:g|path)\b[^>]*\bfill="([^"]+)"/g)].map(m=>m[1]));
   assert.deepEqual([...fills].sort(),[competition.primaryHex,competition.secondaryHex].sort());
   assert.doesNotMatch(svg,/<(?:script|image|text|foreignObject)\b/i);
  }
