@@ -2201,12 +2201,20 @@ test('#893 three requested paces expose measured turn approach, braking and ball
    const lab=createCurrentActionLab(R,'carry-solo',{shotSide,variantIndex:0,carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')});
    try{
     let previous=lab.snapshot(),episode=null,first=null;
+    const contacts=[];
     for(let i=0;i<420;i++){
      const f=lab.step(carryTurnLabIntent(shotSide,i,phase)),o=f.carryMovementObservation;
      const actor=f.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
      const prior=previous.observedMovementPlayers.find(p=>p.id===shotSide+'-10');
      assert.equal(o.requested.phase,phase);
      assert.ok(Math.hypot(actor.x-prior.x,actor.y-prior.y)<=8/60+1e-5,'no player teleport');
+     if(i>=120&&(o.appliedCarryAction||f.nativePairedFootEvidence?.[shotSide+'-10']?.exclusivePhysicalStart)){
+      const e=f.nativePairedFootEvidence?.[shotSide+'-10'];
+      contacts.push({tick:f.physicsTick,heading:o.requested.heading,playerVelocity:{x:actor.vx,y:actor.vy},
+       incoming:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,outgoing:f.ball.velocity,
+       shoe:e?.exclusiveFootPosition??null,applied:o.appliedCarryAction,impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
+       rejection:f.physicalRejectionAudit?.noActionReason??null});
+     }
      if(i===299)first=f.carryTurnEpisode;
      if(i===419)episode=f.carryTurnEpisode;
      previous=f;
@@ -2217,7 +2225,7 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      assert.ok(e.peakOldLinePlayerM>=0&&e.peakOldLineBallM>=0);
      return {entryMps:e.entryPlayerSpeedMps,minMps:e.minPlayerSpeedMps,bodyDriftM:e.peakOldLinePlayerM,ballDriftM:e.peakOldLineBallM,peakGapM:e.peakGapM,redirectS:e.firstRedirectTick===null?null:(e.firstRedirectTick-e.requestTick+1)/60};
     };
-    rows.push({shotSide,first:report(first),second:report(episode)});
+    rows.push({shotSide,first:report(first),second:report(episode),contacts});
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));

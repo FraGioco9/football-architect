@@ -188,24 +188,30 @@ export function recoverableCarryReleaseSpeed({configuration,runnerForwardMps,bal
 }
 // Refine an already legal forward touch when the unrefined outgoing roll
 // is within 45 degrees of the request and incoming forward roll exceeds
-// the existing .12m/s near-rest tolerance. A nearly crosswise initial
-// contact must not refine merely because of a tiny signed projection.
-// Actual shoe geometry constrains the proposal,
-// never authorizes contact. Preserve forward impulse, reduce lateral roll,
-// and stay within the existing impulse budget and separating cone.
+// the existing .12m/s near-rest tolerance. Preserve the accepted low-speed
+// crosswise behavior. A faster transverse roll may need several physical
+// contacts to shed its old-line momentum: allow a graded partial correction
+// above the reference slow running capacity, without pretending a 90-degree
+// redirect is already achievable. Actual shoe geometry constrains the
+// proposal, never authorizes contact. Preserve forward impulse, reduce
+// lateral roll and stay within the existing budget and separating cone.
 export function refineDirectionalCarryPush({impulse,heading,ballForward,lateral,budget,ballPosition,contactShoe}={}){
  if(!impulse||![heading?.x,heading?.y,ballForward,lateral,budget,ballPosition?.x,ballPosition?.y,
-  contactShoe?.x,contactShoe?.y].every(Number.isFinite)||
-  ballForward<=.12||Math.abs(lateral)<=.25||
-  Math.abs(lateral)>ballForward+(impulse.x*heading.x+impulse.y*heading.y)/.43)return impulse;
+  contactShoe?.x,contactShoe?.y].every(Number.isFinite)||Math.abs(lateral)<=.25)return impulse;
+ const ordinary=ballForward>.12&&Math.abs(lateral)<=ballForward+(impulse.x*heading.x+impulse.y*heading.y)/.43;
+ const slowCapacity=referenceRunningCapacity('slow').maxSpeedMps;
+ const fastWeight=ballForward>=-Math.max(.12,.12*Math.hypot(ballForward,lateral))?
+  Math.max(0,Math.min(1,(Math.abs(lateral)-slowCapacity)/slowCapacity)):0;
+ const correction=ordinary?1:fastWeight;
+ if(correction<=0)return impulse;
  const rx=ballPosition.x-contactShoe.x,ry=ballPosition.y-contactShoe.y,gap=Math.hypot(rx,ry);
  const legal=j=>{
   const m=Math.hypot(j.x,j.y);
   return gap>1e-8&&m>=.025&&m<=budget&&rx*j.x+ry*j.y>.1*gap*m;
  };
  if(!legal(impulse))return impulse;
- const candidate=f=>({x:impulse.x+heading.y*lateral*.43*f,
-  y:impulse.y-heading.x*lateral*.43*f,z:0});
+ const candidate=f=>({x:impulse.x+heading.y*lateral*.43*f*correction,
+  y:impulse.y-heading.x*lateral*.43*f*correction,z:0});
  // The impulse disk and separating cone are convex; start at the
  // legal original push and find the largest feasible correction.
  if(legal(candidate(1)))return Object.freeze(candidate(1));

@@ -1565,3 +1565,32 @@ test('#893 refinement preserves nearly crosswise initial contacts on both turn s
   assert.ok(rx*j.x+ry*j.y>.1*Math.hypot(rx,ry)*Math.hypot(j.x,j.y));
  }
 });
+
+test('#893 fast transverse momentum may be reduced gradually only by a legal real-shoe push',()=>{
+ for(const dir of [-1,1])for(const side of [-1,1]){
+  const heading={x:0,y:dir*side},impulse=Object.freeze({x:0,y:dir*side*.8,z:0});
+  const ballPosition={x:dir*5,y:dir*side*2};
+  const shoe=(x,y)=>({x:ballPosition.x-dir*x,y:ballPosition.y-dir*side*y});
+  const base={impulse,heading,ballForward:.05,budget:1.50,ballPosition,contactShoe:shoe(.10,.24)};
+  for(const speed of [0,1.76,3]){
+   assert.equal(refineDirectionalCarryPush({...base,lateral:-side*speed}),impulse);
+  }
+  let previous=0;
+  for(const speed of [3.001,3.3,4,5]){
+   const j=refineDirectionalCarryPush({...base,lateral:-side*speed});
+   const corrected=-dir*j.x/.43;
+   assert.ok(corrected>previous,'progressive correction of faster incoming transverse momentum');
+   assert.ok(corrected<speed,'not an instantaneous 90-degree turn');
+   assert.equal(j.y,impulse.y);
+   assert.ok(Math.hypot(j.x,j.y)<=base.budget);
+   assert.ok(Math.hypot(speed-corrected,base.ballForward+dir*side*j.y/.43)<Math.hypot(speed,base.ballForward+dir*side*impulse.y/.43));
+   const rx=ballPosition.x-base.contactShoe.x,ry=ballPosition.y-base.contactShoe.y;
+   assert.ok(rx*j.x+ry*j.y>.1*Math.hypot(rx,ry)*Math.hypot(j.x,j.y));
+   previous=corrected;
+  }
+  for(const extra of [{ballForward:-2},{contactShoe:null},{contactShoe:ballPosition},{contactShoe:shoe(1,.01)}]){
+   assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,...extra}),impulse);
+  }
+  assert.equal(refineDirectionalCarryPush({...base,lateral:-side*4,impulse:null}),null);
+ }
+});
