@@ -892,7 +892,10 @@ try{
      const t=table.getBoundingClientRect(),age=table.querySelector('th.training-age-col'),cell=age.getBoundingClientRect();
      const label=age.querySelector('.training-heading-text'),range=document.createRange();range.selectNodeContents(label);
      const text=range.getBoundingClientRect();
-     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height]};
+     const visible=[...table.tHead.rows[0].cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+     const corners=visible.map(c=>{const style=getComputedStyle(c);return [parseFloat(style.borderStartStartRadius),parseFloat(style.borderStartEndRadius)]});
+     if(corners[0][0]!==6||corners.at(-1)[1]!==6||corners.slice(1).some(c=>c[0]!==0)||corners.slice(0,-1).some(c=>c[1]!==0))throw Error('Incorrect Training header corner radii '+JSON.stringify(corners));
+     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height],corners};
     });
    });
    const compare=(before,after,label)=>{
@@ -900,7 +903,7 @@ try{
     for(let i=0;i<before.length;i++){
      const a=before[i],b=after[i];
      assert.equal(a.columns.length,b.columns.length,label+' column count');
-     for(const [key,expected,actual] of [['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Age glyph',a.age,b.age]])
+     for(const [key,expected,actual] of [['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Age glyph',a.age,b.age],['Header corners',a.corners.flat(),b.corners.flat()]])
       assert.ok(expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
     }
    };
