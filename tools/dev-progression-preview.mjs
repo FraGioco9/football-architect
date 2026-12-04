@@ -1,7 +1,8 @@
-// Isolated loopback DEV-only fictional chart. No API interception, no writes,
+// Isolated loopback DEV-only fictional chart and Overview. No API interception, no writes,
  // no synthetic state in the public progression reader or real player profile.
 import {PROGRESSION_KEYS,PROGRESSION_PERIODS} from '../assets/player-progression-model.mjs';
 import {createProgressionChartView} from '../assets/player-progression-view.mjs';
+import {createProgressionOverview} from '../assets/player-progression-host.mjs';
 export const PROGRESSION_DEBUG_SCENARIOS=Object.freeze(['growth','flat','partial','empty','unavailable','error','loading']);
 const DAY=86400000,BASE=Date.UTC(2026,0,1),sources=['natural_development','group_training','individual_training','sporting_experience'];
 const initial=()=>Object.fromEntries(PROGRESSION_KEYS.map((key,i)=>[key,45+i%12]));
@@ -51,6 +52,17 @@ export function buildProgressionDebugFixture({season,day},state,scenario='growth
  response.coverage={status:partial?'partial':'available',reason:partial?'incomplete_history':null,start:at(covered,coveredUtc,'before_events'),end:at(last,asOf,'after_events')};
  return {status:'ready',response,availableSeasons};
 }
+// The same fictional career drives both tabs. Overview is always Last 28,
+// independent of the chart's period/season filter. Missing history suppresses
+// arrows, but does not erase the current fictional attribute vector.
+export function buildProgressionDebugOverview(clock,scenario='growth'){
+ const state={period:'last_28',season:null,selection:null};
+ const fixture=buildProgressionDebugFixture(clock,state,scenario);
+ const current=fixture.response?.endAttributes??buildProgressionDebugFixture(clock,state,scenario==='flat'?'flat':'growth').response.endAttributes;
+ const covered=fixture.status==='ready'&&fixture.response?.coverage.status==='available';
+ const deltas=covered?Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,current[k]-fixture.response.startAttributes[k]])):null;
+ return {attributes:current,deltas};
+}
 const labels={
  en:'DEBUG — Fictional progression. Real player data is unchanged.',
  it:'DEBUG — Progressione fittizia. I dati reali del giocatore non cambiano.',
@@ -59,15 +71,70 @@ const labels={
  fr:'DEBUG — Progression fictive. Les données réelles restent inchangées.'
 };
 export function createProgressionDebug({readClock,syncControls=()=>{}}){
- let scenario='growth',state={period:'season',season:null,selection:null},mounted=null,started=false;
+ let scenario='growth',state={period:'season',season:null,selection:null},mounted=null,overview=null,started=false;
  const root=()=>document.querySelector('[data-player-detail-mode="public"]');
- const visible=()=>/^\/players\/[1-9]\d*\/?$/.test(location.pathname)&&document.documentElement.dataset.playerDetailView==='progression'&&!!root();
+ const visible=()=>/^\/players\/[1-9]\d*\/?$/.test(location.pathname)&&['overview','progression'].includes(document.documentElement.dataset.playerDetailView)&&!!root();
  const active=()=>window.fcDevPreviewMode===true&&location.host==='app.localhost:2000'&&window.fcDebugEnabled===true&&visible();
  const locale=()=>document.documentElement.lang.toLowerCase().slice(0,2)||'en';
  function unmount(){
   if(!mounted)return;
   const {real,oldDisplay,wrapper,view}=mounted;mounted=null;
   view.dispose();wrapper.remove();real.style.display=oldDisplay;
+ }
+ function unmountOverview(){
+  if(!overview)return;
+  const {real,oldDisplay,copy,renderer,observer}=overview;overview=null;
+  observer.disconnect();renderer.dispose();copy.remove();real.style.display=oldDisplay;
+ }
+ function currentClock(){
+  const {season,day}=readClock();return {season,day:season===0?0:day};
+ }
+ function paintOverview(){
+  if(!overview||!active()||document.documentElement.dataset.playerDetailView!=='overview')return;
+  const {real,copy,renderer}=overview;
+  const result=buildProgressionDebugOverview(currentClock(),scenario);
+  // Copy only presentation labels/highlights from the authoritative panel.
+  // Never write to the real player's nodes or public read session.
+  for(const key of PROGRESSION_KEYS){
+   const source=real.querySelector('[data-detail-attr-label="'+key+'"]'),target=copy.querySelector('[data-local-attr-label="'+key+'"]');
+   if(source&&target){
+    target.textContent=source.textContent;
+    target.parentElement.className=source.parentElement.className;
+    const label=source.getAttribute('aria-label');
+    if(label===null)target.removeAttribute('aria-label');else target.setAttribute('aria-label',label);
+   }
+   const value=copy.querySelector('[data-local-attr-value="'+key+'"]');
+   if(value)value.textContent=String(result.attributes[key]);
+  }
+  for(const title of copy.querySelectorAll('[data-local-group-title]')){
+   const source=real.querySelector('[data-detail-group-title="'+title.dataset.localGroupTitle+'"]');
+   if(source)title.textContent=source.textContent;
+  }
+  copy.setAttribute('aria-label',labels[locale()]||labels.en);
+  renderer.render(result.deltas,result.attributes);
+ }
+ function mountOverview(real){
+  const copy=real.cloneNode(true),oldDisplay=real.style.display;
+  // Namespace copied selectors before inserting, so the public controller
+  // can neither select our simulated values nor own our arrow slots.
+  for(const el of [copy,...copy.querySelectorAll('*')]){
+   for(const attr of [...el.attributes]){
+    if(attr.name.startsWith('data-detail-')){
+     el.setAttribute(attr.name.replace('data-detail-','data-local-'),attr.value);el.removeAttribute(attr.name);
+    }else if(attr.name==='data-progression-arrow'){
+     el.setAttribute('data-local-progression-arrow',attr.value);el.removeAttribute(attr.name);el.replaceChildren();
+    }else if(attr.name==='id')el.removeAttribute('id');
+   }
+  }
+  copy.dataset.localProgressionOverview='true';copy.setAttribute('role','region');copy.style.display=oldDisplay;
+  let renderer=null,observer=null;
+  try{
+   renderer=createProgressionOverview({host:copy,locale,attributeLabel:key=>copy.querySelector('[data-local-attr-label="'+key+'"]')?.textContent||key,slotAttribute:'data-local-progression-arrow',tooltipId:'local-progression-overview-tooltip'});
+   real.after(copy);real.style.display='none';
+   observer=new MutationObserver(paintOverview);
+   observer.observe(real,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['class','aria-label']});
+   overview={real,oldDisplay,copy,renderer,observer};
+  }catch(error){observer?.disconnect();renderer?.dispose();copy.remove();real.style.display=oldDisplay;throw error;}
  }
  function mount(real,player){
   const controls=real.querySelector('.app-progression-controls')?.cloneNode(true);
@@ -96,10 +163,18 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
  function sync(){
   syncControls();
   const player=root(),real=player?.querySelector('[data-detail-progression]');
-  if(!active()||!real){unmount();return;}
+  if(!active()||!real){unmount();unmountOverview();return;}
+  if(document.documentElement.dataset.playerDetailView==='overview'){
+   unmount();
+   const columns=player.querySelector('[data-detail-panel="overview"] .app-player-detail-attribute-columns:not([data-local-progression-overview])');
+   if(!columns){unmountOverview();return;}
+   if(overview?.real!==columns){unmountOverview();mountOverview(columns);}
+   paintOverview();return;
+  }
+  unmountOverview();
   if(mounted?.real!==real){unmount();mount(real,player);}
   if(!mounted)return;
-  const clock=readClock(),season=clock.season,day=season===0?0:clock.day;
+  const {season,day}=currentClock();
   if(state.season!==null&&state.season>season)state={...state,season:null};
   const result=buildProgressionDebugFixture({season,day},state,scenario);
   mounted.wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
@@ -113,6 +188,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   const refresh=()=>queueMicrotask(sync);
   for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:navigation-change','popstate','pageshow'])window.addEventListener(event,refresh);
   const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-player-detail-view','lang']});
+  window.addEventListener('pagehide',()=>{unmount();unmountOverview();});
   sync();
  }};
 }

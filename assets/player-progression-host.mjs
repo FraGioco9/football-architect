@@ -140,9 +140,9 @@ export function progressionArrowDescription({key,delta,end,locale='en',label=k=>
  if(delta===0)return label(key)+' · '+w[0]+' · '+w[2]+' (0)';
  return label(key)+' · '+w[0]+' · '+(end-delta)+' → '+end+' (+'+delta+')';
 }
-function createProgressionOverview({host,locale,attributeLabel}){
- const slots=[...(host?.querySelectorAll('[data-progression-arrow]')??[])],lifetime=new AbortController(),signal=lifetime.signal;
- const tip=document.createElement('div');tip.className='app-progression-overview-tip';tip.setAttribute('role','tooltip');tip.id='player-progression-overview-tooltip';tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.hidden=true;
+export function createProgressionOverview({host,locale,attributeLabel,slotAttribute='data-progression-arrow',tooltipId='player-progression-overview-tooltip'}){
+ const slots=[...(host?.querySelectorAll('['+slotAttribute+']')??[])],lifetime=new AbortController(),signal=lifetime.signal;
+ const tip=document.createElement('div');tip.className='app-progression-overview-tip';tip.setAttribute('role','tooltip');tip.id=tooltipId;tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.hidden=true;
  if(slots.length)host.append(tip);
  let anchor=null,pinned=false,lastKey=null;
  function hide(immediate=false){anchor?.removeAttribute('aria-describedby');anchor=null;pinned=false;tip.dataset.open='false';tip.setAttribute('aria-hidden','true');if(immediate===true)tip.hidden=true;}
@@ -153,6 +153,7 @@ function createProgressionOverview({host,locale,attributeLabel}){
   const a=button.getBoundingClientRect(),b=tip.getBoundingClientRect();
   const left=Math.max(8,Math.min(window.innerWidth-b.width-8,a.left+a.width/2-b.width/2));
   tip.style.left=left+'px';tip.style.top=Math.max(8,a.top>b.height+8?a.top-b.height-6:Math.min(window.innerHeight-b.height-8,a.bottom+6))+'px';
+  void getComputedStyle(tip).opacity;
   tip.dataset.open='true';tip.setAttribute('aria-hidden','false');
  }
  function clear(){hide(true);lastKey=null;for(const slot of slots)slot.replaceChildren();}
@@ -161,7 +162,7 @@ function createProgressionOverview({host,locale,attributeLabel}){
   if(key===lastKey)return;
   clear();lastKey=key;
   for(const slot of slots){
-   const key=slot.dataset.progressionArrow,delta=deltas?.[key],end=attributes?.[key];
+   const key=slot.getAttribute(slotAttribute),delta=deltas?.[key],end=attributes?.[key];
    const description=progressionArrowDescription({key,delta,end,locale:locale(),label:attributeLabel});
    const band=Number.isSafeInteger(end)&&end>=1&&end<=99&&end-delta>=1?progressionArrowBand(delta):null;
    if(!band){

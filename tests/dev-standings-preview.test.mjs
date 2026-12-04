@@ -1060,7 +1060,7 @@ test("DEV shell events use the canonical FC namespace consistently",()=>{
  }
 });
 
-import {buildProgressionDebugFixture,PROGRESSION_DEBUG_SCENARIOS} from '../tools/dev-progression-preview.mjs';
+import {buildProgressionDebugFixture,buildProgressionDebugOverview,PROGRESSION_DEBUG_SCENARIOS} from '../tools/dev-progression-preview.mjs';
 import {buildProgressionChart,PROGRESSION_KEYS,PROGRESSION_PERIODS} from '../assets/player-progression-model.mjs';
 test('D12 local Debug fixture has bounded deterministic chart chronology for every period and scenario',()=>{
  for(const season of [0,1,2,4])for(const day of season===0?[0]:[1,7,28,56])for(const period of PROGRESSION_PERIODS)for(const scenario of PROGRESSION_DEBUG_SCENARIOS){
@@ -1091,6 +1091,8 @@ test('D12 Debug module and player shell injection are isolated to the local app 
  await withServer(async get=>{
   const page=await get('/players/42?view=progression',{host});
   assert.equal(page.status,200);assert.match(page.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
+  const overview=await get('/players/42?view=overview',{host});
+  assert.equal(overview.status,200);assert.match(overview.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
   const module=await get(asset,{host});assert.equal(module.status,200);assert.match(module.body,/buildProgressionDebugFixture/);
   assert.equal((await get(asset,{host:'localhost:2000'})).status,404);
   const preview=await get('/admin/players/preview/player?player=42',{host});
@@ -1109,4 +1111,26 @@ test('D12 local debug renders the simulated chart without a visible banner',()=>
  assert.match(source,/wrapper\.append\(panel\)/);
  assert.doesNotMatch(source,/wrapper\.append\(banner|mounted\.banner|banner\.textContent/);
  assert.match(source,/wrapper\.setAttribute\('aria-label',labels\[locale\(\)\]/);
+});
+
+test('D12 local Overview uses the same fictional Last 28 vector and suppresses unverified gains',()=>{
+ for(const season of [0,1,2,4])for(const day of season===0?[0]:[1,7,28,56])for(const scenario of PROGRESSION_DEBUG_SCENARIOS){
+  const clock={season,day},state={period:'last_28',season:null,selection:null};
+  const fixture=buildProgressionDebugFixture(clock,state,scenario),overview=buildProgressionDebugOverview(clock,scenario);
+  assert.ok(PROGRESSION_KEYS.every(k=>Number.isSafeInteger(overview.attributes[k])&&overview.attributes[k]>=1&&overview.attributes[k]<=99));
+  if(fixture.response?.endAttributes)assert.deepEqual(overview.attributes,fixture.response.endAttributes);
+  if(fixture.response?.coverage.status==='available'){
+   assert.deepEqual(overview.deltas,Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,fixture.response.endAttributes[k]-fixture.response.startAttributes[k]])));
+   if(scenario==='flat')assert.ok(Object.values(overview.deltas).every(x=>x===0));
+  }else assert.equal(overview.deltas,null);
+ }
+ const {deltas}=buildProgressionDebugOverview({season:1,day:28},'growth');
+ assert.ok(Object.values(deltas).includes(1));assert.ok(Object.values(deltas).some(x=>x===2||x===3));assert.ok(Object.values(deltas).some(x=>x>=4));
+});
+test('D12 Debug Overview owns distinct selectors and restores original columns',()=>{
+ const source=read('tools/dev-progression-preview.mjs').toString();
+ assert.match(source,/\['overview','progression'\]\.includes/);
+ assert.match(source,/slotAttribute:'data-local-progression-arrow'/);
+ assert.match(source,/el\.removeAttribute\(attr\.name\)/);
+ assert.match(source,/renderer\.dispose\(\);copy\.remove\(\);real\.style\.display=oldDisplay/);
 });
