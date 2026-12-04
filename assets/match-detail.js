@@ -49,8 +49,7 @@
   if(year<1900)return '';
   const parsed=new Date(Date.UTC(year,month-1,day));
   if(parsed.getUTCFullYear()!==year||parsed.getUTCMonth()+1!==month||parsed.getUTCDate()!==day)return '';
-  const locale={en:'en-GB',it:'it-IT',de:'de-DE',es:'es-ES',fr:'fr-FR'}[lang()];
-  return new Intl.DateTimeFormat(locale,{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'}).format(parsed);
+  return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(parsed);
  };
  const publishedStadium=venue=>{
   const name=typeof venue==='string'?venue:venue&&typeof venue==='object'&&!Array.isArray(venue)?venue.name:null;

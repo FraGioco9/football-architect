@@ -35,6 +35,8 @@ test('#952 career format preserves precise seconds and unknown facts',()=>{
   const value=format({season:1,age:18,occurredAt:1700000015},locale,'Season');
   assert.equal(value.summary,'Season 1 (18)');
   assert.match(value.timestamp,/\d{2}:\d{2}:\d{2}/);
+  const localStamp=new Date(2026,2,4,17,35,12);
+  assert.equal(format({season:1,age:18,occurredAt:localStamp.getTime()/1000},locale,'Season').timestamp,'04/03/2026, 17:35:12');
   assert.equal(format({season:1,age:18,occurredAt:null},locale,'Season').timestamp,null);
   assert.equal(format({season:0,age:18,occurredAt:1700000015,dateSource:'creation'},locale,'Season').summary,'Season 0 (18)');
   assert.equal(format({season:0,age:18,occurredAt:1700000015},locale,'Season').summary,'— (18)');
@@ -931,10 +933,10 @@ test('#822 signing timestamp includes local time and Representation has a balanc
  const makeButton=()=>({dataset:{},setAttribute(){},addEventListener(){}});
  const format=runInNewContext(js.slice(begin,end)+'\ncontractSignedDate',{document:{createElement:makeButton},hideContractTimeTooltip:()=>{}});
  for(const locale of ['en','it','de','es','fr']){
-  const stamp='2026-11-28T17:35:00Z';
-  assert.equal(format(stamp,locale,false),new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp)));
+  const stamp=new Date(2026,2,4,17,35).toISOString();
+  assert.equal(format(stamp,locale,false),'04/03/2026, '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
   const mobile=format(stamp,locale,true);
-  assert.equal(mobile.textContent,new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(stamp)));
+  assert.equal(mobile.textContent,'04/03/2026');
   assert.equal(mobile.dataset.contractTime,new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
  }
  assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);

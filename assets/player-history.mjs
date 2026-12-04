@@ -137,7 +137,7 @@ export function createPlayerHistoryView({host,id,locale,clubName,clubCrest,fetch
    const seasons=el('td',range,'app-player-contracts-season');
    const duration=el('td',String(contract.durationSeasons)+' '+(contract.durationSeasons===1?w.durationSingular:w.durationPlural));
    const date=el('td','','app-player-contracts-date'),time=el('time',
-    new Intl.DateTimeFormat(locale(),{dateStyle:'medium',timeStyle:'short'}).format(new Date(contract.signedAt)));
+    new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(contract.signedAt))+', '+new Intl.DateTimeFormat(locale(),{timeStyle:'short'}).format(new Date(contract.signedAt)));
    time.dateTime=contract.signedAt;date.append(time);
    row.append(club,seasons,duration,date);output.push(row);
   }
