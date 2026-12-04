@@ -489,6 +489,12 @@ if(validPath||indexPath||clubPath||sharedPath){
     if(!enabled&&validPath&&isPreviewEnabled()&&!await setPreviewEnabled(false))return false;
     try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
     progressRevision++;window.fcDebugEnabled=enabled;
+    // A warm Player Detail entered while Debug was off does not execute
+    // fetched fixture bootstraps. Opt into the local fixture through a real
+    // document only when the user explicitly enables Debug on that page.
+    if(enabled&&!localProgressionDebug&&window.fcDevPreviewMode===true&&location.protocol==='http:'&&location.port==='2000'&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname)){
+     location.reload();return true;
+    }
     syncCompetitionLinks();
     const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});

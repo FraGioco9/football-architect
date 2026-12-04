@@ -627,9 +627,10 @@ async function installBrowserPilot(win,doc){
          !/^text\/html(?:;|$)/i.test(response.headers.get('content-type')||''))
         throw Error('Incompatible page response');
       const html=await response.text();
-      // Do not execute fetched DEV scripts in a persistent shell. The local
-      // server's explicit player fixture marker requires a native document.
-      if(persistentFamily(url.pathname)===playerFamily&&url.protocol==='http:'&&url.port==='2000'&&html.includes('<script data-fc-local-player-progression>'))throw Error('Local player Debug requires native navigation');
+      // An inert DEV fixture marker in fetched HTML is not itself an opt-in.
+      // Only a genuinely active Debug source requires native navigation;
+      // recheck after fetch in case the source changed during preparation.
+      if(debugActive())throw Error('Active Debug requires native navigation');
       if(controller.signal.aborted||html.length>2000000)throw Error('Unavailable page payload');
       navigationPhase='prepare:validate';
       const prepared=readPage(doc,html,url);

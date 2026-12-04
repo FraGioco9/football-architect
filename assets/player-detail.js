@@ -824,7 +824,7 @@
  // same-document navigation and Back/Forward retain their requested state.
  if(!preview&&!consumedProgressionReload){
   consumedProgressionReload=true;
-  const entry=performance.getEntriesByType?.('navigation')?.[0];
+  const entry=window.performance?.getEntriesByType?.('navigation')?.[0];
   if(entry?.type==='reload'&&view==='progression'&&new URL(entry.name,location.href).pathname===location.pathname){
    const url=new URL(location.href);
    for(const key of ['period','season','attributes'])url.searchParams.delete(key);

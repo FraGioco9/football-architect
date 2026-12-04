@@ -1158,7 +1158,10 @@ test('D12 local player fixture uses the existing private LAN opt-in and canonica
  assert.match(source,/player\.dataset\.progressionDefaultKeys/);
  assert.doesNotMatch(source,/keyAttributes:\['passing','technique','dribbling'\]/);
  const nav=read('assets/persistent-navigation.mjs').toString();
- assert.match(nav,/Local player Debug requires native navigation/);
+ assert.match(nav,/if\(debugActive\(\)\)throw Error\('Active Debug requires native navigation'\)/);
+ assert.doesNotMatch(nav,/html\.includes\('<script data-fc-local-player-progression>'\)\)throw/);
+ assert.match(client,/if\(enabled&&!localProgressionDebug&&window\.fcDevPreviewMode===true/);
+ assert.match(client,/location\.reload\(\);return true;/);
 });
 
 test('D12 local Debug always has useful defaults without guessing a real player role',()=>{
