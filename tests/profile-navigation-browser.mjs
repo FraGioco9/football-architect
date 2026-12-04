@@ -1062,6 +1062,8 @@ try{
  localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
  const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
  try{
+  // Simulate an insecure LAN preview on a phone: getRandomValues is available, randomUUID is not.
+  await debugContext.addInitScript(()=>{Object.defineProperty(Crypto.prototype,'randomUUID',{configurable:true,value:undefined})});
   const page=await debugContext.newPage();let reads=0,writes=0;const trainingPageErrors=[];page.on('pageerror',error=>trainingPageErrors.push(error.message));
   await page.route('**/api/player/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
   await page.goto('http://app.localhost:2000/clubs/it/1/training');
@@ -1117,7 +1119,7 @@ try{
    const targetBox=await edgeTarget.boundingBox(),menuBox=await edgeMenu.boundingBox();
    assert.ok(Math.abs(targetBox.x+targetBox.width-menuBox.x-menuBox.width)<=2,'Individual menu aligned to generator right edge '+width);
    if(width>=1024)assert.ok(Math.abs(targetBox.width-menuBox.width)<=1,'Desktop menu and generator equal width '+width);
-   else assert.ok(menuBox.width>=targetBox.width-1,'Narrow layout menu remains readable '+width);
+   else assert.ok(Math.abs(menuBox.width-targetBox.width)<=1,'Mobile menu matches generator width '+width);
    assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
    await edgeTarget.press('Escape');
    assert.equal(individual.headers.length,6,'Individual includes a spacer before its target');assert.ok(individual.headers[1]>=48,'Individual player column '+width);
@@ -1186,7 +1188,7 @@ try{
   const cancelCreate=dialog.locator('[data-training-dialog-cancel]'),create=dialog.locator('[data-training-name-submit]');
   assert.deepEqual(await cancelCreate.evaluate(n=>[n.offsetWidth,n.offsetHeight]),await create.evaluate(n=>[n.offsetWidth,n.offsetHeight]));
   assert.notEqual(await cancelCreate.evaluate(n=>getComputedStyle(n).backgroundColor),await create.evaluate(n=>getComputedStyle(n).backgroundColor));
-  assert.ok(['app-search-in','none'].includes(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName)));
+  assert.ok(['app-search-in','training-touch-in'].includes(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName)));
   const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
   await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
   await add.tap();await name.fill('');await page.locator('[data-training-name-submit]').tap();
@@ -1229,7 +1231,7 @@ try{
   assert.equal(await page.locator('.fc-dev-widget').isVisible(),true);
   const mobileBar=page.locator('[data-training-draft-status]');
   const sameLine=await mobileBar.evaluate(n=>{const a=n.querySelector('.training-save-label').getBoundingClientRect(),b=n.querySelector('.training-save-actions').getBoundingClientRect();return a.top<b.bottom&&b.top<a.bottom});assert.ok(sameLine,'Mobile count and actions share a row');
-  await page.locator('[data-training-save]').tap();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
+  await page.locator('[data-training-save]').tap();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.deepEqual(trainingPageErrors,[],'Mobile Save and New group must work without randomUUID');
   assert.equal(reads,1);assert.equal(writes,0);assert.match(await program.innerText(),/Finishing/);
   const occupied=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug renamed group',exact:true})});
   const groupId=await occupied.getAttribute('data-training-group');

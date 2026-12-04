@@ -185,7 +185,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-individual-menu .language-option{padding-inline-start:14px;min-height:32px;font-size:var(--fc-text-control,13px)}
 .training-menu-list .language-option[aria-disabled=true]{cursor:default}
 @container(max-width:600px){
- .training-individual-control .language-menu{width:max(100%,184px);max-width:calc(100vw - 48px)}
+ .training-individual-control .language-menu{width:100%;min-width:0;max-width:100%}
 }
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
 .training-group .training-move-col .training-heading-text{visibility:hidden}
@@ -376,12 +376,30 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-draft-status[inert]{pointer-events:none}
 .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{pointer-events:none}
 @media (hover:none) and (pointer:coarse){
- .training-menu-list:not([hidden]),.training-review-panel{animation:none}
- .training-dialog-panel.app-search-panel{animation:none}
- .training-dialog.is-closing .training-dialog-panel{animation:app-search-out 140ms ease-in both}
+ .training-menu-list:not([hidden]),.training-review-panel,.training-dialog-panel.app-search-panel{animation:training-touch-in 160ms ease-out both}
+ .training-dialog.is-closing .training-dialog-panel{animation:training-touch-out 140ms ease-in both}
+ .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transform:translateX(-50%);transition:opacity 160ms ease,visibility 0s linear 160ms}
+ .training-info-button[aria-expanded=true]+.training-help-popup{transition-delay:0s}
  #training-page .training-grip{touch-action:none}
  #training-page .training-menu-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
  #training-page .training-menu-list .language-option{touch-action:pan-y}
  .training-dialog .training-dialog-actions>button{min-height:40px;height:40px}
  .training-dialog .training-name-editor input{font-size:16px}
+}
+
+/* Fade without translating hit targets on touch. Honor reduced motion. */
+@keyframes training-touch-in{from{opacity:0}to{opacity:1}}
+@keyframes training-touch-out{from{opacity:1}to{opacity:0}}
+@media(max-width:720px){
+ .training-individual-table .training-target-col{padding-inline:3px}
+ .training-individual-table .training-menu-compact .language-trigger{width:100%;min-width:0;padding-inline:5px;gap:3px}
+ .training-individual-control .language-menu{width:100%;min-width:0;max-width:100%;padding:4px}
+ .training-individual-menu .language-option{min-height:32px;padding:5px 6px;font-size:12px}
+ .training-individual-menu .training-choice-heading{padding:5px 6px;font-size:10px}
+ .training-individual-menu .training-choice-group+.training-choice-group{margin-top:4px;padding-top:4px}
+ .training-topline .training-toolbar>button,.training-draft-status .training-save-actions>button{min-height:40px}
+}
+@media(prefers-reduced-motion:reduce){
+ .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,.training-menu-list:not([hidden]),.training-review-panel{animation:none!important}
+ .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
 }
