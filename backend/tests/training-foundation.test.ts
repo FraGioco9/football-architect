@@ -40,9 +40,9 @@ test('four permanent department defaults cover every natural primary role',()=>{
  for(const p of 'GK RB CB LB RWB LWB DM CM AM RM LM RW LW ST'.split(' '))assert.ok(c.groups.some(g=>g.id===defaultTrainingGroup(p)));
  assert.deepEqual(c.assignments.map(a=>a.individual),roster.map(p=>({mode:'Position',position:p.primaryPosition})));
 });
-test('whole save allows unrestricted drills, moves and focus; rejects stale and invalid coverage',()=>{
+test('whole save allows custom drills, moves and focus; rejects stale and invalid coverage',()=>{
  const c=initializeTrainingConfiguration('IT-1',roster);
- const draft:TrainingConfiguration={...c,groups:c.groups.map(g=>g.id==='forwards'?{...g,program:'Shot Stopping'}:g),assignments:c.assignments.map(a=>a.playerId===4?{...a,groupId:'goalkeepers',individual:{mode:'Focus',attribute:'gk_reflexes'}}:a)};
+ const draft:TrainingConfiguration={...c,groups:[...c.groups,{id:'custom-shot',name:'Extra',program:'Shot Stopping'}],assignments:c.assignments.map(a=>a.playerId===4?{...a,groupId:'goalkeepers',individual:{mode:'Focus',attribute:'gk_reflexes'}}:a)};
  const next=prepareTrainingConfigurationSave(c,draft,roster);
  assert.equal(next.revision,1);assert.equal(next.assignments[3].groupId,'goalkeepers');
  assert.equal(c.assignments[3].groupId,'forwards');
@@ -63,6 +63,10 @@ test('custom groups permit same-draft transitions, maximum four, final occupied 
  assert.equal(prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.filter(g=>g.id!==custom.id),assignments:moved},roster).groups.length,4);
  assert.equal(prepareTrainingConfigurationSave(occupied,{...occupied,groups:occupied.groups.map(g=>g.id===custom.id?{...g,name:'Other'}:g),assignments:moved},roster).groups.at(-1)?.name,'Other');
  assert.equal(prepareTrainingConfigurationSave(c,{...c,groups:[...c.groups,{...custom,program:'Passing'}]},roster).groups.at(-1)?.program,'Passing');
+ for(const fixed of c.groups){
+  const groups=c.groups.map(g=>g.id===fixed.id?{...g,program:'Passing' as const}:g);
+  assert.throws(()=>prepareTrainingConfigurationSave(c,{...c,groups},roster),/program is fixed/);
+ }
  assert.deepEqual(prepareTrainingConfigurationSave(c,c,roster),c);
  assert.throws(()=>validateTrainingConfiguration({...c,groups:[...c.groups,{...custom,name:'defenders'}]},roster),/duplicate/);
  assert.throws(()=>validateTrainingConfiguration({...c,groups:[...c.groups,{...custom,name:'a'.repeat(33)}]},roster));

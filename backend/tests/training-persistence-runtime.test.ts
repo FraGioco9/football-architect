@@ -62,7 +62,7 @@ it('persists defaults and whole-config saves with effective President-as-Coach a
  expect(initial.configuration.assignments.map(a=>a.playerId)).toEqual([f.id]);
  const read=await readClubTrainingConfiguration(db,f.session,f.club,now);
  expect(read.needsReconciliation).toBe(false);expect(read.configuration).toEqual(initial.configuration);
- const draft={...read.configuration,groups:read.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Finishing' as const}:g)};
+ const draft={...read.configuration,groups:[...read.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}]};
  const saved=await saveClubTrainingConfiguration(db,f.session,f.club,now,read,draft);
  expect(saved.configuration.revision).toBe(1);expect(await count('club_training_revisions',f)).toBe(2);
  await expect(saveClubTrainingConfiguration(db,f.session,f.club,now,read,draft)).rejects.toThrow();
@@ -72,7 +72,7 @@ it('persists defaults and whole-config saves with effective President-as-Coach a
 });
 it('frozen config stays unchanged after prospective Save, combined receipt has true source labels and replay',async()=>{
  const f=await fixture(),initial=await reconcileClubTrainingConfiguration(db,f.club);
- const focused={...initial.configuration,groups:initial.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Finishing' as const}:g),assignments:initial.configuration.assignments.map(a=>({...a,individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ const focused={...initial.configuration,groups:[...initial.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}],assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
  const saved=await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focused);
  const freeze=await freezeIsolatedClubTraining(db,f.club,f.boundary);
  expect(freeze.configRevision).toBe(saved.configuration.revision);
@@ -267,14 +267,20 @@ it('D13 private read fails closed when authority changes between prepared eviden
 
 function saveInput(view:Awaited<ReturnType<typeof readPrivateTraining>>,key:string,program?:string){
  if(view.configuration.status!=='ready')throw Error('fixture not ready');
+ const groups=view.configuration.groups!.map(({id,name,program})=>({id,name,program}));
+ const customId='custom-finishing';
+ const nextGroups=program?[...groups.filter(g=>g.id!==customId),{id:customId,name:'Extra',program}]:groups;
  return parseTrainingSaveRequest({expectedVersion:view.version.token,configuration:{
-  groups:view.configuration.groups!.map(({id,name,program:p})=>({id,name,program:id==='forwards'&&program?program:p})),
+  groups:nextGroups,
   assignments:view.configuration.assignments!
  }},key);
 }
 it('D13 Save atomic receipt, replay, changed key conflict, no-op, current projection and revocation',async()=>{
  const f=await fixture();await reconcileClubTrainingConfiguration(db,f.club);
  const before=await readPrivateTraining(db,f.session,f.club,now),key=crypto.randomUUID(),input=saveInput(before,key,'Passing');
+ const invalid={...input,configuration:{...input.configuration,groups:input.configuration.groups.map(g=>g.id==='forwards'?{...g,program:'Passing' as const}:g)}};
+ await expect(savePrivateTraining(db,f.session,f.club,now,invalid)).rejects.toMatchObject({status:422});
+ expect(await count('club_training_save_receipts',f)).toBe(0);
  const saved=await savePrivateTraining(db,f.session,f.club,now,input);
  expect(saved.save).toEqual({status:'saved',replayed:false});
  expect(await count('club_training_revisions',f)).toBe(2);expect(await count('club_training_save_receipts',f)).toBe(1);
@@ -367,7 +373,7 @@ it('D13 lifecycle recovery removes departures, preserves frozen input and is ide
  const f=await fixture(),world=await readWorld(db);
  await reconcileTrainingLifecycleClubs(db,world,[f.club]);
  const initial=await readClubTrainingConfiguration(db,f.session,f.club,now);
- const focus={...initial.configuration,assignments:initial.configuration.assignments.map(a=>({...a,individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ const focus={...initial.configuration,assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
  await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focus);
  const frozen=await freezeIsolatedClubTraining(db,f.club,f.boundary);
  await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.shooting',99) WHERE id=?").bind(f.id).run();

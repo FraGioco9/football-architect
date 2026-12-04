@@ -33,7 +33,7 @@ export function editGroupDraft(draft,action,programs,canEdit){
  };
  switch(action.type){
   case 'move':{const member=next.assignments.find(a=>a.playerId===action.playerId);require(member&&find(action.groupId),'invalid_move');member.groupId=action.groupId;break}
-  case 'program':{const group=find(action.groupId);require(group&&programs.some(p=>p.id===action.program),'invalid_program');group.program=action.program;break}
+  case 'program':{const group=find(action.groupId);require(group&&!group.permanent&&programs.some(p=>p.id===action.program),'invalid_program');group.program=action.program;break}
   case 'create':{
    require(next.groups.length<8&&typeof action.groupId==='string'&&/^custom-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(action.groupId)&&!find(action.groupId),'invalid_group');
    require(programs.some(p=>p.id==='General Training'),'invalid_program');

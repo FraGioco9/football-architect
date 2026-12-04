@@ -49,11 +49,11 @@ function trainingFlagCell(player){
 function trainingPlayerCell(player,simulated){
  const cell=el('td','training-name-col'),name=el(simulated?'span':'a','training-player-name',player.displayName);
  if(!simulated)name.href='/players/'+player.id;
- name.title=player.displayName;cell.append(name);return cell;
+ cell.append(name);return cell;
 }
 function trainingPositionsCell(player){
  const value=[player.primaryPosition,...player.secondaryPositions].join(', ');
- const cell=el('td','training-positions-col');const label=el('span','training-positions-text',value);label.title=value;cell.append(label);return cell;
+ const cell=el('td','training-positions-col');const label=el('span','training-positions-text',value);cell.append(label);return cell;
 }
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,action)=>{const n=el('button','app-link training-control',text);n.type='button';n.onclick=action;return n};
@@ -168,10 +168,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const head=el('thead'),header=el('tr');
   for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),'training-name-col'],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['individual',iw(0),'training-target-col']]){
    const th=el('th',cls);th.scope='col';
-   if(key==='individual'){th.append(el('span','training-heading-text',label));th.title=label}else{
+   if(key==='individual'){th.append(el('span','training-heading-text',label));}else{
     th.setAttribute('aria-sort',sort===key?(order==='desc'?'descending':'ascending'):'none');
     const control=button('',()=>{({sort,order}=nextIndividualSort(sort,order,key));render();individual.querySelector('[data-individual-sort="'+key+'"]')?.focus({preventScroll:true})});
-    control.className='app-players-sort-button training-sort';control.dataset.individualSort=key;control.setAttribute('aria-label',label);control.title=label;
+    control.className='app-players-sort-button training-sort';control.dataset.individualSort=key;control.setAttribute('aria-label',label);
     const text=el('span',key==='nationality'?'sr-only':'training-heading-text',label),arrow=chevron();
     arrow.setAttribute('class','training-sort-chevron');
     control.append(text,arrow);th.append(control);
@@ -204,7 +204,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
     window.fcBindCompetitionMenu(trigger,menu,enabled,key=>{
      try{draft=editIndividualDraft(draft,p,key,editable());render();queueMicrotask(()=>individual.querySelector('[data-individual-trigger="'+p.id+'"]')?.focus({preventScroll:true}))}catch{status.textContent=w('invalid')}
     },wrapper,{signal,fitViewport:true,boundary:document.querySelector('.fc-shell-content-scroll')});
-   }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);value.title=label;targetCell.append(value)}
+   }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);targetCell.append(value)}
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),targetCell);tbody.append(row);
   }
   if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',iw(5));td.colSpan=5;row.append(td);tbody.append(row)}
@@ -283,7 +283,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   }
   card.append(head);
   const program=el('div','training-program'),selected=snapshot.catalog.programs.find(p=>p.id===group.program);
-  if(editable()){
+  if(editable()&&!group.permanent){
    const sections=['general','department','technical','mental_tactical','physical','goalkeeping'].map(category=>({label:w(category),options:snapshot.catalog.programs.filter(p=>p.category===category).map(p=>({key:p.id,label:programLabel(p.id)}))})).filter(s=>s.options.length);
    const control=trainingMenu('program-'+group.id,w('program')+' · '+groupName(group),group.program,sections,key=>apply({type:'program',groupId:group.id,program:key}),{signal:viewLifetime.signal,align:'start'});
    control.trigger.dataset.trainingProgram=group.id;program.append(control.wrapper);
@@ -296,14 +296,14 @@ export function mountTrainingPage({transport,simulated=false}={}){
   for(const [cls,key] of cols){
    const th=el('th',cls);th.scope='col';
    if(key==='move'||key==='nationality')th.append(el('span','sr-only',w(key)));
-   else{th.append(el('span','training-heading-text',w(key)));th.title=w(key)}
+   else{th.append(el('span','training-heading-text',w(key)));}
    tr.append(th);
   }
   const thead=el('thead');thead.append(tr);const tbody=el('tbody');
   for(const p of players){
    const row=el('tr');row.dataset.playerId=String(p.id);const gripCell=el('td','training-grip-col');
    if(editable()){
-    const grip=el('button','training-grip');grip.type='button';grip.tabIndex=-1;grip.dataset.trainingDrag=String(p.id);grip.setAttribute('aria-label',w('move')+' '+p.displayName);grip.title=w('move')+' '+p.displayName;
+    const grip=el('button','training-grip');grip.type='button';grip.tabIndex=-1;grip.dataset.trainingDrag=String(p.id);grip.setAttribute('aria-label',w('move')+' '+p.displayName);
     grip.innerHTML='<svg viewBox="0 0 20 20" width="16" height="16" fill="currentColor" aria-hidden="true"><circle cx="7" cy="4" r="1.5"/><circle cx="13" cy="4" r="1.5"/><circle cx="7" cy="10" r="1.5"/><circle cx="13" cy="10" r="1.5"/><circle cx="7" cy="16" r="1.5"/><circle cx="13" cy="16" r="1.5"/></svg>';
     grip.addEventListener('pointerdown',event=>startDrag(event,p,group,grip,row));
     grip.addEventListener('dragstart',event=>event.preventDefault());gripCell.append(grip);
@@ -318,7 +318,6 @@ export function mountTrainingPage({transport,simulated=false}={}){
     move.trigger.dataset.trainingMove=String(p.id);
     if(move.trigger.tagName==='BUTTON'){
      move.trigger.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h15m-4-4 4 4-4 4M20 16H5m4-4-4 4 4 4"/></svg>';
-     move.wrapper.dataset.moveHint=move.trigger.getAttribute('aria-label');
     }
     moveCell.append(move.wrapper);
    }

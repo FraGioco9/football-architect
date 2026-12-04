@@ -164,12 +164,6 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-individual-table .training-menu-compact .language-trigger{font-size:13px}
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
 .training-group .training-move-col .training-heading-text{visibility:hidden}
-.training-group .training-menu-control[data-move-hint]{position:relative}
-.training-menu-control[data-move-hint]:has(>button[aria-expanded=false]:is(:hover,:focus-visible))::after{
- content:attr(data-move-hint);position:absolute;inset-inline-end:0;bottom:calc(100% + 4px);z-index:5;
- width:max-content;max-width:180px;padding:4px 8px;border:1px solid var(--border);border-radius:6px;
- color:var(--text);background:var(--surface-raised,var(--surface));pointer-events:none;
-}
 @container(max-width:390px){
  .training-group .training-table{--training-grip-col-width:20px;--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,18%,76px);--training-move-col-width:40px}
  .training-group .training-table :is(th,td){padding-inline:4px}

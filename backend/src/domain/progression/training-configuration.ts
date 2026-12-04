@@ -104,8 +104,11 @@ export function prepareTrainingConfigurationSave(committed:TrainingConfiguration
  const next=validateTrainingConfiguration(draft,roster);
  const proposed=groupsMap(next.groups);
  for(const g of current.groups){
-  if(defaultIds.has(g.id))continue;
   const candidate=proposed.get(g.id);
+  if(defaultIds.has(g.id)){
+   check(candidate?.program===g.program,'permanent group program is fixed');
+   continue;
+  }
   if(!candidate||candidate.name!==g.name)
    check(!next.assignments.some(a=>a.groupId===g.id),'custom group must be empty');
  }

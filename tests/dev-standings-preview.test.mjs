@@ -1068,11 +1068,13 @@ test("Training Debug fixture stays local; settings and Save replay never require
  const fixture=createTrainingDebugTransport('IT-1',{count:25,mode:'editable',session:'frozen'});
  const response=await fixture(path);const p=await response.json();
  assert.equal(p.roster.length,25);assert.equal(new Set(p.roster.map(x=>x.id)).size,25);assert.equal(p.catalog.programs.length,23);assert.equal(p.configuration.assignments.length,25);assert.equal(p.session.status,'frozen');
- const config=structuredClone(p.configuration);config.groups[0].program='Passing';
+ const config=structuredClone(p.configuration);config.groups.push({id:'custom-passing',name:'Extra',program:'Passing'});
  const body=JSON.stringify({expectedVersion:p.version.token,configuration:config});
  const init={method:'POST',headers:{'X-CSRF-Token':response.headers.get('X-CSRF-Token'),'Idempotency-Key':'debug-test'},body};
+ const invalid=structuredClone(config);invalid.groups[0].program='Passing';
+ assert.equal((await fixture(path,{...init,body:JSON.stringify({expectedVersion:p.version.token,configuration:invalid})})).status,422);
  const saved=await (await fixture(path,init)).json();
- assert.deepEqual(saved.save,{status:'saved',replayed:false});assert.equal(saved.training.configuration.groups[0].program,'Passing');
+ assert.deepEqual(saved.save,{status:'saved',replayed:false});assert.equal(saved.training.configuration.groups.at(-1).program,'Passing');
  assert.deepEqual((await (await fixture(path,init)).json()).save,{status:'saved',replayed:true});
  assert.equal((await fixture(path,{...init,headers:{...init.headers,'Idempotency-Key':'stale'}})).status,409);
  assert.equal((await fixture('/api/admin/world',init)).status,403);

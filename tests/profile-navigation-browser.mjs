@@ -893,14 +893,20 @@ try{
   await movePlayer.press('Escape');
   assert.equal(await movePlayer.getAttribute('aria-expanded'),'false');
   const chooseTraining=async(selector,key)=>{const trigger=page.locator(selector);await trigger.click();const id=await trigger.getAttribute('aria-controls');assert.ok(id);const menu=page.locator('[id="'+id+'"]');await menu.waitFor();await menu.locator('[data-menu-value="'+key+'"]').click()};
-  const groupProgram=page.locator('[data-training-program="forwards"]');
+  assert.equal(await page.locator('[data-training-group] [data-training-program]').count(),0);
+  assert.equal(await forwardCard.locator('.training-program-value').innerText(),'Attacking');
+  assert.equal(await forwardCard.locator('[title],[data-move-hint]').count(),0);
+  await page.locator('[data-training-new-group]').click();
+  await page.locator('[data-training-name-input]').fill('Custom session');
+  await page.locator('[data-training-name-submit]').click();
+  const groupProgram=page.locator('[data-training-program]').first();
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
   await groupProgram.click();const programMenu=page.locator('[id="'+await groupProgram.getAttribute('aria-controls')+'"]');
   const programBounds=await programMenu.boundingBox(),triggerBounds=await groupProgram.boundingBox();
   assert.ok(programBounds&&triggerBounds&&Math.abs(programBounds.width-triggerBounds.width)<=1,'Program dropdown matches trigger width');
   await groupProgram.press('Escape');
-  await chooseTraining('[data-training-program="forwards"]','Finishing');assert.match(await groupProgram.innerText(),/Finishing/);
+  await chooseTraining('[data-training-program]','Finishing');assert.match(await groupProgram.innerText(),/Finishing/);
   assert.equal(await page.locator('#training-page select').count(),0);
   // Same control geometry in the narrow shell; popup stays inside content
   // and opening it does not change the row height.
@@ -1037,7 +1043,7 @@ try{
   const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
   await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
   assert.equal(writes,0);assert.equal(reads,1);
-  const program=page.locator('[data-training-program="forwards"]');
+  const program=page.locator('[data-training-program]');
   await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
   // A real click must work at the default mobile widget position.
   // Wait for the entry animation/observer to reconcile the obstacle.

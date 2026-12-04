@@ -19,8 +19,11 @@ beforeAll(async()=>{await applyD1Migrations(db,bindings.TEST_MIGRATIONS);});
 
 function saveInput(view:Awaited<ReturnType<typeof readPrivateTraining>>,key:string,program?:string){
  if(view.configuration.status!=='ready')throw Error('fixture not ready');
+ const groups=view.configuration.groups!.map(({id,name,program})=>({id,name,program}));
+ const customId='custom-finishing';
+ const nextGroups=program?[...groups.filter(g=>g.id!==customId),{id:customId,name:'Extra',program}]:groups;
  return parseTrainingSaveRequest({expectedVersion:view.version.token,configuration:{
-  groups:view.configuration.groups!.map(({id,name,program:p})=>({id,name,program:id==='forwards'&&program?program:p})),
+  groups:nextGroups,
   assignments:view.configuration.assignments!
  }},key);
 }

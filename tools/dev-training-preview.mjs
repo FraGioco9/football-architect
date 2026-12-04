@@ -53,6 +53,10 @@ export function createTrainingDebugTransport(clubKey,settings={}){
   let input;try{input=JSON.parse(body)}catch{return json({error:{code:'debug_invalid_save'}},400)}
   if(input?.expectedVersion!==token())return json({error:{code:'training_version_conflict'}},409);
   if(!Array.isArray(input.configuration?.groups)||!Array.isArray(input.configuration?.assignments))return json({error:{code:'debug_invalid_save'}},400);
+  for(const [id,,program] of groups){
+   const matches=input.configuration.groups.filter(g=>g?.id===id);
+   if(matches.length!==1||matches[0].program!==program)return json({error:{code:'invalid_training_configuration'}},422);
+  }
   const next={status:'ready',groups:input.configuration.groups.map(g=>({...g,permanent:groups.some(([id])=>id===g.id)})),assignments:input.configuration.assignments};
   const status=JSON.stringify(next)===JSON.stringify(configuration)?'unchanged':'saved';
   if(status==='saved'){configuration=next;version++}
