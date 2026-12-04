@@ -6,3 +6,6 @@ export const DEV_ROUTE_EXCEPTIONS:ReadonlyArray<Readonly<{path:string;method:str
 
 export function requiresGenericAdminQueryGuard(path:string):boolean;
 export function isPublicAccountCommand(path:string):boolean;
+
+export function trainingRoute(path:string):RegExpExecArray|null;
+export function isTrainingTransportPath(path:string):boolean;

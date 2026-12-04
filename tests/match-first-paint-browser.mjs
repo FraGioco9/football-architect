@@ -274,7 +274,7 @@ for(const [engine,driver] of Object.entries(engines)){
        dy:art.y+art.height/2-box.y-box.height/2}:null};
     });
     const first=await sample();
-    assert.equal(first.surface,'#155F50',JSON.stringify({engine,theme,device,first}));
+    assert.equal(first.surface,'#087047',JSON.stringify({engine,theme,device,first}));
     assert.equal(first.mode,theme,JSON.stringify({engine,theme,device,first}));
     assert.equal(first.height,48);
     assert.equal(await page.locator('[data-match-card], .app-match-context, [data-match-visual-title]').count(),0);
@@ -520,11 +520,11 @@ for(const [engine,driver] of Object.entries(engines)){
     const light=theme==='light';
     assert.ok(first.barColour&&!['transparent','rgba(0, 0, 0, 0)'].includes(first.barColour));
     if(!light){
-     assert.equal(first.barColour,'rgb(21, 95, 80)');
+     assert.equal(first.barColour,'rgb(8, 112, 71)');
      assert.equal(first.tile.borderColour,'rgb(36, 48, 57)');
     }else{
      assert.notEqual(first.barColour,'rgb(36, 48, 57)');
-     assert.equal(first.tile.borderColour,'rgb(21, 95, 80)');
+     assert.equal(first.tile.borderColour,'rgb(8, 112, 71)');
     }
     // Render the real official SVG inside the reserved tile to verify the
     // final 44px artwork is precisely centred without changing box geometry.
@@ -893,8 +893,15 @@ for(const [engine,driver] of Object.entries(engines)){
    const page=await ctx.newPage();
    let withBootstrap=true,matchCalls=0,snapshotCalls=0;
    const catalogRequests=[];
+   let divisionIntercepted;
+   const divisionRecorded=new Promise(resolve=>{divisionIntercepted=resolve;});
    for(const pattern of ['**/clubs/_shared/manifest.json','**/competitions/_shared/manifest.json','**/data/divisions.json']){
-    await page.route(pattern,route=>{catalogRequests.push(route.request().url());return route.abort();});
+    await page.route(pattern,async route=>{
+     const url=route.request().url();
+     catalogRequests.push(url);
+     await route.abort();
+     if(url.endsWith('/data/divisions.json'))divisionIntercepted();
+    });
    }
    await page.route('**/matches/123',route=>route.fulfill({status:200,
     contentType:'text/html',body:withBootstrap?
@@ -926,6 +933,11 @@ for(const [engine,driver] of Object.entries(engines)){
    const divisionRequest=page.waitForRequest('**/data/divisions.json');
    await page.locator('#app-search-trigger').click();
    await divisionRequest;
+   // Playwright's request event can precede the route callback. Observe
+   // completion of the intercepted request before inspecting its counter.
+   let divisionDeadline;
+   try{await Promise.race([divisionRecorded,new Promise((_,reject)=>{divisionDeadline=setTimeout(()=>reject(new Error('Division request route did not complete')),10000);})]);}
+   finally{clearTimeout(divisionDeadline);}
    assert.equal(catalogRequests.filter(url=>url.endsWith('/data/divisions.json')).length,1,
     engine+' division search is lazy and single-flight');
   }finally{await ctx.close()}

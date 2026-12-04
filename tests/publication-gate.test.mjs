@@ -16,6 +16,11 @@ test("PLAYER-AUTH public artifact includes only the approved account pages and s
   assert.ok(!files.includes(path),"backend data must stay private: "+path);
  for(const path of ["inbox/index.html","assets/inbox-page.css","assets/inbox-page.mjs"])assert.ok(files.includes(path),"missing approved Inbox shell asset: "+path);
  for(const path of ["backend/src/inbox.ts","backend/migrations/0052_inbox_messages.sql"])assert.ok(!files.includes(path),"private Inbox backend: "+path);
+ const trainingAssets=['clubs/_training/index.html','assets/training-page.css','assets/training-page.mjs','assets/training-group-model.mjs'];
+ for(const path of trainingAssets)assert.ok(files.includes(path),'missing approved Training shell asset: '+path);
+ for(const path of ['backend/src/domain/progression/training-read-api.ts','backend/src/domain/progression/training-save-api.ts','backend/migrations/0066_club_training_save_receipts.sql'])assert.ok(!files.includes(path),'private Training backend: '+path);
+ const shell=readFileSync(join(repositoryRoot,trainingAssets[0]),'utf8');
+ assert.doesNotMatch(shell,/affiliationToken|request_key_hash|csrfToken|\/__f[ac]_dev__\//,'Training HTML must remain a neutral shell');
  const routing=JSON.parse(readFileSync(join(repositoryRoot,"vercel.json"),"utf8"));
  assert.deepEqual(routing.headers,[
   {source:"/account/:path*",headers:[
@@ -46,7 +51,8 @@ test("PLAYER-AUTH public artifact includes only the approved account pages and s
    {key:"Referrer-Policy",value:"no-referrer"},
    {key:"X-Robots-Tag",value:"noindex, nofollow"},
    {key:"X-Content-Type-Options",value:"nosniff"}
-  ]}
+  ]},
+  ...[{"source":"/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]},{"source":"/clubs/_training/:path*","headers":[{"key":"Cache-Control","value":"private, no-store, max-age=0"},{"key":"Referrer-Policy","value":"no-referrer"},{"key":"X-Robots-Tag","value":"noindex, nofollow"},{"key":"X-Content-Type-Options","value":"nosniff"}]}]
  ]);
 });
 
@@ -105,8 +111,10 @@ test("#605: shipped Club Fixtures includes the published match-reference module 
 test("PUBLIC-01: only explicit public assets are eligible; demo fixture is excluded",()=>{
  const files=planPublicFiles();
   const divisionAssets=files.filter(p=>p.startsWith("assets/competitions/"));
-  assert.equal(divisionAssets.length,32);
-  assert.ok(divisionAssets.every(p=>p.endsWith("/primary.svg")||p.endsWith("/compact.svg")));
+  const competitionIds=[...["IT","ENG","ES","DE","FR","PT","NL","BR"].flatMap(c=>[c+"-1",c+"-2"]),"int-1","int-2"];
+  const expected=competitionIds.flatMap(id=>["primary.svg","primary-dark.svg","compact.svg","compact-dark.svg"].map(file=>"assets/competitions/"+id+"/"+file));
+  assert.equal(expected.length,72);
+  assert.deepEqual(divisionAssets.sort(),expected.sort(),"only the exact 72 canonical runtime variants may be public");
   assert.ok(!files.includes("assets/division-logos.js"));
  assert.ok(files.includes("assets/theme.js"),"runtime theme bootstrap must be public");
  assert.equal(files.filter(p=>/^competitions\/(?:it|eng|es|de|fr|pt|nl|br)-[12]\/index\.html$/.test(p)).length,16);

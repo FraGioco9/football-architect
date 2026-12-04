@@ -17,14 +17,21 @@ const worldArgs=(w:WorldV1)=>[w.generation,w.revision,w.seasonNumber,w.day,w.pha
 
 /** Season 0 uses only the approved opening membership; subsequent seasons use
  * the existing verified season authority, never the static 320-club catalogue. */
-export async function prepareActiveClubProof(db:Database,clubKey:string,world:WorldV1):Promise<Statement[]>{
- if(!validKey(clubKey))throw new ApiError(422,'invalid_club');
+/** Same verified active-club authority for a bounded system cohort.
+ * Do not substitute static catalogue membership or user-supplied club lists. */
+export async function prepareActiveClubSetProof(db:Database,world:WorldV1){
  const source=world.seasonNumber===0
   ?{snapshot:await loadApprovedSnapshot(),guards:[]}
   :await loadSeasonSnapshotAuthority(db,world);
- if(!source.snapshot.bindings.some(b=>!b.competitionId.startsWith('int-')&&b.clubIds.includes(clubKey)))
-  throw denied();
- return [abortUnless(db,worldSql,worldArgs(world)),...source.guards];
+ const clubs=[...new Set(source.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ if(clubs.some(k=>!validKey(k)))throw unavailable();
+ return {clubs,guards:[abortUnless(db,worldSql,worldArgs(world)),...source.guards]};
+}
+export async function prepareActiveClubProof(db:Database,clubKey:string,world:WorldV1):Promise<Statement[]>{
+ if(!validKey(clubKey))throw new ApiError(422,'invalid_club');
+ const source=await prepareActiveClubSetProof(db,world);
+ if(!source.clubs.includes(clubKey))throw denied();
+ return source.guards;
 }
 
 const evidenceSql=`SELECT l.account_id AS license_account,l.version AS license_version,
@@ -98,8 +105,9 @@ export function clubSessionGuard(db:Database,session:ClubSessionIdentity,now:num
 }
 export async function prepareClubCapabilityGuard(db:Database,session:ClubSessionIdentity,clubKey:string,capability:ClubCapability,now:number){
  const proof=await readClubAuthority(db,clubKey,now);
- if(!capabilitiesFor(proof.authority,session.actor.id).includes(capability))throw denied();
- return {world:proof.world,guards:[clubSessionGuard(db,session,now),...proof.membership,
+ const capabilities=capabilitiesFor(proof.authority,session.actor.id);
+ if(!capabilities.includes(capability))throw denied();
+ return {world:proof.world,capabilities,guards:[clubSessionGuard(db,session,now),...proof.membership,
   exactEvidenceGuard(db,clubKey,proof.row)]};
 }
 

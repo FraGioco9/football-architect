@@ -365,6 +365,16 @@
       "source": "/inbox/index.html",
       "destination": "/inbox",
       "permanent": true
+    },
+    {
+      "source": "/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training/",
+      "destination": "/clubs/:country/:club/training",
+      "permanent": true
+    },
+    {
+      "source": "/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training/index.html",
+      "destination": "/clubs/:country/:club/training",
+      "permanent": true
     }
   ],
   "rewrites": [
@@ -423,6 +433,10 @@
     {
       "source": "/inbox",
       "destination": "/inbox/index.html"
+    },
+    {
+      "source": "/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training",
+      "destination": "/clubs/_training/index.html"
     }
   ],
   "headers": [
@@ -505,6 +519,48 @@
     },
     {
       "source": "/inbox/:path*",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/clubs/:country(it|eng|es|de|fr|pt|nl|br)/:club([1-9]|[1-3][0-9]|40)/training",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "private, no-store, max-age=0"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        }
+      ]
+    },
+    {
+      "source": "/clubs/_training/:path*",
       "headers": [
         {
           "key": "Cache-Control",

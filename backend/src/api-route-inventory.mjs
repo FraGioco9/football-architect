@@ -60,6 +60,8 @@ export const ACCOUNT_ROUTE_METHODS=Object.freeze({
   "/api/account/permissions": "GET"
 });
 export function staticRouteMethod(routes,path){return Object.hasOwn(routes,path)?routes[path]:undefined}
+export function trainingRoute(path){return /^\/api\/clubs\/([^/]+)\/training$/.exec(path)}
+export function isTrainingTransportPath(path){return /^\/api\/clubs\/(?:IT|ENG|ES|DE|FR|PT|NL|BR)-(?:[1-9]|[1-3][0-9]|40)\/training$/.test(path)}
 export const API_ROUTE_INVENTORY=Object.freeze([
   {
     "path": "/api/world",
@@ -331,6 +333,13 @@ export const API_ROUTE_INVENTORY=Object.freeze([
     "path": "/api/account/inbox/:id/read",
     "example": "/api/account/inbox/12345678-1234-4234-8234-123456789abc/read",
     "method": "POST",
+    "access": "account",
+    "query": "none"
+  },
+  {
+    "path": "/api/clubs/:clubId/training",
+    "example": "/api/clubs/IT-1/training",
+    "method": "GET|POST",
     "access": "account",
     "query": "none"
   },

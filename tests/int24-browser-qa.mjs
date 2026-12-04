@@ -927,9 +927,10 @@ try {
    await screenshot(page,cup+"-"+width+"-"+theme+".png");
    checks++;
   }
-  // A reload can expose the static bracket before the supplied-data listeners
-  // are installed. The mounted stats root is downstream of bindSuppliedPanels;
-  // require that live bootstrap and the intended isolated Debug source first.
+  // The stats and bracket can mount before asynchronous source selection
+  // has finished. Do not inject a fixture while bootstrap is still pending.
+  await page.waitForFunction(()=>document.documentElement.dataset.fcStandingsLoading==='false'&&window.fcCompetitionSeasonReadState?.state==='debug');
+  // Require the live supplied-data bootstrap as well as the existing readiness gate.
   await page.waitForFunction(id=>window.fcCompetitionContext?.definition?.id===id&&
    window.fcCompetitionContext?.selectedSeason===1&&window.fcDebugEnabled===true&&
    Number(document.documentElement.dataset.fcDevCurrentSeason)>=1&&
@@ -945,18 +946,12 @@ try {
    const data={season:1,rulesVersion:window.fcCompetitionContext.definition.rules.version,participants,fixtures,results:[{id:'p89',winnerId:id(8)},{id:'q1',winnerId:id(0),legs:[{homeId:id(8),awayId:id(0),homeGoals:1,awayGoals:0},{homeId:id(0),awayId:id(8),homeGoals:2,awayGoals:0,afterExtraTime:true}]}],statistics:{standings,overview:{matchesPlayed:12,totalGoals:36,goalsPerMatch:3},teams,players:[]},status:'partial'};
    if(!window.fcCompetitionContextApi.replaceSeasonData(data,window.fcCompetitionContext.revision))throw Error('QA supplied data rejected');
   });
-  // Require all 24 supplied identities (not skeleton rows or an empty shell).
-  // Keep the bracket and score assertions below; no retries of the injection.
   try{
    await page.waitForFunction(()=>window.fcCompetitionContext?.seasonData?.participants?.length===24&&
     document.querySelectorAll('#app-standings-body tr[data-world-club]').length===24&&
     [...document.querySelectorAll('#app-standings-body tr[data-world-club]')].every(row=>row.textContent.includes('QA Club ')));
   }catch(error){
-   const state=await page.evaluate(()=>({url:location.href,debug:window.fcDebugEnabled,
-    debugSeason:document.documentElement.dataset.fcDevCurrentSeason,
-    revision:window.fcCompetitionContext?.revision,participants:window.fcCompetitionContext?.seasonData?.participants?.length,
-    rows:document.querySelectorAll('#app-standings-body tr').length,
-    empty:document.querySelector('#app-standings-body .app-competition-empty-row')?.textContent}));
+   const state=await page.evaluate(()=>({url:location.href,debug:window.fcDebugEnabled,debugSeason:document.documentElement.dataset.fcDevCurrentSeason,revision:window.fcCompetitionContext?.revision,participants:window.fcCompetitionContext?.seasonData?.participants?.length,rows:document.querySelectorAll('#app-standings-body tr').length,empty:document.querySelector('#app-standings-body .app-competition-empty-row')?.textContent}));
    throw new Error('Supplied INT24 standings did not render: '+JSON.stringify(state)+' pageerrors='+JSON.stringify(errors),{cause:error});
   }
   assert.equal(await page.locator('#app-standings-body tr').count(),24);

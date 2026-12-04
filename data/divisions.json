@@ -6,7 +6,7 @@
     "tier": 1,
     "name": "Liga das Associações",
     "capacity": 16,
-    "primaryHex": "#225B4C",
+    "primaryHex": "#365E26",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -106,7 +106,7 @@
     "tier": 2,
     "name": "Liga das Regiões",
     "capacity": 16,
-    "primaryHex": "#4B7651",
+    "primaryHex": "#626D22",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -235,7 +235,7 @@
     "tier": 1,
     "name": "Meisterliga",
     "capacity": 16,
-    "primaryHex": "#4A5063",
+    "primaryHex": "#444D59",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -335,7 +335,7 @@
     "tier": 2,
     "name": "Vereinsliga",
     "capacity": 16,
-    "primaryHex": "#6A6571",
+    "primaryHex": "#64696A",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -462,9 +462,9 @@
     "countryId": "ENG",
     "countryName": "England",
     "tier": 1,
-    "name": "Crown League",
+    "name": "Sword League",
     "capacity": 16,
-    "primaryHex": "#214D75",
+    "primaryHex": "#A52644",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -564,7 +564,7 @@
     "tier": 2,
     "name": "Shield League",
     "capacity": 16,
-    "primaryHex": "#4A6480",
+    "primaryHex": "#762947",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -693,7 +693,7 @@
     "tier": 1,
     "name": "Liga de la Unión",
     "capacity": 16,
-    "primaryHex": "#913D48",
+    "primaryHex": "#B13927",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -793,7 +793,7 @@
     "tier": 2,
     "name": "Liga de las Regiones",
     "capacity": 16,
-    "primaryHex": "#9C594A",
+    "primaryHex": "#8E3C35",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -922,7 +922,7 @@
     "tier": 1,
     "name": "Ligue des Sociétés",
     "capacity": 16,
-    "primaryHex": "#414E87",
+    "primaryHex": "#393F98",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1022,7 +1022,7 @@
     "tier": 2,
     "name": "Ligue des Régions",
     "capacity": 16,
-    "primaryHex": "#66628D",
+    "primaryHex": "#6651A1",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1151,7 +1151,7 @@
     "tier": 1,
     "name": "Lega Federale",
     "capacity": 16,
-    "primaryHex": "#155F50",
+    "primaryHex": "#087047",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1251,7 +1251,7 @@
     "tier": 2,
     "name": "Lega delle Città",
     "capacity": 16,
-    "primaryHex": "#41746A",
+    "primaryHex": "#006C69",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1380,7 +1380,7 @@
     "tier": 1,
     "name": "Oranjeliga",
     "capacity": 16,
-    "primaryHex": "#8B5129",
+    "primaryHex": "#A94C10",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1480,7 +1480,7 @@
     "tier": 2,
     "name": "Bondsklasse",
     "capacity": 16,
-    "primaryHex": "#88683C",
+    "primaryHex": "#8C5536",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1609,7 +1609,7 @@
     "tier": 1,
     "name": "Liga Lusitana",
     "capacity": 16,
-    "primaryHex": "#745064",
+    "primaryHex": "#752D81",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {
@@ -1709,7 +1709,7 @@
     "tier": 2,
     "name": "Liga Atlântica",
     "capacity": 16,
-    "primaryHex": "#675F7D",
+    "primaryHex": "#895177",
     "secondaryHex": "#243039",
     "ivoryHex": "#F5F1E8",
     "rules": {

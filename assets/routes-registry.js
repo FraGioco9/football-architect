@@ -24,7 +24,7 @@ function parseRoute(pathname){
  let m=division.exec(pathname);
  if(m){const view=m[2]||"standings";if(!competitionViews.includes(view))return null;const base="/competitions/"+m[1],canonical=base+"/"+view;return {kind:"competition",base,view,canonical,redirect:pathname!==canonical};}
  m=club.exec(pathname);
- if(m){const view=m[3]==="stats"?"records":m[3]||"overview";if(!clubViews.includes(view))return null;const base="/clubs/"+m[1]+"/"+m[2],canonical=base+"/"+view;return {kind:"club",base,view,canonical,redirect:pathname!==canonical};}
+ if(m){const view=m[3]==="stats"?"records":m[3]||"overview";const base="/clubs/"+m[1]+"/"+m[2],canonical=base+"/"+view;if(view==="training")return {kind:"club-training",base,view,canonical,redirect:pathname!==canonical};if(!clubViews.includes(view))return null;return {kind:"club",base,view,canonical,redirect:pathname!==canonical};}
  m=userProfile.exec(pathname);
  if(m){const id=m[1],canonical="/profile/"+id;return {kind:"user-profile",id,base:canonical,canonical,redirect:pathname!==canonical};}
  m=player.exec(pathname);
@@ -42,6 +42,7 @@ function buildRoute({kind,id,view=kind==="competition"?"standings":"overview",co
  if(kind==="match"&&/^[1-9][0-9]*$/.test(String(id))&&Number.isSafeInteger(Number(id)))return "/matches/"+id;
  if(kind==="competition"&&/^(?:it|eng|es|de|fr|pt|nl|br)-[12]$/.test(id)&&competitionViews.includes(view))return "/competitions/"+id+"/"+view;
  if(kind==="cup"&&/^(?:int-1|int-2)$/.test(id)&&cupViews.includes(view))return "/competitions/"+id+"/"+view;
+ if(kind==="club-training"&&countries.includes(clubCountry)&&/^(?:[1-9]|[1-3][0-9]|40)$/.test(String(id)))return "/clubs/"+clubCountry+"/"+id+"/training";
  if(kind==="club"&&countries.includes(clubCountry)&&/^(?:[1-9]|[1-3][0-9]|40)$/.test(String(id))&&clubViews.includes(view))return "/clubs/"+clubCountry+"/"+id+"/"+view;
  if(kind==="page"&&pages.includes(id))return "/"+id;
  throw new TypeError("Invalid route identity or view");
