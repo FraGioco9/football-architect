@@ -1119,16 +1119,37 @@ try{
     finally{probe.remove()}
    }
   },label);
+  // Headings must fit in their cells, not merely avoid document overflow.
+  // Check visible text fragments against the actual content box and sort slot.
+  const assertTrainingHeadings=async(label,singleLine)=>page.evaluate(({label,singleLine})=>{
+   const headings=[...document.querySelectorAll('#training-page .training-table thead .training-heading-text')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility==='visible'&&n.innerText.trim());
+   if(!headings.length)throw Error(label+' missing headings');
+   for(const node of headings){
+    const box=node.getBoundingClientRect(),th=node.closest('th'),cell=th.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(node);
+    const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+    if(!rects.length)throw Error(label+' empty heading '+node.innerText);
+    for(const rect of rects){
+     if(rect.left<Math.max(box.left,cell.left)-1||rect.right>Math.min(box.right,cell.right)+1||rect.top<cell.top-1||rect.bottom>cell.bottom+1)throw Error(label+' clipped heading '+node.innerText);
+     const arrow=th.querySelector('.training-sort-chevron');
+     if(arrow&&getComputedStyle(arrow).visibility==='visible'){
+      const a=arrow.getBoundingClientRect();
+      if(rect.left<a.right-1&&rect.right>a.left+1&&rect.top<a.bottom-1&&rect.bottom>a.top+1)throw Error(label+' heading overlaps sort arrow: '+node.innerText);
+     }
+    }
+    if(singleLine&&th.classList.contains('training-positions-col')&&node.innerText.trim()==='Positions'&&new Set(rects.map(r=>Math.round(r.top))).size!==1)throw Error(label+' Positions wraps unnecessarily');
+   }
+  },{label,singleLine});
   const assertTrainingWidth=async(label)=>page.evaluate(label=>{
    const pane=document.querySelector('.fc-shell-content-scroll'),page=document.querySelector('#training-page');
    const failures=[['shell',pane],['Training',page],['tabs',page.querySelector('[data-training-tabs]')]].filter(([,n])=>n.scrollWidth>n.clientWidth+1).map(([name,n])=>name+': '+n.scrollWidth+' > '+n.clientWidth);
    if(document.documentElement.scrollWidth>innerWidth+1)failures.push('document');
    if(failures.length)throw Error(label+' horizontal overflow: '+failures.join(', '));
   },label);
-  for(const width of [320,390,420,421,719,720,721,768,1023,1024,1025,1280,1440,1920]){
+  for(const width of [320,374,375,376,390,420,421,719,720,721,768,1023,1024,1025,1280,1440,1920]){
    await page.setViewportSize({width,height:900});
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
-   await assertTrainingWidth('Group '+width);await assertTrainingText('Group '+width);
+   await assertTrainingWidth('Group '+width);await assertTrainingText('Group '+width);await assertTrainingHeadings('Group '+width,width>=374);
    const spacing=await page.locator('.training-topline').evaluate(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginBottom]});
    assert.equal(spacing[0],spacing[1],'Equal topline spacing '+width);
    const cards=await tableGeometry('group');assert.equal(cards.length,4);
@@ -1142,7 +1163,11 @@ try{
    assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
    await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
    await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
-   await assertTrainingWidth('Individual '+width);await assertTrainingText('Individual '+width);
+   await assertTrainingWidth('Individual '+width);await assertTrainingText('Individual '+width);await assertTrainingHeadings('Individual '+width,width>=374);
+   if(width===375){
+    const posSort=page.locator('[data-individual-sort="positions"]');
+    for(const order of ['descending','ascending','none']){await posSort.click();assert.equal(await posSort.locator('..').getAttribute('aria-sort'),order);await assertTrainingHeadings('Individual 375 '+order,true);}
+   }
    const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
    const edgeTarget=page.locator('[data-individual-trigger]').first();await edgeTarget.click();
    const edgeMenu=page.locator('[id="'+await edgeTarget.getAttribute('aria-controls')+'"]');await edgeMenu.waitFor();
