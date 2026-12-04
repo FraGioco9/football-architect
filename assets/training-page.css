@@ -145,7 +145,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  --training-flag-col-width:32px;
  --training-grip-col-width:24px;
  --training-age-col-width:38px;
- --training-positions-col-width:clamp(62px,17%,112px);
+ --training-positions-col-width:clamp(76px,17%,112px);
  --training-move-col-width:40px;
  --training-target-col-width:clamp(148px,30%,280px);
  color:var(--text);font-size:13px;font-variant-numeric:tabular-nums;
@@ -195,7 +195,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
 .training-group .training-move-col .training-heading-text{visibility:hidden}
 @container(max-width:390px){
- .training-group .training-table{--training-grip-col-width:20px;--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,18%,76px);--training-move-col-width:40px}
+ .training-group .training-table{--training-grip-col-width:20px;--training-flag-col-width:28px;--training-age-col-width:36px;--training-positions-col-width:clamp(72px,18%,84px);--training-move-col-width:40px}
  .training-group .training-table :is(th,td){padding-inline:4px}
  .training-group .training-table :is(th,td).training-grip-col{padding-inline:0}
  .training-group .training-table :is(th,td).training-flag-col{padding-inline:4px}
@@ -316,9 +316,9 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
    around 1024px; the original Players widths return on a sufficiently wide pane. */
 .training-individual-table{
  --training-flag-col-width:clamp(28px,calc(4.3334cqi + 15px),54px);
- --training-age-col-width:clamp(34px,calc(7.5cqi + 10.5px),78px);
- --training-positions-col-width:clamp(52px,calc(24cqi - 16px),200px);
- --training-target-col-width:clamp(118px,calc(32cqi + 24px),400px);
+ --training-age-col-width:clamp(38px,calc(7.5cqi + 10.5px),78px);
+ --training-positions-col-width:clamp(78px,calc(24cqi - 16px),200px);
+ --training-target-col-width:min(clamp(118px,calc(32cqi + 24px),400px),calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - 48px));
  --training-name-col-width:min(248px,calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - var(--training-target-col-width)));
  --training-spacer-col-width:auto;
 }
@@ -486,3 +486,25 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-table .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-positions-col{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .training-table .training-target-col .training-heading-text{margin-inline-start:auto}
+
+/* Header labels must not use the body-cell ellipsis contract. Keep full
+   Positions / Player / Age / Individual copy even on compact panes; longer
+   translations may wrap instead of disappearing. The arrow has its own slot. */
+.training-table thead th .training-heading-text{
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35;
+}
+.training-table thead .training-sort.app-players-sort-button{
+ height:auto;min-height:36px;overflow:visible;white-space:normal;
+}
+.training-table thead .training-sort .training-heading-text{flex:0 1 auto}
+.training-table thead .training-sort-chevron{flex-shrink:0}
+.training-table thead .training-age-col .training-heading-text{max-width:100%}
+.training-individual-table thead .training-age-col .training-sort{padding-inline-end:10px}
+.training-individual-table thead .training-age-col .training-sort .training-heading-text{max-width:100%}
+@container(max-width:440px){
+ .training-table thead th{font-size:11px;letter-spacing:0}
+ .training-table thead th.training-positions-col{padding-inline:4px}
+ .training-individual-table thead .training-sort.app-players-sort-button{gap:2px}
+ .training-individual-table thead .training-sort-chevron{flex-basis:10px;width:10px;height:10px}
+ .training-individual-table thead .training-age-col .training-sort{padding-inline-end:10px}
+}
