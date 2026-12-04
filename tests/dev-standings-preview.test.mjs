@@ -558,7 +558,13 @@ test("DEV Season 0 releases the first-paint guard without waiting for club rows"
 });
 
 test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
- assert.ok(!client.includes("location.reload()"));
+ // D12 permits exactly one reload, only to bootstrap the local player
+ // fixture after explicitly enabling Debug on a warm navigation.
+ const exception=String.raw`if(enabled&&!localProgressionDebug&&window.fcDevPreviewMode===true&&location.protocol==='http:'&&location.port==='2000'&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname)){
+     location.reload();return true;
+    }`;
+ assert.ok(client.includes(exception),'exact guarded local D12 bootstrap');
+ assert.doesNotMatch(client.replace(exception,''),/\blocation\s*\.\s*reload\s*\(/,'no reload elsewhere in DEV lifecycle');
  assert.ok(client.includes("transition=transition.catch(()=>false).then(async()=>"));
  assert.ok(client.includes("activePreview=cleanup"));
  assert.ok(client.includes("return restore"));
@@ -575,6 +581,52 @@ test("UX-02..08: DEV switch lifecycle and rollback contracts",()=>{
  assert.ok(widget.includes("<svg"));
 });
 
+
+test("D12 explicit local Debug bootstrap is the only reload on switch",async()=>{
+ const start=client.indexOf('registerDebugControls("general",['),end=client.indexOf('  widgetRoot=createDebugWidget',start);
+ assert.ok(start>=0&&end>start);
+ const cases=[
+  {name:'warm local player',reload:true},
+  {name:'warm local player trailing slash',pathname:'/players/42/',reload:true},
+  {name:'Debug disabled',enabled:false},
+  {name:'fixture already mounted',localProgressionDebug:true},
+  {name:'hosted preview',fcDevPreviewMode:false},
+  {name:'HTTPS',protocol:'https:'},
+  {name:'other port',port:'8787'},
+  {name:'player list',pathname:'/players'},
+  {name:'competition detail',pathname:'/competitions/it-1',validPath:true},
+  {name:'invalid player id',pathname:'/players/0'},
+  {name:'rollback refused',enabled:false,validPath:true,previewEnabled:true,rollback:false,result:false},
+  {name:'storage failure',storageError:true,result:false}
+ ];
+ for(const c of cases){
+  let controls;const operations=[],enabled=c.enabled??true;
+  const window={fcDevPreviewMode:c.fcDevPreviewMode??true,fcDebugEnabled:!enabled,
+   fcWorldState:{setSource:s=>operations.push('source:'+s.kind)},dispatchEvent:e=>operations.push(e.type)};
+  runWithModel(client.slice(start,end),{
+   registerDebugControls:(_scope,value)=>controls=value,setSeason(){},setMatchdays(){},
+   validPath:c.validPath??false,isPreviewEnabled:()=>c.previewEnabled??false,
+   setPreviewEnabled:async()=>{operations.push('rollback');return c.rollback??true;},
+   sessionStorage:{setItem:(k,v)=>{if(c.storageError)throw Error('storage');operations.push('storage:'+v);}},
+   progressRevision:0,window,localProgressionDebug:c.localProgressionDebug??false,
+   location:{protocol:c.protocol??'http:',port:c.port??'2000',pathname:c.pathname??'/players/42',reload:()=>operations.push('reload')},
+   syncCompetitionLinks:()=>operations.push('links'),devWorldClock:{read:()=>({season:1,day:1}),publish:()=>operations.push('publish')},
+   CustomEvent:class{constructor(type){this.type=type;}},
+   refreshProgress:async()=>operations.push('refresh'),clearHistoryPreview:()=>operations.push('clear'),
+   syncDebugControls:()=>operations.push('sync')
+  });
+  assert.equal(await controls.find(x=>x.id==='debug-enabled').onChange(enabled),c.result??true,c.name);
+  assert.equal(operations.filter(x=>x==='reload').length,c.reload?1:0,c.name);
+  if(c.reload)assert.deepEqual(operations,['storage:on','reload'],c.name);
+  else if(c.result===false)assert.deepEqual(operations,c.rollback===false?['rollback']:[],c.name);
+  else{
+   assert.ok(operations.includes('source:'+(enabled?'dev':'authoritative')),c.name);
+   assert.ok(operations.includes('fc:source-change'),c.name);
+   assert.ok(operations.includes('sync'),c.name);
+  }
+  assert.equal(window.fcDebugEnabled,c.result===false?!enabled:enabled,c.name);
+ }
+});
 
 test("DEV modular registry and adaptive panel contracts",()=>{
  assert.ok(widget.includes("export function registerDebugControls("));
