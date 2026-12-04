@@ -1126,7 +1126,10 @@ try{
   assert.equal(await page.locator('[data-training-grid] select,[data-training-grid] .language-trigger').count(),0);
   assert.equal(await page.locator('.training-grip').count(),0);
   assert.equal(await forwardCard.locator('.training-grip-col,.training-move-col').count(),0);
-  assert.equal(await forwardCard.locator('thead th').count(),4);
+  assert.equal(await forwardCard.locator('thead th').count(),6,'Read-only keeps the same six physical columns as the skeleton');
+  assert.equal(await forwardCard.locator('thead th.training-grip-reserve[aria-hidden=true],thead th.training-move-reserve[aria-hidden=true]').count(),2);
+  assert.equal(await forwardCard.locator('thead th:not([aria-hidden=true])').count(),4,'Only four semantic headers in read-only Group');
+  assert.equal(await forwardCard.locator('.training-grip-reserve :is(button,a,[role=combobox]),.training-move-reserve :is(button,a,[role=combobox])').count(),0,'Neutral slots expose no actions');
   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
   assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
@@ -1319,7 +1322,7 @@ try{
       for(const row of table.tBodies[0].rows){
        if(row.classList.contains('training-empty-row')){
         const visible=[...row.cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
-        const headers=cells.filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+        const headers=cells.filter(c=>getComputedStyle(c).display!=='none');
         if(visible.length!==1||visible[0].colSpan!==headers.length||Math.abs(visible[0].getBoundingClientRect().width-table.getBoundingClientRect().width)>1)fail('empty row must span exactly the visible columns');
         continue;
        }
