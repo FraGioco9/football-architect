@@ -362,6 +362,53 @@ try{
  }
 
 
+ // Player tab order is already correct in the parser-time shell, not repaired
+ // by deferred controllers. Keep styles and inline bootstrap, block external JS.
+ for(const width of [390,1024,1440]){
+  const context=await browser.newContext({viewport:{width,height:844},reducedMotion:'reduce'});
+  try{
+   const page=await context.newPage();
+   await page.route('**/*',route=>route.request().resourceType()==='script'?route.abort():route.continue());
+   const expected=['overview','info','contract','stats','matches','progression','history'];
+   let baseline;
+   for(const view of ['overview','progression','history']){
+    const response=await page.goto('http://app.localhost:2000/players/33?view='+view,{waitUntil:'domcontentloaded'});
+    assert.equal(response?.status(),200);
+    const shell=await page.evaluate(()=>{
+     const tabs=[...document.querySelectorAll('.app-player-detail-tabs [data-detail-view]')];
+     const panels=[...document.querySelectorAll('[data-detail-panel]')];
+     return {
+      route:document.documentElement.dataset.playerDetailView,
+      order:tabs.map(t=>t.dataset.detailView),
+      selected:tabs.filter(t=>t.getAttribute('aria-selected')==='true').map(t=>t.dataset.detailView),
+      active:tabs.filter(t=>t.classList.contains('is-active')).map(t=>t.dataset.detailView),
+      focusable:tabs.filter(t=>t.tabIndex===0).map(t=>t.dataset.detailView),
+      visible:panels.filter(p=>getComputedStyle(p).display!=='none').map(p=>p.dataset.detailPanel),
+      geometry:tabs.map(t=>{const r=t.getBoundingClientRect();return [r.left,r.width,r.height];})
+     };
+    });
+    const label=engine+' player first paint '+width+' '+view;
+    assert.equal(shell.route,view,label);
+    assert.deepEqual(shell.order,expected,label);
+    for(const key of ['selected','active','focusable','visible'])assert.deepEqual(shell[key],[view],label+' '+key);
+    assert.ok(shell.geometry.every((r,i)=>r[1]>0&&r[2]>0&&(i===0||r[0]>shell.geometry[i-1][0])),label+' visual order');
+    baseline??=shell.geometry;
+    shell.geometry.forEach((rect,i)=>rect.forEach((v,j)=>assert.ok(Math.abs(v-baseline[i][j])<=1,label+' stable tab geometry')));
+   }
+  }finally{await context.close();}
+ }
+
+ // With scripts enabled, translated labels must keep matching their semantic IDs.
+ await visit({width:1024,height:844,language:'it',theme:'dark'},'/players/33?view=progression',async page=>{
+  await page.waitForFunction(()=>document.querySelector('[data-detail-view="overview"]')?.textContent==='Panoramica');
+  const tabs=await page.locator('.app-player-detail-tabs [data-detail-view]').evaluateAll(nodes=>nodes.map(t=>[t.dataset.detailView,t.textContent]));
+  assert.deepEqual(tabs.filter(([id])=>id!=='contract'),[['overview','Panoramica'],['info','Info'],['stats','Statistiche'],['matches','Partite'],['progression','Progressione'],['history','Storia']]);
+  assert.equal(await page.locator('[data-detail-view="progression"]').getAttribute('aria-selected'),'true');
+  await page.locator('[data-detail-view="progression"]').press('ArrowRight');
+  assert.equal(await page.locator('[data-detail-view="history"]').getAttribute('aria-selected'),'true');
+  assert.equal(new URL(page.url()).searchParams.get('view'),'history');
+ });
+
  // #720: real browser geometry for Matches crest/skeleton parity at phone and desktop widths.
  // A verified fixture image is used because empty public worlds have no recorded match rows.
  for(const width of [320,390,768,1440]){
