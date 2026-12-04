@@ -2459,7 +2459,10 @@ test('#893 native directional carry angle matrix records turn and reversal evide
       firstOutsideRecoveryTick:firstOutside?.tick??null,outsideRecoveryTicks:samples.filter(s=>s.gap>1.35).length,
       peakGapM:episode.peakGapM,peakOldLineBallM:episode.peakOldLineBallM,peakOldLinePlayerM:episode.peakOldLinePlayerM,
       appliedTicks:samples.filter(s=>s.applied).map(s=>s.tick),stages,
-      suspendedTicks:samples.filter(s=>s.looseContinuation!==null).map(s=>s.tick),final:last}));
+      suspendedTicks:samples.filter(s=>s.looseContinuation!==null).map(s=>s.tick),
+      peakNativeWorldStepSpeedMps:Math.max(...samples.map(s=>s.postWorldStepVelocity?Math.hypot(s.postWorldStepVelocity.x,s.postWorldStepVelocity.y):0)),
+      solverOnlyOverspeedTicks:samples.filter(s=>s.solverTouches>0&&!s.applied&&s.ballSpeed>7.2).map(s=>s.tick),
+      final:last}));
      console.log('ME-893 TURN ANGLE CONTACT '+JSON.stringify({phase,angleDeg,shotSide,
       acceptedTicks:samples.filter(s=>s.accepted).length,brakeTicks:samples.filter(s=>s.brakeRequested).length,
       strikeReadyTicks:ready.length,readyWithoutExclusiveStartTicks:ready.filter(s=>!s.exclusiveStart).length,

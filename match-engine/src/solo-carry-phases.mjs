@@ -3,7 +3,7 @@
 import {validateSoloCarryAttributes,uniformSoloCarryAttributes,
  calibrateSoloCarryKinematics,calibrateNativeCarryRunning,calibrateSoloCarryTouch} from './solo-carry-attribute-calibration.mjs';
 import {attackDirection,goalwardCarryUnit,nativeOpenCarryUnit,nativeCarryPursuitTarget,inNativeGroundShotRange} from './match-directions.mjs';
-import {planOpenCarryCycle} from './native-open-carry-cycle.mjs';
+import {planOpenCarryCycle,NATIVE_WITNESSED_CARRY_SPEED_MPS} from './native-open-carry-cycle.mjs';
 import {referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_ACCELERATION_TAPER} from './running-capacity.mjs';
 export const SOLO_CARRY_PHASES=Object.freeze(['control','moderate','sprint']);
 // #893: a requested football movement, never a contact or possession grant.
@@ -356,7 +356,7 @@ function nativeGroundCarryApproachGeometry({player,ball,velocity,opponent=null,c
  return true;
 }
 function nativeGroundCarryApproachEligible(args){
- return nativeGroundCarryApproachGeometry(args)&&Math.hypot(args.velocity.x,args.velocity.y)<=(args.continuing?7.2:4.5);
+ return nativeGroundCarryApproachGeometry(args)&&Math.hypot(args.velocity.x,args.velocity.y)<=(args.continuing?NATIVE_WITNESSED_CARRY_SPEED_MPS:4.5);
 }
 // Carry may temporarily be ineligible while a real separating ball
 // exceeds the existing witnessed speed limit. Keep only the earlier
@@ -382,7 +382,7 @@ export function nativeLooseCarryContinuation({player,ball,velocity,opponent=null
  const witnessTick=previousDecision.kind==='carry-ball'?cycle?.witnessTick:prior.witnessTick;
  if(!Number.isSafeInteger(witnessTick)||witnessTick<=0||witnessTick>tick)return null;
  if(previousDecision.kind==='carry-ball'&&
-  (cycle.phase!==request.phase||cycle.stage!=='strike'||cycle.strikeReady!==true||speed<=7.2||
+  (cycle.phase!==request.phase||cycle.stage!=='strike'||cycle.strikeReady!==true||speed<=NATIVE_WITNESSED_CARRY_SPEED_MPS||
    dx*(velocity.x-player.vx)+dy*(velocity.y-player.vy)<=0))return null;
  // Only overspeed may keep the suspended record. At a legal speed the
  // caller may seed an ordinary fresh acquisition from this old witness.

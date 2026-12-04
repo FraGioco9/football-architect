@@ -1,7 +1,7 @@
 import {planNativeCarryRollingTorque} from '../src/private-physical-action-executor.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
+import {NATIVE_WITNESSED_CARRY_SPEED_MPS,boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
 import {shouldAnticipateReversalBrake,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeLooseCarryContinuation,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
@@ -1831,6 +1831,27 @@ test('U-12 explicit overspeed suspends only movement provenance until legal loos
     {ball:{...ball,x:heading.x*1.36,y:heading.y*1.36}},{opponent:{x:ball.x,y:ball.y}},
     {previousDecision:{...prior,id:'different'}},{previousDecision:{...prior,readOnly:false}}
    ])assert.equal(nativeLooseCarryContinuation({...next,...change}),null);
+  }
+ }
+});
+
+test('U-13 witnessed directional roll reserves shoe closing headroom without changing ball or contact authority',()=>{
+ for(const angle of [0,Math.PI,Math.PI/2,-Math.PI/2,Math.PI*.75]){
+  const c=Math.cos(angle),s=Math.sin(angle),at=d=>({x:d*c,y:d*s,facingRad:angle});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const previous=at(0),desired=at(.115),ball=at(.22+.25);
+  for(const speed of [0,2.5,3.2,5.2,7.2,7.5]){
+   const velocity={x:speed*c,y:speed*s};
+   const args={previous,desired,ball,velocity,profile,radiusM:.11,forwardOffsetM:.22,strike:true};
+   const before=boundOpenCarryShoeStep(args),after=boundOpenCarryShoeStep({...args,directionalRoll:true});
+   const along=p=>p.x*c+p.y*s;
+   assert.ok(along(after)<=along(before)+1e-9);
+   assert.ok(along(after)<=Math.min(.115,(speed+Math.min(2,Math.max(0,NATIVE_WITNESSED_CARRY_SPEED_MPS-speed)/2))/60)+1e-9);
+   assert.ok(Math.hypot(after.x,after.y)<=7/60);
+   if(speed===5.2)assert.ok(along(after)<along(before)-.005);
+   if(speed<=3.2)assert.deepEqual(after,before);
+   for(const variant of [{strike:false},{brake:true},{velocity:{x:-velocity.x,y:-velocity.y}},{ball:at(2)}])
+    assert.deepEqual(boundOpenCarryShoeStep({...args,...variant,directionalRoll:true}),boundOpenCarryShoeStep({...args,...variant}));
   }
  }
 });

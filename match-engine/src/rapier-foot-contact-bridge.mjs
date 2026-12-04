@@ -911,7 +911,10 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
       return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
        profile,radiusM:ballCollider.radius(),forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,
-       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep});
+       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep,
+        directionalRoll:movement?.carryIntent?.stop===false&&Number.isSafeInteger(cycle?.witnessTick)&&cycle.witnessTick>0&&
+         preStepBall.velocity.x*movement.carryIntent.heading.x+preStepBall.velocity.y*movement.carryIntent.heading.y>=
+          Math.SQRT1_2*Math.hypot(preStepBall.velocity.x,preStepBall.velocity.y)});
      return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };

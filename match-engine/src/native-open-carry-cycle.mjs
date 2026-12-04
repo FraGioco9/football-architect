@@ -7,6 +7,8 @@ const clamp=(v,min,max)=>Math.max(min,Math.min(max,v));
 // release distance, strike reach or catch-up gains. Running intensity is
 // already carried by the player's canonical kinematic configuration.
 const CARRY_STYLES=new Set(['control','moderate','sprint']);
+// Existing witnessed loose-ball eligibility ceiling, shared with the approach guard.
+export const NATIVE_WITNESSED_CARRY_SPEED_MPS=7.2;
 const SHARED_CARRY_GEOMETRY=Object.freeze({releaseGap:.72,strikeGap:.59,separationSpeed:.55,catchup:.65,cruiseFraction:.88});
 export function planOpenCarryCycle({phase,configuration,player,ball,velocity,unit,previous=null,witnessTick=null,opposedRecovery=false,directionalReleaseHeading=null}={}){
  const profile=SHARED_CARRY_GEOMETRY;
@@ -251,7 +253,7 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
 // radial frame. The support/withdrawing boot must not deliberately close
 // the gap; the selected strike boot may close at a bounded relative pace.
 // This limits only proposed shoe translation (not Rapier, ball or events).
-export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null}={}){
+export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,radiusM,forwardOffsetM,strike=false,brake=false,bodyStep=null,directionalRoll=false}={}){
  const center=f=>({x:f.x+forwardOffsetM*Math.cos(f.facingRad),y:f.y+forwardOffsetM*Math.sin(f.facingRad)});
  const a=center(previous),z=center(desired),dx=ball.x-a.x,dy=ball.y-a.y,d=Math.hypot(dx,dy);
  if(d<1e-8)return desired;
@@ -275,7 +277,16 @@ export function boundOpenCarryShoeStep({desired,previous,ball,velocity,profile,r
  const clearance=Math.max(0,Math.hypot(Math.max(0,Math.abs(forward)-profile.halfLengthM),
   Math.max(0,Math.abs(side)-profile.halfWidthM))-profile.roundingM-radiusM);
  const relativeBudget=Math.max(-ballRadial*.40,Math.min(.9/60,Math.max(0,clearance-.003)));
- const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+(strike?2/60:0));
+ // A witnessed, separating directional roll can already be close to
+ // the loose-ball speed ceiling. Reserve speed headroom before the
+ // selected boot reaches it. Twice the relative radial closing speed
+ // is a conservative elastic-contact estimate, NOT a solver prediction:
+ // friction, actual contact normal and rotation can change the outcome.
+ // Never speed up the shoe, alter the ball, or authorize contact.
+ const rollingHeadroom=directionalRoll&&strike&&!brake&&ballRadial>0?
+  Math.max(0,NATIVE_WITNESSED_CARRY_SPEED_MPS-Math.hypot(velocity.x,velocity.y))/2:Infinity;
+ const closingAllowance=strike?Math.min(2,rollingHeadroom)/60:0;
+ const cap=cushioning?ballRadial+relativeBudget:Math.max(0,ballRadial+closingAllowance);
  const tangent=-sx*uy+sy*ux;
  const tangentCap=cushioning?(clearance>.015?.35:.15)/60:Infinity;
  if(radial<=cap&&Math.abs(tangent)<=tangentCap)return desired;

@@ -8,6 +8,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
 import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
 import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,nativeLooseCarryContinuation,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
+import {NATIVE_WITNESSED_CARRY_SPEED_MPS} from './native-open-carry-cycle.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {proposeNativeSoleBrakeEntry,advanceNativeSoleBrakeTrial} from './native-sole-brake-policy.mjs';
 import {validateSoloCarryAttributes}
@@ -2858,7 +2859,7 @@ export function createPlayerMovement(options={}){
      balance:nativeBalance[p.id],slide:nativeSlides[p.id],shoulder:nativeShoulders[p.id],deliveryPlan:nativeDeliveryPlans[p.id]};
     if(nativeCarryMotionHasPriority({movementKind:acquire?'carry-ball':kind,...priority})){
      planSharedCarryMotion(p,approach.previousCycle);
-    }else if(continuation&&Math.hypot(realBallVelocity.x,realBallVelocity.y)>7.2&&
+    }else if(continuation&&Math.hypot(realBallVelocity.x,realBallVelocity.y)>NATIVE_WITNESSED_CARRY_SPEED_MPS&&
        nativeCarryMotionHasPriority({movementKind:'carry-ball',...priority})){
      looseCarryContinuation[p.id]=continuation;
     }else if(kind==='approach-ball'&&request?.stop&&
