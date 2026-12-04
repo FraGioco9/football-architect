@@ -4,23 +4,24 @@ import {mkdtempSync,mkdirSync,readFileSync,writeFileSync,copyFileSync,rmSync,sym
 import {tmpdir} from 'node:os';
 import {join,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateDivisionAssets,validateDivisionSvg,divisionAssetPath,renderDivisionLogo} from '../tools/validate-division-assets.mjs';
+import {validateDivisionAssets,validateDivisionSvg,validateModernSvg,legacyDivisionArchivePath,divisionAssetPath,renderDivisionLogo} from '../tools/validate-division-assets.mjs';
 import {isAllowlistedPublicPath} from '../tools/publication-guard.mjs';
 const root=fileURLToPath(new URL('../',import.meta.url));
 const canonical=JSON.parse(readFileSync(join(root,'data/divisions.json'),'utf8'));
 
-test('ASSET-01: exactly 32 approved SVGs use deterministic paths and pass ZIP integrity',()=>{
+test('ASSET-01: canonical legacy and theme-specific SVGs use deterministic paths and pass ZIP integrity',()=>{
  const verified=validateDivisionAssets();
- assert.deepEqual([...verified.divisions.keys()],canonical.map(d=>d.id));
- assert.equal(verified.paths.size,32);
+ assert.deepEqual([...verified.divisions.keys()],[...canonical.map(d=>d.id),'int-1','int-2']);
+ assert.equal(verified.paths.size,46);
  for(const d of canonical)for(const variant of ['primary','compact']){
   const path=divisionAssetPath(d,variant);
   assert.equal(isAllowlistedPublicPath(path),true);
   const source=readFileSync(join(root,path),'utf8');
-  assert.equal(verified.divisions.get(d.id)[variant],source.replace(/^<\?xml[^?]+\?>\s*/,'').trim());
+  if(["IT-1","IT-2","ES-1"].includes(d.id))assert.equal(verified.divisions.get(d.id)[variant],validateModernSvg(source,d.id,variant,"light"));
+  else assert.equal(verified.divisions.get(d.id)[variant],source.replace(/^<\?xml[^?]+\?>\s*/,"").trim());
  }
  for(const path of ['assets/competitions/IT-2/test.png','assets/competitions/IT-1/manifest.json',
-  'assets/competitions/IT-1/source.psd','assets/competitions/IT-1/primary-dark.svg',
+  'assets/competitions/IT-1/source.psd','assets/competitions/BR-1/primary-dark.svg',
   'assets/divisions/it-1-lega-federale/compact.svg'])
   assert.equal(isAllowlistedPublicPath(path),false,path);
 });
@@ -29,7 +30,8 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
  const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fa-division-svg-'));
  try{
   for(const path of verified.paths){const dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
-  assert.equal(validateDivisionAssets(temp).paths.size,32);
+  for(const id of ["IT-1","IT-2","ES-1"])for(const v of ["primary","compact"]){const path=legacyDivisionArchivePath(id,v),dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
+  assert.equal(validateDivisionAssets(temp).paths.size,46);
   const first=[...verified.paths][0],path=join(temp,first),original=readFileSync(path);
   writeFileSync(path,Buffer.concat([original,Buffer.from('\n')]));
   assert.throws(()=>validateDivisionAssets(temp),/integrity/);
@@ -81,7 +83,7 @@ test('ASSET-04: scoped inline source, contextual accessibility and reserved-spac
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 test('DIV-ASSET-07: every logo is inline at first paint with isolated original styles',()=>{
  const index=read('competitions/index.html');
- assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,16);
+ assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,18);
  for(const d of canonical){
   const page=read('competitions/'+d.id.toLowerCase()+'/index.html');
   assert.ok(page.includes('shadowrootmode="open"'),d.id);

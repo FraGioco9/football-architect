@@ -1,7 +1,7 @@
-// #955 — deterministic pilot preparation, NOT a runtime publication gate.
+// #955 — deterministic canonical competition SVG generation (source provenance + runtime files).
 import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-const root=new URL("../docs/divisions/rework/",import.meta.url);
+const root=new URL("../docs/divisions/sources/",import.meta.url);
 const pins={
   "int-1": "b194782c6ae023a22be5f8a80f72171f9554b22e",
   "int-2": "da1fd17d04a09b6b8a955e45d2a5b695ad34056b",
@@ -121,7 +121,10 @@ function approvedVariants(raw) {
  }
  return outputs;
 }
-const registry=JSON.parse(readFileSync(new URL("identity.json",root),"utf8"));
+const registry=JSON.parse(readFileSync(new URL("../data/competition-identities.json",import.meta.url),"utf8"));
+function outputFile(id,name){
+ return name==="master"?new URL(id+"/master.svg",root):new URL("../assets/competitions/"+id+"/"+name.replace("-light","")+".svg",import.meta.url);
+}
 const check=process.argv[2]==="--check";
 if(process.argv.length>(check?3:2))throw Error("Usage: node tools/generate-competition-identity-variants.mjs [--check]");
 for(const [id,pin] of Object.entries(pins)){
@@ -141,7 +144,7 @@ for(const [id,pin] of Object.entries(pins)){
   if(meta.competitionId!==id||meta.competitionName!==p.name||meta.palette.light.primary!==p.primaryLight||meta.palette.dark.primary!==p.primaryDark||meta.typography.provenanceStatus!=="verified"||meta.provenance.sourceSha256!==originalSha)throw Error("approved master metadata drift");
   normalize(header[1]+raw.slice(header[0].length),id,p.primaryLight);
   for(const [name,svg] of Object.entries(approvedVariants(raw))){
-   const file=new URL(id+"/"+name+".svg",root);
+   const file=outputFile(id,name);
    if(check){if(readFileSync(file,"utf8")!==svg)throw Error("variant drift "+id+"/"+name);}
    else writeFileSync(file,svg);
   }
@@ -155,9 +158,9 @@ for(const [id,pin] of Object.entries(pins)){
   outputs[name]=annotate(svg,p,sha,"variant",variant,theme);
  }
  for(const [name,svg] of Object.entries(outputs)){
-  const file=new URL(id+"/"+name+".svg",root);
+  const file=outputFile(id,name);
   if(check){if(readFileSync(file,"utf8")!==svg)throw Error("variant drift "+id+"/"+name);}
   else writeFileSync(file,svg);
  }
 }
-console.log(`${Object.keys(pins).length} pinned sources / ${Object.keys(pins).length} canonical masters / ${Object.keys(pins).length*4} deterministic pilot variants `+(check?"verified":"generated"));
+console.log(`${Object.keys(pins).length} pinned sources / ${Object.keys(pins).length} canonical masters / ${Object.keys(pins).length*4} canonical runtime variants `+(check?"verified":"generated"));
