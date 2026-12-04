@@ -71,6 +71,8 @@
     "backend/tests/coach-season-boundary-runtime.test.ts": "backend-runtime",
     "backend/tests/effective-player-contracts-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-evidence-runtime.test.ts": "backend-runtime",
+    "backend/tests/ordered-contract-evidence-reverse-runtime.test.ts": "backend-runtime",
+    "backend/tests/fixtures/ordered-evidence-runtime-review.ts": "support",
     "backend/tests/ordered-contract-ordinary-review-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-ordinary-reverse-runtime.test.ts": "backend-runtime",
     "backend/tests/fixtures/ordinary-writer-runtime-review.ts": "support",
