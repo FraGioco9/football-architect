@@ -268,7 +268,7 @@ async function simulate({division,ending="/",data=manifest,shell=null,fetchFailu
    return {ok:true,json:async()=>compactForVM(data)};
   return {ok:false};
  };
- const window={fcDebugEnabled:devSeason!==null,faRoutesRegistry:routeRegistry,fcCompetitionModel:competitionModel,fcCompetitionRules:competitionRules,fcCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
+ const window={fcDebugEnabled:devSeason!==null,fcRoutesRegistry:routeRegistry,fcCompetitionModel:competitionModel,fcCompetitionRules:competitionRules,fcCompetitionRulesView:competitionRulesView,location,innerWidth:390,innerHeight:600,events:{},
   addEventListener(name,fn){(this.events[name]??=[]).push(fn)},
   dispatchEvent(event){this.emit(event.type,event)},
   emit(name,event){for(const fn of this.events[name]??[])fn(event)}};
@@ -881,7 +881,7 @@ test('NAV-PERSIST-01 Competition page ignores obsolete manifest and dependency c
  const document={currentScript:null,documentElement:{dataset:{}},getElementById:()=>root,
   querySelector(selector){return selector==='meta[name="fa-competition"]'?{content:window.location.pathname.split('/')[2]}:null;}};
  const window={location:new URL(address+'/competitions/int-1/standings?season=1'),
-  faRoutesRegistry:{resolveSeasonQuery:()=>({season:1})},
+  fcRoutesRegistry:{resolveSeasonQuery:()=>({season:1})},
   fcCompetitionModel:{expandCompactManifest:input=>input,validManifest:()=>{validations++;return true},competitionById:(_manifest,id)=>({id,category:'international'})},
   faStandingsLoading:{set:(...args)=>readStates.push(args)},dispatchEvent:event=>events.push(event.type)};
  const fetch=()=>{reads++;return new Promise(resolve=>{releaseManifest=resolve;})};

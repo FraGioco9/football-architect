@@ -1771,7 +1771,7 @@
       link.setAttribute("href",appHref(routes.dashboard));
     }
     for (const link of document.querySelectorAll("a.app-division-card")) {
-      const registry = window.faRoutesRegistry;
+      const registry = window.fcRoutesRegistry;
       const rawHref = link.getAttribute("href") || "";
       const pathname = new URL(rawHref, window.location.href).pathname;
       const route = registry?.parseRoute(pathname) || registry?.parseRoute(pathname.replace(/\/$/, "")+"/standings");

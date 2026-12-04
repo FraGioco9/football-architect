@@ -143,6 +143,10 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ],identifier+' must only occur in historical CSS parity allowlists');
  }
 
+ // The classic route registry is a transient global, not a persisted key.
+ const retiredRouteRegistry='fa'+'RoutesRegistry';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');
+
  // All three shared World globals are fully retired, with no compatibility aliases.
  for(const suffix of ['CalendarModel','ClockAdapter','State']){
   const identifier='fa'+'World'+suffix;

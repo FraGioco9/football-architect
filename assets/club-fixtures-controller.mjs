@@ -22,7 +22,7 @@ export function mountClubFixtures({host,manifest}){
   const chosen=selection();
   if(!active()||!chosen.confirmed||route()?.view!=='fixtures')return;
   const url=new URL(location.href);
-  const resolved=window.faRoutesRegistry.resolveSeasonQuery(url.searchParams,state.get().current?.season);
+  const resolved=window.fcRoutesRegistry.resolveSeasonQuery(url.searchParams,state.get().current?.season);
   if(resolved.remove){
    url.searchParams.delete('season');
    history.replaceState(history.state,'',url.pathname+url.search+url.hash);
@@ -76,7 +76,7 @@ export function mountClubFixtures({host,manifest}){
   for(const node of panel?.querySelectorAll('[data-club-crest]')||[]){const key=node.dataset.clubCrest;if(!oldCrests.has(key))oldCrests.set(key,[]);oldCrests.get(key).push(node);}
   const staging=document.createElement('div');staging.innerHTML=ui.render({manifest,lang:lang(),season:displaySeason,
    currentSeason:Math.max(1,state?.get?.().current?.season??1),
-   explicitSeason:window.faRoutesRegistry.resolveSeasonQuery(params,state?.get?.().current?.season).explicit,
+   explicitSeason:window.fcRoutesRegistry.resolveSeasonQuery(params,state?.get?.().current?.season).explicit,
    seasons,filter,snapshot});
   const incoming=staging.firstElementChild;
   // The selector stays mounted but inert until the fixture list has resolved.

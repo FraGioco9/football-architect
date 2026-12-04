@@ -93,7 +93,7 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
    crest.dataset.clubCrest=row.id;crest.setAttribute('aria-hidden','true');
    if(Object.hasOwn(window.faClubCrests||{},row.id))crest.dataset.clubCrestPending='true';
    const name=make('a',row.club.primaryName,'app-world-club-name app-world-standing-club-link');
-   name.href=window.faRoutesRegistry?.buildRoute({kind:'club',country:row.club.countryId.toLowerCase(),id:row.club.clubId,view:'overview'})||'/clubs/'+row.club.countryId.toLowerCase()+'/'+row.club.clubId+'/overview';
+   name.href=window.fcRoutesRegistry?.buildRoute({kind:'club',country:row.club.countryId.toLowerCase(),id:row.club.clubId,view:'overview'})||'/clubs/'+row.club.countryId.toLowerCase()+'/'+row.club.clubId+'/overview';
    identity.append(crest,name);th.append(identity);
    const td=make('td',undefined,'fa-reward-value-cell');
    td.append(make('span',row.amount===null?'—':formatRewardBaseAmount(row.amount,locale),'fa-reward-value'));

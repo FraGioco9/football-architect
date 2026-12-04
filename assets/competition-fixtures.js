@@ -299,7 +299,7 @@
     const label=element(club?'a':'span','app-fixture-name'+(club?' app-world-standing-club-link':''));
     label.setAttribute('aria-label',name.full);
     label.append(...nameSpans(name));
-    if(club)label.href=window.faRoutesRegistry.buildRoute({kind:'club',country:club.countryId.toLowerCase(),id:club.clubId,view:'overview'});
+    if(club)label.href=window.fcRoutesRegistry.buildRoute({kind:'club',country:club.countryId.toLowerCase(),id:club.clubId,view:'overview'});
     item.append(word(home?'fixturesHome':'fixturesAway',home?'Home':'Away','sr-only'),crest,label);
     return item;
   }

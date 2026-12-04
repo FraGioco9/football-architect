@@ -106,7 +106,7 @@
   const seasonValue=byId("app-competition-season-value");
   const unavailable=byId("app-competition-season-unavailable");
   if(tabs.length!==views.length||panels.some(panel=>!panel)||!season||!unavailable||!seasonMenu||!seasonValue)return;
-  const routes=window.faRoutesRegistry;
+  const routes=window.fcRoutesRegistry;
   const routePath=()=>{
     const path=window.location.pathname.replace(/\/index\.html$/,"").replace(/\/+$/,"");
     // Cup roots are a legacy UI entry; the core intentionally accepts explicit cup views only.

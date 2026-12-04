@@ -70,7 +70,7 @@
       const score = !query ? 0 : name === query || fold(item.id) === query ? 4
         : name.startsWith(query) ? 3
         : name.includes(query) ? 2 : searchable.includes(query) ? 1 : 0;
-      return {kind:"division",label,detail,href:window.faRoutesRegistry?.buildRoute({kind:"competition",id:item.id.toLowerCase(),view:"standings"}) || "/competitions/" + item.id.toLowerCase() + "/standings",score};
+      return {kind:"division",label,detail,href:window.fcRoutesRegistry?.buildRoute({kind:"competition",id:item.id.toLowerCase(),view:"standings"}) || "/competitions/" + item.id.toLowerCase() + "/standings",score};
     })].filter(item => item.label && item.score > 0)
       .sort((a,b) => b.score - a.score).slice(0,8);
     const nodes = matches.map(item => {

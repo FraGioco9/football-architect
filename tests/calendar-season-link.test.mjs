@@ -43,7 +43,7 @@ for(const mobile of [false,true]){
 }
 test('CAL-SEASON-LINK-01 historical season URLs remain supported',()=>{
  const calendar=readFileSync(new URL('../assets/calendar-simplified.js',import.meta.url),'utf8');
- assert.match(calendar,/faRoutesRegistry\.resolveSeasonQuery\(params,current\?\?limit\)/);
+ assert.match(calendar,/fcRoutesRegistry\.resolveSeasonQuery\(params,current\?\?limit\)/);
  assert.match(calendar,/calendarQuery\(selectedSeason,params,\{keepExplicit:choice\.explicit\}\)/);
 });
 
@@ -70,7 +70,7 @@ test('Calendar season 0 keeps season 1 selectable without an inactive-season mes
   const trigger={disabled:false};
   const root={dataset:{}};
   const document={documentElement:{dataset:{}},getElementById:()=>null,createElement:()=>({dataset:{},setAttribute(){},addEventListener(){}})};
-  const window={dispatchEvent(){},faRoutesRegistry:routes};
+  const window={dispatchEvent(){},fcRoutesRegistry:routes};
   const history={replaceState(state,title,url){href=String(url)}};
   const location={get href(){return href},pathname:'/calendar',get search(){return new URL(href).search}};
   runInNewContext(snippet+';updateSeason();',{active:()=>true,document,window,history,location,URL,URLSearchParams,sessionStorage:{getItem:()=> '0'},seasonKey:'season',dev:true,publicDefaultApplied:false,CustomEvent:class{},menu,value,trigger,root,selector:{querySelector:()=>({})},calendarTexts:()=>({season:'Season'}),closeMenu(){},chooseSeason(){}});

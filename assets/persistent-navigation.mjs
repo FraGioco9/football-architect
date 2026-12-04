@@ -444,15 +444,15 @@ async function installBrowserPilot(win,doc){
      !shellMarkers.every(marker=>doc.querySelector('script['+marker+']')))return false;
   const [dashboard,transfers]=await Promise.all([import('./dashboard-overview.mjs'),import('./transfers-page.mjs')]);
   async function prepareClubs(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
     if(!win.fcMountClubsDirectory)await import('./clubs-directory.js');
-    if(typeof win.fcMountClubsDirectory!=='function'||typeof win.fcBindCompetitionMenu!=='function'||!win.faRoutesRegistry)
+    if(typeof win.fcMountClubsDirectory!=='function'||typeof win.fcBindCompetitionMenu!=='function'||!win.fcRoutesRegistry)
       throw Error('Unavailable club directory adapter');
   }
   let clubFirstPaint,clubCrests;
   async function prepareClubDetail(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
     if(!win.fcClubFixtures)await import('./club-fixtures.js');
     if(!win.fcClubRecords)await import('./club-records.js');
@@ -479,7 +479,7 @@ async function installBrowserPilot(win,doc){
     return ()=>handle.dispose();
   }
   async function prepareCompetitions(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcInternationalCupsPaint)await import('./international-cups.js');
     competitionRewards=await import('./rewards-ui.mjs');
     if(typeof competitionRewards.format!=='function'||typeof win.fcInternationalCupsPaint!=='function')
@@ -516,7 +516,7 @@ async function installBrowserPilot(win,doc){
   }
   let matches;
   async function prepareMatches(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     matches=await import('./matches-directory.mjs');
     if(typeof matches.mountMatches!=='function'||!win.fcBindCompetitionMenu)throw Error('Unavailable matches adapter');
   }
@@ -544,13 +544,13 @@ async function installBrowserPilot(win,doc){
     if(typeof win.fcMountPublicProfile!=='function')throw Error('Unavailable public Profile adapter');
   }
   async function prepareHistory(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcBindCompetitionMenu)await import('./competition-tabs.js');
     if(!win.fcMountWorldHistory)await import('./world-history.js');
     if(typeof win.fcMountWorldHistory!=='function'||!win.fcBindCompetitionMenu)throw Error('Unavailable history adapter');
   }
   async function prepareCalendar(){
-    if(!win.faRoutesRegistry)await import('./routes-registry.js');
+    if(!win.fcRoutesRegistry)await import('./routes-registry.js');
     if(!win.fcWorldCalendarModel)await import('./world-calendar-model.js');
     if(!win.fcWorldClockAdapter)await import('./world-clock-adapter.js');
     if(!win.fcMountWorldCalendar)await import('./world-calendar.js');

@@ -254,7 +254,7 @@
           if(name&&name.textContent!==club.primaryName)name.textContent=club.primaryName;
           return;
         }
-        const name=document.createElement("a");name.className="app-world-standing-club-link";name.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
+        const name=document.createElement("a");name.className="app-world-standing-club-link";name.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
         slot.replaceChildren(createCrestHost(id),name);
       }
       else slot.replaceChildren(word(key,label));
@@ -439,7 +439,7 @@
         const name = element("span","app-world-mobile-name");
         const crest = createCrestHost(id);
         const clubLink = element("a","app-world-standing-club-link app-world-mobile-club-name",club.primaryName || club.abbr);
-        clubLink.href = window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+        clubLink.href = window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
         clubLink.addEventListener("click",event=>event.stopPropagation());
         clubLink.addEventListener("keydown",event=>event.stopPropagation());
         name.append(crest,clubLink);
@@ -532,7 +532,7 @@
     const crest = createCrestHost(tr.dataset.worldClub);
     const name = document.createElement("a");
     name.className = "app-world-club-name app-world-standing-club-link";
-    name.href = window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+    name.href = window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
     name.textContent = club.primaryName || club.abbr;
     identity.append(crest, name);
     th.appendChild(identity);
@@ -984,7 +984,7 @@
         }else publishedFormTips?.clear();
         commitDomestic?.();suppliedOwned=true;resetBracket(new Set(updates.filter(item=>item.club).map(item=>item.slot)));
         for(const {slot,club} of updates)if(club){
-          const name=document.createElement('a');name.className='app-world-standing-club-link';name.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
+          const name=document.createElement('a');name.className='app-world-standing-club-link';name.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
           const oldCrest=slot.querySelector?.("[data-club-crest]"),oldName=slot.querySelector?.("a.app-world-standing-club-link");
           if(oldCrest?.dataset.clubCrest===rules.clubKey(club)&&oldName){
             if(oldName.textContent!==name.textContent)oldName.textContent=name.textContent;
@@ -1367,7 +1367,7 @@
     if(!seasons.includes(1))seasons.push(1);
     const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.fcCompetitionInitialSeason)
       ?Math.max(1,window.fcCompetitionInitialSeason):null;
-    const choice=window.faRoutesRegistry.resolveSeasonQuery(
+    const choice=window.fcRoutesRegistry.resolveSeasonQuery(
       new URL(window.location.href).searchParams,
       activeDebugSeason===null?initial:Math.max(1,activeDebugSeason));
     const requested=choice.season??initial??Math.max(...seasons);
@@ -1435,7 +1435,7 @@
       const club=division.clubs[index],name=row.querySelector(".app-world-club-name");
       const link=name.tagName.toLowerCase()==="a"?name:document.createElement("a");
       link.className="app-world-club-name app-world-standing-club-link";
-      link.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+      link.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
       link.textContent=club.primaryName||club.abbr;
       if(link!==name)name.replaceWith(link);
     });

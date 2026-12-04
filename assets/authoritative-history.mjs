@@ -119,7 +119,7 @@ export function mountAuthoritativeHistory(panel,{getContext,manifest,isDev=()=>f
   const node=make('span',undefined,'app-world-club-identity'),crest=make('span',undefined,'app-world-club-crest-placeholder');
   crest.dataset.clubCrest=clubKey(club);crest.setAttribute('aria-hidden','true');
   const link=make('a',club.primaryName,'app-world-club-name app-world-standing-club-link');
-  link.href=window.faRoutesRegistry.buildRoute({kind:'club',country:club.countryId.toLowerCase(),id:club.clubId,view:'overview'});
+  link.href=window.fcRoutesRegistry.buildRoute({kind:'club',country:club.countryId.toLowerCase(),id:club.clubId,view:'overview'});
   node.append(crest,link);return node;
  };
  const seasonLink=season=>{

@@ -1,6 +1,6 @@
 /* CLUB-01: pure presentation shared by generation tests and the browser. */
 ((root,factory)=>{
- const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.faRoutesRegistry;
+ const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.fcRoutesRegistry;
  const model=factory(routes);root.fcClubModel=model;
  if(typeof module!=='undefined'&&module.exports)module.exports=model;
 })(typeof window!=='undefined'?window:globalThis,(routes)=>{

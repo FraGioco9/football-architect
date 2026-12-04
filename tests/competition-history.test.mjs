@@ -219,7 +219,7 @@ test('History player records resolve archived club names across seasons and coun
    definition:{category:'international'},
    seasonData:{participants:[{countryId:'IT',clubId:1,primaryName:'Current entrant'}]}
   },
-  faRoutesRegistry:{buildRoute:({country,id})=>'/clubs/'+country+'/'+id+'/overview'}
+  fcRoutesRegistry:{buildRoute:({country,id})=>'/clubs/'+country+'/'+id+'/overview'}
  };
  const helpers=runInNewContext('(()=>{'+source.slice(start,end)+
   ';return {indexHistoricalClubs,clubName,clubLink};})()',{
@@ -657,7 +657,7 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
   remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
  const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,
   createElement:element,createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
- const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
+ const window={fcRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
  runInNewContext(source,{window,document});
  assert.equal(window.fcHistoryPlayerUI,undefined,'import without Club is inert');
  assert.equal(window.fcMountClubHistoryUi({id:'other'}),null);
@@ -691,7 +691,7 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
  const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
   querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
- const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};
+ const window={fcRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});
  const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.fcHistoryPlayerUI,records=window.fcHistoryPlayerRecords,sync=window.fcSyncHistoryRecords;
  assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.faHistoryPlayerRecords,undefined);

@@ -181,7 +181,7 @@
     const p=new URLSearchParams(window.location?.search||'');
     const season=window.fcCalendarSelectedSeason?.()??Number(root.dataset.calendarSeason);
     const current=Math.max(1,window.fcWorldState?.get?.().current?.season??season);
-    const choice=window.faRoutesRegistry?.resolveSeasonQuery(p,current);
+    const choice=window.fcRoutesRegistry?.resolveSeasonQuery(p,current);
     if(season&&(season!==current||choice?.explicit))p.set('season',String(season));
     else p.delete('season');
     p.delete('day');

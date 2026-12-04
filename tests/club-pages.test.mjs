@@ -200,7 +200,7 @@ test('CLUB-ID-01 CSV/JSON identities and rivalry references use unpadded canonic
 
 test('CLUB-OVERVIEW-02: all 320 clubs expose original descriptions, translations, rivalries and kits reserve',()=>{
  const {runInNewContext}=requireVm();
- const sandbox={faRoutesRegistry:routeRegistry,module:{exports:{}},URLSearchParams};
+ const sandbox={fcRoutesRegistry:routeRegistry,module:{exports:{}},URLSearchParams};
  runInNewContext(read('assets/club-model.js'),sandbox);
  const model=sandbox.module.exports;
  const manifest=JSON.parse(read('clubs/_shared/manifest.json'));
@@ -322,7 +322,7 @@ test('A03-04E: club parser and rendered links delegate to the real shared regist
  const registry=Object.freeze({...routeRegistry,
   parseRoute(path){calls.push(['parse',path]);return routeRegistry.parseRoute(path)},
   buildRoute(identity){calls.push(['build',identity.kind]);return routeRegistry.buildRoute(identity)}});
- const sandbox={faRoutesRegistry:registry,module:{exports:{}},URLSearchParams};
+ const sandbox={fcRoutesRegistry:registry,module:{exports:{}},URLSearchParams};
  vmRunInNewContext(read('assets/club-model.js'),sandbox);
  const model=sandbox.module.exports,selected=model.route('/clubs/it/1/overview');
  assert.equal(model.route('/clubs/it/1'),null,'Registry redirect candidates remain rejected by the club caller');

@@ -52,7 +52,7 @@
    world?.seasonNumber===0&&world.day===0&&world.phase==='unstarted';
  };
  const competitionSeason=()=>{
-  const resolved=window.faRoutesRegistry.resolveSeasonQuery(location.search,currentWorldSeason());
+  const resolved=window.fcRoutesRegistry.resolveSeasonQuery(location.search,currentWorldSeason());
   if(resolved.season!==null)return resolved.season;
   if(window.fcDevPreviewMode===true&&window.fcDebugEnabled===true){
    try{const raw=sessionStorage.getItem('football-conductor:standings-dev-season'),n=raw===null?NaN:Number(raw);

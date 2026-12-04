@@ -372,7 +372,7 @@ function renderedClubIdentity(club,fixture=false){
  assert.ok(start>=0&&end>start);
  const key=ruleEngine.clubKey(club);
  const render=runInNewContext(source.slice(start,end)+';'+name,{
-  document:{createElement:element},window:{faRoutesRegistry:routeRegistry},
+  document:{createElement:element},window:{fcRoutesRegistry:routeRegistry},
   decorateStanding(){},createCrestHost:()=>element('span'),element,word:()=>element('span'),rules:ruleEngine,clubs:new Map([[key,club]])
  });
  return walk(fixture?render(key,true):render(club)).filter(node=>node.tagName==='a');

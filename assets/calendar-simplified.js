@@ -69,7 +69,7 @@
   if(!explicitSelection)params.delete('season');
   const pending=!dev&&current===null&&(source?.worldStatus===undefined||source.worldStatus==='pending');
   if(pending){trigger.disabled=true;return;}
-  const choice=window.faRoutesRegistry.resolveSeasonQuery(params,current??limit);
+  const choice=window.fcRoutesRegistry.resolveSeasonQuery(params,current??limit);
   selectedSeason=choice.season??Math.max(1,limit);
   const canonical=new URL(location.href);
   canonical.search=calendarQuery(selectedSeason,params,{keepExplicit:choice.explicit});

@@ -1,6 +1,6 @@
 /* Pure Club Fixtures presentation, shared by the generator and browser. */
 ((root,factory)=>{
- const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.faRoutesRegistry;
+ const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.fcRoutesRegistry;
  const api=factory(routes);root.fcClubFixtures=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,(routes)=>{
