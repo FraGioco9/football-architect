@@ -69,7 +69,7 @@ export function parseHeavyTrial(tap){
 const heavyTreePin='9c074e82ea3e4f21691ad2dbfae4fa9aef624ead';
 const heavyPolicyFiles=new Set(['tools/ci-opt-01-node-runner.mjs','tools/ci-opt-01-node-review.json',
  'tests/ci-opt-01-node-runner.test.mjs','docs/ci/README.md']);
-const forbiddenHeavyEnv=['FC_ADMIN_API_TARGET','FC_ADMIN_API_POOL','FC_DEV_LAN','FC_DEV_LAN_HOST','FC_DEV_OPERATOR_SOURCE','FA_ADMIN_API_TARGET','FA_ADMIN_API_POOL','FA_DEV_LAN','FA_DEV_LAN_HOST','FA_DEV_OPERATOR_SOURCE','FA_CLUB_QA_DIR','CLUB_FIXTURES_QA_DIR','FA_CI_SERIAL_CHROME'];
+const forbiddenHeavyEnv=['FC_ADMIN_API_TARGET','FC_ADMIN_API_POOL','FC_DEV_LAN','FC_DEV_LAN_HOST','FC_DEV_OPERATOR_SOURCE','FA_ADMIN_API_TARGET','FA_ADMIN_API_POOL','FA_DEV_LAN','FA_DEV_LAN_HOST','FA_DEV_OPERATOR_SOURCE','FA_CLUB_QA_DIR','FC_CLUB_QA_DIR','CLUB_FIXTURES_QA_DIR','FA_CI_SERIAL_CHROME'];
 export function heavyTreeFingerprint(tree){
  const rows=tree.split('\0').filter(Boolean);
  const seen=new Set(),kept=[];
@@ -112,7 +112,7 @@ export function selectHeavyLane(plan,reason){
 }
 
 function heavyBenchmark(){
- const forbidden=['FC_ADMIN_API_TARGET','FC_ADMIN_API_POOL','FC_DEV_LAN','FC_DEV_LAN_HOST','FC_DEV_OPERATOR_SOURCE','FA_ADMIN_API_TARGET','FA_ADMIN_API_POOL','FA_DEV_LAN','FA_DEV_LAN_HOST','FA_DEV_OPERATOR_SOURCE','FA_CLUB_QA_DIR','CLUB_FIXTURES_QA_DIR'];
+ const forbidden=['FC_ADMIN_API_TARGET','FC_ADMIN_API_POOL','FC_DEV_LAN','FC_DEV_LAN_HOST','FC_DEV_OPERATOR_SOURCE','FA_ADMIN_API_TARGET','FA_ADMIN_API_POOL','FA_DEV_LAN','FA_DEV_LAN_HOST','FA_DEV_OPERATOR_SOURCE','FA_CLUB_QA_DIR','FC_CLUB_QA_DIR','CLUB_FIXTURES_QA_DIR'];
  if(forbidden.some(key=>process.env[key]))throw Error('Heavy benchmark requires isolated local preview and no shared screenshot output');
  const git=(...args)=>{
   const result=spawnSync('git',args,{encoding:'utf8'});

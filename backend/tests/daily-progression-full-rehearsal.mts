@@ -1,5 +1,5 @@
 // Explicit local-only D12-F4 performance rehearsal; not an ordinary CI gate.
-// Run with FA_RUN_DAILY_PROGRESSION_SCALE=1 from backend, using pinned Node.
+// Run with FC_RUN_DAILY_PROGRESSION_SCALE=1 from backend, using pinned Node.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {mkdtemp,rm} from 'node:fs/promises';
@@ -19,8 +19,9 @@ import {readDailyAdmissionPage} from '../src/domain/progression/daily-event-admi
 import {appendIsolatedDestinationPage,commitIsolatedDestinationMember} from '../src/domain/progression/natural-event-repository.ts';
 import {openIsolatedDailyManifest,beginIsolatedDailyProcessing,beginIsolatedDailyReconciliation,reconcileIsolatedDailyPage,completeIsolatedDailyEvent,isolatedDailyCompletionGuard} from '../src/domain/progression/daily-event-manifest-repository.ts';
 
-if(process.env.FA_RUN_DAILY_PROGRESSION_SCALE!=='1')throw Error('Explicit isolated scale rehearsal authorization required');
-const clubCount=Number(process.env.FA_DAILY_SCALE_CLUBS??'256');
+if(process.env.FA_RUN_DAILY_PROGRESSION_SCALE!==undefined||process.env.FA_DAILY_SCALE_CLUBS!==undefined||process.env.FA_RUN_PUBLIC_PROGRESSION_READ_SCALE!==undefined)throw Error('Retired progression scale settings; use the FC_ environment names');
+if(process.env.FC_RUN_DAILY_PROGRESSION_SCALE!=='1')throw Error('Explicit isolated scale rehearsal authorization required');
+const clubCount=Number(process.env.FC_DAILY_SCALE_CLUBS??'256');
 assert.ok(Number.isSafeInteger(clubCount)&&clubCount>=1&&clubCount<=256,'invalid synthetic club count');
 const expected=clubCount*25,now=1800000000000;
 const core=createProgressionRuleset('isolated-f4-scale-core',Array.from({length:98},(_,i)=>100+(i+1)**2),0);
@@ -139,7 +140,7 @@ test('isolated D12-F4 full population, exact receipts, bounded calls and reconci
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM player_attribute_xp_state').first<{n:number}>())!.n,expected*PROGRESSION_ATTRIBUTES.length);
   assert.equal((await db.prepare('SELECT COUNT(*) n FROM player_progression_event_receipts WHERE event_sequence<>1').first<{n:number}>())!.n,0);
   assert.deepEqual(await readWorld(db),world);
-  if(process.env.FA_RUN_PUBLIC_PROGRESSION_READ_SCALE==='1'){
+  if(process.env.FC_RUN_PUBLIC_PROGRESSION_READ_SCALE==='1'){
    // The existing full F4 population is real native local D1 evidence.
    // Publication here is ONLY a disposable fixture clock advance.
    assert.ok(completion);

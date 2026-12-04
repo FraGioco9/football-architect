@@ -2511,6 +2511,19 @@ test('#893 native directional carry angle matrix records turn and reversal evide
        }
       }
       assert.notEqual(last.stage,null,'Sprint 135-degree turn did not regain a Carry cycle');
+      // V45 measured both rotations without a solver-only overspeed or
+      // suspended Carry. Keep this scenario sentinel separate from the
+      // general overspeed fallback above; no global ball-speed cap.
+      assert.ok(samples.every(s=>s.postWorldStepVelocity&&
+       [s.postWorldStepVelocity.x,s.postWorldStepVelocity.y].every(Number.isFinite)),
+       'Sprint 135-degree turn requires actual native world-step velocity evidence');
+      assert.ok(samples.every(s=>s.stage!==null&&s.looseContinuation===null),
+       'Sprint 135-degree turn must retain continuous Carry on the V45 reference scenario');
+      assert.ok(samples.every(s=>!(s.solverTouches>0&&!s.applied&&
+       (Math.hypot(s.postWorldStepVelocity.x,s.postWorldStepVelocity.y)>7.2||s.ballSpeed>7.2))),
+       'Sprint 135-degree turn must not reproduce solver-only overspeed');
+      assert.ok(samples.some(s=>s.applied&&s.tick>firstJoint.tick),
+       'Sprint 135-degree turn must regain authenticated contact after joint alignment');
      }
      // V42 native evidence: an actual stop-and-restart reversal at every
      // pace, with retained recovery and a subsequent authenticated touch.
