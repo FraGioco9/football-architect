@@ -219,13 +219,17 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    el.classList.toggle('is-highlighted',!!key&&match);
   }
  }
- let restoringFocus=false;
+ // Keep inspection intent separate from the current SVG nodes. A resize
+ // replaces those nodes; unrelated pointerleave must not clear keyboard focus.
+ let restoringFocus=false,focusedHighlight=null,hoveredHighlight=null;
+ function syncHighlight(){highlight((hoveredHighlight??focusedHighlight)?.key??null);}
  function bindHighlight(b,key){
-  const hover=e=>{if(moved(e))highlight(key);};
+  const owner={node:b,key};
+  const hover=e=>{if(moved(e)){hoveredHighlight=owner;syncHighlight();}};
   b.addEventListener('pointerenter',hover);b.addEventListener('pointermove',hover);
-  b.addEventListener('pointerleave',()=>highlight(null));
-  b.addEventListener('focus',()=>{if(!restoringFocus)highlight(key);});
-  b.addEventListener('blur',()=>highlight(null));
+  b.addEventListener('pointerleave',()=>{if(hoveredHighlight===owner){hoveredHighlight=null;syncHighlight();}});
+  b.addEventListener('focus',()=>{if(!restoringFocus){focusedHighlight=owner;hoveredHighlight=null;syncHighlight();}});
+  b.addEventListener('blur',()=>{if(focusedHighlight===owner){focusedHighlight=null;syncHighlight();}});
  }
  const frame=node('div',{class:'app-progression-frame'});
  const plot=node('div',{class:'app-progression-plot',tabindex:'0',role:'group'});
@@ -438,7 +442,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    picture.append(hit,dot);markerNodes.push(dot);
   }
 
-  plot.replaceChildren(picture);plot.scrollLeft=offset;drawSize=[plot.clientWidth,plot.clientHeight];
+  plot.replaceChildren(picture);plot.scrollLeft=offset;drawSize=[plot.clientWidth,plot.clientHeight];syncHighlight();
  }
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(model?.domain&&(!drawSize||drawSize[0]!==plot.clientWidth||drawSize[1]!==plot.clientHeight))draw();}):null;
  observer?.observe(plot);
@@ -447,6 +451,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const next={...data,...update},lang=locale(),key=progressionRenderKey(next,lang,attributeLabel,groupLabel);
   if(key===renderKey)return;
   renderKey=key;hideTip(false,true);data=next;
+  // Selection changes intentionally start neutral, including restored focus.
+  focusedHighlight=null;hoveredHighlight=null;
   // Loading is presentation-only: retain the requested selection in state,
   // but do not expose any role defaults, manual selection or legend yet.
   const w=progressionWords(lang),selected=data.status==='loading'?[]:selectedProgressionAttributes(data.state,data.keyAttributes);

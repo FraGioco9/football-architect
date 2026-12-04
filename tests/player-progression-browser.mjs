@@ -104,8 +104,32 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await techniqueRow.locator('[data-progression-gain]').innerText(),'(+2)');
    assert.equal(await techniqueRow.locator('.app-progression-attribute-arrow').getAttribute('data-band'),'medium');
    const chip=panel.locator('[data-progression-legend-key="passing"]');
-   await chip.focus();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),true);
-   await chip.blur();assert.equal(await plot.locator('[data-progression-series="technique"]').evaluate(e=>e.classList.contains('is-muted')),false);
+   const techniqueSeries=plot.locator('[data-progression-series="technique"]');
+   const expectMuted=async muted=>{
+    await page.waitForFunction(expected=>document.querySelector('[data-detail-progression] [data-progression-series="technique"]')?.classList.contains('is-muted')===expected,muted);
+    assert.equal(await techniqueSeries.evaluate(e=>e.classList.contains('is-muted')),muted);
+   };
+   await chip.focus();
+   await expectMuted(true);
+   assert.equal(await chip.evaluate(e=>document.activeElement===e),true);
+   // A layout-only pointer exit from a different selected row must not
+   // cancel the focused legend inspection.
+   await techniqueRow.dispatchEvent('pointerleave',{pointerType:'mouse'});
+   await expectMuted(true);
+   // Exercise actual ResizeObserver redraws, not just class toggles on
+   // existing SVG nodes. Keyboard inspection must survive both redraws.
+   const resizePlot=async width=>{
+    const previous=await plot.locator('.app-progression-svg').elementHandle();
+    try{
+     await plot.evaluate((e,value)=>{e.style.width=value;},width);
+     await page.waitForFunction(svg=>!svg.isConnected,previous);
+     await expectMuted(true);
+     assert.equal(await chip.evaluate(e=>document.activeElement===e),true);
+    }finally{await previous.dispose();}
+   };
+   await resizePlot('calc(100% - 16px)');
+   await resizePlot('');
+   await chip.blur();await expectMuted(false);
    assert.equal(new URL(page.url()).searchParams.get('attributes'),'passing,technique');
    assert.equal(await plot.locator('[data-progression-point="start"]').count(),2);
    assert.equal(await plot.locator('[data-progression-point="end"]').count(),2);
