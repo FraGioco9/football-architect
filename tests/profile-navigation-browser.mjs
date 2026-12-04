@@ -875,17 +875,62 @@ try{
   await page.route('**/api/clubs/*/training',r=>{
    if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return pendingPost.then(()=>r.abort())}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
    reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):mode==='unavailable'?r.fulfill({status:503,json:{error:{code:'training_unavailable'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:mode==='reconcile'?{...trainingProjection(),configuration:{status:'reconciliation_required'}}:trainingProjection()})});
-  // Block the Training module to inspect the pre-hydration HTML on a direct
-  // Individual refresh. No private projection is needed for the skeleton.
+  // Actual cold first paint -> pending GET -> hydrated headers, measured
+  // in the same page. Isolated fixture only, no private reads or writes.
   const prepaint=await trainingContext.newPage();
   try{
-   await prepaint.route('**/assets/training-page.mjs',r=>r.abort());
-   const url='http://app.localhost:2000/clubs/it/1/training?view=individual';
-   await prepaint.goto(url);await prepaint.reload();
-   assert.equal(await prepaint.locator('[data-training-skeleton]:visible').count(),0);
-   assert.equal(await prepaint.locator('[data-training-individual] .training-table').isVisible(),true);
-   assert.equal(await prepaint.locator('[data-training-view="individual"]').getAttribute('aria-current'),'page');
-   assert.equal(await prepaint.locator('.training-individual-toolbar').count(),0);
+   await prepaint.route('**/api/account/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
+   let releaseGet,arriveGet,holdGet,arrivedGet,canEdit=true;
+   await prepaint.route('**/api/clubs/*/training',async r=>{
+    assert.equal(r.request().method(),'GET');arriveGet();await holdGet;
+    const value=trainingProjection();value.authority.canEdit=canEdit;
+    await r.fulfill({headers:canEdit?{'X-CSRF-Token':'fixture-csrf'}:{},json:value});
+   });
+   const geometry=()=>prepaint.evaluate(()=>{
+    const tables=[...document.querySelectorAll('#training-page .training-table')].filter(n=>n.getClientRects().length);
+    return tables.map(table=>{
+     const t=table.getBoundingClientRect(),age=table.querySelector('th.training-age-col'),cell=age.getBoundingClientRect();
+     const label=age.querySelector('.training-heading-text'),range=document.createRange();range.selectNodeContents(label);
+     const text=range.getBoundingClientRect();
+     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height]};
+    });
+   });
+   const compare=(before,after,label)=>{
+    assert.equal(after.length,before.length,label+' table count');
+    for(let i=0;i<before.length;i++){
+     const a=before[i],b=after[i];
+     assert.equal(a.columns.length,b.columns.length,label+' column count');
+     for(const [key,expected,actual] of [['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Age glyph',a.age,b.age]])
+      assert.ok(expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
+    }
+   };
+   for(const width of [320,375,720,721,1024,1440]){
+    await prepaint.setViewportSize({width,height:900});
+    for(const view of ['group','individual']){
+     for(const editable of (view==='group'&&width===375?[true,false]:[true])){
+      canEdit=editable;holdGet=new Promise(resolve=>{releaseGet=resolve});arrivedGet=new Promise(resolve=>{arriveGet=resolve});
+      const url='http://app.localhost:2000/clubs/it/1/training?view='+view;
+      await prepaint.goto(url,{waitUntil:'domcontentloaded'});await arrivedGet;
+      try{
+       await prepaint.locator('#training-page[data-training-phase=loading]').waitFor();
+       await prepaint.evaluate(()=>document.fonts.ready);
+       assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
+       const before=await geometry();
+       assert.equal(before.length,view==='group'?4:1);
+       releaseGet();
+       await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
+       await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
+       const ready=await geometry();compare(before,ready,view+' '+width+' editable='+editable);
+       if(view==='individual'&&width===375){
+        const ageSort=prepaint.locator('[data-individual-sort="age"]');
+        for(const order of ['descending','ascending','none']){
+         await ageSort.click();assert.equal(await ageSort.locator('..').getAttribute('aria-sort'),order);compare(ready,await geometry(),'Age '+order);
+        }
+       }
+      }finally{releaseGet()}
+     }
+    }
+   }
   }finally{await prepaint.close()}
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
