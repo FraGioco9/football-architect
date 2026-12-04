@@ -819,10 +819,8 @@ html[data-theme="light"] .app-players-table.club-roster-table[data-players-table
 .club-record-ties summary{cursor:pointer}
 .club-record-ties[open]{width:100%}
 .club-first-paint-records[hidden]{display:none}
-/* #983: Records content (including scope controls and headings) is
-   conditional on the read. Keep the outer Club header and navigation. */
-.club-records[aria-busy="true"]>*,
-
+/* #983: retain Season/All-time, but not unverified record content. */
+.club-records[aria-busy="true"]>:not(.app-history-record-controls),
 .club-roster[data-roster-mode="stats"][aria-busy="true"] .app-players-loading-row{display:none!important}
 .club-records .app-competition-stat-grid:has([data-club-player-card]){
  grid-template-columns:repeat(auto-fill,minmax(min(100%,21rem),1fr))

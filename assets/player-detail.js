@@ -326,13 +326,21 @@
   for(const cell of statsHost.querySelectorAll('.app-player-stats-loading [data-metric="score"]'))
    cell.dataset.mobileLabel=label;
  }
- let playerStatsRead=null;
- function readPlayerStatistics(number){
-  if(!playerStatsRead)playerStatsRead=fetch('/api/players/'+number+'/stats',{credentials:'omit',cache:'no-store',signal})
-   .then(response=>{if(!response.ok)throw Error('player_stats_unavailable');return response.json();})
-   .catch(error=>{playerStatsRead=null;throw error;});
-  return playerStatsRead;
+ function readPlayerStatistics(number,readSignal){
+  return fetch('/api/players/'+number+'/stats',{credentials:'omit',cache:'no-store',signal:readSignal})
+   .then(response=>{if(!response.ok)throw Error('player_stats_unavailable');return response.json();});
  }
+ // Use the canonical source lease, including Debug season/day changes.
+ // A source transition clears prior rows before an asynchronous response can commit.
+ const statsSourceKey=s=>s?.source==='dev'?JSON.stringify(['dev',s.sourceRevision,s.current?.season,s.current?.day]):
+  JSON.stringify(['authoritative',s?.sourceRevision,s?.world?.generation,s?.world?.revision,s?.world?.seasonNumber,s?.world?.day,s?.worldStatus]);
+ let lastStatsSource=statsSourceKey(globalThis.fcWorldState?.get?.());
+ const invalidateStats=()=>{statsController?.invalidate();if(view==='stats')void ensurePlayerStats();};
+ const unsubscribeStatsSource=preview?null:globalThis.fcWorldState?.subscribe?.(snapshot=>{
+  if(!active())return;
+  const key=statsSourceKey(snapshot);if(key===lastStatsSource)return;
+  lastStatsSource=key;invalidateStats();
+ });
  function ensurePlayerStats(){
   if(!active()||preview||!statsHost||!id||!player||state!=='ready')return;
   if(statsController){statsController.render();void statsController.load();return;}
@@ -353,7 +361,10 @@
     locale:language,clubName:key=>labels?.get(key),
     clubCrest:key=>verifiedClubCrest(key,crests),
     competitionName:key=>competitionLookup?.({competitionId:key})?.competitions?.[0]?.name,
-    fetchStats:readPlayerStatistics});
+    fetchStats:(number,readSignal)=>{
+     const source=globalThis.fcWorldState?.get?.();
+     return source?.source==='dev'?module.projectDebugPlayerStats(number,player,source.current):readPlayerStatistics(number,readSignal);
+    }});
    if(view==='stats')await statsController.load();
    else statsController.render();
   }).catch(()=>{
@@ -805,14 +816,14 @@
  window.addEventListener('popstate',()=>{if(!active())return;view=new URLSearchParams(location.search).get('view')==='info'?'info':(!preview&&new URLSearchParams(location.search).get('view')==='contract'?'contract':!preview&&new URLSearchParams(location.search).get('view')==='stats'?'stats':!preview&&new URLSearchParams(location.search).get('view')==='matches'?'matches':!preview&&new URLSearchParams(location.search).get('view')==='history'?'history':!preview&&new URLSearchParams(location.search).get('view')==='progression'?'progression':'overview');normalizeViewUrl();render();},{signal});
  const invalidateProfileLease=()=>{profileFence++;profileWorldLease=null;};
  window.addEventListener('fc:source-change',invalidateProfileLease,{signal});
- window.addEventListener('fc:world-invalidated',invalidateProfileLease,{signal});
- window.addEventListener('pageshow',e=>{if(e.persisted)invalidateProfileLease();if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
+ window.addEventListener('fc:world-invalidated',()=>{invalidateProfileLease();if(!preview)invalidateStats();},{signal});
+ window.addEventListener('pageshow',e=>{if(e.persisted){invalidateProfileLease();if(active()&&!preview)invalidateStats();}if(active()&&e.persisted&&(preview||view==='contract'||view==='overview'||view==='progression'))void load();},{signal});
  const observer=new MutationObserver(render);
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  function dispose(){
   if(signal.aborted)return;
   lifetime.abort();request++;observer.disconnect();resetPortrait();disposeTabs?.();disposeHistoryScroll?.();
-  statsController?.dispose();matchesController?.dispose();historyController?.dispose();progressionController?.dispose();
+  unsubscribeStatsSource?.();statsController?.dispose();matchesController?.dispose();historyController?.dispose();progressionController?.dispose();
   contractTimeTrigger?.removeAttribute('aria-describedby');
   window.clearTimeout(contractTimeClose);contractTimeTooltip?.remove();
   contractTimeTooltip=contractTimeTrigger=contractTimeClose=null;

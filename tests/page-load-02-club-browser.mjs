@@ -117,7 +117,8 @@ try{
    assert.equal(pending.error,false);assert.equal(pending.ready,false);assert.equal(pending.visible,true);
    if(view==='records'){
     assert.equal(await page.locator('.club-first-paint-records').getAttribute('aria-busy'),'true');
-    assert.equal(await page.locator('.club-first-paint-records > :visible').count(),0,'No speculative scope controls, headings or cards before the club catalog');
+    assert.equal(await page.locator('.club-first-paint-records .app-history-record-controls button:visible').count(),2,'Both scope controls are visible before the club catalog');
+    assert.equal(await page.locator('.club-first-paint-records > :not(.app-history-record-controls):visible').count(),0,'No speculative headings or cards');
    }
    await page.evaluate(()=>window.clubFirstPaintNodes={
     header:document.querySelector('#club-page > .club-header'),

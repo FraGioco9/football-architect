@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {statsWords,formatApps,formatRating,createPlayerStatsView,aggregateVerifiedCareerStats,competitionDivisionLogoPath} from '../assets/player-stats.mjs';
+import {statsWords,formatApps,formatRating,createPlayerStatsView,aggregateVerifiedCareerStats,competitionDivisionLogoPath,projectDebugPlayerStats} from '../assets/player-stats.mjs';
 import {renderPlayerDetailPage} from '../tools/render-player-detail.mjs';
 import {readFileSync,existsSync} from 'node:fs';
 const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
@@ -523,4 +523,22 @@ test('#841 Career uses original rating sums across long careers without intermed
  test('#983 pending Player Stats hides the entire conditional table, not verified career or errors',()=>{
  const css=readFileSync(new URL('../assets/player-detail.css',import.meta.url),'utf8');
  assert.ok(css.includes('[data-detail-stats][aria-busy="true"] .app-player-stats-table-wrap{display:none!important}'));
+ });
+
+ test('#983 Debug Stats follows active career seasons, including verified zero-game preseason',()=>{
+ const p={career_status:'active',careerMilestones:{turnedPro:{season:0},retired:null}};
+ const get=(season,day,player=p)=>projectDebugPlayerStats(42,player,{season,day});
+ assert.deepEqual(get(0,0).seasons,[]);
+ assert.deepEqual(get(1,12).seasons,[{season:1,status:'empty',reason:'debug-preseason-no-games',data:null}]);
+ assert.equal(aggregateVerifiedCareerStats(get(1,12).seasons).appearances,0);
+ assert.equal(get(1,13).seasons[0].reason,'debug-player-statistics-unavailable');
+ assert.deepEqual(get(4,1).seasons.map(x=>x.season),[4,3,2,1]);
+ assert.equal(aggregateVerifiedCareerStats(get(4,1).seasons),null);
+ const late={...p,careerMilestones:{turnedPro:{season:3}}};
+ assert.equal(get(2,56,late).status,'empty');
+ assert.deepEqual(get(4,1,late).seasons.map(x=>x.season),[4,3]);
+ const retired={career_status:'retired',careerMilestones:{turnedPro:{season:1},retired:{season:2}}};
+ assert.deepEqual(get(4,56,retired).seasons.map(x=>x.season),[2,1]);
+ assert.equal(get(4,1,{...retired,careerMilestones:{turnedPro:{season:1},retired:null}}).status,'unavailable');
+ assert.equal(get(4,1,{...p,careerMilestones:{}}).status,'unavailable');
  });

@@ -1419,11 +1419,14 @@ html:is([data-fc-dev-standings-pending="true"],[data-fc-debug-pending="true"],[d
 /* #983: keep the pending Stats navigation, never paint speculative cards.
    Scope to actual generated/cloned shells, not the hydrated Stats renderer. */
 #competition-panel-stats>[data-competition-skeleton-root^="stats-"]>:is(.fc-dev-stats-grid,.fc-dev-stats-section){display:none!important}
-/* #983 owner refinement: no isolated headings, fake scope controls or
-   guessed archive rows during a History read. Keep only the outer navigation.
-   The real History content and verified empty state use their existing gates. */
-#competition-panel-history>[data-competition-skeleton-root^="history-"],
+/* #983: History's two permanent scope controls remain visible, while
+   unverified headings, cards, and archive rows stay out of first paint.
+   The generated scope buttons are disabled until the real view settles. */
+#competition-panel-history>[data-competition-skeleton-root^="history-"] .app-history-dev-section:not(:has(>.app-history-record-controls)),
+#competition-panel-history>[data-competition-skeleton-root^="history-"] .app-history-record-group,
 #competition-panel-awards>[data-competition-skeleton-root="awards"]>.fc-awards{display:none!important}
+#competition-panel-history:not([data-history-record-scope="all-time"])>[data-competition-skeleton-root^="history-"] .app-history-record-controls button:first-child,
+#competition-panel-history[data-history-record-scope="all-time"]>[data-competition-skeleton-root^="history-"] .app-history-record-controls button:last-child{background:#176d61;color:#fff;font-weight:700}
 :is(#competition-panel-stats,#competition-panel-history,#competition-panel-awards){position:relative}
 .app-competition-view-skeleton .app-skeleton-bar{width:100%;max-width:100%;margin:0}
 .app-competition-view-skeleton .app-competition-stat-value{display:flex;align-items:center;min-height:1.25em}
