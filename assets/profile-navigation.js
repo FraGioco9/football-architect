@@ -133,8 +133,8 @@
   * The tab hint contains a single recheck bit, not club identity or authority;
   * it never renders a link by itself. */
  function mountTrainingNavigation(win){
-  const doc=win.document,menu=doc.querySelector('[data-shell-club-menu]');
-  if(!menu)return;
+  const doc=win.document,menu=doc.querySelector?.('[data-shell-club-menu]');
+  if(!menu||win.fcClubTrainingNavigation)return;
   const hint='fc:training:authority-probe:v1';
   let clubKey=null,link=null,heading=null;
   const labels={en:['Club','Training'],de:['Verein','Training'],es:['Club','Entrenamiento'],fr:['Club','Entraînement'],it:['Club','Allenamento']};
@@ -234,6 +234,7 @@
      show(false);
     }
     else win.fcClubTrainingNavigation?.clear();
+    // Transient API errors do not change sidebar geometry for Admin; its hint is not an authorization grant.
     // Training requires fresh authority, even when the Admin hint is retained.
    }catch{if(ticket===request)win.fcClubTrainingNavigation?.clear()}
    finally{win.clearTimeout(timer);if(previousAnonymous!==anonymousHint())win.dispatchEvent?.(new Event('fc:navigation-change'))}

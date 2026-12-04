@@ -475,13 +475,15 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       // A match navigation always returns the already reserved static shell.
       // Official identity/theme are fetched by match-detail.js after first paint.
       if(devPreview&&['dashboard/index.html','settings/index.html','clubs/index.html','players/index.html'].includes(publicRequestFile(raw)))body=Buffer.from(body.toString('utf8').replace('</head>',DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),'utf8');
-      // Mark all preview HTML routes, including dashboard and settings, before their scripts execute.
-      if(devPreview && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
+      // Training uses only authenticated real data, never simulated Debug state.
+      const privateTraining= parseRoute(raw)?.kind==='club-training'||raw==='/clubs/_training/index.html';
+      // Mark other preview HTML routes before their scripts execute.
+      if(devPreview && !privateTraining && type === TYPES[".html"]) body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'\n</head>'),"utf8");
       // Keep local Development navigation identical to the 404 document.
       if(type===TYPES[".html"]){
         body=insertLocalDevelopmentSidebar(body,devPreview&&subdomains&&
           isLoopback(remote)&&req.headers.host==='app.localhost:2000');
-        body=insertNavigationPreview(body,allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}));
+        if(!privateTraining)body=insertNavigationPreview(body,allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}));
       }
       res.writeHead(200, {
         "Content-Type": type,
