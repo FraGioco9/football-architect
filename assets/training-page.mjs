@@ -272,7 +272,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
     wrapper.append(trigger,menu);targetCell.append(wrapper);
     window.fcBindCompetitionMenu(trigger,menu,enabled,key=>{
      try{draft=editIndividualDraft(draft,p,key,editable());render();queueMicrotask(()=>individual.querySelector('[data-individual-trigger="'+p.id+'"]')?.focus({preventScroll:true}))}catch{status.textContent=w('invalid')}
-    },wrapper,{signal,fitViewport:true,boundary:document.querySelector('.fc-shell-content-scroll')});
+    },wrapper,{signal,fitViewport:true,scrollSafeHighlight:true,boundary:document.querySelector('.fc-shell-content-scroll')});
    }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);targetCell.append(value)}
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),targetCell);tbody.append(row);
   }

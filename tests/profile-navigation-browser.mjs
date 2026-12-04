@@ -875,6 +875,18 @@ try{
   await page.route('**/api/player/clubs/*/training',r=>{
    if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return pendingPost.then(()=>r.abort())}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
    reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):mode==='unavailable'?r.fulfill({status:503,json:{error:{code:'training_unavailable'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:mode==='reconcile'?{...trainingProjection(),configuration:{status:'reconciliation_required'}}:trainingProjection()})});
+  // Block the Training module to inspect the pre-hydration HTML on a direct
+  // Individual refresh. No private projection is needed for the skeleton.
+  const prepaint=await trainingContext.newPage();
+  try{
+   await prepaint.route('**/assets/training-page.mjs',r=>r.abort());
+   const url='http://app.localhost:2000/clubs/it/1/training?view=individual';
+   await prepaint.goto(url);await prepaint.reload();
+   assert.equal(await prepaint.locator('[data-training-skeleton]:visible').count(),0);
+   assert.equal(await prepaint.locator('[data-training-individual] .training-table').isVisible(),true);
+   assert.equal(await prepaint.locator('[data-training-view="individual"]').getAttribute('aria-current'),'page');
+   assert.equal(await prepaint.locator('.training-individual-toolbar').count(),0);
+  }finally{await prepaint.close()}
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
   assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
@@ -942,6 +954,12 @@ try{
   const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
   const row=page.locator('[data-individual-player="42"]'),height=await row.evaluate(el=>el.getBoundingClientRect().height);
   await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
+  const individualMenu=page.locator('[id="'+await target.getAttribute('aria-controls')+'"]'),capped=individualMenu.locator('[data-menu-value="Focus:passing"]');
+  await capped.hover();assert.equal(await capped.getAttribute('data-active'),null);
+  assert.equal(await capped.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+  await individualMenu.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
+  assert.equal(await individualMenu.locator('[data-active=true]').count(),0);
+  await individualMenu.evaluate(n=>{n.scrollTop=0;n.dispatchEvent(new Event('scroll'))});
   await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
   assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
@@ -1093,7 +1111,7 @@ try{
    else assert.ok(menuBox.width>=targetBox.width-1,'Narrow layout menu remains readable '+width);
    assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
    await edgeTarget.press('Escape');
-   assert.ok(individual.headers[1]>=48,'Individual player column '+width);
+   assert.ok(individual.headers[1]>=48,'Individual player column '+width);assert.ok(individual.headers[2]<=113&&individual.headers[3]<=37,'Compact Positions/Age '+width);
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   }

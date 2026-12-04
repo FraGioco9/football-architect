@@ -3,8 +3,8 @@
   "use strict";
   // Match the Settings language combobox interaction and shared CSS classes.
   if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
-    let active=0;
-    const {search,empty,boundary}=config;
+    let active=0,lastPointer=null,keyboardPaint=false;
+    const {search,empty,boundary,scrollSafeHighlight}=config;
     const visible=()=>options.filter(option=>!option.hidden);
     const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase(document.documentElement.lang).trim();
     function position(){
@@ -21,14 +21,15 @@
       menu.dataset.menuPlacement=placement;
       menu.style.maxHeight=Math.max(0,Math.min(desired,placement==='below'?below:above))+'px';
     }
-    function highlight(){
+    function highlight(reveal=true,paint=true){
       const choices=visible();active=Math.max(0,Math.min(active,choices.length-1));
       options.forEach(option=>delete option.dataset.active);
       for(const node of [trigger,search].filter(Boolean)){
         if(choices.length)node.setAttribute('aria-activedescendant',choices[active].id);else node.removeAttribute('aria-activedescendant');
       }
       if(choices.length){
-        const option=choices[active];option.dataset.active='true';
+        const option=choices[active];if(paint)option.dataset.active='true';
+        if(!reveal)return;
         if(config.fitViewport){
           const item=option.getBoundingClientRect(),box=menu.getBoundingClientRect();
           if(item.top<box.top+menu.clientTop)menu.scrollTop-=box.top+menu.clientTop-item.top;
@@ -43,7 +44,7 @@
       active=0;if(!menu.hidden)highlight();
     }
     function close(focus=false){
-      menu.hidden=true;trigger.setAttribute('aria-expanded','false');
+      menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;lastPointer=null;keyboardPaint=false;}
       for(const node of [trigger,search].filter(Boolean))node.removeAttribute('aria-activedescendant');
       options.forEach(option=>delete option.dataset.active);
       if(focus)trigger.focus({preventScroll:!!config.fitViewport});
@@ -52,7 +53,7 @@
       if(trigger.disabled)return;
       if(search){search.value='';filter();}
       const choices=visible();active=Math.max(0,choices.findIndex(option=>option.dataset.menuValue===trigger.value));
-      menu.hidden=false;trigger.setAttribute('aria-expanded','true');(search||trigger).focus({preventScroll:!!config.fitViewport});position();highlight();
+      menu.hidden=false;trigger.setAttribute('aria-expanded','true');(search||trigger).focus({preventScroll:!!config.fitViewport});position();highlight(true,!scrollSafeHighlight);
     }
     function select(){const option=visible()[active];if(option){choose(option.dataset.menuValue);close(true)}}
     const passive={passive:true,signal:config.signal};
@@ -64,6 +65,7 @@
         event.preventDefault();if(trigger.disabled)return;if(menu.hidden)open();
         const choices=visible();if(!choices.length)return;
         active=key==='Home'?0:key==='End'?choices.length-1:(active+(key==='ArrowDown'?1:-1)+choices.length)%choices.length;
+        if(scrollSafeHighlight){delete menu.dataset.pointerScrolling;keyboardPaint=true;}
         highlight();
       }else if(key==='Enter'||(key===' '&&event.target!==search)){
         event.preventDefault();if(trigger.disabled)return;if(menu.hidden)open();else select();
@@ -76,9 +78,23 @@
     function bindOptions(){options.forEach(option=>{
       if(bound.has(option))return;bound.add(option);
       option.addEventListener('click',()=>{const index=visible().indexOf(option);if(index>=0){active=index;select()}},{signal:config.signal});
-      option.addEventListener('pointermove',()=>{const index=visible().indexOf(option);if(!menu.hidden&&index>=0){active=index;highlight()}},{signal:config.signal});
+      if(!scrollSafeHighlight)option.addEventListener('pointermove',()=>{const index=visible().indexOf(option);if(!menu.hidden&&index>=0){active=index;highlight()}},{signal:config.signal});
     })}
     bindOptions();
+    if(scrollSafeHighlight){
+      const clearPaint=()=>options.forEach(option=>delete option.dataset.active);
+      menu.addEventListener('pointermove',event=>{
+        const point=[event.clientX,event.clientY];if(lastPointer&&point.every((v,i)=>v===lastPointer[i]))return;
+        lastPointer=point;keyboardPaint=false;delete menu.dataset.pointerScrolling;clearPaint();
+        const option=event.target.closest('[role=option]'),index=visible().indexOf(option);
+        if(index>=0){active=index;highlight(false,false)}
+      },{signal:config.signal});
+      const pointerScroll=()=>{keyboardPaint=false;menu.dataset.pointerScrolling='';clearPaint()};
+      for(const type of ['wheel','touchmove'])menu.addEventListener(type,pointerScroll,{passive:true,signal:config.signal});
+      menu.addEventListener('pointerdown',event=>{if(event.target===menu)pointerScroll()},{signal:config.signal});
+      menu.addEventListener('scroll',()=>{if(!keyboardPaint)pointerScroll()},{passive:true,signal:config.signal});
+      menu.addEventListener('pointerleave',()=>{if(!keyboardPaint)clearPaint();delete menu.dataset.pointerScrolling;lastPointer=null},{signal:config.signal});
+    }
     document.addEventListener('pointerdown',event=>{
       if(control.contains(event.target))return;
       if(!menu.hidden)close();

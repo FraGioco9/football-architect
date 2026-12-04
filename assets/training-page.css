@@ -174,14 +174,14 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:clamp(96px,16%,160px);--training-age-col-width:56px;--training-flag-col-width:40px;--training-target-col-width:clamp(210px,32%,312px)}
+.training-individual-table{font-size:14px;--training-positions-col-width:clamp(76px,10%,112px);--training-age-col-width:36px;--training-flag-col-width:40px;--training-target-col-width:clamp(210px,32%,312px)}
 .training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
 .training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
 .training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
 .training-individual-menu .language-option{padding-inline-start:14px;min-height:32px;font-size:var(--fc-text-control,13px)}
 .training-individual-menu .language-option[aria-disabled=true]{cursor:default}
 @container(max-width:600px){
- .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(64px,16%,96px);--training-target-col-width:clamp(148px,38%,210px)}
+ .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:34px;--training-positions-col-width:clamp(60px,12%,80px);--training-target-col-width:clamp(148px,38%,210px)}
  .training-individual-control .language-menu{width:max(100%,184px);max-width:calc(100vw - 48px)}
 }
 .training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
@@ -193,7 +193,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  .training-group .training-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-group .training-table :is(th,td).training-age-col{padding-inline:2px}
  .training-group .training-table .training-move-col{padding-inline:2px}
- .training-individual-table{font-size:12px;--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-target-col-width:clamp(104px,35%,140px)}
+ .training-individual-table{font-size:12px;--training-flag-col-width:28px;--training-age-col-width:30px;--training-positions-col-width:clamp(52px,16%,64px);--training-target-col-width:clamp(104px,35%,140px)}
  .training-individual-table :is(th,td){padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
  .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:4px;gap:3px}
@@ -289,3 +289,15 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-topline .training-toolbar{flex-shrink:1}
 .training-draft-status{max-width:min(var(--training-popup-width,92vw),calc(100vw - 24px),640px)}
 .training-save-label,.training-save-actions,.training-review-item{min-width:0;max-width:100%}
+
+/* Selected target, keyboard focus and real pointer movement are distinct.
+   Do not paint a hover on a capped attribute or under a stationary pointer
+   while the menu scrolls. Scope to Individual; shared menus are unchanged. */
+.training-individual-menu .language-option[aria-disabled=true],
+.training-individual-menu .language-option[aria-disabled=true]:hover,
+html[data-theme="light"] .training-individual-menu .language-option[aria-disabled=true]:hover,
+html[data-theme="light"] .training-individual-menu .language-option[aria-disabled=true][data-active=true]{background:transparent;color:var(--muted);opacity:.55;cursor:default}
+.training-individual-menu[data-pointer-scrolling] .language-option:not([aria-selected=true]):not([data-active=true]):hover,
+html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent}
+.training-individual-menu[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
+html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
