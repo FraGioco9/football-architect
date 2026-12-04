@@ -47,3 +47,22 @@ test('diagnostics are opt-in, fixed and exact-head; automatic specialist workflo
  for(const name of ['players-generation-trial','match-engine-b06b-long','match-engine-m17','match-engine-m18','match-engine-m19','match-engine-m20'])assert.throws(()=>readFileSync(new URL('../.github/workflows/'+name+'.yml',import.meta.url)),{code:'ENOENT'});
  assert.doesNotMatch(source,/continue-on-error|wrangler deploy|--remote/);
 });
+
+test('standalone regression aggregate rejects missing or unsuccessful lanes and distinguishes absent parity',()=>{
+ const source=readFileSync(new URL('../.github/workflows/ci-periodic-full.yml',import.meta.url),'utf8');
+ assert.doesNotMatch(source,/needs\.(?:scope|head-exact)|github\.event\.pull_request|continue-on-error|uses: \.\/\.github\/workflows\//);
+ assert.equal(source.split('persist-credentials: false').length-1,8);
+ assert.match(source,/git merge-base --is-ancestor "\$PR_BASE_SHA" HEAD/);
+ const script=source.split("node --input-type=module <<'NODE'\n")[1]?.split('\n          NODE')[0].replace(/^          /gm,'');
+ assert.ok(script);
+ const green=Object.fromEntries(['verify','site','backend','ongoing-world','account-browser','operator-final','match-engine','browser'].map(k=>[k,{result:'success'}]));
+ const run=(results,base='')=>spawnSync(process.execPath,['--input-type=module','-e',script],{env:{...process.env,RESULTS:JSON.stringify(results),BASE_SHA:base}});
+ assert.equal(run({...green,parity:{result:'skipped'}}).status,0);
+ assert.equal(run({...green,parity:{result:'success'}},'a'.repeat(40)).status,0);
+ assert.notEqual(run({...green,parity:{result:'skipped'}},'a'.repeat(40)).status,0);
+ assert.notEqual(run({...green,parity:{result:'success'}}).status,0);
+ for(const lane of Object.keys(green)){
+  for(const result of ['failure','skipped','cancelled'])assert.notEqual(run({...green,[lane]:{result},parity:{result:'skipped'}}).status,0,lane+' '+result);
+  const missing={...green};delete missing[lane];assert.notEqual(run({...missing,parity:{result:'skipped'}}).status,0,lane);
+ }
+});
