@@ -16,3 +16,6 @@
 
 /* #983: retain the known Monitoring values' geometry, no access-check copy. */
 [data-admin-monitoring][aria-busy="true"] [data-monitoring-status]{visibility:hidden}
+
+/* Empty pending values retain the established line box without fake text. */
+[data-admin-monitoring][aria-busy=true] [data-monitoring-value]{min-height:1.25em}

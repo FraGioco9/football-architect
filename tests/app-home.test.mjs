@@ -384,8 +384,8 @@ test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar"
  assert.ok(source.indexOf("fc-dash-match-centre")<source.indexOf("fc-dash-agenda"));
  assert.ok(source.indexOf('data-dash-list="recent"')<source.indexOf('data-dash-list="next"'),"Recent results before upcoming fixtures");
  assert.match(styles,/\.fc-dash-scoreboards\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
- assert.match(source,/fc-dash-club-pair fc-dash-pair-skeleton/);
- assert.match(source,/fc-dash-agenda-placeholder/);
+ assert.doesNotMatch(source,/fc-dash-club-pair fc-dash-pair-skeleton/);
+ assert.doesNotMatch(source,/fc-dash-agenda-placeholder/);
  assert.match(client,/const \{clubs,clubCrests\}=publicClubIdentityCatalog\(\)/);
  assert.match(client,/pair\.append\(clubCrest\(f.homeClubId\),clubCrest\(f.awayClubId\)\)/);
  assert.match(client,/clock\(null\);\s*if\(snapshot\?\.worldStatus==='unavailable'\)/);

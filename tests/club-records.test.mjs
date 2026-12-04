@@ -169,7 +169,7 @@ test('S0-27: verified inaugural Season scope replaces empty record grids with on
  for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
   {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
   {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
-  assert.equal((render({historySnapshot}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+  assert.equal((render({historySnapshot}).match(/class="app-competition-stat-card"/g)||[]).length,historySnapshot.source==='loading'?0:12);
  }
  // S0-28: both All time URL aliases share the same verified empty presentation.
  for(const language of Object.keys(records.words))for(const search of ['?scope=all-time','?scope=verified']){
@@ -185,7 +185,7 @@ test('S0-27: verified inaugural Season scope replaces empty record grids with on
   for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
    {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
    {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
-   assert.equal((render({historySnapshot,search,language}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+   assert.equal((render({historySnapshot,search,language}).match(/class="app-competition-stat-card"/g)||[]).length,historySnapshot.source==='loading'?0:12);
   }
  }
 });

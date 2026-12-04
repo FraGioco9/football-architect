@@ -1235,7 +1235,8 @@ try{
    const panel=page.locator('[data-admin-matches]'),table=page.locator('[data-matches-scroll]');
    await panel.waitFor({state:'visible'});
    assert.equal(await panel.getAttribute('aria-busy'),'true');
-   assert.equal(await page.locator('[data-matches-rows] .inspection-skeleton').count(),10);
+   assert.equal(await page.locator('[data-matches-rows] .inspection-skeleton').count(),0,'No speculative fixture rows during read');
+   assert.equal(await page.locator('[data-matches-message]').textContent(),'');
    const geometry=()=>table.evaluate(n=>{const r=n.getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]});
    const before=await geometry();
    await page.waitForFunction(()=>document.querySelector('[data-admin-matches]')?.getAttribute('aria-busy')==='true');
@@ -1382,16 +1383,21 @@ try{
    });
    await page.goto('http://app.localhost:2000/admin/audit',{waitUntil:'domcontentloaded'});
    const root=page.locator('[data-admin-audit]'),category=page.locator('[aria-controls="admin-audit-dropdown-0"]'),operation=page.locator('[aria-controls="admin-audit-dropdown-1"]');
-   await root.locator('.inspection-skeleton').first().waitFor({state:'visible'});
+   await page.locator('[data-admin-audit][aria-busy="true"]').waitFor({state:'visible'});
+   for(let tries=0;!reads.length&&tries<100;tries++)await new Promise(resolve=>setTimeout(resolve,10));
+   assert.ok(reads.length,'Held audit request reached the provider');
    const geometry=()=>root.evaluate(n=>{
     const rect=s=>{const r=n.querySelector(s).getBoundingClientRect();return [Math.round(r.x),Math.round(r.y),Math.round(r.width),Math.round(r.height)]};
     const table=n.querySelector('.audit-table');return {table:rect('.audit-table'),pagination:rect('[data-audit-pagination]'),filters:rect('[data-audit-filters]'),category:rect('[aria-controls="admin-audit-dropdown-0"]'),operation:rect('[aria-controls="admin-audit-dropdown-1"]'),categoryChevron:rect('[aria-controls="admin-audit-dropdown-0"] .language-chevron'),operationChevron:rect('[aria-controls="admin-audit-dropdown-1"] .language-chevron'),reset:rect('[data-audit-reset]'),apply:rect('[data-audit-apply]'),verticalOverflow:table.scrollHeight-table.clientHeight};
    });
-   assert.equal(await root.locator('.inspection-skeleton').count(),10);
+   assert.equal(await root.locator('.inspection-skeleton:visible').count(),0,'No speculative Audit rows');
    const initial=await geometry();assert.ok(initial.verticalOverflow<=1);
    hold=false;release();
    await page.locator('#app-admin[data-admin-access="granted"] [data-admin-audit][aria-busy="false"]').waitFor();
-   assert.deepEqual(await geometry(),initial,'First paint and loaded Audit geometry must match');
+   const settledGeometry=await geometry();
+   const fixedGeometry=g=>({filters:g.filters,category:g.category,operation:g.operation,categoryChevron:g.categoryChevron,operationChevron:g.operationChevron,reset:g.reset,apply:g.apply,tableWidth:g.table[2]});
+   assert.deepEqual(fixedGeometry(settledGeometry),fixedGeometry(initial),'Fixed Audit controls retain their geometry');
+   assert.ok(settledGeometry.verticalOverflow<=1&&settledGeometry.table[3]>=initial.table[3]);
    assert.equal(await category.isEnabled(),true);
    assert.equal(await category.getAttribute('aria-label'),'Category');
    assert.equal(await root.locator('[data-audit-rows] tr').count(),10);assert.equal(await root.locator('.audit-blank').count(),8);assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
@@ -1408,9 +1414,9 @@ try{
    assert.equal(reads.at(-1),'category=calendar&operation=advance-admin-calendar-v1');
    const beforeRefresh=await geometry();hold=true;gate=new Promise(resolve=>{release=resolve});
    await root.locator('[data-audit-refresh]').click();
-   await root.locator('.inspection-skeleton').first().waitFor();
-   assert.equal(await root.locator('.inspection-skeleton').count(),10);
-   assert.deepEqual(await geometry(),beforeRefresh,'Refresh must preserve table and pagination geometry');
+   await page.locator('[data-admin-audit][aria-busy="true"]').waitFor({state:'visible'});
+   assert.equal(await root.locator('.inspection-skeleton:visible').count(),0,'No speculative Audit rows');
+   assert.deepEqual(fixedGeometry(await geometry()),fixedGeometry(beforeRefresh),'Refresh preserves fixed controls and table width');
    hold=false;release();
    await page.waitForFunction(()=>!document.querySelector('[data-audit-apply]').disabled);
    assert.deepEqual(await geometry(),beforeRefresh);

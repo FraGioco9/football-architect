@@ -126,9 +126,7 @@ test('#983 parser-time Player Stats table is hidden with an empty body',()=>{
  assert.doesNotMatch(html,/data-detail-stats-heading="5">Gls<\/th>/,
   'a goalkeeper must never see outfield Goals before identity is fetched');
  assert.match(html,/data-detail-stats-heading="10">Rat\.<\/th>/);
- assert.equal((tbody.match(/data-metric="score" data-mobile-label=""/g)||[]).length,2,
-  'mobile first-paint score labels stay neutral until position is known');
- assert.match(tbody,/data-metric="rating" data-mobile-label="Rat\."/);
+ assert.equal(tbody,'','mobile score and rating cells are created only after data is verified');
  assert.match(css,/\.app-player-stats-total-label\{color:var\(--muted\);text-align:left\}/);
  assert.doesNotMatch(css,/\.app-player-stats-header-trigger:is\(:hover,:focus-visible\)\{text-decoration:underline/);
 });
