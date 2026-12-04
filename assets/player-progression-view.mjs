@@ -55,13 +55,14 @@ function svg(tag,attrs={},text=null){
  const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
 }
 function styleSeries(el,key){const s=progressionSeriesStyle(key);el.style.setProperty('--progression-light',s.light);el.style.setProperty('--progression-dark',s.dark);return s;}
-function button(text,click,attrs={}){const b=node('button',{type:'button',...attrs},text);b.addEventListener('click',click);return b;}
+function button(text,click,attrs={}){const b=node('button',{type:'button',class:'app-link app-link-secondary',...attrs},text);b.addEventListener('click',click);return b;}
 export function createProgressionChartView({host,locale=()=> 'en',attributeLabel=k=>k,groupLabel=k=>k,onStateChange=()=>{},onRetry=()=>{}}){
  if(!host)throw Error('missing_progression_host');
  const lifetime=new AbortController(),signal=lifetime.signal;
- const controls=node('div',{class:'app-progression-controls'});
- const period=node('select'),season=node('select');
- controls.append(period,season);
+ const controls=host.querySelector('.app-progression-controls');
+ if(!controls)throw Error('missing_progression_controls');
+ const period=controls.querySelector('[data-progression-filter="period"]'),season=controls.querySelector('[data-progression-filter="season"]');
+ if(!period||!season)throw Error('missing_progression_filters');
  const legend=node('div',{class:'app-progression-legend'});
  const frame=node('div',{class:'app-progression-frame'});
  const plot=node('div',{class:'app-progression-plot',tabindex:'0',role:'group'});
@@ -77,7 +78,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const actions=node('div',{class:'app-progression-actions'}),heading=node('strong'),all=button('',()=>change({...data.state,selection:[...PROGRESSION_KEYS]},'selection')),clear=button('',()=>change({...data.state,selection:[]},'selection'));
  actions.append(heading,all,clear);
  const groups=node('div',{class:'app-progression-groups'});
- host.replaceChildren(controls,legend,frame,actions,groups);
+ const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
+ host.replaceChildren(controls,legend,frame,attributesPanel);
  let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[]};
  let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null;
  const change=(state,kind)=>onStateChange(state,kind);
@@ -90,8 +92,46 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   markerNodes.forEach((n,j)=>n.classList.toggle('is-inspected',j===activeMarker));
  }
  function move(d,pin=false){inspect(activeMarker<0?(d<0?markers.length-1:0):activeMarker+d,pin);}
- period.addEventListener('change',()=>change({...data.state,period:period.value,season:null},'period'),{signal});
- season.addEventListener('change',()=>change({...data.state,season:season.value===''?null:Number(season.value)},'period'),{signal});
+ // Same site combobox/listbox pattern as Player Matches; retain static triggers.
+ function bindPicker(control,onChoose){
+  const trigger=control.querySelector('.language-trigger'),menu=control.querySelector('[role="listbox"]'),label=trigger.querySelector('[data-progression-value]');
+  let signature=null,value=null,choices=[];
+  const entries=()=>[...menu.querySelectorAll('[role="option"]')];
+  const close=(focus=false)=>{menu.hidden=true;trigger.setAttribute('aria-expanded','false');if(focus)trigger.focus({preventScroll:true});};
+  const open=(last=false)=>{
+   if(trigger.disabled)return;
+   for(const other of controls.querySelectorAll('[data-progression-filter]')){
+    if(other!==control){other.querySelector('[role="listbox"]').hidden=true;other.querySelector('.language-trigger').setAttribute('aria-expanded','false');}
+   }
+   menu.hidden=false;trigger.setAttribute('aria-expanded','true');
+   const options=entries(),selected=options.findIndex(e=>e.getAttribute('aria-selected')==='true');
+   options[last?options.length-1:Math.max(0,selected)]?.focus({preventScroll:true});
+  };
+  const choose=next=>{if(trigger.disabled||!choices.some(c=>c[0]===next))return;close(true);if(next!==value)onChoose(next);};
+  trigger.addEventListener('click',()=>menu.hidden?open():close(),{signal});
+  trigger.addEventListener('keydown',e=>{if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();open(e.key==='ArrowUp');}else if(e.key==='Escape')close();},{signal});
+  menu.addEventListener('click',e=>{const option=e.target.closest?.('[data-menu-value]');if(option&&menu.contains(option))choose(option.dataset.menuValue);},{signal});
+  menu.addEventListener('keydown',e=>{
+   const options=entries(),i=options.indexOf(document.activeElement);
+   if(e.key==='Escape'){e.preventDefault();close(true);return;}
+   if(['ArrowDown','ArrowUp','Home','End'].includes(e.key)){e.preventDefault();const n=e.key==='Home'?0:e.key==='End'?options.length-1:(i+(e.key==='ArrowDown'?1:-1)+options.length)%options.length;options[n]?.focus();return;}
+   if(e.key==='Enter'||e.key===' '){e.preventDefault();if(i>=0)choose(options[i].dataset.menuValue);}
+   else if(e.key==='Tab'){close(true);}
+  },{signal});
+  control.addEventListener('focusout',e=>{if(e.relatedTarget&&!control.contains(e.relatedTarget))close();},{signal});
+  document.addEventListener('pointerdown',e=>{if(!control.contains(e.target))close();},{signal});
+  return {sync(nextChoices,nextValue,aria,{reserved=false,disabled=false}={}){
+   const key=JSON.stringify(nextChoices);
+   if(signature!==key){const wasOpen=!menu.hidden;close(wasOpen&&!reserved&&!disabled);choices=nextChoices;signature=key;menu.replaceChildren(...choices.map(([v,t],i)=>node('div',{class:'language-option',role:'option',id:menu.id+'-option-'+i,'data-menu-value':v,tabindex:'-1'},t)));}
+   value=nextValue;label.textContent=choices.find(c=>c[0]===value)?.[1]??'';
+   trigger.setAttribute('aria-label',aria);menu.setAttribute('aria-label',aria);
+   entries().forEach(e=>e.setAttribute('aria-selected',String(e.dataset.menuValue===value)));
+   trigger.disabled=reserved||disabled;control.classList.toggle('is-reserved',reserved);
+   if(trigger.disabled)close();
+  }};
+ }
+ const periodPicker=bindPicker(period,value=>change({...data.state,period:value,season:null},'period'));
+ const seasonPicker=bindPicker(season,value=>change({...data.state,season:value===''?null:Number(value)},'period'));
  plot.addEventListener('keydown',e=>{
   if(!markers.length)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1);}
@@ -99,15 +139,11 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(Math.max(0,activeMarker),true);}
   else if(e.key==='Escape'){e.preventDefault();hideTip();}
  },{signal});
- const option=(value,label)=>node('option',{value},label);
  function swatch(key){const e=node('span',{class:'app-progression-swatch','aria-hidden':'true'});styleSeries(e,key);return e;}
  function fillControls(w,selected){
-  period.setAttribute('aria-label',w.period);season.setAttribute('aria-label',w.season);
-  period.replaceChildren(...PROGRESSION_PERIODS.map(k=>option(k,w[k])));period.value=data.state.period;
+  periodPicker.sync(PROGRESSION_PERIODS.map(k=>[k,w[k]]),data.state.period,w.period);
   const seasons=[...new Set([...(data.availableSeasons??[]),...(data.response?.availableSeasons??[]),...(data.state.season===null?[]:[data.state.season])])].filter(Number.isSafeInteger).sort((a,b)=>b-a);
-  season.replaceChildren(option('',w.defaultSeason),...seasons.map(s=>option(String(s),w.season+' '+s)));
-  season.value=data.state.season===null?'':String(data.state.season);
-  season.disabled=data.state.period!=='season';season.style.visibility=data.state.period==='season'?'visible':'hidden';
+  seasonPicker.sync([['',w.defaultSeason],...seasons.map(s=>[String(s),w.season+' '+s])],data.state.season===null?'':String(data.state.season),w.season,{reserved:data.state.period!=='season',disabled:seasons.length===0});
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
   all.disabled=selected.length===PROGRESSION_KEYS.length;clear.disabled=selected.length===0;
   legend.replaceChildren(...selected.map(key=>{

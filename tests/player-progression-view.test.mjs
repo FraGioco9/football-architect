@@ -211,3 +211,17 @@ test('D12 self-observed canonical change publishes once, unchanged world never r
  assert.deepEqual(await revalidateProgressionWorld(args),changed);
  assert.deepEqual(await revalidateProgressionWorld(args),changed);assert.equal(publications,1);
 });
+
+test('D12 first paint uses the site dropdown and shared control geometry',()=>{
+ const html=readFileSync(new URL('../players/_shared/index.html',import.meta.url),'utf8');
+ const panel=html.slice(html.indexOf('id="player-detail-progression-panel"'));
+ assert.equal((panel.match(/class="language-control app-progression-filter"/g)||[]).length,2);
+ assert.equal((panel.match(/class="language-trigger" role="combobox"/g)||[]).length,2);
+ assert.equal((panel.match(/class="language-menu" role="listbox"/g)||[]).length,2);
+ assert.doesNotMatch(panel.slice(0,panel.indexOf('app-progression-legend')),/<select/);
+ assert.match(panel,/class="app-panel app-progression-attributes-panel"/);
+ const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
+ assert.match(css,/\.app-progression-filter \.language-trigger\{[^}]*height:44px/);
+ assert.match(css,/\.app-progression-filter\.is-reserved\{visibility:hidden/);
+ assert.match(css,/border-radius:var\(--fc-radius-panel\)/);
+});

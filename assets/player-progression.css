@@ -1,13 +1,24 @@
-/* D12 isolated full-width Progression renderer. */
+/* D12 Progression: shared site controls and Player Detail geometry. */
 .app-player-detail-progression{min-width:0;margin-top:5px}
 .app-player-detail-progression [hidden]{display:none!important}
-.app-progression-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-width:440px;margin-bottom:8px}
-.app-progression-controls select,.app-player-detail-progression button{font:inherit;color:var(--text);background:var(--surface-raised);border:1px solid var(--line);border-radius:5px;min-height:36px;padding:5px 8px;max-width:100%}
-.app-player-detail-progression :is(button,select,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
-.app-player-detail-progression button:disabled{opacity:.55}
-.app-progression-legend{display:flex;align-content:flex-start;align-items:flex-start;flex-wrap:wrap;gap:4px;height:76px;overflow:auto;box-sizing:border-box;padding:3px 2px}
-.app-player-detail-progression .app-progression-legend-item{display:flex;align-items:center;gap:6px;min-height:30px;font-size:12px}
-.app-progression-frame{position:relative;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--surface);padding:3px}
+.app-progression-controls{position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,220px) minmax(0,190px);justify-content:end;align-items:center;gap:12px;min-height:44px;margin:0 0 10px}
+.app-progression-filter.language-control{position:relative;min-width:0;max-width:100%;font-size:13px}
+.app-progression-filter.is-reserved{visibility:hidden;pointer-events:none}
+.app-progression-filter .language-trigger{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-width:0;min-height:44px;height:44px;white-space:nowrap;font:inherit}
+.app-progression-filter .language-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-progression-filter .language-chevron{flex:none}
+.app-progression-filter .language-menu{inset-inline:0;box-sizing:border-box;width:100%;min-width:0;max-height:240px;z-index:30}
+.app-progression-filter .language-option{min-height:36px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;box-sizing:border-box}
+.app-progression-filter:has(.language-trigger[aria-expanded="true"]){z-index:40}
+.app-progression-filter .language-trigger:disabled{opacity:.45;cursor:default;pointer-events:none}
+.app-player-detail-progression :is(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.app-player-detail-progression button:disabled{opacity:.55;cursor:default}
+.app-progression-legend{display:flex;align-content:flex-start;align-items:flex-start;flex-wrap:wrap;gap:6px;height:68px;min-height:68px;overflow:auto;box-sizing:border-box;padding:2px 0;margin-bottom:8px;scrollbar-width:thin}
+.app-progression-legend-item{display:flex;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 8px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.app-progression-legend-item:hover{background:var(--surface-raised)}
+.app-progression-legend-item>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.app-progression-legend-item>span:last-child{color:var(--muted);font-size:14px;line-height:1}
+.app-progression-frame{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);padding:10px 12px 30px}
 .app-progression-plot{height:320px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
 .app-progression-svg{width:100%;height:100%;display:block}
 .app-progression-grid{stroke:var(--line);stroke-width:1;stroke-dasharray:3 3}
@@ -20,26 +31,29 @@
 html[data-theme="light"] .app-progression-series{stroke:var(--progression-light)}
 html[data-theme="light"] :is(.app-progression-marker,.app-progression-baseline){fill:var(--progression-light)}
 html[data-theme="light"] .app-progression-swatch{background:var(--progression-light)}
-.app-progression-message{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:8px;padding:10px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
-.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 10px 4px;display:block;font-size:11px}
+.app-progression-message{position:absolute;inset:10px 12px 30px;display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 12px 4px;display:block;padding:0;line-height:20px;font-size:11px;overflow-wrap:anywhere}
 .app-progression-message button{pointer-events:auto}
-.app-progression-tooltip{position:absolute;z-index:2;top:8px;right:8px;max-width:calc(100% - 16px);width:280px;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:0 3px 12px #0002}
+.app-progression-tooltip{position:absolute;z-index:2;top:10px;right:12px;max-width:calc(100% - 24px);width:280px;padding:12px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
 .app-progression-details{white-space:pre-line;font-size:12px;line-height:1.5;overflow-wrap:anywhere;min-height:72px}
-.app-progression-tip-nav{display:flex;flex-wrap:wrap;gap:4px;margin-top:8px}
-.app-progression-tip-nav button{flex:1;min-width:0;font-size:11px}
-.app-progression-actions{display:flex;align-items:center;gap:6px;margin:12px 0 8px}
-.app-progression-actions strong{margin-right:auto}
-.app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.app-progression-tip-nav{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.app-progression-tip-nav button{flex:1;min-width:0;font-size:11px;padding-inline:6px}
+.app-progression-attributes-panel{margin-top:12px;padding:12px}
+.app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 12px;min-height:44px}
+.app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}
+.app-progression-actions .app-link{white-space:nowrap}
+.app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
 .app-progression-group{display:flex;flex-direction:column;min-width:0}
-.app-player-detail-progression .app-progression-group-toggle{min-height:38px;text-align:left;font-weight:600;overflow-wrap:anywhere}
-.app-player-detail-progression .app-progression-attribute{display:flex;align-items:center;gap:6px;border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;background:transparent;font-size:13px;overflow-wrap:anywhere}
+.app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0;width:100%;font:inherit;color:var(--text);cursor:pointer;overflow-wrap:anywhere}
+.app-progression-group-toggle{min-height:38px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
+.app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:38px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
+.app-progression-attribute:last-child{border-bottom:0}
 .app-progression-attribute[aria-pressed="false"] .app-progression-swatch{visibility:hidden}
-.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--surface-raised)}
-@media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr)}.app-progression-plot{height:260px}.app-player-detail-progression :is(button,select){min-height:44px}.app-player-detail-progression .app-progression-legend-item{min-height:32px}.app-progression-tooltip{width:250px}.app-progression-controls{max-width:none}}
-
-/* Keep the static controls and resolved controls on identical tracks. */
-.app-progression-legend{min-height:76px}.app-progression-actions{min-height:36px}.app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0}
+.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--surface-raised);color:var(--text)}
+@media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--surface-raised);color:var(--text)}}
+@media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:22px}}
+@media(max-width:620px){.app-progression-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-frame{padding:8px 8px 30px}.app-progression-attributes-panel{padding:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
+@media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:16px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend{height:76px;min-height:76px}.app-progression-legend-item{min-height:32px}.app-progression-tooltip{width:250px;right:8px;max-width:calc(100% - 16px)}}
 
 /* D12 Overview: reserve the arrow on the left of the existing numeric
    track at all stages; preview uses its original two columns. */
