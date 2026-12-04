@@ -39,7 +39,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(response?.status(),200);
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
    const table=panel.locator('.app-progression-attributes-panel');
-   await page.waitForFunction(()=>document.querySelector('[data-detail-progression] .app-progression-attribute[data-progression-attribute="passing"]')?.getAttribute('aria-pressed')==='true');
+   // The intercepted request is held open: wait for the actual mounted
+   // loading view, not a transient pre-hydration shell.
+   await page.waitForFunction(()=>document.querySelector('[data-detail-progression] .app-progression-legend[tabindex="0"]')!==null);
+   assert.equal(await table.locator('.app-progression-attribute[aria-pressed="true"]').count(),0);
+   assert.equal(await table.locator('.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]').count(),0);
+   assert.equal(await table.locator('.app-progression-attribute:disabled').count(),20);
+   assert.equal(await panel.locator('.app-progression-legend-item').count(),0);
+   assert.equal(await table.locator('.app-progression-attribute-metric').count(),0);
    assert.equal(await panel.getAttribute('aria-busy'),'true');
    assert.equal(await table.getAttribute('data-loading'),'true');
    assert.equal(await table.locator('.app-progression-attribute-name').count(),20);
@@ -315,11 +322,17 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
      const opened=tip.dataset.open==='true';
      view.render({...JSON.parse(JSON.stringify(snapshot)),response:{...snapshot.response,asOfUtc:stamp}});
      const retained=tip.dataset.open==='true'&&plot.firstElementChild===svg;
+     const neutral=()=>host.querySelectorAll('.app-progression-attribute[aria-pressed="true"],.app-progression-legend-item,.app-progression-attribute-metric').length===0&&host.querySelectorAll('.app-progression-attribute:disabled').length===20;
      view.render({status:'loading',response:null});
-     return {opened,retained,hidden:tip.hidden&&tip.dataset.open==='false'};
+     const manualLoading=neutral(),hidden=tip.hidden&&tip.dataset.open==='false';
+     view.render({state:{...state,selection:null},keyAttributes:['shooting','positioning','composure','heading'],status:'loading',response:null});
+     const defaultLoading=neutral();
+     view.render({status:'ready',response:snapshot.response});
+     const restored=host.querySelectorAll('.app-progression-attribute[aria-pressed="true"]').length===4&&host.querySelectorAll('.app-progression-series').length===4;
+     return {opened,retained,hidden,manualLoading,defaultLoading,restored};
     }finally{view.dispose();host.remove();}
    },{event,end,stamp});
-   assert.deepEqual(lifecycle,{opened:true,retained:true,hidden:true});
+   assert.deepEqual(lifecycle,{opened:true,retained:true,hidden:true,manualLoading:true,defaultLoading:true,restored:true});
    // A reload ignores previously selected filters but a direct deep link
    // remains supported (the initial fixture above exercises that link).
    const reload=await page.reload({waitUntil:'domcontentloaded'});

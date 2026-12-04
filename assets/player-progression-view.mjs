@@ -294,30 +294,31 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   seasonPicker.sync(seasonOptions.choices,seasonOptions.value,w.season,{reserved:data.state.period!=='season',disabled:seasonOptions.choices.length===0});
   legend.setAttribute('aria-label',w.attributes);
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
-  all.disabled=selected.length===PROGRESSION_KEYS.length;clear.disabled=selected.length===0;
+  const loading=data.status==='loading';
+  all.disabled=loading||selected.length===PROGRESSION_KEYS.length;clear.disabled=loading||selected.length===0;
   legend.replaceChildren(...selected.map(key=>{
    const b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),{class:'app-progression-legend-item','data-progression-legend-key':key,'aria-label':attributeLabel(key)+' · '+w.clear});
    b.append(swatch(key),node('span',{},attributeLabel(key)),node('span',{'aria-hidden':'true'},'×'));bindHighlight(b,key);return b;
   }));
   syncLegend();
-  const summaries=progressionAttributeSummaries(data.response,model),loading=data.status==='loading';
+  const summaries=progressionAttributeSummaries(data.response,model);
   attributesPanel.dataset.loading=String(loading);
   groups.replaceChildren(...Object.entries(PROGRESSION_GROUPS).map(([group,keys])=>{
    const col=node('section',{class:'app-progression-group'}),head=button(groupLabel(group),()=>change(toggleProgressionGroup(data.state,group,data.keyAttributes),'selection'),
     {class:'app-progression-group-toggle','aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
+   head.disabled=loading;
    col.append(head,...keys.map(key=>{
     const checked=selected.includes(key),b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),
      {class:'app-progression-attribute','aria-pressed':String(checked),'data-progression-attribute':key});
+    b.disabled=loading;
     b.append(swatch(key),node('span',{class:'app-progression-attribute-name'},attributeLabel(key)));
     const summary=summaries.get(key),arrow=node('span',{class:'app-progression-attribute-arrow','aria-hidden':'true'});
     const placeholder=()=>node('span',{class:'app-skeleton-bar app-progression-attribute-skeleton','aria-hidden':'true'});
     if(summary?.arrow){arrow.dataset.band=summary.arrow.band;const picture=svg('svg',{viewBox:'0 0 16 16'});picture.append(svg('path',{d:'M2 8H13M9 4L13 8L9 12',transform:'rotate(-'+summary.arrow.angle+' 8 8)'}));arrow.append(picture);}
     else if(loading)arrow.append(placeholder());
-    if(checked&&(summary||loading)){
-     const metric=node('span',{class:'app-progression-attribute-metric','aria-hidden':'true'});
-     if(summary){const gain=summary.delta?'(+'+summary.delta+')':'(0)';metric.append(node('strong',{'data-progression-end':''},String(summary.end)),node('span',{'data-progression-gain':''},gain));}
-     else metric.append(placeholder());
-     b.append(metric);
+    if(checked&&summary){
+     const metric=node('span',{class:'app-progression-attribute-metric','aria-hidden':'true'}),gain=summary.delta?'(+'+summary.delta+')':'(0)';
+     metric.append(node('strong',{'data-progression-end':''},String(summary.end)),node('span',{'data-progression-gain':''},gain));b.append(metric);
     }
     b.append(arrow);
     const description=attributeLabel(key)+(summary?(checked?': '+summary.end+' ':' · ')+(summary.delta?'(+'+summary.delta+')':'(0)')+(data.response.coverage.status==='partial'?' · '+w.partial:''):'');
@@ -381,7 +382,9 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const next={...data,...update},lang=locale(),key=progressionRenderKey(next,lang,attributeLabel,groupLabel);
   if(key===renderKey)return;
   renderKey=key;hideTip(false,true);data=next;
-  const w=progressionWords(lang),selected=selectedProgressionAttributes(data.state,data.keyAttributes);
+  // Loading is presentation-only: retain the requested selection in state,
+  // but do not expose any role defaults, manual selection or legend yet.
+  const w=progressionWords(lang),selected=data.status==='loading'?[]:selectedProgressionAttributes(data.state,data.keyAttributes);
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
   model=null;
   if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';}}
