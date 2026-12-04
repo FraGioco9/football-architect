@@ -153,11 +153,11 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 }
 .training-table :is(th,td){height:36px;padding:2px 6px;line-height:18px;vertical-align:middle}
 .training-table thead th{height:42px;font-size:12px;line-height:1.2}
-.training-table :is(th,td).training-grip-col{width:var(--training-grip-col-width);padding-inline:0;text-align:center}
+.training-table :is(th,td):is(.training-grip-col,.training-grip-reserve){width:var(--training-grip-col-width);padding-inline:0;text-align:center}
 .training-table :is(th,td).training-flag-col{width:var(--training-flag-col-width);padding-inline:4px;text-align:center}
 .training-table :is(th,td).training-age-col{width:var(--training-age-col-width);padding-inline:2px;text-align:center}
 .training-table :is(th,td).training-positions-col{width:var(--training-positions-col-width);text-align:left}
-.training-table :is(th,td).training-move-col{width:var(--training-move-col-width);text-align:center;padding-inline:3px}
+.training-table :is(th,td):is(.training-move-col,.training-move-reserve){width:var(--training-move-col-width);text-align:center;padding-inline:3px}
 .training-table :is(th,td).training-target-col{width:var(--training-target-col-width);text-align:left}
 .training-table td.training-move-col,.training-individual-table td.training-target-col{padding-block:1px}
 .training-table .training-name-col{text-align:left}
@@ -174,12 +174,9 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-table th[aria-sort=ascending] .training-sort-chevron{visibility:visible;transform:rotate(180deg)}
 .training-table th[aria-sort=descending] .training-sort-chevron{visibility:visible}
 .training-flag-col .training-sort,.training-age-col .training-sort{justify-content:center}
-.training-age-col .training-sort{position:relative}
-.training-age-col .training-sort-chevron{position:absolute;right:0;width:10px;height:10px}
-.training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-spacer-col-width:auto;--training-target-col-width:min(400px,calc(100% - var(--training-flag-col-width) - var(--training-name-col-width) - var(--training-positions-col-width) - var(--training-age-col-width)))}
+.training-individual-table{font-size:14px}
 .training-individual-table :is(th,td).training-name-col{width:var(--training-name-col-width)}
 .training-individual-table .training-individual-control{max-width:368px;margin-inline-start:auto}
 .training-individual-table :is(th,td).training-spacer-col{width:var(--training-spacer-col-width);padding:0}
@@ -197,15 +194,10 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 @container(max-width:390px){
  .training-group .training-table{--training-grip-col-width:20px;--training-flag-col-width:28px;--training-age-col-width:36px;--training-positions-col-width:clamp(72px,18%,84px);--training-move-col-width:40px}
  .training-group .training-table :is(th,td){padding-inline:4px}
- .training-group .training-table :is(th,td).training-grip-col{padding-inline:0}
+ .training-group .training-table :is(th,td):is(.training-grip-col,.training-grip-reserve){padding-inline:0}
  .training-group .training-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-group .training-table :is(th,td).training-age-col{padding-inline:2px}
- .training-group .training-table .training-move-col{padding-inline:2px}
- .training-individual-table{font-size:12px}
- .training-individual-table :is(th,td){padding-inline:4px}
- .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
- .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:4px;gap:3px}
- .training-table thead th{font-size:11px}
+ .training-group .training-table :is(.training-move-col,.training-move-reserve){padding-inline:2px}
 }
 
 /* Training: one compact session/action row, no redundant group-total label
@@ -352,7 +344,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-table .training-positions-col,.training-table .training-age-col{font-variant-numeric:tabular-nums;white-space:nowrap}
  .training-table .training-positions-col .fa-positions-layout{gap:4px}
  .training-table .training-positions-col .fa-positions-more{touch-action:manipulation}
- .training-table .training-age-col .training-sort .training-heading-text{max-width:100%}
  .training-dialog .app-search-close{min-width:36px;min-height:36px;touch-action:manipulation}
  .training-dialog-panel.app-search-panel{max-height:min(78dvh,560px);overscroll-behavior:contain}
  .training-group-actions .training-icon-action{width:32px;height:32px;min-height:32px}
@@ -483,7 +474,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 }
 .training-table .training-player-name{line-height:1.45}
 .training-sort.app-players-sort-button{align-items:center;line-height:1.4}
-.training-table .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-positions-col{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .training-table .training-target-col .training-heading-text{margin-inline-start:auto}
 
@@ -498,8 +488,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 }
 .training-table thead .training-sort .training-heading-text{flex:0 1 auto}
 .training-table thead .training-sort-chevron{flex-shrink:0}
-.training-table thead .training-age-col .training-heading-text{max-width:100%}
-.training-individual-table thead .training-age-col .training-sort .training-heading-text{max-width:100%}
 @container(max-width:440px){
  .training-table thead th{font-size:11px;letter-spacing:0}
  .training-table thead th.training-positions-col{padding-inline:4px}
@@ -511,13 +499,15 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
    hydrated one. Age remains centered over the values, regardless of sorting. */
 .training-individual-table thead{--training-sort-slot:14px}
 .training-individual-table[aria-hidden=true] thead :is(.training-name-col,.training-positions-col) .training-heading-text{padding-inline-end:var(--training-sort-slot)}
+/* Same single-line Age geometry across languages; give translated labels
+   the available width rather than reserving more than the actual arrow. */
 .training-individual-table thead .training-age-col .training-sort.app-players-sort-button{
  position:relative;display:flex;justify-content:center;align-items:center;
  height:auto;min-height:36px;padding:0;
 }
 .training-individual-table thead .training-age-col .training-heading-text{
  display:flex;align-items:center;justify-content:center;min-height:36px;
- max-width:100%;width:100%;padding:2px 12px;text-align:center;
+ max-width:100%;width:100%;padding:2px 10px;text-align:center;white-space:nowrap;overflow-wrap:normal;
 }
 .training-individual-table thead .training-age-col .training-sort-chevron{
  position:absolute;inset:50% 0 auto auto;width:10px;height:10px;translate:0 -50%;
@@ -525,10 +515,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 @container(max-width:440px){
  .training-individual-table thead{--training-sort-slot:12px}
 }
-/* Neutral action slots survive authorization in read-only Group, but never
-   contain interactive controls or expose private data. */
-.training-table :is(th,td).training-grip-reserve{width:var(--training-grip-col-width);padding-inline:0}
-.training-table :is(th,td).training-move-reserve{width:var(--training-move-col-width);padding-inline:3px}
 
 /* Compact Player heading may borrow the otherwise empty flag header, not
    the flag or player body cells. Keep a separate nationality sort hitbox in
@@ -536,7 +522,7 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 @container(max-width:720px){
  .training-individual-table{--training-player-header-borrow:max(0px,calc(var(--training-flag-col-width) - 16px))}
  .training-individual-table thead th.training-flag-col .training-sort{
-  width:12px;min-width:12px;max-width:12px;
+  width:12px;min-width:12px;max-width:12px;justify-content:center;margin-inline:0 auto;
  }
  .training-individual-table thead th.training-name-col .training-sort,
  .training-individual-table[aria-hidden=true] thead th.training-name-col .training-heading-text{
