@@ -9,6 +9,7 @@ import {abortUnless} from '../src/atomic-guard.ts';
 import {readOrderedContractEvidence as read} from '../src/ordered-contract-evidence.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareWrite,type StructuralRequest} from '../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
+import {prepareOrderedOperationPrefix} from '../src/ordered-operation-prefix.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
 
@@ -130,6 +131,19 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  expect(evidence[4].event).toEqual({kind:'renewal',oldId:renewed.result.oldContractId,newId:evidence[4].successorContractId,order:5,tick:32});
  expect(evidence[5].event).toEqual({kind:'close',termId:override.result.oldContractId,reason:'release',order:6,tick:32});
  expect(evidence[4].successorContractId).not.toBeNull();
+ // Audit the entire actual v2 prefix, including the two mandate operations.
+ const prefixScope={generation:gen,revision:34,seasonNumber:1,day:33,phase:'active' as const,watermark:9};
+ const prefix=await prepareOrderedOperationPrefix(db,prefixScope);
+ await db.batch(prefix.guards);
+ expect(prefix.operations).toHaveLength(9);
+ expect(prefix.operations.map(o=>o.version)).toEqual(Array(9).fill('v2'));
+ expect(prefix.operations.filter(o=>o.version!=='boundary-v1').map(o=>o.acquiredMandateId)).toEqual([null,null,null,null,null,null,null,evidence[7].acquiredMandateId,evidence[8].acquiredMandateId]);
+ expect(evidence[7].acquiredMandateId).not.toBeNull();
+ expect(evidence[8].closedMandateId).toBe(evidence[7].acquiredMandateId);
+ expect(evidence[8].acquiredMandateId).not.toBe(evidence[7].acquiredMandateId);
+ expect((await prepareOrderedOperationPrefix(db,prefixScope)).digest).toBe(prefix.digest);
+ for(const bad of [{...prefixScope,watermark:8},{...prefixScope,watermark:10},{...prefixScope,revision:35},{...prefixScope,watermark:129}])await expect(prepareOrderedOperationPrefix(db,bad)).rejects.toThrow();
+ expect(await facts()).toEqual(persisted);
  await expect(normalize(db,gen,10)).rejects.toThrow();
  await expect(normalize(db,'00000000-0000-4000-8000-000000000002',1)).rejects.toThrow();
 

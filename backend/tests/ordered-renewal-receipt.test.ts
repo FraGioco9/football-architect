@@ -5,6 +5,7 @@ import type {Database,Statement,SqlResult} from '../src/database.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../src/ordered-renewal-receipt.ts';
 import {prepareOrderedBoundaryReceipt as prepareBoundary,readOrderedBoundaryReceipt as readBoundary,type BoundaryReceipt} from '../src/ordered-season-boundary-receipt.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
+import {prepareOrderedOperationPrefix as prefix} from '../src/ordered-operation-prefix.ts';
 const generation='00000000-0000-4000-8000-000000000001';
 const terms={durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:1};
 const base={generation,playerId:1,clubKey:'IT-1',consentDigest:'a'.repeat(64),oldContractId:1};
@@ -120,4 +121,59 @@ run('boundary override binds original renewal end and rejects unlisted legacy du
  f.ins('UPDATE player_signed_contracts SET clock_end_tick=55 WHERE id=1');await assert.rejects(f.db.batch(a.guards));
  f.ins('UPDATE player_signed_contracts SET clock_end_tick=112 WHERE id=1');
  f.ins("UPDATE player_signed_contracts SET clock_end_event_order=3,clock_end_kind='retirement',clock_end_tick=56 WHERE id=1");await assert.rejects(f.db.batch(a.guards));
+});
+
+function prefixWorld(f:ReturnType<typeof fixture>,season=2,day=1){
+ f.s.exec(`ALTER TABLE world_state ADD COLUMN revision INTEGER;
+ ALTER TABLE world_state ADD COLUMN season_number INTEGER;
+ ALTER TABLE world_state ADD COLUMN day INTEGER;
+ ALTER TABLE world_state ADD COLUMN phase TEXT;
+ CREATE TABLE player_contract_clock_epochs(generation TEXT PRIMARY KEY,first_tick INTEGER,baseline_revision INTEGER,baseline_digest TEXT);`);
+ f.ins("INSERT INTO world_state(id,generation,revision,season_number,day,phase) VALUES(1,?,1000,?,?,'active')",generation,season,day);
+ f.ins('INSERT INTO player_contract_clock_epochs VALUES(?,0,1,?)',generation,'a'.repeat(64));
+ return {generation,revision:1000,seasonNumber:season,day,phase:'active' as const};
+}
+async function emptyBoundary(f:ReturnType<typeof fixture>,order:number,tick:number){
+ const p:BoundaryReceipt={schema:'contract-boundary-facts-v1',request:{generation,operationKey:'boundary-'+tick,boundaryTick:tick,qualificationDigest:'d'.repeat(64)},operationOrder:order,worldRevision:tick,recordedAtMs:2000+order,termClosures:[],mandateClosures:[]};
+ const a=await prepareBoundary(f.db,p);
+ f.ins('INSERT INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)',generation,order,p.request.operationKey,a.requestHash,tick,p.worldRevision,p.recordedAtMs,'season_boundary',a.resultJson,a.resultDigest);
+ f.ins('INSERT INTO pc_clock_fact_completions VALUES(?,?)',generation,order);f.ins('INSERT INTO pc_clock_fact_obligations VALUES(?,?)',generation,order);
+}
+run('prefix verifies v3 renewal/cancellation and a versioned boundary in one pinned stream',async f=>{
+ const s=prefixWorld(f);await f.install(renewal());await f.install(cancel());await emptyBoundary(f,3,56);
+ const p=await prefix(f.db,{...s,watermark:3});await f.db.batch(p.guards);
+ assert.deepEqual(p.operations.map(o=>o.version),['v3','v3','boundary-v1']);
+ assert.equal(p.digest,(await prefix(f.db,{...s,watermark:3})).digest);
+ f.ins('UPDATE player_contract_clock_operations SET result_digest=? WHERE operation_order=3','f'.repeat(64));
+ await assert.rejects(f.db.batch(p.guards));await assert.rejects(prefix(f.db,{...s,watermark:3}));
+});
+run('prefix rejects missing/extra operations, orphan facts, missing seals and stale world',async f=>{
+ const s=prefixWorld(f,1,33);const zero=await prefix(f.db,{...s,watermark:0});await f.db.batch(zero.guards);
+ await f.install(renewal());await assert.rejects(f.db.batch(zero.guards));
+ const scope={...s,watermark:1};const p=await prefix(f.db,scope);await f.db.batch(p.guards);
+ for(const bad of [{...scope,watermark:0},{...scope,watermark:2},{...scope,revision:999},{...scope,watermark:129}])await assert.rejects(prefix(f.db,bad));
+ f.ins('UPDATE player_signed_contracts SET clock_signed_order=2 WHERE id=2');await assert.rejects(prefix(f.db,scope));await assert.rejects(f.db.batch(p.guards));
+ f.ins('UPDATE player_signed_contracts SET clock_signed_order=1 WHERE id=2');
+ f.ins('DELETE FROM pc_clock_fact_obligations');await assert.rejects(prefix(f.db,scope));
+ f.ins('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',generation);
+ f.ins('INSERT INTO pc_clock_fact_completions VALUES(?,2)',generation);await assert.rejects(prefix(f.db,scope));f.ins('DELETE FROM pc_clock_fact_completions WHERE operation_order=2');
+ await emptyBoundary(f,3,56);await assert.rejects(prefix(f.db,{...s,watermark:3}));
+});
+run('prefix traverses multiple pages and rejects boundary or chronology drift',async f=>{
+ const s=prefixWorld(f,18);
+ for(let i=1;i<=17;i++)await emptyBoundary(f,i,i*56);
+ const scope={...s,watermark:17};const p=await prefix(f.db,scope);await f.db.batch(p.guards);
+ assert.deepEqual(p.operations.map(o=>o.operationOrder),Array.from({length:17},(_,i)=>i+1));
+ f.ins('UPDATE player_contract_clock_operations SET observed_tick=56 WHERE operation_order=17');
+ await assert.rejects(prefix(f.db,scope));await assert.rejects(f.db.batch(p.guards));
+});
+
+run('prefix requires every crossed boundary, but never invents pre-epoch receipts',async f=>{
+ const s=prefixWorld(f,3);
+ await assert.rejects(prefix(f.db,{...s,watermark:0}));
+ await emptyBoundary(f,1,112);await assert.rejects(prefix(f.db,{...s,watermark:1}));
+ f.ins('UPDATE player_contract_clock_epochs SET first_tick=56');
+ const p=await prefix(f.db,{...s,watermark:1});await f.db.batch(p.guards);
+ f.ins('UPDATE player_contract_clock_epochs SET first_tick=112');
+ await assert.rejects(prefix(f.db,{...s,watermark:1}));await assert.rejects(f.db.batch(p.guards));
 });

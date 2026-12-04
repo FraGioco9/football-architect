@@ -26,13 +26,13 @@ export async function prepareOrderedOrdinaryLineageEvidence(db:Database,generati
     event={kind:'renewal',oldId:t.id,newId:e.successorContractId,order:operationOrder,tick:p.observedTick};
    }else event={kind:'close',termId:t.id,reason:t.kind,order:operationOrder,tick:p.observedTick};
   }
-  return {version:'v2' as const,playerId:p.playerId,operationOrder,observedTick:p.observedTick,successorContractId:e.successorContractId,event,
+  return {version:'v2' as const,playerId:p.playerId,operationOrder,observedTick:p.observedTick,successorContractId:e.successorContractId,acquiredMandateId:e.acquiredMandateId,closedMandateId:p.oldMandateId,event,
    guards:[...e.guards,abortUnless(db,'SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND result_json=? AND kind=?',[generation,operationOrder,row.result_json,row.kind])]};
  }
  if(schema==='contract-renewal-facts-v3'){
   const e=await readOrderedRenewalReceipt(db,generation,operationOrder),p=e.receipt,q=p.request;
   const event:LineageEvent=q.kind==='renewal'?{kind:'renewal',oldId:q.oldContractId,newId:p.successorContractId,order:operationOrder,tick:p.observedTick}:{kind:'cancel_renewal',oldId:q.oldContractId,newId:p.successorContractId,renewalOrder:q.renewalOrder,order:operationOrder,tick:p.observedTick};
-  return {version:'v3' as const,playerId:q.playerId,operationOrder,observedTick:p.observedTick,successorContractId:q.kind==='renewal'?p.successorContractId:null,event,
+  return {version:'v3' as const,playerId:q.playerId,operationOrder,observedTick:p.observedTick,successorContractId:q.kind==='renewal'?p.successorContractId:null,acquiredMandateId:null,closedMandateId:null,event,
    guards:[...e.guards,abortUnless(db,'SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND result_json=? AND kind=?',[generation,operationOrder,row.result_json,row.kind])]};
  }
  return invalid();

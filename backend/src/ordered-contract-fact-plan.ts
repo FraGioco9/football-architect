@@ -216,5 +216,12 @@ export async function prepareOrderedV2ReceiptEvidence(db:Database,generation:str
   successorContractId=found.id;
   guards.push(abortUnless(db,'SELECT 1 FROM player_signed_contracts WHERE id=? AND world_generation=? AND clock_signed_order=? AND player_id=? AND signing_key=?',[found.id,generation,operationOrder,r.playerId,r.signingKey]));
  }
- return {receipt:r,successorContractId,guards};
+ let acquiredMandateId:number|null=null;
+ if(r.newMandate){
+  const found=await db.prepare('SELECT id FROM player_agent_mandates WHERE world_generation=? AND clock_start_order=? AND player_id=? AND acquisition_key=?').bind(generation,operationOrder,r.playerId,r.acquisitionKey).first<{id:number}>();
+  if(!found||!int(found.id,1))return invalid('historical_acquisition');
+  acquiredMandateId=found.id;
+  guards.push(abortUnless(db,'SELECT 1 FROM player_agent_mandates WHERE id=? AND world_generation=? AND clock_start_order=? AND player_id=? AND acquisition_key=?',[found.id,generation,operationOrder,r.playerId,r.acquisitionKey]));
+ }
+ return {receipt:r,successorContractId,acquiredMandateId,guards};
 }
