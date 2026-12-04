@@ -500,3 +500,14 @@ test('Admin document globals and access notifications use one canonical FC contr
  assert.ok(monitoring.includes("const v=state==='checking'?'':"));
  for(const name of ['matches','audit'])assert.ok(read('assets/admin-'+name+'.css').includes('[data-admin-'+name+'][aria-busy="true"] .inspection-skeleton{display:none!important}'));
  });
+
+ test('#983 Economy/Reset/License pending reads remain silent',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const inspection=read('assets/admin-inspection.js'),licenses=read('assets/admin-licenses.js');
+ assert.ok(inspection.includes("status.textContent=statusKey==='checking'?'':"));
+ assert.ok(inspection.includes("busy=true;sync();msg.textContent=''"));
+ assert.ok(inspection.includes("periodStatus&&periodStatus!=='periodsLoading'"));
+ assert.ok(!inspection.includes("else if(!page.data){for(let i=0;i<5;i++)"));
+ assert.ok(licenses.includes("gate.textContent='';gate.hidden=true;"));
+ assert.ok(read('admin/licenses/index.html').includes('<p data-licenses-gate role="status" aria-live="polite" hidden></p>'));
+ });

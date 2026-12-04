@@ -972,6 +972,8 @@ try{
        if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
        assert.equal(before.length,view==='group'?0:1,'Only guaranteed tables may paint during a read');
        assert.equal(await prepaint.locator('[data-training-grid]').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-grid] > *').count(),0,'No speculative Group cards in DOM');
+       assert.equal(await prepaint.locator('[data-training-toolbar] > *').count(),0,'No speculative create-group control in DOM');
        assert.equal(await prepaint.locator('[data-training-toolbar]').isVisible(),false);
        assert.equal(await prepaint.locator('[data-training-individual] tbody').isVisible(),false);
        assert.equal(await prepaint.locator('[data-training-status]').evaluate(el=>el.getBoundingClientRect().width<=1),true,'pending status is visually clipped');

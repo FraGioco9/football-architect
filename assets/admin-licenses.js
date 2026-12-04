@@ -277,7 +277,7 @@
   }
   host.hidden=false;
   root.hidden=false;
-  gate.textContent=l('loading');
+  gate.textContent='';gate.hidden=true;
   translate();
   el('[data-licenses-find]').addEventListener('click',lookup);
   query.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();lookup()}});
