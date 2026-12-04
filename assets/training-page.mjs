@@ -1,6 +1,5 @@
-/** D13-I04/I05 Group and Individual views. No POST or browser persistence until shared I06 Save
- * and assisted conflict handling. The server alone determines permission. */
-import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort} from './training-group-model.mjs';
+/** D13-I06: shared in-memory draft and explicit atomic Save. Server authority is decisive. */
+import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort,trainingSavePayload,reconcileTrainingDraft} from './training-group-model.mjs';
 import './routes-registry.js';
 const host=document.getElementById('training-page');
 const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
@@ -26,6 +25,14 @@ const attributeWords={
 const iw=i=>individualWords[locale()][i];
 const attrLabel=key=>attributeWords[locale()].split('|')[attributeKeys.indexOf(key)]??key;
 const targetLabel=(p,target)=>target.mode==='Position'?iw(2)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
+const saveWords={
+ en:['Unsaved changes','Save','Saving…','Configuration changed','Review changes','Save failed. Your draft is retained.','Retry same Save','Keep my change','Use server value','Continue editing','World changed. Draft discarded.','Leave without saving?','Departed / new membership','New member','Focus completed','Select group','Group layout','Name','Program','Group','Individual target','Reload to verify access','Changes may have been saved; retry the identical request.','Configuration is not ready.','Resolve every item first.','Discard draft'],
+ it:['Modifiche non salvate','Salva','Salvataggio…','Configurazione modificata','Rivedi modifiche','Salvataggio fallito. Bozza conservata.','Riprova stesso salvataggio','Mantieni la mia modifica','Usa valore del server','Continua a modificare','Mondo cambiato. Bozza annullata.','Uscire senza salvare?','Uscita / nuova appartenenza','Nuovo giocatore','Focus completato','Seleziona gruppo','Struttura gruppi','Nome','Programma','Gruppo','Obiettivo individuale','Ricarica per verificare l’accesso','Il salvataggio potrebbe essere riuscito; riprova la richiesta identica.','Configurazione non pronta.','Risolvi prima ogni elemento.','Annulla bozza'],
+ de:['Ungespeicherte Änderungen','Speichern','Wird gespeichert…','Konfiguration geändert','Änderungen prüfen','Speichern fehlgeschlagen. Entwurf erhalten.','Gleiche Anfrage erneut senden','Meine Änderung behalten','Serverwert verwenden','Weiter bearbeiten','Welt geändert. Entwurf verworfen.','Ohne Speichern verlassen?','Abgang / neue Mitgliedschaft','Neuer Spieler','Fokus abgeschlossen','Gruppe wählen','Gruppenstruktur','Name','Programm','Gruppe','Individuelles Ziel','Zugriff erneut prüfen','Speichern möglicherweise erfolgt; identische Anfrage wiederholen.','Konfiguration nicht bereit.','Zuerst alle Konflikte lösen.','Entwurf verwerfen'],
+ es:['Cambios sin guardar','Guardar','Guardando…','Configuración modificada','Revisar cambios','Error al guardar. Borrador conservado.','Repetir la misma solicitud','Mantener mi cambio','Usar valor del servidor','Seguir editando','Mundo cambiado. Borrador descartado.','¿Salir sin guardar?','Salida / nueva afiliación','Nuevo jugador','Enfoque completado','Elegir grupo','Estructura de grupos','Nombre','Programa','Grupo','Objetivo individual','Recargar para verificar acceso','Es posible que se haya guardado; repite la solicitud idéntica.','Configuración no disponible.','Resuelve todos los conflictos primero.','Descartar borrador'],
+ fr:['Modifications non enregistrées','Enregistrer','Enregistrement…','Configuration modifiée','Revoir les modifications','Échec. Brouillon conservé.','Répéter la même requête','Garder ma modification','Utiliser la valeur serveur','Continuer les modifications','Monde modifié. Brouillon abandonné.','Quitter sans enregistrer ?','Départ / nouvelle affiliation','Nouveau joueur','Cible atteinte','Choisir un groupe','Structure des groupes','Nom','Programme','Groupe','Cible individuelle','Recharger pour vérifier l’accès','Enregistrement possible ; répéter la requête identique.','Configuration non disponible.','Résoudre tous les conflits d’abord.','Abandonner le brouillon']
+};
+const sw=i=>saveWords[locale()][i];
 const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,action)=>{const n=el('button','training-control',text);n.type='button';n.onclick=action;return n};
@@ -38,9 +45,11 @@ function mount(){
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',editor=null,drag=null,suspended=false;
  let filter='all',sort=null,order='desc',individualLifetime=null;
+ let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
+ const endpoint='/api/player/clubs/'+clubKey+'/training';
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
- const editable=()=>!suspended&&phase==='ready'&&snapshot?.authority?.canEdit===true;
- function clearPrivate(){individualLifetime?.abort();individualLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
+ const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
+ function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;individualLifetime?.abort();individualLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
  function localized(){
   for(const node of host.querySelectorAll('[data-training-label]'))if(node!==status)node.textContent=w(node.dataset.trainingLabel);
   for(const node of host.querySelectorAll('[data-individual-heading]'))node.textContent=iw(0);
@@ -72,19 +81,18 @@ function mount(){
  }
  function render(){
   localized();const view=updateTabs();
-  if(phase==='loading'){status.textContent=w('loading');return}
+  if(phase==='loading'){status.textContent=w('loading');draftStatus.hidden=true;return}
   individualLifetime?.abort();individualLifetime=null;
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
-  if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load()));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
+  if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load(resume?'restore':'discard')));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
   sessionLabel.textContent=sessionText(snapshot.session);readOnly.hidden=snapshot.authority.canEdit===true;
   if(view==='individual')renderIndividual();
   toolbar.append(el('span','training-group-count',draft.groups.length+' / 8 '+w('groups')));
   if(editable()&&draft.groups.length<8)toolbar.append(button(w('newGroup'),()=>{editor={type:'create',groupId:'custom-'+crypto.randomUUID(),name:''};render();host.querySelector('[data-training-name-input]')?.focus()}));
   if(editor?.type==='create'&&editable())toolbar.append(nameEditor(editor));
   if(view==='group')for(const entry of trainingGroupRows(draft,snapshot.roster,locale()))grid.append(groupCard(entry));
-  draftStatus.hidden=!dirty();draftStatus.replaceChildren();
-  if(dirty())draftStatus.append(w('unsaved')+' ',button(w('discard'),()=>{if(confirm(w('confirm')))void load()}));
+  renderSaveBar();
  }
  function renderIndividual(){
   individualLifetime=new AbortController();const signal=individualLifetime.signal;
@@ -205,33 +213,119 @@ function mount(){
  }
  function highlight(target){for(const node of grid.querySelectorAll('[data-training-group]'))node.classList.toggle('is-drop-target',node===target)}
  function clearDrag(){drag=null;highlight(null)}
- async function load(){
+ function validateProjection(value){
+  if(value?.clubKey!==clubKey||value.authority?.canRead!==true||!Array.isArray(value.roster)||value.roster.some(p=>!Array.isArray(p.secondaryPositions)||typeof p.nationality!=='string'||!Number.isSafeInteger(p.age)||typeof p.affiliationToken!=='string'))throw Error('invalid authorization');
+  if(value.configuration?.status==='reconciliation_required')return null;
+  if(!/^[a-f0-9]{64}$/.test(value.version?.token)||!/^[a-f0-9]{64}$/.test(value.version?.worldEpoch))throw Error('invalid version');
+  const next=createTrainingDraft(value);
+  const eligible=new Map(value.roster.map(p=>[p.id,individualChoices(p).flatMap(g=>g.options)]));
+  if(next.assignments.some(a=>!eligible.get(a.playerId)?.some(o=>o.key===individualKey(a.individual)&&!o.disabled)))throw Error('invalid committed target');
+  return next;
+ }
+ function accept(value,next,token){
+  snapshot=value;base=next;draft=createTrainingDraft(value);csrf=value.authority.canEdit?token:'';
+  attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;phase='ready';
+  window.fcClubTrainingNavigation?.accept(value);
+ }
+ function stash(){return snapshot&&base&&draft?{snapshot:attempt?.original??snapshot,base,draft:attempt?.local??draft,attempt,review}:null}
+ function beginReview(previous,value,next,token,forceReview=false){
+  accept(value,next,token);
+  if(!value.authority.canEdit)return;
+  if(previous.snapshot.version.worldEpoch!==value.version.worldEpoch){saveError=sw(10);return}
+  if(previous.attempt&&!forceReview){
+   // A previous POST may have committed even if the authoritative version
+   // advanced. Retain the exact key and bytes, but show only the fresh
+   // projection when the old baseline is no longer current.
+   if(previous.snapshot.version.token===value.version.token)draft=previous.draft;
+   attempt=previous.attempt;saveError='ambiguous';return;
+  }
+  const old=previous.review?.original??previous.snapshot,local=previous.review?.local??previous.draft;
+  if(old.version.token===value.version.token&&!previous.review&&!forceReview){draft=local;return}
+  review={original:old,local,latest:value,choices:{}};reviewOpen=false;
+  draft=next;
+ }
+ function renderSaveBar(){
+  draftStatus.replaceChildren();
+  const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
+  draftStatus.hidden=!visible;if(!visible)return;
+  const label=el('span','training-save-label',saving?sw(2):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
+  const actions=el('div','training-save-actions');
+  const discard=button(w('discard'),()=>{if(confirm(w('confirm')))void load('discard')});discard.disabled=saving;discard.dataset.trainingDiscard='';
+  if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
+  else if(dirty()||attempt){
+   const save=button(attempt?sw(6):sw(1),()=>void saveDraft());save.dataset.trainingSave='';save.disabled=saving||!csrf;actions.append(discard,save);
+  }else{actions.append(button(w('cancel'),()=>{saveError='';renderSaveBar()}))}
+  draftStatus.append(label,actions);
+  if(review&&reviewOpen){
+   const result=reconcileTrainingDraft(review.original,review.local,review.latest,review.choices);
+   const panel=el('section','training-review-panel');panel.setAttribute('aria-label',sw(4));
+   const kindText={name:sw(17),program:sw(18),group:sw(19),member:sw(19),target:sw(20),missing:sw(15),layout:sw(16),occupied:sw(17),departed:sw(12),entrant:sw(13),completed:sw(14)};
+   const groupLabel=id=>[...review.latest.configuration.groups,...review.local.groups].find(g=>g.id===id)?.name??id;
+   const describe=v=>v===undefined?'—':Array.isArray(v)?v.map(g=>g.name).join(', '):typeof v==='object'?v.mode==='Position'?iw(2)+' - '+v.position:v.mode==='Focus'?attrLabel(v.attribute):v.name+' · '+v.program:groupLabel(v);
+   for(const notice of result.notices)panel.append(el('p','training-review-notice',kindText[notice.kind]+' · '+notice.entity));
+   for(const issue of result.conflicts){
+    const row=el('div','training-review-item');row.append(el('strong','',kindText[issue.kind]+' · '+groupLabel(issue.entity)));
+    const choices=select(kindText[issue.kind]+' · '+issue.entity);choices.dataset.trainingConflict=issue.id;choices.append(option('',sw(24)));
+    for(const o of issue.options)choices.append(option(o.key,(o.key==='local'?sw(7)+' — ':o.key==='server'?sw(8)+' — ':'')+describe(o.value)));
+    choices.onchange=()=>{if(choices.value){review.choices[issue.id]=choices.value;renderSaveBar()}};row.append(choices);panel.append(row);
+   }
+   const done=button(sw(9),()=>{const result=reconcileTrainingDraft(review.original,review.local,review.latest,review.choices);if(result.conflicts.length)return;draft=result.draft;review=null;reviewOpen=false;saveError='';render()});
+   done.dataset.trainingReviewDone='';done.disabled=!!result.conflicts.length;if(Object.keys(review.choices).length)panel.append(button(w('cancel'),()=>{review.choices={};renderSaveBar()}));panel.append(done);draftStatus.append(panel);
+  }
+ }
+ async function saveDraft(){
+  if(saving||review||!snapshot?.authority?.canEdit||!csrf||(!dirty()&&!attempt))return;
+  if(!attempt)attempt={key:crypto.randomUUID(),body:JSON.stringify(trainingSavePayload(snapshot,draft)),original:snapshot,local:draft};
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  if(phase!=='loading')clearPrivate();phase='loading';grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
+  saving=true;saveError='';render();
+  try{
+   const response=await fetch(endpoint,{method:'POST',credentials:'same-origin',cache:'no-store',signal,headers:{'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':attempt.key},body:attempt.body});
+   if(mine!==ticket||suspended)return;
+   if(response.status===401||response.status===403){clearPrivate();await load();return}
+   if(response.status===409){const previous=stash();attempt=null;saving=false;await load('review',previous);return}
+   if(!response.ok){
+    if(response.status<500){const previous=stash();attempt=null;if(previous?.snapshot.version.token!==snapshot.version.token){saving=false;await load('review',previous);return}saveError=sw(5)}else saveError='ambiguous';
+    saving=false;render();return;
+   }
+   const result=await response.json();if(mine!==ticket||suspended)return;
+   if(!['saved','unchanged'].includes(result?.save?.status)||typeof result.save.replayed!=='boolean')throw Error('unconfirmed Save');
+   const next=validateProjection(result.training);
+   if(!next){clearPrivate();await load();return}
+   accept(result.training,next,csrf);render();
+  }catch{if(mine===ticket&&!suspended){saving=false;saveError='ambiguous';render()}}
+ }
+ async function load(mode='discard',retained=null){
+  const previous=retained??(mode==='review'?stash():mode==='restore'?resume:mode==='discard'?(stash()??resume):null);
+  const old=previous;
+  const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
+  if(phase!=='loading')clearPrivate();resume=old;phase='loading';grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
   if(!clubKey){phase='unavailable';render();return}
   try{
-   const response=await fetch('/api/player/clubs/'+clubKey+'/training',{credentials:'same-origin',cache:'no-store',signal});
+   const response=await fetch(endpoint,{credentials:'same-origin',cache:'no-store',signal});
    if(mine!==ticket||suspended)return;
-   if(!response.ok){phase=response.status===401?'auth':response.status===403?'denied':'unavailable';clearPrivate();render();return}
+   if(!response.ok){const denied=response.status===401||response.status===403;phase=response.status===401?'auth':response.status===403?'denied':'unavailable';clearPrivate();if(!denied)resume=old;render();return}
    const value=await response.json();if(mine!==ticket||suspended)return;
-   if(value?.clubKey!==clubKey||value.authority?.canRead!==true||!Array.isArray(value.roster)||value.roster.some(p=>!Array.isArray(p.secondaryPositions)||typeof p.nationality!=='string'||!Number.isSafeInteger(p.age)))throw Error('invalid authorization');
-   window.fcClubTrainingNavigation?.accept(value);
-   if(value.configuration?.status==='reconciliation_required'){phase='reconcile';clearPrivate();window.fcClubTrainingNavigation?.accept(value);render();return}
-   const nextBase=createTrainingDraft(value);
-   const eligible=new Map(value.roster.map(p=>[p.id,individualChoices(p).flatMap(g=>g.options)]));
-   if(nextBase.assignments.some(a=>!eligible.get(a.playerId)?.some(o=>o.key===individualKey(a.individual)&&!o.disabled)))throw Error('invalid committed target');
-   base=nextBase;draft=createTrainingDraft(value);snapshot=value;phase='ready';render();
-  }catch{if(mine===ticket&&!suspended){clearPrivate();phase='unavailable';render()}}
+   const next=validateProjection(value),token=response.headers.get('X-CSRF-Token')??'';
+   if(!next){phase='reconcile';clearPrivate();if(value.authority.canEdit)resume=old;window.fcClubTrainingNavigation?.accept(value);render();return}
+   if(value.authority.canEdit&&!token)throw Error('missing CSRF');
+   if(old&&mode!=='discard')beginReview(old,value,next,token,mode==='review');else accept(value,next,token);
+   render();
+  }catch{if(mine===ticket&&!suspended){clearPrivate();resume=old;phase='unavailable';render()}}
  }
  host.querySelector('[data-training-tabs]').addEventListener('click',e=>{
   const link=e.target.closest('[data-training-view]');if(!link||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey)return;e.preventDefault();if(link.href!==location.href)history.pushState(history.state,'',link.href);editor=null;render();
  });
  host.addEventListener('click',e=>{for(const popup of host.querySelectorAll('.training-help-popup:not([hidden])'))if(!popup.parentElement.contains(e.target)){popup.hidden=true;popup.previousElementSibling.setAttribute('aria-expanded','false')}});
  window.addEventListener('popstate',()=>{editor=null;render()});
- window.addEventListener('beforeunload',e=>{if(dirty()){e.preventDefault();e.returnValue=''}});
- window.addEventListener('pagehide',()=>{suspended=true;ticket++;controller?.abort();clearPrivate();phase='loading'});
- window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;void load()}});
+ const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
+ document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||a.target&&a.target!=='_self'||a.hasAttribute('download'))return;const url=new URL(a.href,location.href);if(url.pathname===location.pathname&&url.origin===location.origin)return;if(pending()){if(!confirm(sw(11))){e.preventDefault();e.stopImmediatePropagation()}else leaving=true}},true);
+ window.addEventListener('beforeunload',e=>{if(pending()&&!leaving){e.preventDefault();e.returnValue=''}});
+ window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading'});
+ window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;leaving=false;void load('restore')}});
  window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
+ const pane=document.querySelector('.fc-shell-content-scroll')??host;
+ const positionBar=()=>{const rect=pane.getBoundingClientRect();host.style.setProperty('--training-popup-center',(rect.left+rect.width/2)+'px')};
+ new ResizeObserver(positionBar).observe(pane);window.addEventListener('resize',positionBar);positionBar();
  localized();updateTabs();void load();
 }

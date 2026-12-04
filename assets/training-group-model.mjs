@@ -92,3 +92,86 @@ export function nextIndividualSort(current,order,key){
  if(order==='desc')return {sort:key,order:'asc'};
  return {sort:null,order:'desc'};
 }
+
+// D13-I06: compare three authoritative snapshots; never persist or retry here.
+const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+export function trainingSavePayload(snapshot,draft){
+ require(snapshot.authority?.canEdit===true&&snapshot.configuration?.status==='ready'&&/^[a-f0-9]{64}$/.test(snapshot.version?.token),'invalid_save_baseline');
+ return {expectedVersion:snapshot.version.token,configuration:{groups:draft.groups.map(({id,name,program})=>({id,name,program})),assignments:[...draft.assignments].sort((a,b)=>a.playerId-b.playerId).map(({playerId,groupId,individual})=>({playerId,groupId,individual:{...individual}}))}};
+}
+export function reconcileTrainingDraft(original,local,latest,choices={}){
+ require(original.clubKey===latest.clubKey&&latest.authority?.canEdit===true,'authority_changed');
+ const server=createTrainingDraft(latest),baseline=createTrainingDraft(original);
+ if(original.version.worldEpoch!==latest.version.worldEpoch)return {reset:true,draft:server,conflicts:[],notices:[]};
+ const conflicts=[],notices=[];
+ function choose(id,kind,entity,options,fallback){
+  const found=options.find(o=>o.key===choices[id]);
+  if(found)return found.value;
+  conflicts.push({id,kind,entity,options});return fallback;
+ }
+ function merge(id,kind,entity,b,l,s){
+  if(equal(l,b))return s;
+  if(equal(s,b)||equal(l,s))return l;
+  return choose(id,kind,entity,[{key:'local',value:l},{key:'server',value:s}],s);
+ }
+ const maps=[baseline,local,server].map(d=>new Map(d.groups.map(g=>[g.id,g])));
+ const groupIds=[...new Set([...server.groups,...local.groups,...baseline.groups].map(g=>g.id))];
+ let groups=[];
+ for(const id of groupIds){
+  const [b,l,s]=maps.map(m=>m.get(id));
+  let g;
+  if(b&&l&&s)g={...s,name:merge('name:'+id,'name',id,b.name,l.name,s.name),program:merge('program:'+id,'program',id,b.program,l.program,s.program)};
+  else g=merge('group:'+id,'group',id,b,l,s);
+  if(g)groups.push({...g});
+ }
+ // Concurrent additions/renames can violate count or name uniqueness even
+ // when field-level edits do not overlap. Explicitly choose a group layout,
+ // keeping compatible edits on groups present in the selected layout.
+ const validGroups=gs=>gs.length>=4&&gs.length<=8&&PERMANENT_GROUPS.every(id=>gs.some(g=>g.id===id))&&new Set(gs.map(g=>g.name.toLowerCase().normalize('NFC'))).size===gs.length;
+ if(!validGroups(groups)){
+  const merged=groups;
+  const layout=side=>{const ids=new Set(side.groups.map(g=>g.id));const proposed=merged.filter(g=>ids.has(g.id));return validGroups(proposed)?proposed:side.groups.map(g=>({...g}));};
+  groups=choose('layout','layout','',[{key:'local',value:layout(local)},{key:'server',value:layout(server)}],layout(server));
+ }
+ const oldPlayers=new Map(original.roster.map(p=>[p.id,p])),newPlayers=new Map(latest.roster.map(p=>[p.id,p]));
+ const baseAssignments=new Map(baseline.assignments.map(a=>[a.playerId,a])),localAssignments=new Map(local.assignments.map(a=>[a.playerId,a]));
+ for(const old of original.roster)if(!newPlayers.has(old.id)||newPlayers.get(old.id).affiliationToken!==old.affiliationToken)notices.push({kind:'departed',entity:old.displayName});
+ const assignments=[];
+ for(const s of server.assignments){
+  const p=newPlayers.get(s.playerId),old=oldPlayers.get(s.playerId),b=baseAssignments.get(s.playerId),l=localAssignments.get(s.playerId);
+  let groupId=s.groupId,individual=s.individual;
+  if(old&&b&&l&&old.affiliationToken===p.affiliationToken){
+   groupId=merge('member:'+p.id,'member',p.displayName,b.groupId,l.groupId,s.groupId);
+   const options=individualChoices(p).flatMap(g=>g.options);
+   const allowed=t=>options.some(o=>o.key===individualKey(t)&&!o.disabled);
+   if(l.individual.mode==='Focus'&&p.attributes[l.individual.attribute]===99){
+    individual={mode:'Position',position:p.primaryPosition};notices.push({kind:'completed',entity:p.displayName});
+   }else if(!allowed(l.individual)){
+    individual=choose('target-invalid:'+p.id,'target',p.displayName,[{key:'server',value:s.individual},{key:'primary',value:{mode:'Position',position:p.primaryPosition}}],s.individual);
+   }else individual=merge('target:'+p.id,'target',p.displayName,b.individual,l.individual,s.individual);
+  }else notices.push({kind:'entrant',entity:p.displayName});
+  if(!groups.some(g=>g.id===groupId)){
+   groupId=choose('missing:'+p.id,'missing',p.displayName,groups.map(g=>({key:g.id,value:g.id})),groups.some(g=>g.id===s.groupId)?s.groupId:groups[0].id);
+  }
+  assignments.push({playerId:p.id,groupId,individual:{...individual}});
+ }
+ // D13-03 forbids a rename with final occupants. Resolve it explicitly:
+ // retaining the server name preserves memberships and unrelated programs.
+ for(const g of groups){
+  const s=maps[2].get(g.id);
+  if(s&&g.name!==s.name&&assignments.some(a=>a.groupId===g.id)){
+   g.name=choose('occupied:'+g.id,'occupied',g.id,[{key:'server',value:s.name}],s.name);
+  }
+ }
+ // A reverted rename can introduce a duplicate; block until user selects
+ // an explicitly valid server layout instead of sending an invalid draft.
+ if(!validGroups(groups)){
+  const fixed=choose('layout-final','layout','',[{key:'server',value:server.groups.map(g=>({...g}))}],server.groups.map(g=>({...g})));
+  groups=fixed;
+  for(const a of assignments)if(!groups.some(g=>g.id===a.groupId)){
+   const s=server.assignments.find(x=>x.playerId===a.playerId);
+   a.groupId=choose('missing-final:'+a.playerId,'missing',newPlayers.get(a.playerId).displayName,groups.map(g=>({key:g.id,value:g.id})),s.groupId);
+  }
+ }
+ return {reset:false,draft:{groups,assignments},conflicts,notices};
+}

@@ -864,13 +864,16 @@ try{
  // D13 Group route uses only a server response, and group edits stay local.
  const trainingContext=await browser.newContext({viewport:{width:1440,height:900}});
  try{
-  const page=await trainingContext.newPage();let reads=0,mode='write';
+  const page=await trainingContext.newPage();let reads=0,writes=0,mode='write',version='a'.repeat(64),postMode='ok',lastKey='',lastBody='';
   const ids=['goalkeepers','defenders','midfielders','forwards'];
   const names=['Goalkeepers','Defenders','Midfielders','Forwards'];
   const programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map((id,i)=>({id,category:i===0?'general':i<5?'department':i<11?'technical':i<15?'mental_tactical':i<19?'physical':'goalkeeping',targetType:i===0?'natural_position':'attributes',attributes:i===0?[]:['passing']}));
   const configuration={status:'ready',groups:ids.map((id,i)=>({id,name:names[i],program:programs[i+1].id,permanent:true})),assignments:[{playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]};
   await page.route('**/api/player/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
-  await page.route('**/api/player/clubs/*/training',r=>{reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({json:{clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],attributes:{"passing":99,"technique":50,"dribbling":50,"shooting":84,"crossing":50,"tackling":50,"marking":50,"heading":50,"vision":50,"positioning":50,"decisions":50,"composure":50,"speed":50,"strength":50,"stamina":50,"agility":50,"gk_reflexes":50,"gk_handling":50,"gk_positioning":50,"gk_aerial":50}}],catalog:{programs}}})});
+  const trainingProjection=()=>({clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:version,worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'fixture-episode',attributes:{passing:99,technique:50,dribbling:50,shooting:84,crossing:50,tackling:50,marking:50,heading:50,vision:50,positioning:50,decisions:50,composure:50,speed:50,strength:50,stamina:50,agility:50,gk_reflexes:50,gk_handling:50,gk_positioning:50,gk_aerial:50}}],catalog:{programs}});
+  await page.route('**/api/player/clubs/*/training',r=>{
+   if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return r.abort()}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
+   reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:trainingProjection()})});
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
   assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
@@ -884,7 +887,7 @@ try{
   const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
   const row=page.locator('[data-individual-player="42"]'),height=await row.evaluate(el=>el.getBoundingClientRect().height);
   await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
-  await page.locator('[data-menu-value="Focus:passing"]').click();assert.match(await target.innerText(),/Position - ST/);
+  await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
   await page.locator('[data-training-individual-filter]').selectOption('Position');assert.equal(await row.count(),0);
   await page.locator('[data-training-individual-filter]').selectOption('Focus');await row.waitFor();assert.equal(reads,1);
@@ -895,7 +898,11 @@ try{
   await page.locator('[data-training-view="individual"]').click();await target.waitFor();assert.match(await target.innerText(),/Shooting \(84\)/);
   await page.locator('[data-training-view="group"]').click();
   assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
+  page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-player-id="42"] a').click();assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
   page.on('dialog',dialog=>dialog.accept());
+  postMode='network';await page.locator('[data-training-save]').click();await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);
+  await page.locator('[data-player-id="42"] select').selectOption('goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await page.locator('[data-training-conflict="member:42"]').selectOption('local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,3);
+  configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
   mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
   assert.equal(await page.locator('[data-training-grid] select').count(),0);

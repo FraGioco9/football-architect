@@ -51,3 +51,9 @@
 .training-individual-menu .language-option[aria-disabled=true]{opacity:.5;cursor:default;background:transparent}
 .training-choice-heading{font-size:.75rem;font-weight:650;color:var(--muted);padding:6px 8px 2px}
 @media(max-width:420px){.training-individual-table .training-target-col{width:39%}.training-individual-table .training-positions-col{width:20%}.training-individual-table .training-age-col{width:28px}.training-individual-table .training-flag-col{width:24px}.training-individual-control .language-trigger{padding:3px 4px;gap:2px}.training-individual-menu .language-option{min-height:40px}}
+
+/* D13-I06: floating non-modal actions, no content reflow when dirty. */
+.training-draft-status{position:fixed;z-index:65;left:var(--training-popup-center,50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,640px);width:max-content;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised,var(--surface));box-shadow:0 6px 24px #0003;display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--text);font-size:.875rem}
+.training-save-actions{display:flex;gap:8px;margin-inline-start:auto}.training-save-label{min-width:0;max-width:100%;overflow-wrap:anywhere}.training-save-actions [data-training-save]{border-color:var(--focus);font-weight:650}.training-review-panel{flex-basis:100%;max-height:min(45vh,340px);overflow:auto;border-top:1px solid var(--border);padding-top:8px}.training-review-item{display:flex;flex-direction:column;gap:4px;padding:6px 0}.training-review-item select{width:100%}.training-review-notice{margin:4px 0}.training-review-panel [data-training-review-done]{margin-top:8px}
+#training-page{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media(max-width:420px){.training-draft-status{max-width:calc(100vw - 24px);gap:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px}.training-save-label{flex-basis:100%}}

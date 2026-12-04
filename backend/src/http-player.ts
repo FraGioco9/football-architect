@@ -73,7 +73,11 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   }
   const session=await playerAuthenticate(db,token,now);
   if(training){
-   if(method==='GET')return json(200,await readPrivateTraining(db,session,training[1],now));
+   if(method==='GET'){
+    const trainingView=await readPrivateTraining(db,session,training[1],now);
+    // Same authenticated, no-store response; no redundant session GET.
+    return json(200,trainingView,trainingView.authority.canEdit?{'X-CSRF-Token':await playerCsrfFor(token)}:{});
+   }
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const input=parseTrainingSaveRequest(await readJsonBody(request,TRAINING_SAVE_MAX_BYTES),request.headers.get('Idempotency-Key'));
    return json(200,await savePrivateTraining(db,session,training[1],now,input));

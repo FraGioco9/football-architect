@@ -228,6 +228,8 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  const response=await get('fa_player_local='+token);
  expect(response.status).toBe(200);expect(response.headers.get('Cache-Control')).toContain('private, no-store');
  expect(await response.json()).toEqual(first);
+ expect(response.headers.get('X-CSRF-Token')).toBe(await playerCsrfFor(token));
+ expect(anonymous.headers.get('X-CSRF-Token')).toBeNull();
  const wrong=await get('fa_player_local='+token,origin+'/api/player/clubs/INVALID/training');
  expect(wrong.status).toBe(400);expect(await wrong.json()).toEqual({error:{code:'invalid_club_key'}});
  await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
