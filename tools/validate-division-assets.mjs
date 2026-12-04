@@ -17,16 +17,18 @@ const ORIGINAL_PINS=Object.freeze({
     "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
     "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
   },
-  "NL-2": {
-    "compact": "a75d99833a7f2677a28bdbf1ee28df1376d8e510",
-    "primary": "5716c5200e2cbb6687c02d671d2abc6695fa26f1"
-  },
   "PT-2": {
     "compact": "fca55c83cd033d867b87591a50e9f0344e34f8a9",
     "primary": "728bdecc4be970e2a547197e2a3a11d31aafdb0a"
   }
 });
 const NEW_PINS=Object.freeze({
+  "NL-2": {
+    "primary": "a810fb11aef526efccb5f1351b38f0e1a3ad59c0",
+    "primary-dark": "c783d4e0f9342526bdf46eb7157241745f973ade",
+    "compact": "c9db81f8e802b09e1bd021cac5db4c811ee24363",
+    "compact-dark": "ae847730981d22c53421b639f2db7930e50cdd4f"
+  },
   "NL-1": {
     "primary": "32f7d7f5fd41fc529599f7e5a0c8ba24b3302f0c",
     "primary-dark": "0adf5145c4470938bea7698f00ad7811dc2f8440",

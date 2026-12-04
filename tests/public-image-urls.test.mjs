@@ -6,7 +6,7 @@ import {clubCrestUrl,competitionLogoUrl,playerPortraitUrl} from '../assets/publi
 test('#733 competition logos are deterministic and validated by ID',()=>{
  assert.equal(competitionLogoUrl('IT-1'),'/assets/competitions/IT-1/compact.svg');
  // Theme-aware published replacements use stable canonical paths.
- for(const id of ['int-1','int-2','IT-1','IT-2','ES-1','ES-2','FR-1','FR-2','ENG-1','ENG-2','DE-1','DE-2','PT-1','NL-1'])for(const variant of ['primary','compact'])for(const theme of ['light','dark']){
+ for(const id of ['int-1','int-2','IT-1','IT-2','ES-1','ES-2','FR-1','FR-2','ENG-1','ENG-2','DE-1','DE-2','PT-1','NL-1','NL-2'])for(const variant of ['primary','compact'])for(const theme of ['light','dark']){
   const url=competitionLogoUrl(id,variant,theme);
   assert.equal(url,'/assets/competitions/'+id+'/'+variant+(theme==='dark'?'-dark':'')+'.svg');
   assert.ok(existsSync(fileURLToPath(new URL('..'+url,import.meta.url))),url);

@@ -1,6 +1,6 @@
 # Competition logo sources — #955 / #981 (Draft/HOLD)
 
-The published candidate artwork now occupies the canonical paths under `assets/competitions/<ID>/`. Existing light filenames `primary.svg`, `compact.svg` are retained; dark variants are `primary-dark.svg`, `compact-dark.svg`. No parallel runtime catalogue or rework folder. The 14 supplied identities (int-1, int-2, IT-1, IT-2, ES-1, ES-2, FR-1, FR-2, ENG-1, ENG-2, DE-1, DE-2, PT-1, NL-1) have 56 canonical assets, 8 remaining original domestic assets are unchanged. Master and source files here are non-public provenance only. `data/competition-identities.json` contains the target palette registry; generator `node tools/generate-competition-identity-variants.mjs --check` compares the canonical masters and actual public paths. The six replaced original SVGs have been deleted. Remaining 8 originals are pinned individually to their exact pre-rework main-tree Git blob IDs; the 56 new files retain their separate exact pins and strict SVG grammar. New runtime files are exact Git-blob pinned plus constrained SVG validated; metadata is retained on disk and stripped only from the isolated inline rendering projection.
+The published candidate artwork now occupies the canonical paths under `assets/competitions/<ID>/`. Existing light filenames `primary.svg`, `compact.svg` are retained; dark variants are `primary-dark.svg`, `compact-dark.svg`. No parallel runtime catalogue or rework folder. The 15 supplied identities (int-1, int-2, IT-1, IT-2, ES-1, ES-2, FR-1, FR-2, ENG-1, ENG-2, DE-1, DE-2, PT-1, NL-1, NL-2) have 60 canonical assets, 6 remaining original domestic assets are unchanged. Master and source files here are non-public provenance only. `data/competition-identities.json` contains the target palette registry; generator `node tools/generate-competition-identity-variants.mjs --check` compares the canonical masters and actual public paths. The six replaced original SVGs have been deleted. Remaining 6 originals are pinned individually to their exact pre-rework main-tree Git blob IDs; the 60 new files retain their separate exact pins and strict SVG grammar. New runtime files are exact Git-blob pinned plus constrained SVG validated; metadata is retained on disk and stripped only from the isolated inline rendering projection.
 
 ## Gate
 
@@ -11,7 +11,7 @@ The published candidate artwork now occupies the canonical paths under `assets/c
 - [x] Synchronize Light palette fields for the five supplied identities in the canonical domestic/international sources, CSV, full/compact manifest and match public context. Update domestic scoreboard palette assertions; international scoreboard redesign remains #956. Dark palettes are in the identity registry and SVG metadata.
 - [x] Exact-head read-back: 46 canonical assets, 20 new variants, no rework tree, 18 directory logos, five detail pages use the exact theme-specific SVG geometries and fills, Light palette consistency across sources and both manifests.
 - [ ] Execute the full page generator and reconcile all other generated outputs / downstream palette assertions; current published main is untouched and candidate branch is not release-ready.
-- [ ] Verify actual Cinzel outlines of four earlier pilots (ES-1 verified in prior approved rebuild; four pilots retain not-verified status). Obtain the four remaining masters. Do not invent typography or release without approvals.
+- [ ] Verify actual Cinzel outlines of four earlier pilots (ES-1 verified in prior approved rebuild; four pilots retain not-verified status). Obtain the three remaining masters. Do not invent typography or release without approvals.
 - [ ] Complete generator --check, site/browser QA and exact-head CI. No merge/deploy/database change authorized.
 
 ## Club visibility and original archive removal
@@ -71,4 +71,9 @@ The published candidate artwork now occupies the canonical paths under `assets/c
 ## NL-1 — Oranjeliga
 - Owner-approved exact master/source, authentic Cinzel 900 provenance recorded. Master/source SHA-256 `6fd8db5e990cd64aab57558ca80f8577784fe151d8a62d87d74db78bd4868ff4`; original artwork SHA-256 `a7db64d41109fb8e47d78dfc7b3c20b60f636059fe7bdf74c5d1606a4f3b36a1`; matching verified font SHA. No font distributed.
 - Light `#A94C10` / `#243039`, Dark `#FFAE64` / `#F5F1E8`; four canonical runtime variants and theme-aware first-paint inline. Preserve approved tulip geometry, including the 14.44–20.45-unit internal openings below the 48-unit target; 89.75-unit capital height meets long-name floor. Small-size readability not certified.
+- Full generator checks, native desktop QA, main alignment and exact-head CI pending; HOLD.
+
+## NL-2 — Bondsklasse
+- Owner-approved exact master/source, authentic Cinzel 900 provenance recorded. Master/source SHA-256 `fee6b53ca095af19157c0d549310fed21591a295fff7944e346a3ce85cf24240`; original artwork SHA-256 `cff5caca7e91accabdf7065f956bb0448364b3ce109e8b8789b0ae7d0e3aec07`; matching verified font SHA. No font distributed.
+- Light `#8C5536` / `#243039`, Dark `#D9AF85` / `#F5F1E8`; four canonical runtime variants and theme-aware first-paint inline. Owner approved 83.48-unit cap height (below 88-unit long-name floor), no glyph distortion; symbol gap 49.49 units. Small-size readability not certified.
 - Full generator checks, native desktop QA, main alignment and exact-head CI pending; HOLD.

@@ -118,7 +118,7 @@
       "name": "Bondsklasse",
       "primaryLight": "#8C5536",
       "primaryDark": "#D9AF85",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "BR-1",
