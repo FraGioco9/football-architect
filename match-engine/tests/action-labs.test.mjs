@@ -2414,7 +2414,10 @@ test('#893 native directional carry angle matrix records turn and reversal evide
         solverTouches:o.solverCarryTouches,rejection:f.physicalRejectionAudit?.noActionReason??null,
         player:{x:actor.x,y:actor.y,vx:actor.vx,vy:actor.vy,facingRad:actor.facingRad},
         ball:f.ball.position,velocity:f.ball.velocity,
-        preSolverVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+        // Distinguish the native world step from any later added action.
+        preWorldStepVelocity:f.soloNativeFeet?.dynamics?.preStepBallVelocityMps??null,
+        postWorldStepVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
+        worldStepVelocityDelta:f.soloNativeFeet?.dynamics?.worldStepBallVelocityDeltaMps??null,
         impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
         shoePoses:feet?.locomotionTrace?.after??null,
         withdrawalPending:feet?.locomotionTrace?.cycleWithdrawalPending??null,
@@ -2478,10 +2481,21 @@ test('#893 native directional carry angle matrix records turn and reversal evide
        if(j===0||j===samples.length-1||s.tick%15===0||s.applied||s.started.length||s.ended.length||
         !p||p.stage!==s.stage||p.strikeReady!==s.strikeReady||p.brakeRequested!==s.brakeRequested||
         p.withdrawalPending!==s.withdrawalPending||p.selectedCarryFoot!==s.selectedCarryFoot||
-        (p.gap>1.35)!==(s.gap>1.35)){
+        (p.gap>1.35)!==(s.gap>1.35)||
+        (phase==='sprint'&&angleDeg===135&&[p?.ballSpeed,s.ballSpeed,samples[j+1]?.ballSpeed].some(speed=>speed>7.2))){
         console.log('ME-893 TURN ANGLE CONTACT SAMPLE '+JSON.stringify({phase,angleDeg,shotSide,...s}));
        }
       }
+     }
+     // V42 native evidence: an actual stop-and-restart reversal at every
+     // pace, with retained recovery and a subsequent authenticated touch.
+     // Preserve the existing envelope; no new physical limits or authority.
+     if(angleDeg===180){
+      assert.ok(firstJointRest&&firstCanonical&&firstTightTouch&&firstJoint,'reversal must arrest and recover direction');
+      assert.ok(firstJointRest.tick<firstCanonical.tick&&firstJointRest.tick<firstTightTouch.tick,'reversal must redirect after joint rest');
+      assert.ok(samples.filter(s=>s.applied&&s.tick>firstJointRest.tick).length>=2,'reversal must regain subsequent authenticated contact');
+      assert.equal(firstOutside,undefined,'reversal left the recovery envelope');
+      assert.ok(samples.every(s=>s.stage!==null),'reversal lost its Carry stage');
      }
     }finally{lab.dispose();}
    }
