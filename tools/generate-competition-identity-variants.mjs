@@ -77,20 +77,53 @@ function variants(master,primary,dark){
  const recolor=s=>s.replaceAll('fill="'+primary+'"','fill="'+dark+'"').replaceAll('fill="#243039"','fill="#F5F1E8"');
  return {"primary-light":master,"primary-dark":recolor(master),"compact-light":compact,"compact-dark":recolor(compact)};
 }
+function annotate(svg,p,sha,role,variant,theme){
+ const height=variant==="primary"?1480:1024;
+ if(!svg.startsWith(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 ${height}" width="1024" height="${height}">\n`)||!svg.endsWith("</svg>\n"))throw Error("unexpected canonical geometry");
+ const xml=s=>s.replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+ const title=p.name+" — "+(variant==="primary"?"Primary":"Compact")+" "+(theme==="light"?"Light":"Dark");
+ const desc=role==="master"?"Football Conductor competition logo master. Symbol and outlined wordmark.":variant==="primary"?"Football Conductor competition logo variant. Symbol and outlined wordmark.":"Football Conductor competition logo variant. Symbol only.";
+ const data={
+ schemaVersion:1,project:"Football Conductor",competitionId:p.id,competitionName:p.name,assetType:"competition-logo",assetRole:role,variant,theme,viewBox:[0,0,1024,height],
+ palette:{light:{primary:p.primaryLight,secondary:"#243039"},dark:{primary:p.primaryDark,secondary:"#F5F1E8"}},
+ typography:{family:"Cinzel",primaryWeight:900,secondaryWeight:["DE-1","DE-2","NL-1","NL-2"].includes(p.id)?null:800,outlined:true,provenanceStatus:"not-verified",fontVersion:null,fontSource:null,fontLicense:null,fontSha256:null},
+ provenance:{sourceType:"user-supplied-svg",sourceSha256:sha,artworkAuthor:null,artworkLicense:null}};
+ const json=JSON.stringify(data,null,2)
+  .replace(/"viewBox": \[\s*0,\s*0,\s*1024,\s*(1480|1024)\s*\]/,(_,h)=>`"viewBox": [0, 0, 1024, ${h}]`)
+  .replace(/"(light|dark)": \{\s*"primary": "(#[0-9A-F]{6})",\s*"secondary": "(#[0-9A-F]{6})"\s*\}/g,(_,t,c,s)=>`"${t}": {"primary": "${c}", "secondary": "${s}"}`);
+ const meta=xml(json).split("\n").map((line,i)=>i===0?line:"  "+line).join("\n");
+ const lines=svg.trimEnd().split("\n");let depth=1;
+ const graph=lines.slice(1,-1).map(line=>{
+  if(line.startsWith("</"))depth--;
+  if(depth<1)throw Error("graph nesting");
+  const result="  ".repeat(depth)+line;
+  if(line.startsWith("<g")&&!line.endsWith("/>"))depth++;
+  return result;
+ }).join("\n");
+ if(depth!==1)throw Error("graph nesting");
+ return '<?xml version="1.0" encoding="UTF-8"?>\n'+lines[0]+'\n  <title>'+xml(title)+'</title>\n  <desc>'+xml(desc)+'</desc>\n  <metadata>'+meta+'</metadata>\n'+graph+'\n</svg>\n';
+}
 const registry=JSON.parse(readFileSync(new URL("identity.json",root),"utf8"));
 const check=process.argv[2]==="--check";
 if(process.argv.length>(check?3:2))throw Error("Usage: node tools/generate-competition-identity-variants.mjs [--check]");
 for(const [id,pin] of Object.entries(pins)){
  const p=registry.competitions.find(v=>v.id===id);
  if(!p||!p.masterAvailable||!/^#[0-9A-F]{6}$/.test(p.primaryLight)||!/^#[0-9A-F]{6}$/.test(p.primaryDark))throw Error("pilot registry");
- const bytes=readFileSync(new URL(id+"/master.svg",root));
+ const bytes=readFileSync(new URL(id+"/source.svg",root));
  const hash=createHash("sha1").update("blob "+bytes.length+"\0").update(bytes).digest("hex");
  if(hash!==pin)throw Error("unreviewed master bytes: "+id);
- const v=variants(normalize(bytes.toString("utf8"),id,p.primaryLight),p.primaryLight,p.primaryDark);
+ const sha=createHash("sha256").update(bytes).digest("hex");
+ const geometry=normalize(bytes.toString("utf8"),id,p.primaryLight);
+ const v=variants(geometry,p.primaryLight,p.primaryDark);
+ const outputs={master:annotate(geometry,p,sha,"master","primary","light")};
  for(const [name,svg] of Object.entries(v)){
+  const [variant,theme]=name.split("-");
+  outputs[name]=annotate(svg,p,sha,"variant",variant,theme);
+ }
+ for(const [name,svg] of Object.entries(outputs)){
   const file=new URL(id+"/"+name+".svg",root);
   if(check){if(readFileSync(file,"utf8")!==svg)throw Error("variant drift "+id+"/"+name);}
   else writeFileSync(file,svg);
  }
 }
-console.log("4 pinned masters / 16 deterministic pilot variants "+(check?"verified":"generated"));
+console.log("4 pinned sources / 4 canonical masters / 16 deterministic pilot variants "+(check?"verified":"generated"));
