@@ -9,7 +9,7 @@ import {createPrivateProgressionContext} from '../src/domain/progression/private
 import {initializePrivateProgression,readPrivateProgression} from '../src/domain/progression/private-progression-repository.ts';
 import {createNaturalAllocationRules} from '../src/domain/progression/position-allocation.ts';
 import {createNaturalNumericalRules} from '../src/domain/progression/natural-development.ts';
-import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClubTrainingConfiguration,freezeIsolatedClubTraining} from '../src/domain/progression/training-configuration-repository.ts';
+import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClubTrainingConfiguration,freezeIsolatedClubTraining,reconcileTrainingLifecycleClubs,reconcileTrainingLifecyclePage} from '../src/domain/progression/training-configuration-repository.ts';
 import {TRAINING_ROSTER_SQL} from '../src/domain/progression/training-authority.ts';
 import {readPrivateTraining,projectTrainingSession,trainingReadError} from '../src/domain/progression/training-read-api.ts';
 import {handlePlayer} from '../src/http-player.ts';
@@ -342,4 +342,58 @@ it('D13 Save preserves current generation, rejects a competing changed payload, 
  await expect(db.prepare('UPDATE club_training_save_receipts SET request_hash=request_hash WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
  await expect(db.prepare('DELETE FROM club_training_save_receipts WHERE club_key=?').bind(f.club).run()).rejects.toThrow();
  expect(await db.prepare('SELECT * FROM club_training_save_receipts WHERE club_key=?').bind(f.club).first()).toEqual(receipt);
+});
+
+it('D13 lifecycle affected clubs and bounded recovery initialize passive clubs, replay without a revision and reject stale scope',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ const clubs=[...new Set(f.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ expect(clubs).toHaveLength(256);
+ const result=await reconcileTrainingLifecycleClubs(db,world,[f.club]);
+ expect(result).toEqual([{clubKey:f.club,revision:0,changed:true,members:1}]);
+ const page=await reconcileTrainingLifecyclePage(db,world,null,4);
+ expect(page.totalClubs).toBe(256);expect(page.clubs.map(c=>c.clubKey)).toEqual(clubs.slice(0,4));expect(page.nextClubKey).toBe(clubs[3]);
+ const again=await reconcileTrainingLifecyclePage(db,world,null,4);
+ expect(again.clubs.every(c=>!c.changed)).toBe(true);
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].changed).toBe(false);
+ const last=await reconcileTrainingLifecyclePage(db,world,clubs[254],4);
+ expect(last.clubs.map(c=>c.clubKey)).toEqual([clubs[255]]);expect(last.nextClubKey).toBeNull();
+ await expect(reconcileTrainingLifecyclePage(db,{...world,revision:world.revision+1})).rejects.toThrow(/stale/);
+ await expect(reconcileTrainingLifecyclePage(db,world,'INVALID')).rejects.toThrow(/cursor/);
+ await expect(reconcileTrainingLifecyclePage(db,world,null,5)).rejects.toThrow(/size/);
+ await expect(reconcileTrainingLifecycleClubs(db,world,['INVALID'])).rejects.toThrow(/inactive/);
+ expect(await readWorld(db)).toEqual(world);
+});
+it('D13 lifecycle recovery removes departures, preserves frozen input and is idempotent across retries',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ await reconcileTrainingLifecycleClubs(db,world,[f.club]);
+ const initial=await readClubTrainingConfiguration(db,f.session,f.club,now);
+ const focus={...initial.configuration,assignments:initial.configuration.assignments.map(a=>({...a,individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focus);
+ const frozen=await freezeIsolatedClubTraining(db,f.club,f.boundary);
+ await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.shooting',99) WHERE id=?").bind(f.id).run();
+ expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).needsReconciliation).toBe(true);
+ const cap=await reconcileTrainingLifecycleClubs(db,world,[f.club]);expect(cap[0].changed).toBe(true);
+ const after=await readClubTrainingConfiguration(db,f.session,f.club,now);expect(after.configuration.assignments[0].individual).toEqual({mode:'Position',position:'ST'});
+ expect(await freezeIsolatedClubTraining(db,f.club,f.boundary)).toEqual(frozen);
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].changed).toBe(false);
+ await db.prepare("UPDATE player_signed_contracts SET closed_tick=7,close_reason='release' WHERE player_id=?").bind(f.id).run();
+ expect((await reconcileTrainingLifecycleClubs(db,world,[f.club]))[0].members).toBe(0);
+ expect((await readClubTrainingConfiguration(db,f.session,f.club,now)).configuration.assignments).toEqual([]);
+ expect(await freezeIsolatedClubTraining(db,f.club,f.boundary)).toEqual(frozen);
+ expect(await count('player_progression_event_receipts',f)).toBe(0);
+});
+it('D13 lifecycle page rolls back every revision if its final guarded batch fails',async()=>{
+ const f=await fixture(),world=await readWorld(db);
+ const clubs=[...new Set(f.snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds))].sort();
+ const target=clubs.slice(0,2);
+ const before=await db.prepare('SELECT COUNT(*) n FROM club_training_revisions WHERE generation=? AND club_key IN (?,?)').bind(world.generation,...target).first<{n:number}>();
+ let batches=0;
+ const failing:Database={prepare:sql=>db.prepare(sql),batch:statements=>{
+  if(++batches===target.length+1)return db.batch([...statements,db.prepare('INSERT INTO world_state(id,generation) VALUES(2,?)').bind(world.generation)]);
+  return db.batch(statements);
+ }};
+ await expect(reconcileTrainingLifecycleClubs(failing,world,target)).rejects.toThrow();
+ expect(batches).toBe(target.length+1);
+ expect(await db.prepare('SELECT COUNT(*) n FROM club_training_revisions WHERE generation=? AND club_key IN (?,?)').bind(world.generation,...target).first()).toEqual(before);
+ expect(await readWorld(db)).toEqual(world);
 });

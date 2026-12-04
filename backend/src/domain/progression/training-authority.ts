@@ -3,7 +3,7 @@
  * a gap, release or transfer breaks the episode. PC-F1+ contract semantics
  * must remain compatible before live activation. */
 import type {Database,Statement} from '../../database.ts';
-import {prepareClubCapabilityGuard,prepareActiveClubProof,type ClubSessionIdentity} from '../../club-role-authority.ts';
+import {prepareClubCapabilityGuard,prepareActiveClubProof,prepareActiveClubSetProof,type ClubSessionIdentity} from '../../club-role-authority.ts';
 import {CURRENT_PLAYER_CONTRACTS_SQL,NEXT_MATCH_PLAYER_CONTRACTS_SQL} from '../../effective-player-contracts.mjs';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
@@ -68,6 +68,17 @@ export async function prepareTrainingReadEvidence(db:Database,session:ClubSessio
  * No caller-supplied membership or role proof. */
 export async function prepareSystemTrainingEvidence(db:Database,clubKey:string,world:WorldV1){
  return rosterEvidence(db,clubKey,world,await prepareActiveClubProof(db,clubKey,world));
+}
+
+/** Internal lifecycle cohort proof, reusing the exact canonical role/roster
+ * authority. Constructed only from verified current-season membership. */
+export async function prepareTrainingLifecycleScope(db:Database,world:WorldV1){
+ const active=await prepareActiveClubSetProof(db,world);
+ return {world,clubs:active.clubs,guards:active.guards};
+}
+export async function prepareLifecycleTrainingEvidence(db:Database,scope:Awaited<ReturnType<typeof prepareTrainingLifecycleScope>>,clubKey:string){
+ if(!scope.clubs.includes(clubKey))throw Error('inactive training club');
+ return rosterEvidence(db,clubKey,scope.world,scope.guards);
 }
 
 /** Prospective next-day evidence only. Keep the current roster/config view
