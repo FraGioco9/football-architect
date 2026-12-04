@@ -24,7 +24,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
     sessionStorage.removeItem('football-conductor:debug-enabled');
    },{theme,language});
    await page.route('**/api/world',r=>r.fulfill({json:{world}}));
-   await page.route('**/api/players/7?denomination=cc2',r=>r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}}));
+   // Intercept the canonical profile URL only; the response denomination marker remains required.
+   await page.route('**/api/players/7',r=>r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}}));
    await page.route('**/api/players/7/progression*',async r=>{
     const u=new URL(r.request().url()),q=u.searchParams,view=q.get('view')??'chart',kind=view==='overview'?'last_28':q.get('period')??'season';
     assert.equal(r.request().method(),'GET');assert.equal(q.has('attributes'),false);requests.push(u.search);
@@ -35,7 +36,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
      coverage:{status:'available',reason:null,start:{...day(first),atUtc:null,edge:'before_events'},end:{...day(7),atUtc:null,edge:'after_events'}}};
     return r.fulfill({json:view==='overview'?{...base,view,endAttributes:end,deltas}:{...base,view,availableSeasons:[0,1],startAttributes:vector(60),endAttributes:end,events:[event]}});
    });
+   const initialRead=page.waitForRequest(r=>{const u=new URL(r.url());return u.pathname==='/api/players/7/progression'&&u.search==='?period=last_28'&&r.method()==='GET';});
    const response=await page.goto('http://app.localhost:2000/players/7?view=progression&period=last_28&attributes=passing',{waitUntil:'domcontentloaded'});
+   // Prove the fixture actually reached the held HTTP read before checking loading.
+   await initialRead;
    assert.equal(response?.status(),200);
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
    const table=panel.locator('.app-progression-attributes-panel');

@@ -43,8 +43,9 @@ test('offline exact-snapshot preparation compiles a standalone guarded package a
    }
    for(const path of ['/backend/wrangler.toml','/tools/publication-guard.mjs','/__fa_dev__/standings-client.mjs','/players/0','/players/044'])assert.equal((await runtime.dispatchFetch(target.origin+path)).status,404,path);
    const headers={'CF-Connecting-IP':'192.0.2.10'};
-   const handshake=await runtime.dispatchFetch(target.origin+'/api/environment',{headers});assert.equal(handshake.status,200);assert.equal((await handshake.json() as {pool:string}).pool,'dev-preview');
-   assert.equal((await runtime.dispatchFetch(target.origin+'/api/player/session',{headers})).status,401);
+   const handshake=await runtime.dispatchFetch(target.origin+'/api/dev/environment',{headers});assert.equal(handshake.status,200);assert.equal((await handshake.json() as {pool:string}).pool,'dev-preview');
+   assert.equal((await runtime.dispatchFetch(target.origin+'/api/account/session',{headers})).status,401);
+   for(const retired of ['/api/environment','/api/player/session'])assert.equal((await runtime.dispatchFetch(target.origin+retired,{headers})).status,404,retired);
    assert.equal((await runtime.dispatchFetch(target.origin+'/api/world')).status,200);
   }finally{await runtime.dispose()}
 

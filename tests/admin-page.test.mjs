@@ -203,7 +203,7 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(source,/const ticket=\+\+epoch;host\.dataset\.adminAccess='pending'/);
  assert.match(css,/\[data-contracts-page\]\{display:inline-block;min-width:100px/);
  assert.match(css,/\[data-admin-contracts\]\[hidden\]/);
- assert.match(source,/\/api\/player\/permissions/);
+ assert.match(source,/\/api\/account\/permissions/);
  assert.match(source,/admin\.world\.read/);
  assert.match(source,/\/api\/admin\/contracts/);
  assert.doesNotMatch(source,/expectedClubKey|roster-affiliations/);

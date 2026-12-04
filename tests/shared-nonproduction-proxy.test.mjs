@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {proxyAdminApi} from '../tools/dev-admin-api-proxy.mjs';
+import {ADMIN_ROUTE_METHODS,ACCOUNT_ROUTE_METHODS,API_ROUTE_INVENTORY,DEV_ROUTE_EXCEPTIONS} from '../backend/src/api-route-inventory.mjs';
 const origin='https://preview.example.invalid',token='a'.repeat(64);
 const response=()=>({status:0,writeHead(status,headers){this.status=status;this.headers=headers},end(body=''){this.body=body}});
-const req=({path='/api/player/session',method='GET',headers={},body=''}={})=>({url:path,method,headers:{host:'app.localhost:2000',...headers},socket:{remoteAddress:'127.0.0.1'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
+const req=({path='/api/account/session',method='GET',headers={},body=''}={})=>({url:path,method,headers:{host:'app.localhost:2000',...headers},socket:{remoteAddress:'127.0.0.1'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
 const context=()=>({status:200,headers:{'content-type':'application/json'},body:Buffer.from(JSON.stringify({schemaVersion:1,pool:'dev-preview',origin,sharedWorld:true,separateSignIn:true}))});
 const run=async(r,send,options={})=>{const res=response();await proxyAdminApi(r,res,{target:origin,pool:'dev-preview',send,...options});return res};
 test('opt-in bridge handshakes without credentials then narrows cookie/headers and rewrites exact origin',async()=>{
  const seen=[];const send=async(url,options)=>{seen.push({url,options});return seen.length===1?context():{status:200,headers:{'set-cookie':[`__Host-fa_player=${token}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`]},body:Buffer.from('{"authenticated":true}')}};
  const r=await run(req({headers:{cookie:`other=secret; fa_player_local=${token}`,'x-forwarded-for':'evil','cf-connecting-ip':'evil',authorization:'secret'}}),send);
- assert.equal(r.status,200);assert.equal(seen.length,2);assert.equal(seen[0].url.href,origin+'/api/environment');assert.deepEqual(seen[0].options.headers,{'x-fa-expected-pool':'dev-preview'});
+ assert.equal(r.status,200);assert.equal(seen.length,2);assert.equal(seen[0].url.href,origin+'/api/dev/environment');assert.deepEqual(seen[0].options.headers,{'x-fa-expected-pool':'dev-preview'});
  assert.deepEqual(seen[1].options.headers,{'x-fa-expected-pool':'dev-preview',origin,cookie:`__Host-fa_player=${token}`});
  assert.deepEqual(r.headers['set-cookie'],[`fa_player_local=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`]);
 });
@@ -27,7 +28,7 @@ test('shared DEV proxy forwards the extended timeout only for an authorized V2 s
  }),send);
  assert.equal(advance.status,200);
  assert.deepEqual(seen.slice(0,2),[
-  {path:'/api/environment',method:'GET',timeoutMs:undefined},
+  {path:'/api/dev/environment',method:'GET',timeoutMs:undefined},
   {path:'/api/admin/seasons/advance',method:'POST',timeoutMs:120000}
  ]);
  const normal=await run(req({
@@ -35,19 +36,19 @@ test('shared DEV proxy forwards the extended timeout only for an authorized V2 s
  }),send);
  assert.equal(normal.status,200);
  assert.deepEqual(seen.slice(2),[
-  {path:'/api/environment',method:'GET',timeoutMs:undefined},
+  {path:'/api/dev/environment',method:'GET',timeoutMs:undefined},
   {path:'/api/admin/world',method:'GET',timeoutMs:15000}
  ]);
 });
 
 test('bad target handshake never receives login credentials',async()=>{
  for(const change of [{pool:'production'},{origin:'https://different.invalid'},{sharedWorld:false},{separateSignIn:false},{schemaVersion:2}]){
-  let n=0;const res=await run(req({method:'POST',path:'/api/player/login',headers:{origin:'http://app.localhost:2000'},body:'{"password":"secret"}'}),async()=>{n++;const c=context();c.body=Buffer.from(JSON.stringify({...JSON.parse(c.body),...change}));return c});
+  let n=0;const res=await run(req({method:'POST',path:'/api/account/login',headers:{origin:'http://app.localhost:2000'},body:'{"password":"secret"}'}),async()=>{n++;const c=context();c.body=Buffer.from(JSON.stringify({...JSON.parse(c.body),...change}));return c});
   assert.equal(res.status,503);assert.equal(n,1);
  }
 });
 test('local cross-origin requests and malformed session cookies are denied before network',async()=>{
- for(const r of [req({method:'POST',path:'/api/player/login'}),req({headers:{origin:'https://evil.invalid'}}),req({headers:{cookie:`fa_player_local=${token}; fa_player_local=${token}`}}),req({headers:{cookie:'fa_player_local=bad'}}),req({path:'/api/admin/session',headers:{host:'localhost:2000'}})]){
+ for(const r of [req({method:'POST',path:'/api/account/login'}),req({headers:{origin:'https://evil.invalid'}}),req({headers:{cookie:`fa_player_local=${token}; fa_player_local=${token}`}}),req({headers:{cookie:'fa_player_local=bad'}}),req({path:'/api/admin/session',headers:{host:'localhost:2000'}})]){
   let n=0;const res=await run(r,async()=>{n++;return context()});assert.equal(res.status,403);assert.equal(n,0);
  }
 });
@@ -58,10 +59,10 @@ test('HTTPS activation is explicit and rejects ambiguous, local and credentialed
  const res=await run(req(),()=>{throw Error('must not send')},{pool:undefined});assert.equal(res.status,503);
 });
 test('public world, seasons, fixtures/results and calendar reads never forward credentials or set cookies',async()=>{
- for(const path of ['/api/world','/api/competitions/IT-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/matches/seasons/1/competitions/IT-1','/api/matches/1','/api/matches/1/stats','/api/players/42/stats']){
+ for(const path of ['/api/world','/api/competitions/IT-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/matches/seasons/1/competitions/IT-1','/api/matches/1','/api/matches/1/stats','/api/matches/1/events','/api/matches/1/context?season=1&competition=IT-1','/api/players/42/matches?limit=20','/api/players/42/stats']){
   let n=0;const res=await run(req({path,headers:{cookie:`fa_player_local=${token}`,'x-csrf-token':'secret'}}),async(url,options)=>{
    n++;if(n===1)return context();
-   assert.equal(url.pathname,path,'shared bridge forwards the exact public URL');
+   assert.equal(url.pathname+url.search,path,'shared bridge forwards the exact public URL');
    assert.equal(options.method,'GET');
    assert.deepEqual(options.headers,{'x-fa-expected-pool':'dev-preview'});
    return {status:200,headers:{'set-cookie':['evil=1']},body:Buffer.from('{"world":{}}')};
@@ -70,7 +71,7 @@ test('public world, seasons, fixtures/results and calendar reads never forward c
  }
 });
 test('shared DEV blocks noncanonical Club Fixtures variants before network and accepts only anonymous GET',async()=>{
- for(const path of ['/api/clubs/IT-1/seasons/0/fixtures','/api/clubs/IT-01/seasons/1/fixtures',
+ for(const path of ['/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/seasons/1/overview?season=2','/api/clubs/IT-1/seasons/0/fixtures','/api/clubs/IT-01/seasons/1/fixtures',
   '/api/clubs/IT-1/seasons/1/fixtures?season=2','/api/clubs/IT-1/seasons/1/fixtures/other',
   '/api/clubs/IT-1/seasons/9007199254740992/fixtures']){
   let requests=0;const result=await run(req({path}),async()=>{requests++;throw Error('unexpected upstream call')});
@@ -91,7 +92,7 @@ test('redirects, malformed/oversize context, upstream failures and unsafe cookie
 });
 test('same-origin commands retain CSRF/idempotency and logout clears only the local session cookie',async()=>{
  let n=0;
- const res=await run(req({path:'/api/player/logout',method:'POST',body:'{}',headers:{origin:'http://app.localhost:2000',cookie:`fa_player_local=${token}`,'content-type':'application/json','x-csrf-token':'csrf','idempotency-key':'key','accept-language':'it'}}),async(url,options)=>{
+ const res=await run(req({path:'/api/account/logout',method:'POST',body:'{}',headers:{origin:'http://app.localhost:2000',cookie:`fa_player_local=${token}`,'content-type':'application/json','x-csrf-token':'csrf','idempotency-key':'key','accept-language':'it'}}),async(url,options)=>{
   if(++n===1)return context();
   assert.equal(options.method,'POST');assert.equal(options.headers.origin,origin);assert.equal(options.headers['x-csrf-token'],'csrf');assert.equal(options.headers['idempotency-key'],'key');assert.equal(options.headers['accept-language'],'it');assert.equal(options.body.toString(),'{}');
   return {status:200,headers:{'set-cookie':['__Host-fa_player=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']},body:Buffer.from('{"signedOut":true}')};
@@ -215,7 +216,7 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
   'content-type':'application/json','x-csrf-token':'csrf-test','idempotency-key':'confirmation-test','x-forwarded-for':'untrusted'};
  const send=async(url,options)=>{
   seen.push({path:url.pathname,options});
-  return url.pathname==='/api/environment'?context():{status:200,headers:{},body:Buffer.from('{"world":{"seasonNumber":0,"day":0,"phase":"unstarted"}}')};
+  return url.pathname==='/api/dev/environment'?context():{status:200,headers:{},body:Buffer.from('{"world":{"seasonNumber":0,"day":0,"phase":"unstarted"}}')};
  };
  for(const [scope,expectedRevision] of [['domestic',0],['international',1]]){
   const body=JSON.stringify({scope,expectedRevision,expectedGeneration:'fixture-generation',snapshotHash:'a'.repeat(64)});
@@ -223,7 +224,7 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
   assert.equal(res.status,200);
   assert.deepEqual(JSON.parse(res.body.toString()),{world:{seasonNumber:0,day:0,phase:'unstarted'}});
   const handshake=seen.at(-2),forwarded=seen.at(-1);
-  assert.equal(handshake.path,'/api/environment');
+  assert.equal(handshake.path,'/api/dev/environment');
   assert.deepEqual(handshake.options.headers,{'x-fa-expected-pool':'dev-preview'});
   assert.equal(forwarded.path,path);assert.equal(forwarded.options.method,'POST');
   assert.equal(forwarded.options.body.toString(),body);
@@ -242,4 +243,102 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
   [req({path,method:'POST',headers,body:'x'.repeat(4097)}),413]
  ])assert.equal((await run(r,send)).status,status,r.url);
  assert.equal(seen.length,4,'invalid requests never initiate the shared environment handshake');
+});
+
+test('Shared DEV Club Roles stays private with exact origin and command headers',async()=>{
+ const base='/api/account/club-roles',id='12345678-1234-4234-8234-123456789abc';
+ for(const [path,method] of [[base,'GET'],[base+'/invitations/'+id,'GET'],[base+'/contracts/'+id+'/dismiss','POST'],[base+'/invitations/'+id+'/accept','POST']]){
+  const seen=[];const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'x-csrf-token':'csrf-test','idempotency-key':'idempotency-test','content-type':'application/json'},body:method==='POST'?'{}':''}),async(url,options)=>{
+   seen.push({url,options});if(seen.length===1)return context();
+   assert.equal(url.pathname,path);assert.equal(options.method,method);assert.equal(options.limit,65536);
+   assert.equal(options.headers.cookie,'__Host-fa_player='+token);assert.equal(options.headers.origin,origin);
+   assert.equal(options.headers['x-csrf-token'],'csrf-test');assert.equal(options.headers['idempotency-key'],'idempotency-test');
+   return {status:401,headers:{},body:Buffer.from('{"error":{"code":"unauthorized"}}')};
+  });
+  assert.equal(res.status,401);assert.equal(seen.length,2);assert.equal(res.headers['Cache-Control'],'private, no-store, max-age=0');
+ }
+ for(const r of [req({path:base,headers:{host:'localhost:2000'}}),req({path:base+'/activity',method:'POST'}),req({path:base+'/invitations/bad'}),req({path:base+'?extra=1'})]){
+  let n=0;const res=await run(r,async()=>{n++;throw Error('must not send')});assert.ok([403,404].includes(res.status));assert.equal(n,0);
+ }
+});
+
+test('retired Admin archive history never reaches shared Preview handshake or upstream',async()=>{
+ for(const method of ['GET','POST'])for(const path of ['/api/admin/seasons/history','/api/admin/seasons/history?season=1']){
+  let calls=0;const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token}}),async()=>{calls++;throw Error('must not send')});
+  assert.equal(res.status,path.includes('?')?403:404,path);
+  assert.equal(calls,0);
+ }
+});
+
+test('canonical API inventory covers static methods and public/private shared DEV forwarding',async()=>{
+ const paths=API_ROUTE_INVENTORY.map(r=>r.path);
+ assert.equal(new Set(paths).size,paths.length,'unique route identities');
+ for(const [map,access] of [[ADMIN_ROUTE_METHODS,'admin'],[ACCOUNT_ROUTE_METHODS,'account']])
+  for(const [path,method] of Object.entries(map))assert.ok(API_ROUTE_INVENTORY.some(r=>r.path===path&&r.method===method&&r.access===access),path);
+ for(const route of API_ROUTE_INVENTORY){
+  for(const method of route.method.split('|')){
+   const path=route.example,seen=[];
+   const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'x-csrf-token':'fixture','idempotency-key':'fixture'},body:method==='POST'?'{}':''}),async(url,options)=>{
+    seen.push(url.href);
+    if(seen.length===1)return context();
+    assert.equal(url.pathname+url.search,path);assert.equal(options.method,method);
+    assert.equal(options.headers.cookie,route.access==='public'?undefined:'__Host-fa_player='+token);
+    assert.equal(options.headers['x-csrf-token'],route.access==='public'?undefined:'fixture');
+    return {status:200,headers:{},body:Buffer.from('{}')};
+   });
+   assert.equal(res.status,200,method+' '+path);assert.equal(seen.length,2);
+  }
+  let calls=0;
+  const wrong=await run(req({path:route.example,method:'DELETE'}),async()=>{calls++;throw Error('wrong method reached upstream')});
+  assert.ok([403,405].includes(wrong.status),route.path+' wrong method '+wrong.status);assert.equal(calls,0);
+  if(route.access!=='public'){
+   const lan=req({path:route.example,headers:{host:'192.168.1.10:2000'}});lan.socket.remoteAddress='192.168.1.20';
+   const denied=await run(lan,async()=>{calls++;throw Error('private LAN reached upstream')},{lanEnabled:true,lanHosts:['192.168.1.10']});
+   assert.equal(denied.status,403,route.path);assert.equal(calls,0);
+  }
+ }
+ for(const route of DEV_ROUTE_EXCEPTIONS)for(const method of ['GET','POST','DELETE']){
+  let calls=0;const denied=await run(req({path:route.path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token}}),async()=>{calls++;throw Error('DEV exception exposed')});
+  assert.equal(denied.status,404,method+' '+route.path);assert.equal(calls,0);
+ }
+});
+
+test('shared proxy response caps are exact, including query-bearing ordinary routes',async()=>{
+ for(const [path,cap] of [
+  ['/api/players?offset=0',524288],
+  ['/api/admin/contracts?playerId=23',65536],
+  ['/api/account/session',65536],
+  ['/api/admin/club-licenses',262144],
+  ['/api/admin/players',2097152]
+ ]){
+  for(const excess of [0,1]){
+   let calls=0;
+   const body=Buffer.from('{"data":"'+'x'.repeat(cap+excess-11)+'"}');
+   assert.equal(body.length,cap+excess);
+   const res=await run(req({path,headers:{cookie:'fa_player_local='+token}}),async(url,options)=>{
+    if(++calls===1)return context();
+    assert.equal(options.limit,cap,path);
+    return {status:200,headers:{},body};
+   });
+   assert.equal(calls,2,path);
+   assert.equal(res.status,excess?503:200,path);
+   if(excess)assert.deepEqual(JSON.parse(res.body),{error:{code:'environment_unavailable'}});
+   else assert.equal(res.body.length,cap);
+  }
+ }
+});
+test('shared proxy rejects ambiguous Admin queries before handshake',async()=>{
+ for(const path of ['/api/admin/matches?season=1&season=2','/api/admin/matches?competition=IT-3','/api/admin/contracts?playerId=9007199254740992','/api/admin/economy/summary?season=1000000001','/api/admin/economy/ledger?season=1000000001','/api/admin/economy/clubs?club=IT-41']){
+  let calls=0;const res=await run(req({path}),async()=>{calls++;throw Error('must not send')});assert.equal(res.status,403,path);assert.equal(calls,0,path);
+ }
+});
+
+test('all query-less canonical routes reject unexpected selectors before DEV upstream handshake',async()=>{
+ for(const route of API_ROUTE_INVENTORY.filter(r=>r.query==='none')){
+  for(const method of route.method.split('|')){
+   let calls=0;
+   const res=await run(req({path:route.example+'?unexpected=1',method,headers:{origin:'http://app.localhost:2000'},body:method==='POST'?'{}':''}),async()=>{calls++;throw Error('must not send')});
+   assert.equal(res.status,403,method+' '+route.path);assert.equal(calls,0,route.path);
+  }
+ }
 });

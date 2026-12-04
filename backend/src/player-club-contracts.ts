@@ -75,12 +75,11 @@ const listSql=`SELECT p.id,
  LEFT JOIN ${CURRENT_PLAYER_CONTRACTS_SQL} a ON a.player_id=p.id
  LEFT JOIN player_signed_contracts c ON c.id=a.contract_id`;
 
-export function parseContractListQuery(search:string):{page:number;playerId:number|null;denomination?:'cc2'}{
+export function parseContractListQuery(search:string):{page:number;playerId:number|null}{
  const params=new URLSearchParams(search);
- if([...params.keys()].some(k=>k!=='page'&&k!=='playerId'&&k!=='denomination')||
+ if([...params.keys()].some(k=>k!=='page'&&k!=='playerId')||
    [...params.keys()].some(k=>params.getAll(k).length!==1)||
    (params.has('page')&&params.has('playerId')))throw invalid();
- if(params.has('denomination')&&(params.get('denomination')!=='cc2'||!/(?:^\?|&)denomination=cc2(?:&|$)/.test(search)))throw invalid();
  let page=1,playerId:number|null=null;
  if(params.has('page')){
   const raw=params.get('page')!;
@@ -92,7 +91,7 @@ export function parseContractListQuery(search:string):{page:number;playerId:numb
   if(!/^[1-9][0-9]*$/.test(raw)||!validId(Number(raw)))throw invalid();
   playerId=Number(raw);
  }
- return {page,playerId,...(params.has('denomination')?{denomination:params.get('denomination') as 'cc2'}:{})};
+ return {page,playerId};
 }
 export async function readPlayerContracts(db:Database,query:{page:number;playerId:number|null}){
  if(!Number.isSafeInteger(query.page)||query.page<1||query.page>9999||

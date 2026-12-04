@@ -23,6 +23,7 @@ import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './p
 import {readPublicClubRoster,readPublicClubRosterContracts} from './public-club-roster-read.ts';
 import {readPublicMatchLineupV1 as readPublicMatch,readPublicMatchStatisticsV1,readPublicMatchEventsV1,readPublishedCompetitionMatchesLineupV1 as readPublishedCompetitionMatches,readPublishedClubFixturesBeforeCalendarLineupV1 as readPublishedClubFixturesBeforeCalendar} from './public-match-read-lineup-v1.ts';
 import {parsePublicPlayerQuery} from './public-players-filters.mjs';
+import {parseMatchDirectoryQuery,parseMatchContextQuery,parsePlayerMatchesQuery} from './public-match-query.mjs';
 import { readWorld, type WorldDatabase } from './world-repository.ts';
 
 export interface Env extends AdminEnv, PlayerEnv, CloudflareDeliveryEnv, GmailDeliveryEnv, LocalInboxEnv {
@@ -40,8 +41,8 @@ export default {
     // A Dev bridge cannot accidentally dispatch credentials or commands to Production.
     const expected=request.headers.get('X-FA-Expected-Pool');
     if(expected!==null&&(expected!=='dev-preview'||env.PLAYER_MODE!=='preview'))return json(503,{error:{code:'environment_unavailable'}});
-    if(url.pathname==='/api/local-dev/inbox')return handleLocalInbox(request,env);
-    if(url.pathname==='/api/environment'){
+    if(url.pathname==='/api/dev/inbox')return handleLocalInbox(request,env);
+    if(url.pathname==='/api/dev/environment'){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
       try{
         if(env.PLAYER_MODE!=='preview'||url.search)throw new ApiError(503,'environment_unavailable');
@@ -49,7 +50,7 @@ export default {
         return json(200,{schemaVersion:1,pool:'dev-preview',origin:c.origin,sharedWorld:true,separateSignIn:true});
       }catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
-    if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/player/')&&!url.pathname.startsWith('/api/admin/')){
+    if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/account/')&&!url.pathname.startsWith('/api/admin/')){
       try{await assertEnvironmentPool(env)}catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
     // #858: public handle only, independently of sporting-world publication.
@@ -73,6 +74,7 @@ export default {
     }
     if (url.pathname === '/api/world') {
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
+      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
       try {
         return json(200, { world: projectWorld(await readWorld(env.DB)) });
       } catch (error) {
@@ -82,10 +84,9 @@ export default {
     }
     if(url.pathname==='/api/matches'){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      const query=url.searchParams,season=query.get('season')??'',day=query.get('day')??'';
-      if(query.size!==2||!/^[1-9][0-9]{0,8}$/.test(season)||!/^(?:[1-9]|[1-4][0-9]|5[0-6])$/.test(day))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readMatchDirectory(requireDatabase(env.DB),Number(season),Number(day)))}
+      let query;
+      try{query=parseMatchDirectoryQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readMatchDirectory(requireDatabase(env.DB),query.season,query.day))}
       catch(error){
         if(error instanceof ApiError&&error.code==='stale_world')return json(409,{error:{code:error.code}});
         return json(503,{error:{code:'match_unavailable'}});
@@ -140,14 +141,10 @@ export default {
     const matchContext=url.pathname.match(/^\/api\/matches\/([1-9][0-9]*)\/context$/);
     if(matchContext){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(!Number.isSafeInteger(Number(matchContext[1]))||url.searchParams.size!==2||
-         [...url.searchParams.keys()].some(key=>!['season','competition'].includes(key))||
-         [...new Set(url.searchParams.keys())].length!==2)return json(422,{error:{code:'invalid_public_request'}});
-      const season=url.searchParams.get('season')??'',competition=url.searchParams.get('competition')??'';
-      if(!/^[1-9][0-9]{0,8}$/.test(season)||!Number.isSafeInteger(Number(season))||
-         !/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competition))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicMatchContextV1(requireDatabase(env.DB),matchContext[1],Number(season),competition))}
+      if(!Number.isSafeInteger(Number(matchContext[1])))return json(422,{error:{code:'invalid_public_request'}});
+      let query;
+      try{query=parseMatchContextQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readPublicMatchContextV1(requireDatabase(env.DB),matchContext[1],query.season,query.competition))}
       catch(error){
         if(error instanceof ApiError&&['invalid_public_request','not_found','stale_world'].includes(error.code))
          return json(error.status,{error:{code:error.code}});
@@ -159,20 +156,9 @@ export default {
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
       if(!Number.isSafeInteger(Number(playerMatches[1])))
         return json(422,{error:{code:'invalid_public_request'}});
-      const params=url.searchParams,keys=[...params.keys()];
-      if(keys.some(key=>!['season','competition','limit','cursor'].includes(key))||
-         new Set(keys).size!==keys.length)return json(422,{error:{code:'invalid_public_request'}});
-      const seasonParam=params.get('season')??'all';
-      const competition=params.get('competition')??'all';
-      const limitParam=params.get('limit')??'20';
-      const cursor=params.get('cursor');
-      if(!(seasonParam==='all'||/^[1-9][0-9]*$/.test(seasonParam)&&Number.isSafeInteger(Number(seasonParam)))||
-         !(competition==='all'||/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competition))||
-         !/^(?:[1-9][0-9]?|100)$/.test(limitParam)||
-         cursor!==null&&(!cursor||cursor.length>512))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicPlayerMatchesLineupV1(requireDatabase(env.DB),Number(playerMatches[1]),{
-       season:seasonParam==='all'?'all':Number(seasonParam),competition,cursor,limit:Number(limitParam)}))}
+      let query;
+      try{query=parsePlayerMatchesQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readPublicPlayerMatchesLineupV1(requireDatabase(env.DB),Number(playerMatches[1]),query))}
       catch(error){
         if(error instanceof ApiError&&['invalid_public_request','player_not_found','stale_world'].includes(error.code))
           return json(error.status,{error:{code:error.code}});
@@ -222,7 +208,7 @@ export default {
     const playerDetail=url.pathname.match(/^\/api\/players\/([1-9][0-9]*)$/);
     if(playerDetail){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if((url.search&&url.search!=='?denomination=cc2')||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
+      if(url.search||!Number.isSafeInteger(Number(playerDetail[1])))return json(422,{error:{code:'invalid_public_request'}});
       try{const data=await readPublicPlayer(requireDatabase(env.DB),Number(playerDetail[1]));return httpJson('public',200,projectCcDetail(data),CC_DETAIL_HEADERS)}
       catch(error){
         if(error instanceof ApiError&&(error.code==='player_not_found'||error.code==='stale_world'))
@@ -252,7 +238,7 @@ export default {
     const roster=url.pathname.match(/^\/api\/clubs\/([^/]+)\/roster(\/contracts)?$/);
     if(roster){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(url.search&&url.search!=='?denomination=cc2')return json(422,{error:{code:'invalid_public_request'}});
+      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
       try{
        const db=requireDatabase(env.DB);
        if(roster[2]){const data=await readPublicClubRosterContracts(db,roster[1]);return json(200,projectCcRosterContracts(data))}
@@ -327,7 +313,7 @@ export default {
         return json(503,{error:{code:'sporting_data_unavailable'}});
       }
     }
-    if (url.pathname === '/api/player' || url.pathname.startsWith('/api/player/')) {
+    if (url.pathname === '/api/account' || url.pathname.startsWith('/api/account/')) {
       const delivery=env.PLAYER_MODE==='local'?localInboxDeliveries(env):env.PLAYER_EMAIL_DELIVERY_ENABLED==='gmail-preview'?gmailEmailDeliveries(env):cloudflareEmailDeliveries(env);
       return handlePlayer(request,{
         ...env,

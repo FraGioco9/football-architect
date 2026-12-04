@@ -15,7 +15,7 @@ try{
     const sample=()=>{const el=document.querySelector('.app-authentication-body');if(el&&getComputedStyle(document.body).visibility==='visible'){const r=el.getBoundingClientRect();window.accountFrames.push([r.x,r.y,r.width]);}requestAnimationFrame(sample);};requestAnimationFrame(sample);
    },lang);
    const page=await context.newPage();let writes=0;
-   await page.route('**/api/player/**',r=>{if(r.request().method()==='POST')writes++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
+   await page.route('**/api/account/**',r=>{if(r.request().method()==='POST')writes++;return r.fulfill({status:401,body:'{}',contentType:'application/json'});});
    await page.goto('http://app.localhost:2000/account/'+route+'/');
    await page.waitForFunction(()=>document.documentElement.dataset.accountReady==='true'&&window.accountFrames.length>1);
    assert.equal(await page.locator('#account-language,#account-language-trigger').count(),0);
@@ -47,7 +47,7 @@ try{
   try{
    await context.addInitScript(language=>localStorage.setItem('football-conductor:language',language),lang);
    const page=await context.newPage();let calls=0;
-   await page.route('**/api/player/verify-email',r=>{
+   await page.route('**/api/account/verify-email',r=>{
     calls++;assert.equal(r.request().postDataJSON().token,'a'.repeat(64));
     return r.fulfill({status,contentType:'application/json',body:JSON.stringify(status===200?{verified:true}:{error:{code:'verification_unavailable'}})});
    });
@@ -62,7 +62,7 @@ try{
  const recovery=await browser.newContext();
  try{
   const page=await recovery.newPage();let requests=0;
-  await page.route('**/api/player/verify-email',r=>{requests++;return r.abort()});
+  await page.route('**/api/account/verify-email',r=>{requests++;return r.abort()});
   await page.goto('http://app.localhost:2000/account/verify-email/?token='+'a'.repeat(64));
   await page.waitForFunction(()=>document.getElementById('status').textContent.includes('unavailable'));
   assert.equal(await page.locator('#status').getAttribute('data-kind'),'error');

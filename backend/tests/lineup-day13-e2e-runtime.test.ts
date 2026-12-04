@@ -363,8 +363,8 @@ it('#613 day13 real XI/fallback results, atomic failure/retry, immutable V2 repl
      'Idempotency-Key':'lineup-retired-'+retiredPath+'-0001'},
     body:JSON.stringify(cmd())
    }),adminEnv);
-  expect(retired.status).toBe(410);
-  expect(await retired.json()).toMatchObject({error:{code:'legacy_season_command_retired'}});
+  expect(retired.status).toBe(404);
+  expect(await retired.json()).toMatchObject({error:{code:'not_found'}});
  }
  // The immutable tables reject ordinary deletes. Only the protected Season 0
  // reset may remove this generation's receipts inside its own single batch.

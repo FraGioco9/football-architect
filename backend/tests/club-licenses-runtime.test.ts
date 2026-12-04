@@ -1,4 +1,5 @@
 import {beforeAll,it,expect} from 'vitest';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
@@ -54,6 +55,7 @@ async function call(method:'GET'|'POST'|'PUT',path='',body?:unknown,csrfOverride
    ?{'Content-Type':'application/json','X-CSRF-Token':csrfOverride??csrf}:{})},
   body:method==='POST'?JSON.stringify(body):undefined
  }),service);
+ if(method==='GET')await measureApiResponse(response,'/api/admin/club-licenses'+path,false,'local-D1-320-clubs',true);
  return {status:response.status,data:await response.json() as any};
 }
 beforeAll(async()=>{
@@ -91,7 +93,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(latest.data.history).toHaveLength(2);
  const eventId=latest.data.history[0].id;
  const inbox=async(path='',body?:unknown,authToken=token,csrfToken=csrf)=>{
-  const response=await handlePlayer(new Request(origin+'/api/player/inbox'+path,{
+  const response=await handlePlayer(new Request(origin+'/api/account/inbox'+path,{
    method:body===undefined?'GET':'POST',
    headers:{Origin:origin,Cookie:'fa_player_local='+authToken,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrfToken})},
    body:body===undefined?undefined:JSON.stringify(body)
@@ -104,8 +106,8 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  expect(initial.cache).toContain('no-store');
  expect(initial.data.unreadCount).toBe(2);
  const projection=async(path:string,authToken=token)=>handlePlayer(new Request(origin+path,{headers:{Cookie:'fa_player_local='+authToken}}),service);
- expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:2});
- expect(await (await projection('/api/player/session')).json()).toMatchObject({inboxUnreadCount:2});
+ expect(await (await projection('/api/account/permissions')).json()).toMatchObject({inboxUnreadCount:2});
+ expect(await (await projection('/api/account/session')).json()).toMatchObject({inboxUnreadCount:2});
  expect(initial.data.messages).toHaveLength(1);
  expect(initial.data.nextCursor).toBeTruthy();
  const next=await inbox('?limit=1&cursor='+encodeURIComponent(initial.data.nextCursor));
@@ -122,7 +124,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  const read=await inbox('/'+id+'/read',{read:true});
  expect(read.status).toBe(200);
  expect(read.data.unreadCount).toBe(1);
- expect(await (await projection('/api/player/permissions')).json()).toMatchObject({inboxUnreadCount:1});
+ expect(await (await projection('/api/account/permissions')).json()).toMatchObject({inboxUnreadCount:1});
  expect(read.data.message.readAt).toBeGreaterThanOrEqual(read.data.message.createdAt);
  expect((await inbox('/'+id+'/read',{read:true})).data.message.readAt).toBe(read.data.message.readAt);
  expect((await inbox('?filter=unread')).data.messages).toHaveLength(1);
@@ -133,7 +135,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,?,?,?,?,?)')
   .bind(await digestOpaqueToken(otherToken),other,1,await digestOpaqueToken(otherCsrf),now-100,now-10,now+3600).run();
  expect((await inbox('',undefined,otherToken,otherCsrf)).data.messages).toEqual([]);
- expect(await (await projection('/api/player/permissions',otherToken)).json()).toMatchObject({inboxUnreadCount:0});
+ expect(await (await projection('/api/account/permissions',otherToken)).json()).toMatchObject({inboxUnreadCount:0});
  expect((await inbox('/'+id,undefined,otherToken,otherCsrf)).status).toBe(404);
  expect((await inbox('/'+id+'/read',{read:true},otherToken,otherCsrf)).status).toBe(404);
  const receipt=latest.data.history[0];
@@ -154,7 +156,7 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  await db.prepare("UPDATE player_accounts SET username='coach_fixture' WHERE id=?").bind(other).run();
  const offerCall=async(path:string,body?:unknown,authToken=token,csrfToken=csrf,key=crypto.randomUUID())=>{
   const failures:string[]=[];
-  const response=await handlePlayer(new Request(origin+'/api/player/club-roles/invitations'+path,{method:body===undefined?'GET':'POST',
+  const response=await handlePlayer(new Request(origin+'/api/account/club-roles/invitations'+path,{method:body===undefined?'GET':'POST',
    headers:{Origin:origin,Cookie:'fa_player_local='+authToken,...(body===undefined?{}:{'Content-Type':'application/json','X-CSRF-Token':csrfToken,'Idempotency-Key':key})},
    body:body===undefined?undefined:JSON.stringify(body)}),{...service,DB:traceFixtureDatabase(db,failures)});
   return {status:response.status,data:await response.json() as any,diagnostics:failures};
@@ -167,11 +169,11 @@ it('protects license list, validates commands, and logs assign/revoke with optim
  const offerPath='/'+created.data.invitationId;
  expect((await offerCall(offerPath,undefined,otherToken,otherCsrf)).data).toMatchObject({status:'pending',actions:['decline','accept'],annualSalaryBase:100});
  expect((await offerCall(offerPath)).data.actions).toEqual(['cancel']);
- const accountRoles=await (await projection('/api/player/club-roles')).json() as any;
+ const accountRoles=await (await projection('/api/account/club-roles')).json() as any;
  expect(accountRoles).toMatchObject({authority:{clubKey:'IT-1',formalPresident:true,effectiveCoach:true},canInvite:false,contract:null,
   outgoingInvitation:{id:created.data.invitationId,candidateUsername:'coach_fixture',canCancel:true}});
  expect(JSON.stringify(accountRoles)).not.toContain(other);
- const candidateRoles=await (await projection('/api/player/club-roles',otherToken)).json() as any;
+ const candidateRoles=await (await projection('/api/account/club-roles',otherToken)).json() as any;
  expect(candidateRoles).toMatchObject({authority:{clubKey:null},outgoingInvitation:null,canInvite:false});
 
  expect((await offerCall(offerPath+'/decline',{},token,csrf)).status).toBe(404);

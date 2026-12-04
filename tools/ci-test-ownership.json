@@ -493,6 +493,8 @@
     "backend/tests/public-progression-projection-runtime.test.ts": "backend-runtime",
     "backend/tests/public-progression-snapshot-runtime.test.ts": "backend-runtime",
     "tests/player-progression-browser.mjs": "support",
-    "tests/player-progression-view.test.mjs": "site-node"
+    "tests/player-progression-view.test.mjs": "site-node",
+    "backend/tests/fixtures/api-response-evidence.ts": "support",
+    "tests/public-match-query.test.mjs": "site-node"
   }
 }
