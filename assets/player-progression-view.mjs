@@ -313,7 +313,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  tip.addEventListener('pointerenter',cancelHide,{signal});tip.addEventListener('pointerleave',scheduleHide,{signal});
  frame.addEventListener('pointerleave',scheduleHide,{signal});
  window.addEventListener('scroll',event=>{
-  if(event.target===tip||tip.contains(event.target))return;
+  if(event.target===tip||(event.target instanceof Node&&tip.contains(event.target)))return;
   if(event.target===plot&&expectedScrollLeft!==null&&Math.abs(plot.scrollLeft-expectedScrollLeft)<1){expectedScrollLeft=null;return;}
   expectedScrollLeft=null;if(tip.dataset.open==='true'){if(event.target!==plot&&activeMarker>=0)inspect(activeMarker,pinned);else hideTip();}
  },{capture:true,signal});
