@@ -42,7 +42,7 @@ const iconPaths={
  xi:["M6.5 12l5-4v16","M17.5 12l5-4v16"]
 };
 const createIcon=id=>{
- const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",id==="glove"||id==="defender"?"0 0 512 512":id==="midfielder"?"0 0 512 512":id==="forward"?"-5.2 3.2 64 64":id==="assists"?"0 0.85 32 32":"0 0 32 32");svg.setAttribute("focusable","false");svg.setAttribute("aria-hidden","true");svg.classList.add("fa-awards-symbol");
+ const svg=document.createElementNS(svgNS,"svg");svg.setAttribute("viewBox",id==="glove"||id==="defender"?"0 0 512 512":id==="midfielder"?"0 0 512 512":id==="forward"?"-5.2 3.2 64 64":id==="assists"?"0 0.85 32 32":"0 0 32 32");svg.setAttribute("focusable","false");svg.setAttribute("aria-hidden","true");svg.classList.add("fc-awards-symbol");
  for(const d of iconPaths[id]){const path=document.createElementNS(svgNS,"path");path.setAttribute("d",d);svg.append(path)}
  return svg;
 };
@@ -120,8 +120,8 @@ function render(context){
   card.append(medallion,title,chip);
   // S0-13: an empty formation conveys no sporting information before kickoff.
   if(id==="xi"&&(!preseason||recipients)){
-   const pitch=el("div","fa-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
-   for(const count of [1,4,3,3]){const line=el("div","fa-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fa-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
+   const pitch=el("div","fc-awards-pitch");pitch.setAttribute("aria-label","Team of the Season formation placeholder: no players have been selected");pitch.setAttribute("role","img");pitch.dataset.appAria="awardsPitchAria";
+   for(const count of [1,4,3,3]){const line=el("div","fc-awards-pitch-line");for(let i=0;i<count;i++){const spot=el("span","fc-awards-pitch-player");spot.setAttribute("aria-hidden","true");line.append(spot)}pitch.append(line);}
    card.insertBefore(pitch,chip);
   }
   grid.append(card);

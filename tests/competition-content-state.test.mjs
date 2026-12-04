@@ -203,7 +203,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  // S0-13: the configured XI award stays present while its empty field is omitted.
  window.fcCompetitionRulesView.awardIds=()=>['xi'];
  const descendants=entry=>[entry,...entry.children.flatMap(descendants)];
- const pitches=()=>descendants(panel).filter(entry=>entry.className==='fa-awards-pitch');
+ const pitches=()=>descendants(panel).filter(entry=>entry.className==='fc-awards-pitch');
  const xiCards=()=>descendants(panel).filter(entry=>entry.dataset.awardId==='xi');
  listeners['fc:source-change']();assert.equal(pitches().length,1);
  world={seasonNumber:0,day:0,phase:'unstarted'};

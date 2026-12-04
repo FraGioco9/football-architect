@@ -424,7 +424,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    const awardCount=await awardCards.count();assert.ok(awardCount>0);
    assert.equal(await pendingChips.count(),awardCount);
    assert.equal(await pendingChips.first().isVisible(),false);
-   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').count(),0);
+   assert.equal(await page.locator('#competition-panel-awards .fc-awards-pitch').count(),0);
    assert.equal(await page.locator('#competition-panel-awards [data-award-id="xi"]').count(),1);
    await page.locator('#competition-tab-rewards').click();
    apiWorld={...apiWorld,revision:1,seasonNumber:1,phase:'preparing'};
@@ -446,7 +446,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#competition-tab-awards').click();
    await pendingChips.first().waitFor({state:'visible'});
    assert.equal(await awardCards.count(),awardCount);
-   assert.equal(await page.locator('#competition-panel-awards .fa-awards-pitch').isVisible(),true);
+   assert.equal(await page.locator('#competition-panel-awards .fc-awards-pitch').isVisible(),true);
    await page.locator('#competition-tab-standings').click();
    await page.waitForFunction(()=>window.fcCompetitionSeasonReadState?.state==='empty'&&
      document.querySelector('#app-standings-body .app-competition-empty-row')?.dataset.appI18n==='competitionStandingsEmpty');

@@ -163,6 +163,14 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.ok(read('assets/dashboard-overview.mjs').includes("className='"+canonical+"'"),canonical+' renderer');
  }
 
+ // Awards runtime pitch and icon presentation; generated card shell is separate.
+ for(const suffix of ['pitch','pitch-line','pitch-player','symbol']){
+  const retired='fa'+'-awards-'+suffix,canonical='fc-awards-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===retired),false,retired+' must not remain in tracked sources');
+  assert.ok(read('assets/competition-awards.css').includes('.'+canonical+'{'),canonical+' CSS');
+  assert.ok(read('assets/competition-awards.js').includes('"'+canonical+'"'),canonical+' renderer');
+ }
+
  // World History runtime-only row contents; generated skeleton contracts are separate.
  for(const suffix of ['club','competition','competition-name','crest','list','logo']){
   const retired='fa'+'-world-history-'+suffix,canonical='fc-world-history-'+suffix;

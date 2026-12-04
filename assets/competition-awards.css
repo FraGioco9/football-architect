@@ -22,9 +22,9 @@
 .fa-awards-honours .fa-awards-card:not(.fa-awards-card-champion){grid-column:span 1}
 .fa-awards-honours .fa-awards-grid:has(> :nth-child(3)) .fa-awards-card:not(.fa-awards-card-champion){grid-column:span 1}
 .fa-awards-xi .fa-awards-card{grid-column:1/-1;align-items:center;text-align:center}
-.fa-awards-pitch{width:min(100%,380px);aspect-ratio:4/3;display:flex;flex-direction:column;justify-content:space-around;padding:12px;border:2px solid #8bb0a0;border-radius:8px;background:repeating-linear-gradient(0deg,#21513d 0%,#21513d 25%,#265b44 25%,#265b44 50%)}
-.fa-awards-pitch-line{display:flex;align-items:center;justify-content:space-around}
-.fa-awards-pitch-player{display:block;width:27px;height:27px;border:2px solid #c6dacc;border-radius:50%;background:#4b7362}
+.fc-awards-pitch{width:min(100%,380px);aspect-ratio:4/3;display:flex;flex-direction:column;justify-content:space-around;padding:12px;border:2px solid #8bb0a0;border-radius:8px;background:repeating-linear-gradient(0deg,#21513d 0%,#21513d 25%,#265b44 25%,#265b44 50%)}
+.fc-awards-pitch-line{display:flex;align-items:center;justify-content:space-around}
+.fc-awards-pitch-player{display:block;width:27px;height:27px;border:2px solid #c6dacc;border-radius:50%;background:#4b7362}
 @media(max-width:760px){.fa-awards-grid{grid-template-columns:1fr}.fa-awards-card{padding:18px}.fa-awards-honours .fa-awards-card:not(.fa-awards-card-champion){grid-column:1}.fa-awards-honours .fa-awards-card-champion{min-height:210px;padding:22px}.fa-awards-head{align-items:flex-start}.fa-awards-status{font-size:9px}}
 
 /* AWARDS-02: accessible light variant, scoped to the Awards panel. */
@@ -40,28 +40,28 @@ html[data-theme="light"] #competition-panel-awards .fa-awards-subtitle{color:#47
 
 /* Geometrically centered, font-independent award emblems. */
 .fa-awards-medallion{flex:0 0 auto;align-self:center;display:flex;align-items:center;justify-content:center;padding:9px;box-sizing:border-box}
-.fa-awards-symbol{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fc-awards-symbol{display:block;width:100%;height:100%;overflow:visible;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fa-awards-card-champion .fa-awards-medallion{padding:12px}
-.fa-awards-card-xi .fa-awards-symbol{stroke-width:3.5}
+.fa-awards-card-xi .fc-awards-symbol{stroke-width:3.5}
 
 /* Three filled human silhouettes (the remaining ten SVG identities keep outline rendering). */
-.fa-awards-card-manager .fa-awards-symbol,.fa-awards-card-player .fa-awards-symbol{fill:currentColor;stroke:none}
-.fa-awards-card-young .fa-awards-symbol{fill:none;stroke:currentColor;stroke-width:2.35}
+.fa-awards-card-manager .fc-awards-symbol,.fa-awards-card-player .fc-awards-symbol{fill:currentColor;stroke:none}
+.fa-awards-card-young .fc-awards-symbol{fill:none;stroke:currentColor;stroke-width:2.35}
 
 /* Top Assists: filled boot silhouette with transparent diagonal bands. */
-.fa-awards-card-assists .fa-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
+.fa-awards-card-assists .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
 
 /* Golden Boot: filled classic football with transparent panels. */
-.fa-awards-card-boot .fa-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
+.fa-awards-card-boot .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
 
 /* Golden Glove: approved filled Bezier icon with separate wrist cuff. */
-.fa-awards-card-glove .fa-awards-symbol{fill:currentColor;stroke:none}
+.fa-awards-card-glove .fc-awards-symbol{fill:currentColor;stroke:none}
 
 /* Defender: approved single-path shield with interior cutout. */
-.fa-awards-card-defender .fa-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
+.fa-awards-card-defender .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
 
 /* Forward: connected ball-and-arrow mark, sized like the other Awards emblems. */
-.fa-awards-card-forward .fa-awards-symbol{fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}
+.fa-awards-card-forward .fc-awards-symbol{fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}
 
 /* Midfielder: reference-based balance silhouette, with two transparent openings. */
-.fa-awards-card-midfielder .fa-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
+.fa-awards-card-midfielder .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}
