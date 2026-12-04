@@ -693,7 +693,15 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||[...new URLSearchParams(location.search).keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    const before=globalThis.fcWorldState?.get?.();
+    // For Progression consumers acquire the shared world once before the
+    // initial profile GET, rather than issuing a duplicate GET on readiness.
+    // Profile remains readable when the world is unavailable or DEV is active.
+    const canonical=globalThis.fcWorldState;
+    if(['overview','progression'].includes(view)&&canonical?.get?.().source==='authoritative'&&canonical.get().worldStatus==='pending'){
+     try{await canonical.waitForWorld({signal});}catch{}
+    }
+    if(!active()||ticket!==request)throw Error('error');
+    const before=canonical?.get?.();
     const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
     if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');

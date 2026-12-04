@@ -62,6 +62,7 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  function loadOverview(){
   if(disposed||suspended||!overviewVisible)return;
   if(profileState!=='ready'||!player){overviewTicket++;overviewKey=null;overviewResult=null;arrows.clear();return;}
+  if(!PROGRESSION_KEYS.every(k=>Number.isSafeInteger(player.attributes?.[k])&&player.attributes[k]>=1&&player.attributes[k]<=99)){arrows.render(null,player.attributes);return;}
   const currentLease=lease();
   if(!currentLease){arrows.render(null,player.attributes);return;}
   if(profileWorldLease!==currentLease){
