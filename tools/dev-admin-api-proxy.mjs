@@ -26,7 +26,7 @@ const lanHostAllowed=(host,lanHosts)=>{
 const reply=(res,status,code)=>{res.writeHead(status,{'Content-Type':'application/json','Cache-Control':'no-store'});res.end(JSON.stringify({error:{code}}));return true};
 export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TARGET,pool=process.env.FC_ADMIN_API_POOL,send,lanEnabled=process.env.FC_DEV_LAN==='1',lanHosts=null,operatorSource=process.env.FC_DEV_OPERATOR_SOURCE}={}){
  const raw=req.url||'';
- if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|account(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|local-dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
+ if(!/^\/api\/(?:world(?:$|[?/#])|admin(?:\/|$)|account(?:\/|$)|competitions(?:\/|$)|calendar(?:\/|$)|dev(?:\/|$)|clubs(?:\/|$)|players(?:[/?]|$)|profiles(?:[/?]|$)|matches(?:[/?]|$))/.test(raw))return false;
  if(!target)return false;
  // Validate original text too: URL normalizes alternative numeric IP spellings.
  const shared=pool==='dev-preview';
@@ -119,12 +119,12 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  if(!(localClient||lanPublic)||(raw.includes('%')&&!playersRead&&!licenseAccountQuery&&!economyQuery&&!auditQuery)||raw.includes('\\')||(raw.includes('?')&&!directoryRead&&!playersRead&&!clubRoster&&!contractsListQuery&&!licenseAccountQuery&&!economyQuery&&!matchesAdminQuery&&!inboxList&&!auditQuery)||raw.includes('#')||/\/\.{1,2}(?:\/|$)/.test(raw))return reply(res,403,'forbidden');
  const adminRoutes={"/api/admin/audit":"GET","/api/admin/matches":"GET","/api/admin/monitoring":"GET","/api/admin/inspection/access":"GET","/api/admin/economy/clubs":"GET","/api/admin/economy/ledger":"GET","/api/admin/reset/options":"GET","/api/admin/reset/preview":"POST","/api/admin/economy/summary":"GET","/api/admin/economy/reconciliation":"GET","/api/admin/club-licenses":"GET|POST","/api/admin/club-licenses/accounts":"GET","/api/admin/contracts":"GET","/api/admin/contracts/preview":"POST","/api/admin/contracts/sign":"POST","/api/admin/players":"GET","/api/admin/players/preview":"POST","/api/admin/players/draft":"POST","/api/admin/players/commit":"POST","/api/admin/session":"GET","/api/admin/world":"GET","/api/admin/seasons/events":"GET","/api/admin/seasons/season-zero/confirm":"POST","/api/admin/seasons/archives":"GET","/api/admin/seasons/next-candidate":"GET","/api/admin/seasons/next-approve":"POST","/api/admin/seasons/next-prepare":"POST","/api/admin/seasons/prepare":"POST","/api/admin/seasons/advance":"POST","/api/admin/seasons/archive":"POST","/api/admin/seasons/close":"POST","/api/admin/world/reset":"POST","/api/admin/seasons/events/initialize":"POST","/api/admin/seasons/events/start":"POST","/api/admin/seasons/events/advance":"POST","/api/admin/seasons/events/confirm":"POST","/api/admin/seasons/events/reschedule":"POST","/api/admin/seasons/events/domestic-calendar":"POST","/api/admin/seasons/events/international-draw":"POST","/api/admin/seasons/events/international-calendar":"POST"};
  // Only the explicit shared-D1 loopback launcher may proxy the operator.
- const devOperator=raw==='/api/admin/dev-operator'&&localClient&&!shared&&!lanEnabled&&
+ const devOperator=raw==='/api/dev/operator'&&localClient&&!shared&&!lanEnabled&&
   req.headers.host==='app.localhost:2000'&&target.replace(/\/$/,'')==='http://127.0.0.1:8787'&&
   typeof operatorSource==='string'&&/^[a-f0-9]{40}$/.test(operatorSource);
  if(devOperator)adminRoutes[raw]='GET|POST';
  const playerRoutes={'/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST'};
- const inbox=raw==='/api/local-dev/inbox';
+ const inbox=raw==='/api/dev/inbox';
  const player=raw.startsWith('/api/account/');
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');
  const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:inboxMethod;

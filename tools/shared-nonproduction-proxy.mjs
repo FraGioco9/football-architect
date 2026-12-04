@@ -57,7 +57,7 @@ function validResponse(response,limit){
 export async function readSharedPublicWorld(target,{send=sendSharedHttps,timeoutMs=2500}={}){
  try{
   const url=targetOrigin(target),marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),{headers:marker,limit:1024,timeoutMs}),1024);
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),{headers:marker,limit:1024,timeoutMs}),1024);
   if(handshake.status!==200)return null;
   const env=JSON.parse(handshake.body.toString('utf8'));
   if(!env||env.schemaVersion!==1||env.pool!=='dev-preview'||env.origin!==url.origin||env.sharedWorld!==true||env.separateSignIn!==true)return null;
@@ -76,14 +76,14 @@ export async function verifySharedPreviewReadiness(target,{send=sendSharedHttps,
    if(reply.status!==200)return null;
    return JSON.parse(reply.body.toString('utf8'));
   };
-  const env=await probe('/api/environment',1024);
+  const env=await probe('/api/dev/environment',1024);
   if(!env||env.schemaVersion!==1||env.pool!=='dev-preview'||env.origin!==url.origin||
      env.sharedWorld!==true||env.separateSignIn!==true)
    return {ready:false,reason:'environment_handshake_unavailable'};
   const world=await probe('/api/world',4096);
   if(!world||!world.world||typeof world.world!=='object'||typeof world.world.generation!=='string')
    return {ready:false,reason:'world_api_unavailable'};
-  const directory=await probe('/api/players?page=1',524288);
+  const directory=await probe('/api/players?offset=0',524288);
   if(!directory||!Number.isSafeInteger(directory.count)||directory.count<0||
      directory.page!==1||!Array.isArray(directory.players)||
      directory.players.length!==Math.min(directory.count,50)||
@@ -103,7 +103,7 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
  try{session=publicRead?'':localCookie(req.headers.cookie)}catch{return forbidden(res)}
  try{
   const marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),{headers:{...marker},limit:1024}),1024);
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),{headers:{...marker},limit:1024}),1024);
   if(handshake.status!==200)throw Error('handshake rejected');
   const context=JSON.parse(handshake.body.toString('utf8'));
   if(!context||context.schemaVersion!==1||context.pool!=='dev-preview'||context.origin!==url.origin||context.sharedWorld!==true||context.separateSignIn!==true)throw Error('wrong environment');
@@ -136,7 +136,7 @@ export async function readSharedPublicMatch(target,matchId,{send=sendSharedHttps
  if(!isPublicMatchId(matchId))return null;
  try{
   const url=targetOrigin(target),marker={'x-fa-expected-pool':'dev-preview'};
-  const handshake=validResponse(await send(new URL('/api/environment',url),
+  const handshake=validResponse(await send(new URL('/api/dev/environment',url),
    {headers:marker,limit:1024,timeoutMs}),1024);
   if(handshake.status!==200)return null;
   const env=JSON.parse(handshake.body.toString('utf8'));

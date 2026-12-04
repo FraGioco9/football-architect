@@ -16,10 +16,11 @@ beforeAll(async()=>{
  await db.prepare('INSERT INTO player_accounts(id,email_normalized,password_verifier,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?)').bind('shared-player','shared@example.invalid',verifier,now,'active',now,now).run();
 });
 it('advertises only the correctly stamped Preview backend without secrets or world payloads',async()=>{
- const r=await call('/api/environment');expect(r.status).toBe(200);
+ expect((await call('/api/environment')).status).toBe(404);
+ const r=await call('/api/dev/environment');expect(r.status).toBe(200);
  expect(await r.json()).toEqual({schemaVersion:1,pool:'dev-preview',origin,sharedWorld:true,separateSignIn:true});
  expect(r.headers.get('cache-control')).toContain('no-store');
- expect((await call('/api/environment',undefined,{}, {...config,PLAYER_MODE:'production'})).status).toBe(503);
+ expect((await call('/api/dev/environment',undefined,{}, {...config,PLAYER_MODE:'production'})).status).toBe(503);
 });
 it('two frontend sign-ins share identity and world while logout affects only one session',async()=>{
  const payload={email:'shared@example.invalid',password};

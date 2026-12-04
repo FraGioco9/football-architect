@@ -30,10 +30,11 @@ it('#791 shared DEV Worker gates real authenticated HTTP requests on isolated D1
  await applyD1Migrations(db,binding.TEST_MIGRATIONS);
  const now=Math.floor(Date.now()/1000),token='f'.repeat(64);
   const operator=await seedUnifiedOperator(db,'dev-http-fixture','dev-http@example.invalid',now,token);
-  const origin='http://app.localhost:2000',url=origin+'/api/admin/dev-operator';
+  const origin='http://app.localhost:2000',url=origin+'/api/dev/operator';
   const config={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin,DEV_OPERATOR_ENABLED:'true',DEV_OPERATOR_SOURCE:'a'.repeat(40)};
   const headers={Cookie:operator.cookie,Origin:origin};
   assert.equal((await worker.fetch(new Request(url,{headers}),config)).status,404);
+  assert.equal((await sharedWorker.fetch(new Request(origin+'/api/admin/dev-operator',{headers}),config)).status,404);
   assert.equal((await sharedWorker.fetch(new Request(url,{headers}),{...config,DEV_OPERATOR_ENABLED:'false'})).status,404);
   assert.equal((await sharedWorker.fetch(new Request(url,{headers}),config)).status,503);
   await db.prepare("INSERT INTO account_environment_pool(id,pool,initialized_at) VALUES(1,'dev-preview',?)").bind(now).run();

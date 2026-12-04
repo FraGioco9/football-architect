@@ -119,7 +119,7 @@ test('LAN opt-in serves only anonymous world and competition GETs on a verified 
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);
    assert.equal(res.status,200,path);assert.equal(JSON.parse(res.body).ok,true);assert.equal(res.headers['set-cookie'],undefined);
   }
-  for(const path of ['/api/admin/world','/api/account/session','/api/local-dev/inbox']){
+  for(const path of ['/api/admin/world','/api/account/session','/api/dev/inbox']){
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);assert.equal(res.status,403,path);
   }
   for(const [reason,request,options] of [
@@ -516,7 +516,7 @@ test('club licenses proxy forwards only protected canonical reads, account looku
 });
 
 test('#791 operator bridge is unavailable by default, outside the exact loopback DEV target or in LAN/hosted Preview',async()=>{
- const source='a'.repeat(40),target='http://127.0.0.1:8787',path='/api/admin/dev-operator';
+ const source='a'.repeat(40),target='http://127.0.0.1:8787',path='/api/dev/operator';
  for(const [request,options,expected] of [
   [req(path,'127.0.0.1','app.localhost:2000'),{target,operatorSource:''},404],
   [req(path,'127.0.0.1','app.localhost:2000'),{target,operatorSource:'wrong'},404],
@@ -702,5 +702,19 @@ test('retired singular Player namespace is not routed by the DEV bridge',async()
    assert.equal(handled,false,path+' '+method);
    assert.equal(res.status,0);
   }
+ }
+});
+
+// A03.2: old infrastructure URLs must never be forwarded; the remote handshake is not a local browser API.
+test('retired DEV endpoints are not forwarded and handshake stays upstream-only',async()=>{
+ const options={target:'http://127.0.0.1:8787',operatorSource:'a'.repeat(40)};
+ for(const path of ['/api/environment','/api/local-dev/inbox']){
+  const res=response();
+  assert.equal(await proxyAdminApi(req(path,'127.0.0.1','app.localhost:2000'),res,options),false,path);
+ }
+ for(const path of ['/api/admin/dev-operator','/api/dev/environment']){
+  const res=response();
+  await proxyAdminApi(req(path,'127.0.0.1','app.localhost:2000'),res,options);
+  assert.equal(res.status,404,path);
  }
 });

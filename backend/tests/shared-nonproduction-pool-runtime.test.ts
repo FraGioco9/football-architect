@@ -10,7 +10,7 @@ const call=(mode:string,path='/api/account/session')=>{
  return worker.fetch(new Request(origin+path,{headers:{'CF-Connecting-IP':'192.0.2.10'}}),{...binding,PLAYER_MODE:mode,PLAYER_ORIGIN:origin,PLAYER_TRUSTED_SOURCE:'cloudflare'});
 };
 it('unbound Preview fails closed while legacy unbound local and Production retain compatibility',async()=>{
- expect((await call('preview','/api/environment')).status).toBe(503);
+ expect((await call('preview','/api/dev/environment')).status).toBe(503);
  expect((await call('preview')).status).toBe(503);
  expect((await call('local')).status).toBe(401);
  expect((await call('production')).status).toBe(401);

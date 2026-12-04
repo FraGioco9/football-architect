@@ -10,9 +10,10 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
 - [ ] A03 — Canonical namespaces and names.
   - [x] A03.1 — Move the account HTTP surface from singular Player to Account; flatten the duplicated account segment. Preserve public footballer APIs.
   - [ ] A03.1 verification — exact-head runtime/browser CI, full tracked caller scan and active PR reconciliation.
-  - [ ] A03.2 — Canonical DEV namespace; decide coordinated preview handshake migration and #974 Training route integration before cutover.
+  - [x] A03.2 — Canonical DEV namespace, coordinated handshake source cutover, Training target contract recorded.
+  - [ ] A03.2 verification — exact-head CI and coordinated Preview publication (separate authorization); reconcile #974 route before final integration.
 - [ ] A04 — Query semantics and pagination review: preserve necessary filters; assess contractSummary, page/offset/cursor, sort/order, season and match context semantics.
-- [ ] A05 — Shared route contract and DEV proxy parity: reconcile ghost club overview, missing match events/context and obsolete Players page probe; preserve authorization, origin, CSRF, idempotency, environment and anonymous-read boundaries.
+- [ ] A05 — Shared route contract and DEV proxy parity: reconcile ghost club overview and missing match events/context; Players readiness probe corrected in A03.2; preserve authorization, origin, CSRF, idempotency, environment and anonymous-read boundaries.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
 
 ## A01 — intervention log
@@ -42,6 +43,16 @@ Parent: `bf4470e788e41768200ffd09b9eb127cb2222910`. Main at review: `d8e2b7290e8
 - Update Worker, route helper regexes, DEV proxy allowlist and shared proxy Inbox cache behavior, application fetch callers, runtime/browser fixtures and manual Preview workflow. Add regression guards for retired paths and tracked production request producers; old namespace is not an alias.
 - Training #974 is not part of this branch and must adopt the approved canonical path on integration; DEV endpoints and Preview handshake stay unchanged pending coordinated cutover. No deployment, database, main or other PR mutation.
 - Prior A01/A02 CI still pending at inspection (one superseded FULL run cancelled, replacement running); do not mark PASS. GitHub static scan is targeted and code search incomplete; tracked-source guard authored, execution pending. Reconcile #951/#954/#974 and other active branches before merge.
+
+## A03.2 — intervention log
+Parent: `3a5e651ecf6efbe9630d44697b63499c3d78e598`. Main at review: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
+
+- Move the three infrastructure paths together: GET /api/environment → /api/dev/environment (hosted Preview handshake only); GET /api/local-dev/inbox → /api/dev/inbox (explicit local mode only); GET|POST /api/admin/dev-operator → /api/dev/operator (isolated shared-D1 loopback operator only).
+- Update Worker, special Worker entry, proxy routing and allowlists, remote handshake callers, local launcher, PowerShell operator, browser inbox link, manual Preview workflow, runbooks and tests. Fix a missed A03.1 PowerShell account login caller. Keep the environment stamp, cookie mapping, origin, admin permission and CSRF checks, source SHA gating and local-only restrictions; no fallback to obsolete paths.
+- Correct shared DEV readiness Players probe to /api/players?offset=0 instead of the rejected page=1. It stays anonymous/read-only and fail-closed. A05 no longer needs to fix this probe.
+- Coordinated cutover requirement: the new source proxy intentionally rejects pre-cutover Preview Workers lacking /api/dev/environment. Do not deploy or enable compatibility aliases; publish matching approved source and verify handshake before enabling shared DEV against it.
+- #974 exact reviewed head `8757673d4651280acd08a6c7143f3b25295957ca`: canonical target GET|POST /api/clubs/:clubId/training (club resource, not account identity). On integration, update training-page.mjs endpoint, http-player.ts matcher and index.ts dispatch BEFORE public routes, preserving protected account handler and existing club authority/CSRF/Idempotency-Key; add exact protected proxy match, app-host/origin restrictions, no anonymous/LAN forwarding, bounded Training save request (256 KiB) and explicitly bounded response. Exercise authenticated GET/POST, wrong club, no cookie, missing/invalid CSRF, replay and denied LAN. Do not add a placeholder or alias in #982: Training is not active on main, and #974 branch implementation/CI remains a distinct gate.
+- A03.1 CI still queued/running at inspection. New tracked-source negative guard and DEV negative route tests authored; execution pending. No merges, deployments or database mutations.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

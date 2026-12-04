@@ -9,7 +9,7 @@ const run=async(r,send,options={})=>{const res=response();await proxyAdminApi(r,
 test('opt-in bridge handshakes without credentials then narrows cookie/headers and rewrites exact origin',async()=>{
  const seen=[];const send=async(url,options)=>{seen.push({url,options});return seen.length===1?context():{status:200,headers:{'set-cookie':[`__Host-fa_player=${token}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`]},body:Buffer.from('{"authenticated":true}')}};
  const r=await run(req({headers:{cookie:`other=secret; fa_player_local=${token}`,'x-forwarded-for':'evil','cf-connecting-ip':'evil',authorization:'secret'}}),send);
- assert.equal(r.status,200);assert.equal(seen.length,2);assert.equal(seen[0].url.href,origin+'/api/environment');assert.deepEqual(seen[0].options.headers,{'x-fa-expected-pool':'dev-preview'});
+ assert.equal(r.status,200);assert.equal(seen.length,2);assert.equal(seen[0].url.href,origin+'/api/dev/environment');assert.deepEqual(seen[0].options.headers,{'x-fa-expected-pool':'dev-preview'});
  assert.deepEqual(seen[1].options.headers,{'x-fa-expected-pool':'dev-preview',origin,cookie:`__Host-fa_player=${token}`});
  assert.deepEqual(r.headers['set-cookie'],[`fa_player_local=${token}; HttpOnly; SameSite=Strict; Path=/; Max-Age=2592000`]);
 });
@@ -27,7 +27,7 @@ test('shared DEV proxy forwards the extended timeout only for an authorized V2 s
  }),send);
  assert.equal(advance.status,200);
  assert.deepEqual(seen.slice(0,2),[
-  {path:'/api/environment',method:'GET',timeoutMs:undefined},
+  {path:'/api/dev/environment',method:'GET',timeoutMs:undefined},
   {path:'/api/admin/seasons/advance',method:'POST',timeoutMs:120000}
  ]);
  const normal=await run(req({
@@ -35,7 +35,7 @@ test('shared DEV proxy forwards the extended timeout only for an authorized V2 s
  }),send);
  assert.equal(normal.status,200);
  assert.deepEqual(seen.slice(2),[
-  {path:'/api/environment',method:'GET',timeoutMs:undefined},
+  {path:'/api/dev/environment',method:'GET',timeoutMs:undefined},
   {path:'/api/admin/world',method:'GET',timeoutMs:15000}
  ]);
 });
@@ -215,7 +215,7 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
   'content-type':'application/json','x-csrf-token':'csrf-test','idempotency-key':'confirmation-test','x-forwarded-for':'untrusted'};
  const send=async(url,options)=>{
   seen.push({path:url.pathname,options});
-  return url.pathname==='/api/environment'?context():{status:200,headers:{},body:Buffer.from('{"world":{"seasonNumber":0,"day":0,"phase":"unstarted"}}')};
+  return url.pathname==='/api/dev/environment'?context():{status:200,headers:{},body:Buffer.from('{"world":{"seasonNumber":0,"day":0,"phase":"unstarted"}}')};
  };
  for(const [scope,expectedRevision] of [['domestic',0],['international',1]]){
   const body=JSON.stringify({scope,expectedRevision,expectedGeneration:'fixture-generation',snapshotHash:'a'.repeat(64)});
@@ -223,7 +223,7 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
   assert.equal(res.status,200);
   assert.deepEqual(JSON.parse(res.body.toString()),{world:{seasonNumber:0,day:0,phase:'unstarted'}});
   const handshake=seen.at(-2),forwarded=seen.at(-1);
-  assert.equal(handshake.path,'/api/environment');
+  assert.equal(handshake.path,'/api/dev/environment');
   assert.deepEqual(handshake.options.headers,{'x-fa-expected-pool':'dev-preview'});
   assert.equal(forwarded.path,path);assert.equal(forwarded.options.method,'POST');
   assert.equal(forwarded.options.body.toString(),body);

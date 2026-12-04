@@ -37,8 +37,8 @@ export default {
     // A Dev bridge cannot accidentally dispatch credentials or commands to Production.
     const expected=request.headers.get('X-FA-Expected-Pool');
     if(expected!==null&&(expected!=='dev-preview'||env.PLAYER_MODE!=='preview'))return json(503,{error:{code:'environment_unavailable'}});
-    if(url.pathname==='/api/local-dev/inbox')return handleLocalInbox(request,env);
-    if(url.pathname==='/api/environment'){
+    if(url.pathname==='/api/dev/inbox')return handleLocalInbox(request,env);
+    if(url.pathname==='/api/dev/environment'){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
       try{
         if(env.PLAYER_MODE!=='preview'||url.search)throw new ApiError(503,'environment_unavailable');
