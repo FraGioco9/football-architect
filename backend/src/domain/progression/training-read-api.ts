@@ -44,7 +44,7 @@ export function trainingReadError(error:unknown):ApiError{
  if(error instanceof ApiError){
   if(error.status===401)return new ApiError(401,'authentication_required');
   if(error.status===403)return new ApiError(403,'training_access_denied');
-  if(error.status===400&&error.code==='invalid_club_key')return error;
+  if(error.status===400&&['invalid_club_key','invalid_training_request'].includes(error.code))return error;
   if(error.status===409)return new ApiError(409,'training_state_changed');
   if(error.status===404&&error.code==='club_not_found')return error;
  }

@@ -12,7 +12,7 @@ import {createNaturalNumericalRules} from '../src/domain/progression/natural-dev
 import {readClubTrainingConfiguration,reconcileClubTrainingConfiguration,saveClubTrainingConfiguration,freezeIsolatedClubTraining,reconcileTrainingLifecycleClubs,reconcileTrainingLifecyclePage} from '../src/domain/progression/training-configuration-repository.ts';
 import {TRAINING_ROSTER_SQL} from '../src/domain/progression/training-authority.ts';
 import {readPrivateTraining,projectTrainingSession,trainingReadError} from '../src/domain/progression/training-read-api.ts';
-import {handlePlayer} from '../src/http-player.ts';
+import worker from '../src/index.ts';
 import {savePrivateTraining} from '../src/domain/progression/training-save-api.ts';
 import {parseTrainingSaveRequest} from '../src/domain/progression/training-save-request.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
@@ -222,7 +222,7 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  expect(await count('club_training_revisions',f)).toBe(1);
  const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training';
  const config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
- const get=(cookie?:string,path=url)=>handlePlayer(new Request(path,{headers:{Origin:origin,...(cookie?{Cookie:cookie}:{})}}),config);
+ const get=(cookie?:string,path=url)=>worker.fetch(new Request(path,{headers:{Origin:origin,...(cookie?{Cookie:cookie}:{})}}),config);
  const anonymous=await get();
  expect(anonymous.status).toBe(401);expect(await anonymous.json()).toEqual({error:{code:'authentication_required'}});
  const response=await get('fa_player_local='+token);
@@ -232,6 +232,10 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  expect(anonymous.headers.get('X-CSRF-Token')).toBeNull();
  const wrong=await get('fa_player_local='+token,origin+'/api/clubs/INVALID/training');
  expect(wrong.status).toBe(400);expect(await wrong.json()).toEqual({error:{code:'invalid_club_key'}});
+ const extraQuery=await get('fa_player_local='+token,url+'?unexpected=1');
+ expect(extraQuery.status).toBe(400);expect(await extraQuery.json()).toEqual({error:{code:'invalid_training_request'}});
+ const retired=await get('fa_player_local='+token,origin+'/api/player/clubs/'+f.club+'/training');expect(retired.status).toBe(404);
+ const wrongMethod=await worker.fetch(new Request(url,{method:'DELETE'}),config);expect(wrongMethod.status).toBe(405);expect(wrongMethod.headers.get('Allow')).toBe('GET, POST');
  await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(f.club).run();
  const denied=await get('fa_player_local='+token);
  expect(denied.status).toBe(403);expect(denied.headers.get('Cache-Control')).toContain('no-store');
@@ -322,7 +326,7 @@ it('D13 POST HTTP requires same origin, CSRF, strict JSON and key; no-store on s
  const session={actor:f.session.actor,digest,csrfDigest},before=await readPrivateTraining(db,session,f.club,now);
  const key=crypto.randomUUID(),input=saveInput(before,key,'Passing'),body={expectedVersion:input.expectedVersion,configuration:input.configuration};
  const origin='http://localhost:2000',url=origin+'/api/clubs/'+f.club+'/training',config={...bindings,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
- const post=(overrides:Record<string,string>={},payload=JSON.stringify(body))=>handlePlayer(new Request(url,{method:'POST',
+ const post=(overrides:Record<string,string>={},payload=JSON.stringify(body))=>worker.fetch(new Request(url,{method:'POST',
   headers:{Origin:origin,Cookie:'fa_player_local='+token,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key,...overrides},body:payload}),config);
  for(const [headers,status] of [[{'X-CSRF-Token':'bad'},403],[{Origin:'https://other.invalid'},403],[{'Idempotency-Key':'bad'},400],[{'Content-Type':'text/plain'},415]] as const){
   const res=await post(headers);expect(res.status).toBe(status);expect(res.headers.get('Cache-Control')).toContain('no-store');
