@@ -61,7 +61,7 @@
       "name": "Liga de las Regiones",
       "primaryLight": "#8E3C35",
       "primaryDark": "#E5A099",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "DE-1",

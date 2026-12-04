@@ -33,10 +33,6 @@ const ORIGINAL_PINS=Object.freeze({
     "compact": "ba597428bdddaf5847d97c077bde02a6deab54dc",
     "primary": "d589fc75573537692dacfa894db19dbc657a8232"
   },
-  "ES-2": {
-    "compact": "69c3d7506b9ab14ce905d3304a7df963db4e2345",
-    "primary": "d2775f18a5c392c43cf513ffeca76261545ac3e6"
-  },
   "FR-1": {
     "compact": "bd7610aca32f51014f510571320c73ebdde3891e",
     "primary": "9df6e9508884a6c8b22d49b9624a8f7215c3030a"
@@ -92,6 +88,12 @@ const NEW_PINS=Object.freeze({
     "primary-dark": "802fa7253e88518c29a5e74838df8c4b03fd9b4e",
     "compact": "e732a78756ea1b221e67d6c2dc003e0410ce22c7",
     "compact-dark": "3cce333da0ccff33d0578fd1d8b7cfac4fb4d1a3"
+  },
+  "ES-2": {
+    "primary": "620d8e2067765d5b9d0db201378fbc538817b673",
+    "primary-dark": "2b1502684b0dc01ae3c9912fd04e055231a006c9",
+    "compact": "234465e4ebdd25d86a7b683fe6c2ed0d5bc5eb07",
+    "compact-dark": "a382935f12fc05076c40026b345be8a6cd15adf3"
   }
 });
 const identities=JSON.parse(readFileSync(new URL("../data/competition-identities.json",import.meta.url),"utf8"));

@@ -7,7 +7,8 @@ const pins={
   "int-2": "da1fd17d04a09b6b8a955e45d2a5b695ad34056b",
   "IT-1": "9e036a3450a8621457e28f639c23e4b45a0311e4",
   "IT-2": "665281ea686b3a9d39e76ab1b9a4b64bf952f059",
-  "ES-1": "bec7ae97066f777a6e76fc359d313a2ab8b5df71"
+  "ES-1": "bec7ae97066f777a6e76fc359d313a2ab8b5df71",
+  "ES-2": "8dde8f99e7c4d2c9276c67fae75b71e3b6f108d4"
 };
 function normalize(raw,id,primary){
  let source=raw.trim().replace(/^<\?xml[^?]*\?>\s*/,"");
@@ -104,7 +105,7 @@ function annotate(svg,p,sha,role,variant,theme){
  if(depth!==1)throw Error("graph nesting");
  return '<?xml version="1.0" encoding="UTF-8"?>\n'+lines[0]+'\n  <title>'+xml(title)+'</title>\n  <desc>'+xml(desc)+'</desc>\n  <metadata>'+meta+'</metadata>\n'+graph+'\n</svg>\n';
 }
-function approvedVariants(raw) {
+function approvedVariants(raw,p) {
  const outputs={master:raw};
  for(const variant of ["primary","compact"])for(const theme of ["light","dark"]){
   const height=variant==="primary"?1480:1024;
@@ -114,9 +115,9 @@ function approvedVariants(raw) {
    .replace('"variant": "primary"',`"variant": "${variant}"`)
    .replace('"theme": "light"',`"theme": "${theme}"`)
    .replace('viewBox="0 0 1024 1480" width="1024" height="1480"',`viewBox="0 0 1024 ${height}" width="1024" height="${height}"`)
-   .replace(/("viewBox": \[\s*0,\s*0,\s*1024,\s*)1480(\s*\])/,"$1"+String(height)+"$2");
+   .replace(/("viewBox": \[\s*0,\s*0,\s*1024,\s*)1480(\s*\])/,(_,a,b)=>a+height+b);
   if(variant==="compact")svg=svg.replace(/  <g id="Wordmark">[\s\S]*<\/g>\n(?=<\/svg>\n$)/,"");
-  if(theme==="dark")svg=svg.replaceAll('fill="#B13927"','fill="#FF927D"').replaceAll('fill="#243039"','fill="#F5F1E8"');
+  if(theme==="dark")svg=svg.replaceAll('fill="'+p.primaryLight+'"','fill="'+p.primaryDark+'"').replaceAll('fill="#243039"','fill="#F5F1E8"');
   outputs[variant+"-"+theme]=svg;
  }
  return outputs;
@@ -135,20 +136,20 @@ for(const [id,pin] of Object.entries(pins)){
  if(hash!==pin)throw Error("unreviewed master bytes: "+id);
  const sha=createHash("sha256").update(bytes).digest("hex");
  const raw=bytes.toString("utf8");
- if(id==="ES-1"){
+ if(id==="ES-1"||id==="ES-2"){
   // Previously verified artwork provenance recorded in the approved master.
   // The original input and reconstruction report are available in Git history,
   // not in the canonical source directory. Verify the pinned master bytes and
   // recorded metadata; do not claim a fresh hash of the removed input.
-  const originalSha="5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a";
+  const originalSha=id==="ES-1"?"5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a":"0c3fb693ca9538695303312c7028335b6c7f6a71e65a77ce392636b2e5cf87b2";
   const approvedFontSha="3192c4e40421bf2824f40f5b0eba1047eacfa7b08d6e8ba6941b803e701a29bf";
-  if(sha!=="26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753")throw Error("approved master SHA-256 drift");
+  if(sha!==(id==="ES-1"?"26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753":"ee683f85365b95b5197eb17040d940afbb2477d3c184e053c7b52c343b2daac8"))throw Error("approved master SHA-256 drift");
   const header=raw.match(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n(<svg [^<>]+>\n)  <title>[^<>]+<\/title>\n  <desc>[^<>]+<\/desc>\n  <metadata>([\s\S]*?)<\/metadata>\n/);
   if(!header)throw Error("approved master metadata missing");
   const meta=JSON.parse(header[2]);
   if(meta.competitionId!==id||meta.competitionName!==p.name||meta.palette.light.primary!==p.primaryLight||meta.palette.dark.primary!==p.primaryDark||meta.typography.provenanceStatus!=="verified"||meta.provenance.sourceSha256!==originalSha||meta.typography.fontSha256!==approvedFontSha)throw Error("approved master metadata drift");
   normalize(header[1]+raw.slice(header[0].length),id,p.primaryLight);
-  for(const [name,svg] of Object.entries(approvedVariants(raw))){
+  for(const [name,svg] of Object.entries(approvedVariants(raw,p))){
    const file=outputFile(id,name);
    if(check){if(readFileSync(file,"utf8")!==svg)throw Error("variant drift "+id+"/"+name);}
    else writeFileSync(file,svg);
