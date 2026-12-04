@@ -42,10 +42,15 @@ export function progressionXTicks(domain,kind,locale,maxTicks=7){
  const crossed=kind!=='season'&&season(min)!==season(max);
  return [...vals].sort((a,b)=>a-b).map(x=>({x,label:kind==='season'?String(x-min):crossed?'S'+season(x)+' · '+w.day+' '+day(x):String(day(x))}));
 }
+// Both boundary and event dates use local civil time, without a displayed
+// timezone suffix. Exact source UTC timestamps remain unchanged.
+export function progressionLocalTimestamp(value){
+ const instant=new Date(value);
+ return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(instant);
+}
 export function progressionMarkerDescription(marker,label,locale){
  const w=progressionWords(locale);
- const instant=new Date(marker.committedAt);
- const timestamp=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);
+ const timestamp=progressionLocalTimestamp(marker.committedAt);
  return [label(marker.attribute)+': '+marker.before+' → '+marker.after+' (+'+marker.delta+')',w.season+' '+marker.season+' · '+w.day+' '+marker.day,timestamp,marker.sources.map(s=>w[s]).join(' · ')].join('\n');
 }
 // Boundary observations are inspectable, not synthetic increments.
@@ -66,8 +71,7 @@ export function progressionPointDescription(point,label,locale){
  if(point.kind==='event')return progressionMarkerDescription(point,label,locale).split('\n');
  const w=progressionWords(locale),copy=boundaryCopy[locale]??boundaryCopy.en;
  const date=w.season+' '+point.season+' · '+w.day+' '+point.day;
- let time='';
- if(point.committedAt){const instant=new Date(point.committedAt);time=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);}
+ const time=point.committedAt?progressionLocalTimestamp(point.committedAt):'';
  return [label(point.attribute)+': '+point.y,copy[point.kind==='start'?0:point.kind==='end'?1:2]+' · '+date,time,''];
 }
 // A passive floating card stays inside the chart and avoids its anchor

@@ -57,12 +57,30 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await tip.locator('.app-progression-tip-time').isVisible(),false);
    await plot.press('ArrowRight');await plot.press('ArrowRight');
    assert.match(await tip.locator('.app-progression-tip-title').innerText(),/60 → 61 \(\+1\)/);
-   assert.match(await tip.locator('.app-progression-tip-time').innerText(),/03\/12\/2026/);
+   assert.match(await tip.locator('.app-progression-tip-time').innerText(),/^03\/12\/2026, \d{2}:\d{2}:\d{2}$/);
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
    const card=await tip.boundingBox(),chartFrame=await panel.locator('.app-progression-frame').boundingBox();
    assert.ok(card&&chartFrame&&card.width<=229&&card.x>=0&&card.x+card.width<=width+2);
    assert.ok(card.x>=chartFrame.x&&card.x+card.width<=chartFrame.x+chartFrame.width+1&&card.y>=chartFrame.y&&card.y+card.height<=chartFrame.y+chartFrame.height+1,'tooltip overlays chart in foreground');
    assert.equal(await tip.evaluate(e=>getComputedStyle(e).pointerEvents),'none');
+   const paint=await tip.evaluate(e=>{
+    const frame=e.closest('.app-progression-frame'),plot=frame.querySelector('.app-progression-plot'),style=getComputedStyle(e);
+    const background=style.backgroundColor,frameBackground=getComputedStyle(frame).backgroundColor;
+    const rect=e.getBoundingClientRect(),x=rect.left+rect.width/2,y=rect.top+rect.height/2;
+    let above=null;
+    // Temporarily enable hit testing only to verify actual paint ordering.
+    // The production card remains passive.
+    if(x>=0&&x<innerWidth&&y>=0&&y<innerHeight){
+     const old=e.style.pointerEvents;
+     try{e.style.pointerEvents='auto';const stack=document.elementsFromPoint(x,y);above=stack.includes(e)&&stack.includes(plot)&&stack.indexOf(e)<stack.indexOf(plot);}
+     finally{e.style.pointerEvents=old;}
+    }
+    return {background,frameBackground,opacity:style.opacity,tipZ:Number(style.zIndex),plotZ:Number(getComputedStyle(plot).zIndex),above};
+   });
+   assert.equal(paint.background,paint.frameBackground,'opaque site surface, not transparent');
+   assert.match(paint.background,/^rgb\(\d+,\s*\d+,\s*\d+\)$/);
+   assert.equal(paint.opacity,'1');assert.ok(paint.tipZ>paint.plotZ);
+   if(paint.above!==null)assert.equal(paint.above,true,'actual paint order above whole plot');
    const tipPlot=await plot.boundingBox();assert.ok(tipPlot&&Math.abs(tipPlot.height-bounds.height)<=1,'tooltip does not resize plot');
    assert.equal(await tip.locator('button').count(),0);
    await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);

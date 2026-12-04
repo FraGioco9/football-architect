@@ -15,11 +15,12 @@
 .app-player-detail-progression button:disabled{opacity:.55;cursor:default}
 .app-progression-legend{display:flex;align-items:center;gap:6px;height:36px;min-height:36px;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;padding:2px 0;margin-bottom:6px;scrollbar-width:thin}
 .app-progression-legend-item{display:flex;flex:none;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 8px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
-.app-progression-legend-item:hover{background:var(--surface-raised)}
+.app-progression-legend-item:hover{background:var(--fc-field-hover-bg,var(--surface))}
 .app-progression-legend-item>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
 .app-progression-legend-item>span:last-child{color:var(--muted);font-size:14px;line-height:1}
 .app-progression-frame{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);padding:8px 10px 20px}
-.app-progression-plot{height:320px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
+/* Establish explicit paint order: the whole SVG is below the floating card. */
+.app-progression-plot{position:relative;z-index:0;height:320px;width:100%;min-width:0;box-sizing:border-box;overflow:hidden}
 .app-progression-svg{width:100%;height:100%;display:block}
 .app-progression-grid{stroke:var(--line);stroke-width:1}
 .app-progression-grid-x{opacity:.45;stroke-dasharray:2 4}
@@ -34,10 +35,11 @@
 html[data-theme="light"] .app-progression-series{stroke:var(--progression-light)}
 html[data-theme="light"] :is(.app-progression-marker,.app-progression-baseline){fill:var(--progression-light)}
 html[data-theme="light"] .app-progression-swatch{background:var(--progression-light)}
-.app-progression-message{position:absolute;inset:8px 10px 20px;display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+.app-progression-message{position:absolute;z-index:1;inset:8px 10px 20px;display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
 .app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto 10px 2px;display:block;padding:0;line-height:16px;font-size:11px;overflow-wrap:anywhere}
 .app-progression-message button{pointer-events:auto}
-.app-progression-tooltip{position:absolute;z-index:8;top:8px;left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface-raised);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
+/* --surface is the site's opaque theme token; --surface-raised is undefined. */
+.app-progression-tooltip{position:absolute;z-index:20;top:8px;left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface,#182B2D);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
 .app-progression-tooltip,.app-progression-overview-tip{opacity:0;visibility:hidden;transform:translateY(3px);pointer-events:none;transition:opacity 140ms ease,transform 140ms ease,visibility 0s linear 140ms}
 .app-progression-tooltip[data-open="true"],.app-progression-overview-tip[data-open="true"]{opacity:1;visibility:visible;transform:translateY(0);transition-delay:0s}
 .app-progression-frame{isolation:isolate;overflow:visible}
@@ -58,8 +60,8 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:38px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
 .app-progression-attribute:last-child{border-bottom:0}
 .app-progression-attribute[aria-pressed="false"] .app-progression-swatch{visibility:hidden}
-.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--surface-raised);color:var(--text)}
-@media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--surface-raised);color:var(--text)}}
+.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
+@media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}
 @media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
 @media(max-width:620px){.app-progression-controls{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-frame{padding:6px 6px 20px}.app-progression-attributes-panel{padding:12px}.app-progression-actions{gap:6px}.app-progression-actions .app-link{padding-inline:9px}}
 @media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:12px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend{height:40px;min-height:40px}.app-progression-legend-item{min-height:32px} .app-progression-tooltip{max-inline-size:min(208px,calc(100% - 16px))}}
@@ -77,5 +79,5 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 html[data-theme="light"] .app-progression-arrow[data-band="low"]{color:#a67a00}
 html[data-theme="light"] .app-progression-arrow[data-band="medium"]{color:#568c28}
 html[data-theme="light"] .app-progression-arrow[data-band="high"]{color:#16803c}
-.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--surface-raised);color:var(--text);font-size:12px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002;pointer-events:none}
+.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;padding:6px 9px;border:1px solid var(--line);border-radius:5px;background:var(--surface,#182B2D);color:var(--text);font-size:12px;line-height:1.4;overflow-wrap:anywhere;box-shadow:0 3px 12px #0002;pointer-events:none}
 .app-progression-overview-tip[hidden]{display:none}

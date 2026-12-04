@@ -258,3 +258,14 @@ test('D12 passive tooltip prefers above marker and stays inside the chart at all
  }
  assert.equal(progressionTooltipPosition({width:390,height:260,cardWidth:200,cardHeight:90,x:120,y:20}).top,30);
 });
+
+import {progressionLocalTimestamp} from '../assets/player-progression-view.mjs';
+test('D12 local tooltip timestamps omit timezone and retain seconds for events and boundaries',()=>{
+ const expected=progressionLocalTimestamp(time);
+ assert.match(expected,/^\d{2}\/\d{2}\/\d{4}, \d{2}:\d{2}:\d{2}$/);
+ for(const locale of ['en','it','de','es','fr']){
+  const marker={attribute:'passing',before:60,after:62,delta:2,season:1,day:3,committedAt:time,sources:['natural_development']};
+  assert.equal(progressionMarkerDescription(marker,()=> 'Passing',locale).split('\n')[2],expected);
+  assert.equal(progressionPointDescription({...marker,kind:'end',y:62},()=> 'Passing',locale)[2],expected);
+ }
+});
