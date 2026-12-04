@@ -5,8 +5,9 @@ export interface CareerMilestoneFacts {
  retired_season:number|null;retired_age:number|null;retired_time:number|null;retired_generation:string|null;
  legacy_retirement:number|null;legacy_tick_min:number|null;legacy_tick_max:number|null;
  legacy_opening:number;legacy_initial_age:number|null;
+ legacy_entry_season:number;legacy_generation:string;legacy_created_at:number;
 }
-type Milestone={season:number|null;age:number|null;occurredAt:number|null};
+type Milestone={season:number|null;age:number|null;occurredAt:number|null;dateSource?:'creation'};
 const integer=(n:unknown,min:number,max:number):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=min&&n<=max;
 export function projectCareerMilestones(f:Partial<CareerMilestoneFacts>,p:{age?:number;career_status?:string},w:WorldV1){
  const last=w.seasonNumber;
@@ -22,6 +23,15 @@ export function projectCareerMilestones(f:Partial<CareerMilestoneFacts>,p:{age?:
   (last>1||w.phase==='active'||w.phase==='closed')&&age(f.legacy_initial_age)!==null&&
   age(p.age)!==null&&f.legacy_initial_age!<=p.age!)
   turnedPro={season:1,age:age(f.legacy_initial_age),occurredAt:null};
+ // Owner-approved opening-world display fallback: creation is not a sporting receipt.
+ // Exact observed activation takes precedence and remains immutable in storage.
+ if(f.pro_generation==null&&f.legacy_entry_season===0&&f.legacy_generation===w.generation&&
+  age(f.legacy_initial_age)!==null&&age(p.age)!==null&&f.legacy_initial_age!<=p.age!&&time(f.legacy_created_at)!==null){
+  if(turnedPro?.occurredAt===null&&f.legacy_opening===1)
+   turnedPro={...turnedPro,occurredAt:time(f.legacy_created_at),dateSource:'creation'};
+  else if(!turnedPro&&p.career_status==='active'&&((last===0&&w.phase==='unstarted')||(last===1&&w.phase==='preparing')))
+   turnedPro={season:0,age:age(f.legacy_initial_age),occurredAt:time(f.legacy_created_at),dateSource:'creation'};
+ }
  let retired:Milestone|null=null;
  if(p.career_status==='retired'){
   let boundary=season(f.legacy_retirement);

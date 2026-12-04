@@ -36,6 +36,8 @@ test('#952 career format preserves precise seconds and unknown facts',()=>{
   assert.equal(value.summary,'Season 1 (18)');
   assert.match(value.timestamp,/\d{2}:\d{2}:\d{2}/);
   assert.equal(format({season:1,age:18,occurredAt:null},locale,'Season').timestamp,null);
+  assert.equal(format({season:0,age:18,occurredAt:1700000015,dateSource:'creation'},locale,'Season').summary,'Season 0 (18)');
+  assert.equal(format({season:0,age:18,occurredAt:1700000015},locale,'Season').summary,'— (18)');
  }
  assert.equal(format(null,'en','Season').summary,'—');
 });

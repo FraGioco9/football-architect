@@ -223,6 +223,7 @@ export async function readPublicPlayer(db:Database,id:number){
    AND json_extract(o.outcome_json,'$.world.revision')=o.resulting_revision
    ) THEN 1 ELSE 0 END AS legacy_opening,
   json_extract(p.payload_json,'$.initial_age') AS legacy_initial_age,
+  p.entry_season AS legacy_entry_season,p.world_generation AS legacy_generation,p.created_at AS legacy_created_at,
   a.contract_id AS effective_contract_id,
   CASE WHEN portrait.status='approved'
     AND portrait.schema_version='player-portraits-v5'

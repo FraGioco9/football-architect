@@ -551,7 +551,7 @@
  function formatCareerMilestone(value,locale,seasonLabel){
   const valid=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
   if(!value||typeof value!=='object')return {summary:'—',timestamp:null};
-  const season=valid(value.season,1,1000000000)?seasonLabel+' '+value.season:'—';
+  const season=valid(value.season,value.dateSource==='creation'?0:1,1000000000)?seasonLabel+' '+value.season:'—';
   const age=valid(value.age,16,40)?' ('+value.age+')':'';
   const timestamp=valid(value.occurredAt,1,8640000000000)?new Date(value.occurredAt*1000):null;
   return {summary:season+age,timestamp:timestamp?new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(timestamp):null};
@@ -572,7 +572,7 @@
    const value=player?.careerMilestones?.[key],display=formatCareerMilestone(value,language(),words[2]);
    const summary=document.createElement('span');summary.textContent=display.summary;
    node.replaceChildren(summary);
-   if(display.timestamp){const time=document.createElement('time');time.className='app-player-detail-career-time';time.dateTime=new Date(value.occurredAt*1000).toISOString();time.textContent=display.timestamp;node.append(time);}
+   if(display.timestamp){const time=document.createElement('time');time.className='app-player-detail-career-time';time.dateTime=new Date(value.occurredAt*1000).toISOString();time.textContent=display.timestamp;if(value.dateSource==='creation'){const source={en:'Creation date',it:'Data di creazione',de:'Erstellungsdatum',es:'Fecha de creación',fr:'Date de création'}[language()]||'Creation date';time.title=source;time.setAttribute('aria-label',source+': '+display.timestamp);}node.append(time);}
   }
  }
  function render(){

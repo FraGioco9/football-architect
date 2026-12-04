@@ -30,10 +30,12 @@ it('records official activation, active generation and replay on the native D1 c
  };
  const opening=await generate('career-opening');
  expect(await events()).toEqual([]);
- expect((await readPublicPlayer(db,opening.id)).player.careerMilestones).toEqual({turnedPro:null,retired:null});
+ expect((await readPublicPlayer(db,opening.id)).player.careerMilestones).toEqual({turnedPro:{season:0,age:opening.age,occurredAt:now,dateSource:'creation'},retired:null});
  world=(await prepareSeason(db,session,cmd(),'career-prepare-0001',await loadApprovedSnapshot(),now)).world;
  const preparing=await generate('career-preparing');
  expect(await events()).toEqual([]);
+ expect((await readPublicPlayer(db,opening.id)).player.careerMilestones.turnedPro).toEqual({season:0,age:opening.age,occurredAt:now,dateSource:'creation'});
+ expect((await readPublicPlayer(db,preparing.id)).player.careerMilestones.turnedPro).toBeNull();
  world=(await initializeAdministrativeEvents(db,session,cmd(),'career-init-0001',now)).world;
  const start=cmd(),before=Math.floor(Date.now()/1000);
  const result=await advanceAdministrativeClockLineupV1(db,session,'start',start,'career-start-0001',now);
