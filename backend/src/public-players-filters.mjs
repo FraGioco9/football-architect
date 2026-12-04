@@ -32,7 +32,6 @@ const selected=(value,allowed)=>{
  return codes.length>0&&codes.length<=allowed.size&&new Set(codes).size===codes.length&&codes.every(code=>allowed.has(code));
 };
 const validators=Object.freeze({
- denomination:value=>value==='cc2',
  contractSummary:value=>value==='1',
  offset:value=>/^(?:0|[1-9][0-9]{0,5})$/.test(value)&&Number(value)<=499900&&Number(value)%50===0,
  sort:value=>SORTS.has(value),
@@ -95,7 +94,7 @@ export function parsePublicPlayerQuery(raw=''){
  if(valueMin!==undefined)filters.valueMin=valueMin;
  if(valueMax!==undefined)filters.valueMax=valueMax;
  if(values.foot!==undefined)filters.foot=values.foot;
- return {page:values.offset===undefined?1:Number(values.offset)/50+1,filters,...(values.denomination?{denomination:values.denomination}:{})};
+ return {page:values.offset===undefined?1:Number(values.offset)/50+1,filters};
 }
 export function isAllowedPublicPlayersPath(raw){
  if(typeof raw!=='string'||!raw.startsWith('/api/players'))return false;

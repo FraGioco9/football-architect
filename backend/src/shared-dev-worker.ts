@@ -11,7 +11,7 @@ export function devOperatorEnabled(env:DevEnv,request:Request){
 }
 export default {
  async fetch(request:Request,env:DevEnv):Promise<Response>{
-  if(new URL(request.url).pathname!=='/api/admin/dev-operator')return worker.fetch(request,env);
+  if(new URL(request.url).pathname!=='/api/dev/operator')return worker.fetch(request,env);
   if(!devOperatorEnabled(env,request))return httpJson('account',404,{error:{code:'not_found'}});
   try{
    const pool=await requireDatabase(env.DB).prepare('SELECT pool FROM account_environment_pool WHERE id=1').first<{pool:string}>();

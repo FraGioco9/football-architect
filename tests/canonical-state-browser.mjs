@@ -58,7 +58,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   evidence.request('intercepted',route.request());
   if(path==='/api/world'){worldCalls++;return json(route,offline?503:200,offline?{}:{world:apiWorld})}
   if(path==='/api/admin/session'&&admin)return json(route,200,{actor:{id:'read-only-admin',email:'operator@example.invalid'},csrfToken:'a'.repeat(64)});
-  if(path==='/api/player/permissions'&&admin)return json(route,200,{permissions:['admin.access','admin.world.read']});
+  if(path==='/api/account/permissions'&&admin)return json(route,200,{permissions:['admin.access','admin.world.read']});
   if(path==='/api/admin/world'&&admin)return json(route,200,{world:apiWorld});
   if(path==='/api/admin/seasons/events'&&admin)return json(route,503,{error:{code:'events-unavailable'}});
   const match=path.match(/^\/api\/competitions\/([^/]+)\/seasons\/(\d+)$/);

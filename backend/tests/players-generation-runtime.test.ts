@@ -1,6 +1,7 @@
 import {marketValueIndexVersion} from '../src/player-market-value-index.ts';
 import {calculatePlayerMarketValueBaseCc} from '../src/player-market-value.mjs';
 import {beforeAll,beforeEach,it,expect} from 'vitest';
+import {measureApiResponse} from './fixtures/api-response-evidence.ts';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
 import {clearTestWorld} from './fixtures/test-world.ts';
@@ -66,10 +67,8 @@ it('shows a server-generated preview but creates zero permanent players until ex
  expect(refreshed.candidates[0].id).toBeUndefined();
  expect(refreshed.candidates[0].market_value_cc).toBe(preview.candidates[0].market_value_cc);
  const optIn=await request('/draft',{draftId:preview.draftId,denomination:'cc2'});
- expect(optIn.status).toBe(200);
- const modern=await optIn.json() as any;
- expect(modern).toEqual(refreshed);
- expect(modern.ccDenomination).toBe('cc-denomination-v2');
+ expect(optIn.status).toBe(422);
+ expect(refreshed.ccDenomination).toBe('cc-denomination-v2');
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc1'})).status).toBe(422);
  expect((await request('/draft',{draftId:preview.draftId,denomination:'arc2',unexpected:1})).status).toBe(422);
@@ -425,3 +424,17 @@ it('sorting all generated Players is stable across pages, not limited to the 50 
  }
 });
 
+
+it('measures maximum Admin preview cohort and draft response within existing DEV cap',async()=>{
+ const options={count:1000,seed:'api-cap-1000',primaryNationality:'ITA',primaryPosition:'ST'};
+ const response=await request('/preview',{options});
+ expect(response.status).toBe(200);
+ await measureApiResponse(response,'/api/admin/players/preview',false,'local-D1-1000-preview',true);
+ const preview=await response.json() as any;
+ expect(preview.candidates).toHaveLength(1000);
+ const draft=await request('/draft',{draftId:preview.draftId});
+ expect(draft.status).toBe(200);
+ await measureApiResponse(draft,'/api/admin/players/draft',false,'local-D1-1000-draft',true);
+ expect((await draft.json() as any).candidates).toHaveLength(1000);
+ expect((await db.prepare('SELECT COUNT(*) AS n FROM generated_players').first<{n:number}>())?.n).toBe(0);
+},60000);

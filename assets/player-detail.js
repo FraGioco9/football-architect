@@ -678,7 +678,7 @@
   const permissionCache=window.fcAdminPermissionsCache?.create(window);
   let rights=permissionCache?.read();
   if(!Array.isArray(rights)){
-   const perms=await fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+   const perms=await fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
    if(!perms.ok){if(perms.status===401||perms.status===403)permissionCache?.clear();throw Error('denied');}
    rights=(await perms.json()).permissions||[];permissionCache?.write(rights);
   }
@@ -688,7 +688,7 @@
   if(!session.ok){permissionCache?.clear();throw Error('denied');}
   const csrf=(await session.json()).csrfToken;
   if(typeof csrf!=='string'||!csrf)throw Error('denied');
-  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId,denomination:'cc2'})});
+  const resp=await fetch('/api/admin/players/draft',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrf},body:JSON.stringify({draftId:context.draftId})});
   if(!resp.ok){if(resp.status===401||resp.status===403)permissionCache?.clear();throw Error(resp.status===401||resp.status===403?'denied':'expired');}
   const draft=await resp.json();
   if(draft.ccDenomination!=='cc-denomination-v2'||draft.draftId!==context.draftId||!['preview','committed'].includes(draft.status)||!Array.isArray(draft.candidates)||draft.summary?.count!==draft.candidates.length)throw Error('expired');
@@ -736,7 +736,7 @@
     }
     if(!active()||ticket!==request)throw Error('error');
     const before=canonical?.get?.(),fence=profileFence;
-    const res=await fetch('/api/players/'+id+'?denomination=cc2',{credentials:'omit',cache:'no-store',signal});
+    const res=await fetch('/api/players/'+id,{credentials:'omit',cache:'no-store',signal});
     if(!res.ok)throw Error(res.status===404?'not-found':'error');
     if(res.headers.get('X-FA-CC-Denomination')!=='cc-denomination-v2')throw Error('error');
     const data=await res.json();

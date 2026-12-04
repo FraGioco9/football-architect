@@ -10,7 +10,7 @@ export async function verifyRealContractRoster(browser,{origin,email,password}){
   await operator.goto(origin+'/account/login');
   await operator.locator('#account-login input[name="email"]').fill(email);
   await operator.locator('#account-login input[name="password"]').fill(password);
-  const login=operator.waitForResponse(r=>new URL(r.url()).pathname==='/api/player/login'&&
+  const login=operator.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/login'&&
    r.request().method()==='POST');
   await operator.locator('#account-login button[type="submit"]').click();
   assert.equal((await login).status(),200,'Disposable operator login must succeed');

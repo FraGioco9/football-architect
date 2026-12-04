@@ -26,7 +26,7 @@ import {MARKET_VALUE_CONFIG} from './player-market-value.mjs';
 import {refreshMarketValueIndexBatch,marketValueIndexVersion,marketValueIndexReadiness} from './player-market-value-index.ts';
 import {manifestDigest,reserveRetainedFirst} from '../../tools/world-bootstrap-791/planner.mjs';
 
-const MAX_BYTES=8*1024*1024;
+import {DEV_OPERATOR_MAX_BYTES as MAX_BYTES} from './dev-operator-wire.mjs';
 const invalid=()=>new ApiError(422,'dev_operator_invalid');
 const blocked=()=>new ApiError(409,'dev_operator_prerequisites');
 const requiredMigrations=['0042_opening_world_runs.sql','0043_reward_calendar_milestones.sql','0044_payroll_obligations.sql','0045_economic_genesis_guards.sql','0046_player_lifecycle_season_two.sql','0047_zero_inactive_opening_capital.sql','0051_conductor_credits_columns.sql'];

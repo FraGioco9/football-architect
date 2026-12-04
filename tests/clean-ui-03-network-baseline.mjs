@@ -29,7 +29,7 @@ writeFileSync("int24-browser-artifacts/clean-ui-03-network-baseline.json",JSON.s
 // only the dedicated Admin page may additionally probe its Admin session.
 // Every static resource and all other HTTP failures remain strict.
 for(const x of results){
- const unavailablePermissions=x.failed.filter(r=>r.url===origin+"/api/player/permissions"&&r.status===404&&r.type==="fetch");
+ const unavailablePermissions=x.failed.filter(r=>r.url===origin+"/api/account/permissions"&&r.status===404&&r.type==="fetch");
  const unavailableAdminSession=x.failed.filter(r=>x.route==="/admin"&&r.url===origin+"/api/admin/session"&&r.status===404&&r.type==="fetch");
  assert.ok(unavailablePermissions.length<=1,"unexpected repeated permission probe "+x.route);
  assert.ok(unavailableAdminSession.length<=1,"unexpected repeated Admin session probe "+x.route);

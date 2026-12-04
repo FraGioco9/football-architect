@@ -41,9 +41,9 @@ test('real Wrangler canonical initialize/read and idempotent audit survive resta
     handle.db.prepare('INSERT INTO account_permissions(account_id,permission,granted_at) VALUES(?,?,?)').bind(playerId,permission,now)));
   }finally{await handle.close()}
   const before=await start();
-  const logged=await fetch(origin+'/api/player/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'operator@example.invalid',password})});
+  const logged=await fetch(origin+'/api/account/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:'operator@example.invalid',password})});
   assert.equal(logged.status,200);const cookie=logged.headers.get('set-cookie')!.split(';')[0],auth=await logged.json() as any;
-  const session=await fetch(origin+'/api/player/session',{headers:{Cookie:cookie}});assert.equal(session.status,200);
+  const session=await fetch(origin+'/api/account/session',{headers:{Cookie:cookie}});assert.equal(session.status,200);
   const command={expectedGeneration:before.world.generation,expectedRevision:before.world.revision};
   const prepare=()=>fetch(origin+'/api/admin/seasons/prepare',{method:'POST',headers:{Origin:origin,Cookie:cookie,'Content-Type':'application/json','X-CSRF-Token':auth.csrfToken,'Idempotency-Key':'canonical-restart-prepare-01'},body:JSON.stringify(command)});
   const initialized=await prepare();assert.equal(initialized.status,200);const outcome=await initialized.json() as any;

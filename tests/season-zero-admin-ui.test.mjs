@@ -27,7 +27,7 @@ test('controller passes trusted snapshot hash and CAS metadata, then refreshes o
  let w=world,done=[],calls=[];
  const request=async(path,options)=>{
   if(path==='/api/admin/session')return session;
-  if(path==='/api/player/permissions')return {permissions:['admin.access','admin.world.read','admin.world.write']};
+  if(path==='/api/account/permissions')return {permissions:['admin.access','admin.world.read','admin.world.write']};
   if(path==='/api/admin/world')return {world:w};
   if(path==='/api/admin/seasons/events')return eventsFor(w,done);
   if(path==='/api/admin/seasons/season-zero/confirm'){

@@ -10,7 +10,7 @@ param(
 $ErrorActionPreference='Stop'
 $Root=(Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $Origin='http://app.localhost:2000'
-$Endpoint="$Origin/api/admin/dev-operator"
+$Endpoint="$Origin/api/dev/operator"
 Push-Location $Root
 try{
  $head=(git rev-parse HEAD).Trim()
@@ -48,7 +48,7 @@ if(-not $Session){
  if(-not $credential){throw 'Login cancelled.'}
  $loginBody=@{email=$credential.UserName;password=$credential.GetNetworkCredential().Password}|ConvertTo-Json -Compress
  try{
-  $login=Invoke-RestMethod -Uri "$Origin/api/player/login" -Method Post -ContentType 'application/json' -Headers @{Origin=$Origin} -Body $loginBody -SessionVariable Session -MaximumRedirection 0 -TimeoutSec 90
+  $login=Invoke-RestMethod -Uri "$Origin/api/account/login" -Method Post -ContentType 'application/json' -Headers @{Origin=$Origin} -Body $loginBody -SessionVariable Session -MaximumRedirection 0 -TimeoutSec 90
  }finally{$loginBody=$null;$credential=$null}
 }
 $headers=@{Origin=$Origin}
