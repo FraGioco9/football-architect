@@ -7,5 +7,5 @@ export function renderTrainingPage(accountHtml,content){
  return source.replace(main,(_,start,end)=>start+content.replace(/\r\n/g,'\n')+end)
   .replace('<title>Profile — Football Conductor</title>','<title>Training — Football Conductor</title>')
   .replace('  <script src="/assets/account-ui.js"></script>\n','')
-  .replace(settings,'  <link rel="stylesheet" href="/assets/training-page.css">\n  <script src="/assets/routes-registry.js" defer></script>\n  <script src="/assets/players-nationality-tooltip.js" defer></script>\n  <script type="module" src="/assets/training-page.mjs"></script>\n');
+  .replace(settings,'  <link rel="stylesheet" href="/assets/training-page.css">\n  <script src="/assets/routes-registry.js" defer></script>\n  <script src="/assets/players-nationality-tooltip.js" defer></script>\n  <script src="/assets/players-mobile.js" defer></script>\n  <script type="module" src="/assets/training-page.mjs"></script>\n');
 }

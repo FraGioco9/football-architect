@@ -24,6 +24,7 @@ const attributeWords={
 };
 const iw=i=>individualWords[locale()][i];
 const attrLabel=key=>attributeWords[locale()].split('|')[attributeKeys.indexOf(key)]??key;
+const individualShortLabel=()=>w('individual');
 const targetLabel=(p,target)=>target.mode==='Position'?iw(1)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
 const saveWords={
  en:['Unsaved changes','Save','Saving…','Configuration changed','Review changes','Save failed. Your draft is retained.','Retry same Save','Keep my change','Use server value','Continue editing','World changed. Draft discarded.','You have unsaved changes','Departed / new membership','New member','Focus completed','Select group','Group layout','Name','Program','Group','Individual target','Reload to verify access','Changes may have been saved; retry the identical request.','Configuration is not ready.','Resolve every item first.','Discard draft'],
@@ -66,8 +67,16 @@ function trainingFlagCell(player){
  }
  return cell;
 }
+function trainingTargetText(player,target){
+ const label=el('span','training-target-label');
+ if(target.mode==='Position')label.append(el('span','training-full-label',targetLabel(player,target)),el('span','training-mobile-label',target.position));
+ else label.textContent=targetLabel(player,target);
+ return label;
+}
 function trainingPlayerCell(player,simulated){
- const cell=el('td','training-name-col'),name=el(simulated?'span':'a','training-player-name',player.displayName);
+ const cell=el('td','training-name-col'),name=el(simulated?'span':'a','training-player-name');
+ name.append(el('span','training-full-label',player.displayName),el('span','training-mobile-label',window.fcPlayersMobile?.abbreviate(player.displayName)??player.displayName));
+ name.setAttribute('aria-label',player.displayName);
  if(!simulated)name.href='/players/'+player.id;
  cell.append(name);return cell;
 }
@@ -145,7 +154,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
   for(const node of host.querySelectorAll('[data-training-label]'))if(node!==status)node.textContent=w(node.dataset.trainingLabel);
-  for(const node of host.querySelectorAll('[data-individual-heading]'))node.textContent=iw(0);
+  for(const node of host.querySelectorAll('[data-individual-heading]'))node.replaceChildren(el('span','training-full-label',iw(0)),el('span','training-mobile-label',individualShortLabel()));
   for(const node of host.querySelectorAll('[data-training-group-label]'))node.textContent=labels[locale()][PERMANENT_GROUPS.indexOf(node.dataset.trainingGroupLabel)];
  }
  function updateTabs(){
@@ -238,7 +247,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const head=el('thead'),header=el('tr');
   for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),'training-name-col'],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['spacer','','training-spacer-col'],['individual',iw(0),'training-target-col']]){
    const th=el('th',cls);th.scope='col';
-   if(key==='spacer'){th.setAttribute('aria-hidden','true');}else if(key==='individual'){th.append(el('span','training-heading-text',label));}else{
+   if(key==='spacer'){th.setAttribute('aria-hidden','true');}else if(key==='individual'){const heading=el('span','training-heading-text');heading.append(el('span','training-full-label',label),el('span','training-mobile-label',individualShortLabel()));th.append(heading);}else{
     th.setAttribute('aria-sort',sort===key?(order==='desc'?'descending':'ascending'):'none');
     const control=button('',()=>{({sort,order}=nextIndividualSort(sort,order,key));render();individual.querySelector('[data-individual-sort="'+key+'"]')?.focus({preventScroll:true})});
     control.className='app-players-sort-button training-sort';control.dataset.individualSort=key;control.setAttribute('aria-label',label);
@@ -258,7 +267,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
     trigger.type='button';trigger.dataset.individualTrigger=String(p.id);trigger.id='training-individual-trigger-'+p.id;trigger.value=individualKey(target);
     trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',iw(0)+' · '+p.displayName);
     menu.id='training-individual-menu-'+p.id;menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',trigger.id);trigger.setAttribute('aria-controls',menu.id);
-    trigger.append(el('span','training-target-label',targetLabel(p,target)),chevron());
+    trigger.append(trainingTargetText(p,target),chevron());
     const enabled=[];
     for(const group of individualChoices(p)){
      const section=el('div','training-choice-group'),label=group.category==='position'?iw(1):group.category==='mental'?iw(2):w(group.category);
@@ -274,7 +283,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
     window.fcBindCompetitionMenu(trigger,menu,enabled,key=>{
      try{draft=editIndividualDraft(draft,p,key,editable());render();queueMicrotask(()=>individual.querySelector('[data-individual-trigger="'+p.id+'"]')?.focus({preventScroll:true}))}catch{status.textContent=w('invalid')}
     },wrapper,{signal,fitViewport:true,scrollSafeHighlight:true,boundary:document.querySelector('.fc-shell-content-scroll')});
-   }else{const label=targetLabel(p,target);const value=el('span','training-target-label training-readonly-target',label);targetCell.append(value)}
+   }else{const value=trainingTargetText(p,target);value.classList.add('training-readonly-target');targetCell.append(value)}
    const spacer=el('td','training-spacer-col');spacer.setAttribute('aria-hidden','true');
    row.append(flagCell,playerCell,trainingPositionsCell(p),el('td','training-age-col',String(p.age)),spacer,targetCell);tbody.append(row);
   }
@@ -312,11 +321,11 @@ export function mountTrainingPage({transport,simulated=false}={}){
   host.append(dialog);dialog.showModal();focus?.focus({preventScroll:true});
  }
  const groupDialogWords={
-  en:{create:'Create',deleteTitle:'Delete group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name (1–32 characters).',duplicate:'A group with this name already exists.'},
-  it:{create:'Crea',deleteTitle:'Eliminare il gruppo?',deleteOccupied:'I giocatori torneranno nei gruppi predefiniti. L’allenamento individuale non cambierà.',invalidName:'Inserisci un nome valido (1–32 caratteri).',duplicate:'Esiste già un gruppo con questo nome.'},
-  de:{create:'Erstellen',deleteTitle:'Gruppe löschen?',deleteOccupied:'Die Spieler kehren in ihre Standardgruppen zurück. Das Einzeltraining bleibt unverändert.',invalidName:'Gib einen gültigen Gruppennamen ein (1–32 Zeichen).',duplicate:'Eine Gruppe mit diesem Namen existiert bereits.'},
-  es:{create:'Crear',deleteTitle:'¿Eliminar grupo?',deleteOccupied:'Los jugadores volverán a sus grupos predeterminados. El entrenamiento individual no cambiará.',invalidName:'Introduce un nombre válido (1–32 caracteres).',duplicate:'Ya existe un grupo con este nombre.'},
-  fr:{create:'Créer',deleteTitle:'Supprimer le groupe ?',deleteOccupied:'Les joueurs retourneront dans leurs groupes par défaut. Leur entraînement individuel restera inchangé.',invalidName:'Saisissez un nom valide (1–32 caractères).',duplicate:'Un groupe portant ce nom existe déjà.'}
+  en:{create:'Create',deleteTitle:'Delete group?',deleteOccupied:'Players will return to their default groups. Their individual training will not change.',invalidName:'Enter a valid group name',duplicate:'A group with this name already exists.'},
+  it:{create:'Crea',deleteTitle:'Eliminare il gruppo?',deleteOccupied:'I giocatori torneranno nei gruppi predefiniti. L’allenamento individuale non cambierà.',invalidName:'Inserisci un nome valido',duplicate:'Esiste già un gruppo con questo nome.'},
+  de:{create:'Erstellen',deleteTitle:'Gruppe löschen?',deleteOccupied:'Die Spieler kehren in ihre Standardgruppen zurück. Das Einzeltraining bleibt unverändert.',invalidName:'Gib einen gültigen Gruppennamen ein',duplicate:'Eine Gruppe mit diesem Namen existiert bereits.'},
+  es:{create:'Crear',deleteTitle:'¿Eliminar grupo?',deleteOccupied:'Los jugadores volverán a sus grupos predeterminados. El entrenamiento individual no cambiará.',invalidName:'Introduce un nombre válido',duplicate:'Ya existe un grupo con este nombre.'},
+  fr:{create:'Créer',deleteTitle:'Supprimer le groupe ?',deleteOccupied:'Les joueurs retourneront dans leurs groupes par défaut. Leur entraînement individuel restera inchangé.',invalidName:'Saisissez un nom valide',duplicate:'Un groupe portant ce nom existe déjà.'}
  };
  function groupDialogActions(cancel,submit){
   const actions=el('div','training-dialog-actions training-save-actions training-group-dialog-actions');

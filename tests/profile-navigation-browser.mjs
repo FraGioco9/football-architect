@@ -1060,7 +1060,7 @@ try{
  preview.closeAllConnections();await new Promise(r=>preview.close(r));
  const localDebug=createPreviewServer({subdomains:true,devPreview:true});
  localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
- const debugContext=await browser.newContext({viewport:{width:390,height:844}});
+ const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true});
  try{
   const page=await debugContext.newPage();let reads=0,writes=0;
   await page.route('**/api/player/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
@@ -1165,7 +1165,13 @@ try{
    assert.equal(await flag.getAttribute('aria-describedby'),null);
   };
   await assertPassiveFlags();await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
-  await assertPassiveFlags();await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
+  await assertPassiveFlags();
+  assert.equal(await page.locator('.training-individual-table th.training-target-col').innerText(),'Individual');
+  assert.ok(await page.locator('[data-individual-player] .training-player-name .training-mobile-label').first().isVisible());
+  assert.ok(await page.locator('[data-individual-player] .training-player-name .training-full-label').first().isHidden());
+  const mobileTarget=page.locator('[data-individual-trigger]').first();assert.doesNotMatch(await mobileTarget.innerText(),/Position - /);
+  await mobileTarget.tap();await page.locator('[id="'+await mobileTarget.getAttribute('aria-controls')+'"]').waitFor();await mobileTarget.tap();
+  await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
   const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
   await add.scrollIntoViewIfNeeded();const gridBefore=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);await add.click();await dialog.waitFor();
@@ -1176,14 +1182,16 @@ try{
   assert.equal(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName),'app-search-in');
   const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
   await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
-  await add.click();await name.fill('Goalkeepers');await page.locator('[data-training-name-submit]').click();await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.evaluate(el=>el.open),true);
+  await add.tap();await name.fill('');await page.locator('[data-training-name-submit]').tap();
+  await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.locator('[role="alert"]').innerText(),'Enter a valid group name');
+  await name.fill('Goalkeepers');await page.locator('[data-training-name-submit]').tap();await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.evaluate(el=>el.open),true);
   assert.equal(await dialog.locator('.training-name-footer>[role="alert"]').innerText(),'A group with this name already exists.');
-  await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
+  await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').tap();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
   const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
-  await custom.locator('[data-training-delete]').click();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
+  await custom.locator('[data-training-delete]').tap();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
   assert.equal(await dialog.locator('.training-delete-name').innerText(),'Debug extra group');
   assert.equal(await dialog.locator('.training-dialog-message').count(),0,'Empty group confirmation has no redundant question');
-  await dialog.locator('[data-training-dialog-cancel]').click();await dialog.waitFor({state:'detached'});
+  await dialog.locator('[data-training-dialog-cancel]').tap();await dialog.waitFor({state:'detached'});
   assert.equal(await custom.count(),1);
   await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
   assert.equal(writes,0);assert.equal(reads,1);
@@ -1198,7 +1206,9 @@ try{
    return a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;
   });
   assert.equal(await page.locator('.fc-dev-widget').isVisible(),true);
-  await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
+  const mobileBar=page.locator('[data-training-draft-status]');
+  const sameLine=await mobileBar.evaluate(n=>{const a=n.querySelector('.training-save-label').getBoundingClientRect(),b=n.querySelector('.training-save-actions').getBoundingClientRect();return a.top<b.bottom&&b.top<a.bottom});assert.ok(sameLine,'Mobile count and actions share a row');
+  await page.locator('[data-training-save]').tap();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
   assert.equal(reads,1);assert.equal(writes,0);assert.match(await program.innerText(),/Finishing/);
   const occupied=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug renamed group',exact:true})});
   const groupId=await occupied.getAttribute('data-training-group');

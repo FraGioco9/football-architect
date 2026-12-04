@@ -174,11 +174,11 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
 .training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
 .training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
-.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-spacer-col-width:auto;--training-target-col-width:min(344px,calc(100% - var(--training-flag-col-width) - var(--training-name-col-width) - var(--training-positions-col-width) - var(--training-age-col-width)))}
+.training-individual-table{font-size:14px;--training-positions-col-width:var(--app-players-positions-width);--training-age-col-width:var(--app-players-age-width);--training-flag-col-width:var(--app-players-flag-width);--training-name-col-width:var(--app-players-name-width);--training-spacer-col-width:auto;--training-target-col-width:min(400px,calc(100% - var(--training-flag-col-width) - var(--training-name-col-width) - var(--training-positions-col-width) - var(--training-age-col-width)))}
 .training-individual-table :is(th,td).training-name-col{width:var(--training-name-col-width)}
-.training-individual-table .training-individual-control{max-width:312px;margin-inline-start:auto}
+.training-individual-table .training-individual-control{max-width:368px;margin-inline-start:auto}
 .training-individual-table :is(th,td).training-spacer-col{width:var(--training-spacer-col-width);padding:0}
-.training-individual-table .training-target-col .training-heading-text{max-width:312px;margin-inline-start:auto}
+.training-individual-table .training-target-col .training-heading-text{max-width:368px;margin-inline-start:auto}
 .training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
 .training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
 .training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
@@ -313,7 +313,7 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-individual-table :is(th,td).training-flag-col{padding-inline:8px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:8px}
  @container(max-width:727px){
-  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(148px,30%,210px)}
+  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(168px,34%,240px)}
   .training-individual-table :is(th,td){padding-inline:6px}
  }
 }
@@ -322,7 +322,7 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
  .training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
  .training-individual-table :is(th,td).training-age-col{padding-inline:4px}
  @container(max-width:481px){
-  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(104px,35%,148px)}
+  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(114px,40%,176px)}
   .training-individual-table :is(th,td){padding-inline:4px}
  }
 }
@@ -334,3 +334,26 @@ html[data-theme="light"] .training-individual-menu[data-pointer-scrolling] .lang
 /* Success replaces the Saving indicator without changing the action grid. */
 .training-save-actions [data-training-saved]{opacity:1;cursor:default}
 .training-save-actions [data-training-saved] svg{width:12px;height:12px;flex:0 0 12px}
+
+/* Responsive labels and shared Players position disclosure. */
+.training-mobile-label{display:none}
+.training-dialog-error{color:var(--danger,#d94f4f)}
+#training-page :is(button,[role=option],.training-dialog a){touch-action:manipulation}
+@media(max-width:720px){
+ .training-full-label{display:none}
+ .training-mobile-label{display:inline}
+ .training-table .training-positions-col,.training-table .training-age-col{font-variant-numeric:tabular-nums;white-space:nowrap}
+ .training-table .training-positions-col .fa-positions-layout{gap:4px}
+ .training-table .training-positions-col .fa-positions-more{touch-action:manipulation}
+ .training-table .training-age-col .training-sort .training-heading-text{max-width:100%}
+ .training-dialog .app-search-close{min-width:36px;min-height:36px;touch-action:manipulation}
+ .training-dialog-panel.app-search-panel{max-height:min(78dvh,560px);overscroll-behavior:contain}
+ .training-group-actions .training-icon-action{width:32px;height:32px;min-height:32px}
+ .training-draft-status{font-size:12px;gap:6px;max-width:min(var(--training-popup-width,92vw),calc(100vw - 16px),640px)}
+ .training-draft-status>.training-save-label{flex:0 1 auto;min-width:0}
+ .training-draft-status>.training-save-label-count{width:max-content}
+ .training-draft-status>.training-save-actions{gap:4px;flex-shrink:0}
+ .training-draft-status>.training-save-actions[data-saving-label]>button{padding-inline:6px}
+ .training-draft-status>.training-save-actions[data-saving-label]::after{padding-inline:6px 22px}
+}
+@media(max-width:360px){.training-draft-status>.training-save-label-count{flex:1 1 112px}}

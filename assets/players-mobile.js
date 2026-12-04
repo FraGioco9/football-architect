@@ -2,7 +2,7 @@
 ((root,factory)=>{
  const ui=factory();
  if(typeof module!=='undefined'&&module.exports)module.exports=ui;
- if(root?.document)ui.mount(root);
+ if(root?.document){root.fcPlayersMobile=ui;ui.mount(root);}
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';
  const abbreviate=name=>{
@@ -63,6 +63,7 @@
   if(doc.getElementById('fa-positions-popup'))return;
   const start=()=>{
    const known=new Map(),positionCells=new WeakMap();
+   const regionSelector='.app-players-table-scroll,#training-page .training-group,#training-page [data-training-individual]';
    const popup=doc.createElement('div');
    popup.className='fa-positions-popup';popup.id='fa-positions-popup';
    popup.setAttribute('role','tooltip');popup.hidden=true;
@@ -123,11 +124,11 @@
     return state;
    };
    const updatePositions=region=>{
-    const table=region.querySelector('table.app-players-table,table.admin-contracts-table');
+    const table=region.querySelector('table.app-players-table,table.admin-contracts-table,table.training-table');
     if(!table?.tBodies.length)return;
     const isMobile=mobile(),index=table.classList.contains('admin-contracts-table')?3:2;
     for(const row of table.tBodies[0].rows){
-     const cell=row.cells[index];
+     const cell=table.classList.contains('training-table')?row.querySelector('.training-positions-col'):row.cells[index];
      if(!cell)continue;
      const previous=positionCells.get(cell);
      if(!isMobile){
@@ -163,7 +164,7 @@
     for(const [old,listener] of known){
      if(!old.isConnected){old.removeEventListener('scroll',listener);observer?.unobserve(old);known.delete(old);}
     }
-    for(const region of doc.querySelectorAll('.app-players-table-scroll')){
+    for(const region of doc.querySelectorAll(regionSelector)){
      if(!known.has(region)){
       // Horizontal scrolling changes fade edges, not column widths.
       const listener=()=>updateFade(region,false);
@@ -189,9 +190,9 @@
      // Measuring candidates updates text inside our own layout. Never
      // schedule another frame for those internal, non-data changes.
      if(mutation.target.closest?.('.fa-positions-layout'))continue;
-     if(mutation.target.closest?.('.app-players-table-scroll')){schedule();return;}
+     if(mutation.target.closest?.(regionSelector)){schedule();return;}
      for(const node of mutation.addedNodes){
-      if(node.nodeType===1&&(node.matches?.('.app-players-table-scroll')||node.querySelector?.('.app-players-table-scroll'))){schedule();return;}
+      if(node.nodeType===1&&(node.matches?.(regionSelector)||node.querySelector?.(regionSelector))){schedule();return;}
      }
     }
    }).observe(doc.body,{childList:true,subtree:true});
