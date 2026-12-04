@@ -7,7 +7,7 @@
     const touchMotion=()=>scrollSafeHighlight&&window.matchMedia?.('(hover:none) and (pointer:coarse)').matches&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof menu.animate==='function';
     const isOpen=()=>!menu.hidden&&!closing;
     function stopMotion(){clearTimeout(motionTimer);motionTimer=null;if(motion){motion.onfinish=null;motion.cancel();motion=null}}
-    function finishClose(){stopMotion();closing=false;menu.hidden=true;menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}
+    function finishClose(){stopMotion();closing=false;menu.hidden=true;if(scrollSafeHighlight){menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}}
     function animateMenu(from,to,duration,done){
       stopMotion();menu.dataset.trainingMenuMotion='';
       const animation=menu.animate([{opacity:from},{opacity:to}],{duration,easing:to===1?'ease-out':'ease-in',fill:'both'});motion=animation;
@@ -67,7 +67,7 @@
       if(search){search.value='';filter();}
       const choices=visible();active=Math.max(0,choices.findIndex(option=>option.dataset.menuValue===trigger.value));
       const fade=touchMotion(),opacity=closing?Number(getComputedStyle(menu).opacity):0;
-      stopMotion();closing=false;menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;
+      stopMotion();closing=false;if(scrollSafeHighlight){menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}
       menu.hidden=false;trigger.setAttribute('aria-expanded','true');if(!scrollSafeHighlight||search||document.activeElement===trigger)(search||trigger).focus({preventScroll:!!config.fitViewport||scrollSafeHighlight});position();highlight(true,!scrollSafeHighlight);
       if(fade)animateMenu(Number.isFinite(opacity)?opacity:0,1,160,()=>{ /* keep marker to prevent CSS entry replay */ });
     }

@@ -1186,6 +1186,10 @@ try{
   const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();assert.doesNotMatch(await mobileChoice.innerText(),/\(\d+\)/);const choiceName=await mobileChoice.innerText();await mobileChoice.tap();assert.equal(await mobileTarget.locator('.training-target-label').innerText(),choiceName);
   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
 
+  const mobileInfo=page.locator('[data-training-info]').first();await mobileInfo.tap();const mobileTip=page.locator('[id="'+await mobileInfo.getAttribute('aria-controls')+'"]');await mobileTip.waitFor();
+  await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'true');await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'false');
+  await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&getComputedStyle(n).opacity==='1'},await mobileTip.getAttribute('id'));
+  await mobileInfo.tap();await mobileTip.waitFor({state:'hidden'});
   const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
   await add.scrollIntoViewIfNeeded();const gridBefore=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);await add.click();await dialog.waitFor();
   assert.equal(await dialog.evaluate(el=>el.open),true);assert.equal(await name.evaluate(el=>document.activeElement===el),true);

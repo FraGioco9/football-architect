@@ -320,6 +320,13 @@ export function mountTrainingPage({transport,simulated=false}={}){
    if(!immediate){after?.();queueMicrotask(()=>{const target=typeof state.returnSelector==='string'?host.querySelector(state.returnSelector):state.returnSelector;if(target?.isConnected)target.focus({preventScroll:true})})}
   };
   if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){state.finish();return}
+  const touch=matchMedia('(hover:none) and (pointer:coarse)').matches;
+  const opacity=touch?Number(getComputedStyle(state.panel).opacity):1;
+  if(touch&&typeof state.panel.animate==='function'){
+   state.dialog.dataset.trainingDialogMotion='';state.dialog.classList.add('is-closing');
+   const animation=state.panel.animate([{opacity:Number.isFinite(opacity)?opacity:1},{opacity:0}],{duration:140,easing:'ease-in',fill:'both'});
+   animation.onfinish=()=>state.finish();state.timer=setTimeout(state.finish,220);return;
+  }
   state.dialog.classList.add('is-closing');
   state.panel.addEventListener('animationend',state.finish);state.timer=setTimeout(state.finish,220);
  }
@@ -397,14 +404,16 @@ export function mountTrainingPage({transport,simulated=false}={}){
   review=null;reviewOpen=false;saveError='';resume=null;
   render();
  }
+ const infoCloseTimers=new WeakMap();
  function setTrainingInfo(control,expanded){
   const popup=control.nextElementSibling;if(!popup)return;
   if(control.getAttribute('aria-expanded')===String(expanded))return;
+  clearTimeout(infoCloseTimers.get(popup));infoCloseTimers.delete(popup);
   control.setAttribute('aria-expanded',String(expanded));popup.setAttribute('aria-hidden',String(!expanded));
   if(expanded){delete popup.dataset.trainingTooltipClosing;return}
   if(matchMedia('(hover:none) and (pointer:coarse)').matches&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
    popup.dataset.trainingTooltipClosing='';
-   setTimeout(()=>{if(control.getAttribute('aria-expanded')==='false')delete popup.dataset.trainingTooltipClosing},160);
+   infoCloseTimers.set(popup,setTimeout(()=>{infoCloseTimers.delete(popup);if(control.getAttribute('aria-expanded')==='false')delete popup.dataset.trainingTooltipClosing},160));
   }
  }
  function programHelp(selected,group){

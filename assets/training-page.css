@@ -420,3 +420,5 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
  .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }
+
+@media(hover:none) and (pointer:coarse){.training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}}
