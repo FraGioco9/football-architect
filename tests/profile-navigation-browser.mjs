@@ -901,6 +901,9 @@ try{
   await page.locator('[data-training-name-input]').fill('Custom session');
   await page.locator('[data-training-name-submit]').click();
   assert.equal(await page.locator('.training-save-label').innerText(),'1 unsaved change');
+  const bar=page.locator('[data-training-draft-status]');
+  const barGeometry=()=>bar.evaluate(node=>[node.offsetWidth,node.offsetHeight,node.querySelector('.training-save-actions').offsetLeft]);
+  const singleChangeGeometry=await barGeometry();
   const groupProgram=page.locator('[data-training-program]').first();
   assert.equal(await groupProgram.getAttribute('role'),'combobox');
   await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
@@ -924,6 +927,7 @@ try{
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
   assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(0)');
   assert.equal(await page.locator('.training-save-label').innerText(),'2 unsaved changes');
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Counter singular/plural keeps the floating menu and actions fixed');
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
   const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
@@ -931,6 +935,8 @@ try{
   await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
   await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
+  assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Shared Group/Individual counter keeps the same menu size');
   await chooseTraining('[data-training-individual-filter]','Position');assert.equal(await row.count(),0);
   await chooseTraining('[data-training-individual-filter]','Focus');await row.waitFor();assert.equal(reads,1);
   const sort=page.locator('[data-individual-sort="age"]');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'descending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'none');
@@ -941,7 +947,18 @@ try{
   await page.locator('[data-training-view="group"]').click();
   assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
   await page.locator('[data-player-id="42"] a').click();await page.getByRole('dialog',{name:'You have unsaved changes'}).waitFor();await page.getByRole('button',{name:'Stay',exact:true}).click();await page.locator('[data-training-dialog]').waitFor({state:'detached'});assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
-  page.on('dialog',dialog=>dialog.accept());
+  // A full-document reload must show the native warning. Dismissing it
+  // retains the exact draft; it must not invoke Save or fetch a new projection.
+  const reloadWarning=page.waitForEvent('dialog',{timeout:10000});
+  await page.evaluate(()=>{setTimeout(()=>location.reload(),0)});
+  const cancelledReload=await reloadWarning;
+  try{assert.equal(cancelledReload.type(),'beforeunload')}finally{await cancelledReload.dismiss()}
+  assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
+  assert.equal(reads,1);assert.equal(writes,0);
+  assert.deepEqual(await barGeometry(),singleChangeGeometry);
+  const unexpectedDialogs=[];
+  const onUnexpectedDialog=async dialog=>{unexpectedDialogs.push(dialog.type());await dialog.dismiss()};
+  page.on('dialog',onUnexpectedDialog);
   const editedRow=await page.locator('[data-player-id="42"]').elementHandle();
   postMode='network';const saveAction=page.locator('[data-training-save]'),discardAction=page.locator('[data-training-discard]');
   const background=node=>getComputedStyle(node).backgroundColor;
@@ -952,6 +969,7 @@ try{
   await saveAction.click();
   try{
    assert.equal(await saveAction.innerText(),'Saving…');
+   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Saving preserves the complete floating menu geometry');
    assert.deepEqual(await saveAction.evaluate(dimensions),idleSize);
    assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
    assert.equal(await saveAction.getAttribute('aria-busy'),'true');
@@ -975,7 +993,24 @@ try{
   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
   assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
-  assert.equal(await page.locator('[data-training-authority-link]').count(),0);checks++;
+  assert.equal(await page.locator('[data-training-authority-link]').count(),0);
+  assert.deepEqual(unexpectedDialogs,[],'Confirmed internal Leave and clean reload must not show a native warning');
+  page.off('dialog',onUnexpectedDialog);
+  // Accepting the native warning discards only the unsaved in-memory draft.
+  mode='write';await page.goto(trainingUrl);
+  await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  await chooseTraining('[data-training-move="42"]','defenders');
+  const readsBeforeReload=reads,writesBeforeReload=writes;
+  const acceptedWarning=page.waitForEvent('dialog',{timeout:10000});
+  const reloaded=page.waitForNavigation({waitUntil:'domcontentloaded'});
+  await page.evaluate(()=>{setTimeout(()=>location.reload(),0)});
+  const acceptedReload=await acceptedWarning;
+  try{assert.equal(acceptedReload.type(),'beforeunload')}finally{await acceptedReload.accept()}
+  await reloaded;
+  await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(await bar.isVisible(),false);
+  assert.equal(reads,readsBeforeReload+1);assert.equal(writes,writesBeforeReload);
+  checks++;
  }finally{await trainingContext.close()}
  // Local-only Training Debug exercises the same UI with zero Training API
  // calls, even when Save is clicked. OFF returns to the real protected flow.

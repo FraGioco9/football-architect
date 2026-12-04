@@ -111,8 +111,16 @@ export function mountTrainingPage({transport,simulated=false}={}){
  const neutral={grid:[...grid.children].map(n=>n.cloneNode(true)),toolbar:[...toolbar.children].map(n=>n.cloneNode(true)),individual:[...individual.children].map(n=>n.cloneNode(true))};
  function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
+ const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
+ // Browser-owned confirmation for refresh, tab close and full-document
+ // navigation. Only attach while necessary; clean pages remain BFCache eligible.
+ function guardUnload(e){if(pending()&&!leaving){e.preventDefault();e.returnValue=true}}
+ function syncUnloadGuard(){
+  if(!suspended&&!leaving&&pending())window.addEventListener('beforeunload',guardUnload);
+  else window.removeEventListener('beforeunload',guardUnload);
+ }
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;syncUnloadGuard();grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -146,7 +154,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   }catch{status.textContent=w('invalid')}
  }
  function render(){
-  localized();const view=updateTabs();host.dataset.trainingPhase=phase;
+  syncUnloadGuard();localized();const view=updateTabs();host.dataset.trainingPhase=phase;
   if(phase==='loading'){status.textContent=w('loading');setSaveBarVisible(false,true);return}
   clearDrag();window.fcPlayersNationality?.hide();viewLifetime?.abort();viewLifetime=new AbortController();
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
@@ -447,6 +455,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   };
  }
  function renderSaveBar(){
+  syncUnloadGuard();
   for(const node of [grid,individual,toolbar])node.inert=saving||!!attempt;
   reviewLifetime?.abort();reviewLifetime=new AbortController();
   const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
@@ -458,6 +467,14 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const forms={en:['unsaved change','unsaved changes'],it:['modifica non salvata','modifiche non salvate'],de:['ungespeicherte Änderung','ungespeicherte Änderungen'],es:['cambio sin guardar','cambios sin guardar'],fr:['modification non enregistrée','modifications non enregistrées']};
   const changes=count+' '+forms[locale()][Number(count!==1)];
   const label=el('span','training-save-label',verifying?({en:'Checking saved changes…',it:'Verifica delle modifiche salvate…',de:'Gespeicherte Änderungen werden geprüft…',es:'Comprobando los cambios guardados…',fr:'Vérification des modifications enregistrées…'}[locale()]):posting?changes:review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||changes);
+  if(posting||(!verifying&&!review&&!attempt&&!saveError)){
+   // Reserve the plural label at the supported world's maximum digit count.
+   // The hidden sample affects layout only, never the accessible status text.
+   const reserve=el('span','training-save-count-reserve','88888 '+forms[locale()][1]);
+   reserve.setAttribute('aria-hidden','true');
+   label.classList.add('training-save-label-count');
+   label.replaceChildren(el('span','training-save-count',changes),reserve);
+  }
   const actions=el('div','training-save-actions');
   const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';
   if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
@@ -551,7 +568,6 @@ export function mountTrainingPage({transport,simulated=false}={}){
    actions.append(stay,leave);panel.append(actions);return stay;
   });
  }
- const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
  window.addEventListener('click',e=>{
   const link=e.target.closest?.('a[href]');
   if(!pending()||!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.target&&link.target!=='_self'||link.hasAttribute('download'))return;
@@ -560,7 +576,6 @@ export function mountTrainingPage({transport,simulated=false}={}){
   e.preventDefault();e.stopImmediatePropagation();
   confirmLeave(link,()=>{leaving=true;location.assign(url.href)});
  },true);
- window.addEventListener('beforeunload',e=>{if(pending()&&!leaving){e.preventDefault();e.returnValue=''}});
  window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render()});
  window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;leaving=false;void load('restore')}});
  window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
