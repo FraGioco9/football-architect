@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,nativeCarryRecoveryFacesBall,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1615,6 +1615,7 @@ test('#893 a witnessed fast opposed acquisition tracks a moving receiving lane w
   assert.ok(dir*side*recovered.target.y<0,'open the receiving-side lane away from the sphere');
   const actual=planNativeOpenCarryMotion({player,ball,velocity,previousCycle,witnessTick,carryIntent:{phase,heading:unit,stop:false}});
   assert.equal(actual.cycle.fastOpposedRecovery,true);
+  assert.equal(nativeCarryRecoveryFacesBall(actual.cycle),false);
   assert.equal(actual.cycle.witnessTick,witnessTick);
   assert.equal(actual.cycle.strikeReady,false);
   assert.deepEqual(actual.target,recovered.target);
@@ -1630,4 +1631,18 @@ test('#893 a witnessed fast opposed acquisition tracks a moving receiving lane w
   }
   assert.deepEqual(ball,transform(.50,.08));
  }
+});
+
+test('#893 fast receiving-lane running uses normal facing without changing Brake or contact handoff',()=>{
+ const recovery={rearRecovery:true,stage:'acquire',strikeReady:false};
+ const fast={...recovery,fastOpposedRecovery:true};
+ assert.equal(nativeCarryRecoveryFacesBall(null),false);
+ assert.equal(nativeCarryRecoveryFacesBall({stage:'roll'}),false);
+ assert.equal(nativeCarryRecoveryFacesBall(recovery),true);
+ assert.equal(nativeCarryRecoveryFacesBall({...recovery,brakeRequested:true}),true);
+ assert.equal(nativeCarryRecoveryFacesBall(fast),false);
+ assert.equal(nativeCarryRecoveryFacesBall({...fast,faceBall:true}),true);
+ assert.equal(nativeCarryRecoveryFacesBall({...fast,turnContactHandoff:true}),true);
+ assert.equal(nativeCarryRecoveryFacesBall({stage:'strike',faceBall:true}),true);
+ assert.deepEqual(fast,{rearRecovery:true,stage:'acquire',strikeReady:false,fastOpposedRecovery:true});
 });

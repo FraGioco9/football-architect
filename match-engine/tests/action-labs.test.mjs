@@ -2171,6 +2171,13 @@ test('#893 certifies mirrored Brake recovery trajectory and real paired evidence
    firstHomeStart:home.find(f=>f.started.length)?.tick??null,
    firstAwayStart:away.find(f=>f.started.length)?.tick??null,appliedHome,appliedAway}));
   if(name==='rotation-180'){
+   for(const [key,value] of Object.entries(first)){
+    const compact=f=>({tick:f.tick,player:f.player,ball:f.ball,target:f.target,stage:f.stage,ready:f.ready,
+     started:f.started,active:f.active,applied:f.applied,solverBallVelocity:f.solverBallVelocity,
+     shoes:f.trace?.after??null});
+    console.log('ME-893 FIRST ROTATION DIVERGENCE '+JSON.stringify({exercise:exercise.id,key,delta:value.delta,
+     home:compact(value.home),away:compact(value.away)}));
+   }
    assert.deepEqual(Object.keys(first),[],
     'full certified exercise must remain rotationally equivalent within .001');
    assert.deepEqual(appliedHome,appliedAway,'verified carry actions must occur at identical ticks');
@@ -2221,7 +2228,8 @@ test('#893 three requested paces expose measured turn approach, braking and ball
       const heading=o.requested.heading;
       const error=(x,y,n)=>n>.12?Math.atan2(Math.abs(x*heading.y-y*heading.x),x*heading.x+y*heading.y)*180/Math.PI:null;
       trajectory.push({tick:f.physicsTick,stage,ready:cycle?.strikeReady===true,
-       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,
+       gap:Math.hypot(dx,dy),lead,runnerSpeed,ballSpeed,fastRecovery:cycle?.fastOpposedRecovery===true,
+       bodyFacingErrorDeg:error(Math.cos(actor.facingRad),Math.sin(actor.facingRad),1),
        bodyErrorDeg:error(actor.vx,actor.vy,runnerSpeed),
        ballErrorDeg:error(f.ball.velocity.x,f.ball.velocity.y,ballSpeed),
        sample:i===120||i===300||i===299||i===419||i%15===0||stage!==priorStage||o.appliedCarryAction===true});
@@ -2258,11 +2266,19 @@ test('#893 three requested paces expose measured turn approach, braking and ball
      return {firstOverrunTick:behind[0]?.tick??null,overrunTicks:behind.length,
       maxRearDistanceM:Math.max(0,...behind.map(x=>-x.lead)),nearRestRunnerTicks:stalled.length,
       firstNearRestTick:stalled[0]?.tick??null,stageTicks:stages,
+      fastRecoveryTicks:ticks.filter(x=>x.fastRecovery).length,
+      finalBodyFacingErrorDeg:last.bodyFacingErrorDeg,
       finalBodyErrorDeg:last.bodyErrorDeg,finalBallErrorDeg:last.ballErrorDeg,
       finalGapM:last.gap,samples:ticks.filter(x=>x.sample).map(({sample,...x})=>x)};
     };
-    rows.push({shotSide,first:report(first),second:report(episode),contacts,
-     firstTrajectory:diagnose(121,300),secondTrajectory:diagnose(301,420)});
+    const firstTrajectory=diagnose(121,300),secondTrajectory=diagnose(301,420);
+    for(const [episode,diagnostic] of [['first',firstTrajectory],['second',secondTrajectory]]){
+     const {samples,...summary}=diagnostic;
+     console.log('ME-893 TURN EPISODE '+JSON.stringify({phase,shotSide,episode,...summary}));
+     // One line per sample avoids hosted log truncation of late contacts.
+     for(const sample of samples)console.log('ME-893 TURN SAMPLE '+JSON.stringify({phase,shotSide,episode,...sample}));
+    }
+    rows.push({shotSide,first:report(first),second:report(episode),contacts});
    }finally{lab.dispose();}
   }
   console.log('ME-893 TURN PACE COMPARISON '+JSON.stringify({phase,rows}));

@@ -512,6 +512,16 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,
    Math.sqrt(2*configuration.brakingMps2*distance))});
 }
+// At a fast moving receiving lane the runner must first travel with
+// the roll, not sidestep or backpedal while looking at the ball. Only
+// the existing fast opposed acquire stage uses normal running facing.
+// The ordinary rear recovery, prepared strike and Brake keep their
+// existing ball-facing orientation. No new turn-rate or shoe authority.
+export function nativeCarryRecoveryFacesBall(cycle){
+ return cycle?.faceBall===true||cycle?.turnContactHandoff===true||
+  cycle?.rearRecovery===true&&cycle?.fastOpposedRecovery!==true;
+}
+
 // A fast opposed roll is a moving receiving-lane problem, not a chase
 // toward the present ball centre. Only an already witnessed opposed
 // acquisition may request this movement. No new strike or witness.
