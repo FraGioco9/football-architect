@@ -590,8 +590,9 @@ test('Optional +N stays beside the name while player and club lines match the sk
  ]);
  const markup=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(markup,/app-history-player-name-row|app-history-player-context/);
- const name=client.indexOf('element("div","app-history-player-name-row")');
- const context=client.indexOf('element("div","app-history-player-context")',name);
+ const presenter=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
+ const name=presenter.indexOf('element("div","app-history-player-name-row")');
+ const context=presenter.indexOf('element("div","app-history-player-context")',name);
  assert.ok(name>=0&&context>name,'verified record retains name then context');
 });
 
@@ -651,7 +652,7 @@ test('Player club subtitles sit 4px lower without moving the player names or fir
  assert.match(declaration('.app-history-dialog-player-info,.app-history-dialog-club-info'),/align-content:center;gap:2px/);
  const markup=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
  assert.doesNotMatch(markup,/app-history-player-context/);
- assert.match(client,/app-history-player-context/);
+ assert.match(readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8'),/app-history-player-context/);
 });
 
 
