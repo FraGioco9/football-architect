@@ -9,7 +9,7 @@ function fixture(){
  const s=new DatabaseSync(':memory:');
  s.exec(`CREATE TABLE world_state(id INTEGER PRIMARY KEY CHECK(id=1),generation TEXT,revision INTEGER,season_number INTEGER,day INTEGER,phase TEXT);
  CREATE TABLE opening_world_runs(run_key TEXT,world_generation TEXT,batch_index INTEGER,request_hash TEXT,payload_json TEXT,PRIMARY KEY(run_key,batch_index));
- CREATE TABLE admin_operations(id TEXT PRIMARY KEY,generation TEXT,command TEXT,expected_revision INTEGER,resulting_revision INTEGER,request_hash TEXT,outcome_json TEXT);
+ CREATE TABLE admin_operations(id TEXT PRIMARY KEY,generation TEXT NOT NULL,command TEXT,expected_revision INTEGER,resulting_revision INTEGER,request_hash TEXT,outcome_json TEXT,idempotency_key TEXT NOT NULL,UNIQUE(generation,idempotency_key));
  CREATE VIEW opening_world_staging AS SELECT * FROM opening_world_runs r WHERE batch_index=-1 AND NOT EXISTS(SELECT 1 FROM opening_world_runs p WHERE p.run_key=r.run_key AND p.batch_index=256);
  CREATE TABLE player_contract_clock_epochs(generation TEXT,first_tick INTEGER,baseline_revision INTEGER,baseline_digest TEXT,policy_version TEXT);
  CREATE TABLE player_contract_clock_operations(generation TEXT);
@@ -22,7 +22,7 @@ function fixture(){
  const run=(sql:string,...args:(string|number|null)[])=>s.prepare(sql).run(...args);
  run("INSERT INTO world_state VALUES(1,?,6500,2,0,'preparing')",generation);
  for(let i=-1;i<=256;i++)run('INSERT INTO opening_world_runs VALUES(?,?,?,?,?)',runKey,generation,i,hash,JSON.stringify({schema:'opening-publication-v1',runKey}));
- run("INSERT INTO admin_operations VALUES('publication',?,'publish-opening-world-v1',6400,6401,?,?)",generation,hash,JSON.stringify({openingRunKey:runKey}));
+ run("INSERT INTO admin_operations VALUES('publication',?,'publish-opening-world-v1',6400,6401,?,?,'publish-key')",generation,hash,JSON.stringify({openingRunKey:runKey}));
  const add=(id:number,entry=0)=>run("INSERT INTO generated_players VALUES(?,?,?,'batch',1000)",id,generation,entry);
  const term=(id:number,p:number,order=0)=>run("INSERT INTO player_signed_contracts VALUES(?,?,?,'IT-1',1000,0,2,112,125,40,100,200,'contract-draft-v1',NULL,125,?,NULL,NULL,0,?,NULL)",id,p,generation,'term-'+id,order);
  function statement(sql:string,args:unknown[]=[]):Statement{return {bind:(...next)=>statement(sql,next),first:async<T>()=>(s.prepare(sql).get(...args as never[])??null) as T|null,run:async<T>()=>({results:[] as T[],meta:{changes:Number(s.prepare(sql).run(...args as never[]).changes)}}),all:async<T>()=>({results:s.prepare(sql).all(...args as never[]) as T[],meta:{changes:0}})}}
@@ -384,6 +384,17 @@ scenario('checkpoint fences prohibit historical update delete replace and backda
   "UPDATE world_state SET generation='00000000-0000-4000-8000-000000000002'",
   "UPDATE world_state SET revision=6499",
  ])assert.throws(()=>f.s.exec(sql),/checkpoint history fence/,sql);
+ // A different primary key must not bypass the production composite UNIQUE
+ // key when SQLite REPLACE skips DELETE triggers (recursive_triggers=OFF).
+ const publication=f.s.prepare("SELECT * FROM admin_operations WHERE id='publication'").get();
+ for(const recursive of [0,1]){
+  f.s.exec('PRAGMA recursive_triggers='+recursive);
+  assert.throws(()=>f.s.exec("INSERT OR REPLACE INTO admin_operations SELECT 'replacement',generation,command,expected_revision,resulting_revision,request_hash,outcome_json,idempotency_key FROM admin_operations WHERE id='publication'"),/checkpoint history fence/);
+  assert.deepEqual(f.s.prepare("SELECT * FROM admin_operations WHERE id='publication'").get(),publication);
+ }
+ f.s.exec("INSERT INTO admin_operations SELECT 'new-operation',generation,'unrelated-command',expected_revision,resulting_revision,request_hash,outcome_json,'fresh-key' FROM admin_operations WHERE id='publication'");
+ f.s.exec("INSERT INTO admin_operations SELECT 'other-generation','00000000-0000-4000-8000-000000000002','unrelated-command',expected_revision,resulting_revision,request_hash,outcome_json,idempotency_key FROM admin_operations WHERE id='publication'");
+ assert.equal(f.s.prepare('SELECT COUNT(*) n FROM admin_operations').get()!.n,3);
  // Purely sporting payload changes are outside the identity root.
  f.run(`UPDATE generated_players SET payload_json='{"career_status":"active","age":20}' WHERE id=2`);
  const scope=advanceReviewDay(f);await f.db.batch((await admit(f.db,a.manifest,scope)).statements);

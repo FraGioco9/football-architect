@@ -38,7 +38,7 @@ export function checkpointFactFences(){
   guard(table,'UPDATE');guard(table,'DELETE');
   // Only opening evidence is needed here, but the prototype conservatively
   // freezes all opening/epoch inserts and duplicate administrative IDs.
-  guard(table,'INSERT',table==='admin_operations'?'EXISTS(SELECT 1 FROM admin_operations WHERE id=NEW.id)': '1');
+  guard(table,'INSERT',table==='admin_operations'?'EXISTS(SELECT 1 FROM admin_operations WHERE id=NEW.id OR (generation=NEW.generation AND idempotency_key=NEW.idempotency_key))': '1');
  }
  guard('world_state','UPDATE','NEW.id IS NOT OLD.id OR NEW.generation IS NOT OLD.generation OR NEW.revision<OLD.revision');
  guard('world_state','DELETE');guard('world_state','INSERT');
