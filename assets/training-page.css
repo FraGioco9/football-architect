@@ -499,12 +499,37 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-table thead .training-sort .training-heading-text{flex:0 1 auto}
 .training-table thead .training-sort-chevron{flex-shrink:0}
 .training-table thead .training-age-col .training-heading-text{max-width:100%}
-.training-individual-table thead .training-age-col .training-sort{padding-inline-end:10px}
 .training-individual-table thead .training-age-col .training-sort .training-heading-text{max-width:100%}
 @container(max-width:440px){
  .training-table thead th{font-size:11px;letter-spacing:0}
  .training-table thead th.training-positions-col{padding-inline:4px}
  .training-individual-table thead .training-sort.app-players-sort-button{gap:2px}
  .training-individual-table thead .training-sort-chevron{flex-basis:10px;width:10px;height:10px}
- .training-individual-table thead .training-age-col .training-sort{padding-inline-end:10px}
+ }
+
+/* First paint: reserve the same sort slot in the static header and the
+   hydrated one. Age remains centered over the values, regardless of sorting. */
+.training-individual-table thead{--training-sort-slot:14px}
+.training-individual-table[aria-hidden=true] thead :is(.training-name-col,.training-positions-col) .training-heading-text{padding-inline-end:var(--training-sort-slot)}
+.training-individual-table thead .training-age-col .training-sort.app-players-sort-button{
+ position:relative;display:flex;justify-content:center;align-items:center;
+ height:auto;min-height:36px;padding:0;
 }
+.training-individual-table thead .training-age-col .training-heading-text{
+ display:flex;align-items:center;justify-content:center;min-height:36px;
+ max-width:100%;width:100%;padding:2px 0 10px;text-align:center;
+}
+.training-individual-table thead .training-age-col .training-sort-chevron{
+ position:absolute;inset:auto auto 0 50%;width:8px;height:8px;translate:-50% 0;
+}
+@container(max-width:440px){
+ .training-individual-table thead{--training-sort-slot:12px}
+}
+@container(min-width:650px){
+ .training-individual-table thead .training-age-col .training-heading-text{padding:2px 10px}
+ .training-individual-table thead .training-age-col .training-sort-chevron{inset:50% 0 auto auto;width:10px;height:10px;translate:0 -50%}
+}
+/* Neutral action slots survive authorization in read-only Group, but never
+   contain interactive controls or expose private data. */
+.training-table :is(th,td).training-grip-reserve{width:var(--training-grip-col-width);padding-inline:0}
+.training-table :is(th,td).training-move-reserve{width:var(--training-move-col-width);padding-inline:3px}
