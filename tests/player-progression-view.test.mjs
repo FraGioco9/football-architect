@@ -364,3 +364,12 @@ test('D12 chart and attribute table share uniform panel padding at every breakpo
  assert.match(css,/\.app-panel\.app-progression-attributes-panel\{[^}]*padding:var\(--progression-panel-padding\)/);
  assert.doesNotMatch(css,/\.app-progression-frame\{padding:\d/);
 });
+
+test('D12 bulk attribute actions use the same compact text style before and after hydration',()=>{
+ const html=readFileSync(new URL('../players/_shared/index.html',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
+ assert.match(html,/class="app-progression-text-action" data-progression-action="all" disabled>Select all<\/button>/);
+ assert.match(html,/class="app-progression-text-action" data-progression-action="clear" disabled>Clear<\/button>/);
+ assert.match(css,/\.app-progression-text-action\{[^}]*border:0;[^}]*background:transparent/);
+ assert.equal(progressionWords('en').all,'Select all');
+});

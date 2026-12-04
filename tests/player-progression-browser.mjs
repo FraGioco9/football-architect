@@ -226,7 +226,14 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await seasonMenu.locator('[data-menu-value="1"]').click();
    assert.equal(new URL(page.url()).searchParams.has('season'),false);
    assert.equal(requests.length,beforeDefault,'selecting visible default does not read again');
-   await panel.locator('.app-progression-actions button').first().click();
+   const selectAll=panel.locator('[data-progression-action="all"]'),clearAll=panel.locator('[data-progression-action="clear"]');
+   assert.equal(await selectAll.isEnabled(),true);
+   assert.equal(await clearAll.isEnabled(),true);
+   const actionStyle=await selectAll.evaluate(e=>{const s=getComputedStyle(e);return {border:s.borderTopWidth,background:s.backgroundColor};});
+   assert.equal(actionStyle.border,'0px');assert.match(actionStyle.background,/^(?:transparent|rgba\(0, 0, 0, 0\))$/);
+   await selectAll.click();
+   assert.equal(await selectAll.isDisabled(),true);
+   assert.equal(await panel.locator('.app-progression-attribute[aria-pressed="true"]').count(),20);
    const legend=panel.locator('.app-progression-legend'),legendWrap=panel.locator('.app-progression-legend-wrap');
    assert.equal(await panel.locator('.app-progression-legend-scroll').count(),0);
    assert.equal(await legend.evaluate(e=>getComputedStyle(e).scrollbarWidth),'none');
