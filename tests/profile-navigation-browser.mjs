@@ -944,9 +944,14 @@ try{
   postMode='network';const saveAction=page.locator('[data-training-save]'),discardAction=page.locator('[data-training-discard]');
   const background=node=>getComputedStyle(node).backgroundColor;
   assert.notEqual(await saveAction.evaluate(background),await discardAction.evaluate(background));
+  const dimensions=node=>[node.offsetWidth,node.offsetHeight];
+  const idleSize=await saveAction.evaluate(dimensions);
+  assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
   await saveAction.click();
   try{
    assert.equal(await saveAction.innerText(),'Saving…');
+   assert.deepEqual(await saveAction.evaluate(dimensions),idleSize);
+   assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
    assert.equal(await saveAction.getAttribute('aria-busy'),'true');
    assert.ok(await saveAction.isDisabled()&&await discardAction.isDisabled());
   }finally{releasePost()}
