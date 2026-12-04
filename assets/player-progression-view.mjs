@@ -107,7 +107,18 @@ export function createProgressionPointerMotion(signal){
   movement=!previous||next[0]!==previous[0]||next[1]!==previous[1]?event:null;
   previous=next;
  },{capture:true,signal});
- return event=>event===movement;
+ // A genuine entry may precede pointermove. Layout-only entries have
+ // unchanged coordinates. The first pointermove also handles a new mouse.
+ return event=>event.pointerType==='mouse'&&(event.type==='pointermove'?event===movement:
+  event.type==='pointerenter'&&event.isTrusted&&previous!==null&&(event.clientX!==previous[0]||event.clientY!==previous[1]));
+}
+// Ignore world metadata/as-of changes that do not alter the rendered chart.
+// Identical debug fixtures are often rebuilt during clock/widget notifications.
+export function progressionRenderKey(data,locale,attributeLabel,groupLabel){
+ const response=data.response;
+ return JSON.stringify([locale,data.status,data.state,data.keyAttributes,data.availableSeasons,data.worldSeason,
+  response&&[response.view,response.interval,response.coverage,response.availableSeasons,response.startAttributes,response.endAttributes,response.events],
+  PROGRESSION_KEYS.map(attributeLabel),Object.keys(PROGRESSION_GROUPS).map(groupLabel)]);
 }
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
@@ -144,11 +155,11 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
  host.replaceChildren(controls,legend,frame,attributesPanel);
  let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[],worldSeason:null};
- let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null,drawSize=null,expectedScrollLeft=null;
+ let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null,drawSize=null,expectedScrollLeft=null,renderKey=null;
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
  function hideTip(focus=false,immediate=false){cancelHide();if(focus||tip.contains(document.activeElement))plot.focus({preventScroll:true});tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.inert=true;if(immediate)tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));}
- function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned)hideTip();},100);}
+ function scheduleHide(){if(pinned||hideTimer!==null||activeMarker<0)return;hideTimer=setTimeout(()=>{hideTimer=null;if(!pinned)hideTip();},100);}
  function inspect(i,pin=false,keyboard=false){
   if(!markers.length)return;
   activeMarker=Math.max(0,Math.min(markers.length-1,i));pinned=pin||pinned;
@@ -280,8 +291,9 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    const hit=svg('circle',{cx:X(m.x),cy:Y(m.y),r:12,class:'app-progression-hit'});
    const dot=svg('circle',{cx:X(m.x),cy:Y(m.y),r:3.5,class:'app-progression-marker'+(m.kind==='event'?'':' app-progression-baseline'),'data-progression-point':m.kind,'data-progression-attribute-key':m.attribute,'pointer-events':'none'});styleSeries(dot,m.attribute);
    hit.setAttribute('data-progression-hit',m.kind);hit.setAttribute('data-progression-attribute-key',m.attribute);
-   hit.addEventListener('pointermove',e=>{if(!moved(e))return;cancelHide();if(activeMarker!==i||tip.dataset.open!=='true'){pinned=false;inspect(i);}});
-   hit.addEventListener('pointerleave',scheduleHide);
+   const hover=e=>{if(e.pointerType!=='mouse')return;if(activeMarker===i&&tip.dataset.open==='true'){cancelHide();return;}if(!moved(e))return;cancelHide();pinned=false;inspect(i);};
+   hit.addEventListener('pointerenter',hover);hit.addEventListener('pointermove',hover);
+   hit.addEventListener('pointerleave',()=>{if(activeMarker===i)scheduleHide();});
    hit.addEventListener('click',()=>{
     const m=markers[i],same=markers.map((p,j)=>p.x===m.x&&p.y===m.y?j:-1).filter(j=>j>=0),at=same.indexOf(activeMarker);
     // Repeated taps can inspect genuinely coincident observations without
@@ -298,8 +310,10 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  observer?.observe(plot);
  function render(update){
   if(signal.aborted)return;
-  hideTip(false,true);
-  data={...data,...update};const w=progressionWords(locale()),selected=selectedProgressionAttributes(data.state,data.keyAttributes);
+  const next={...data,...update},lang=locale(),key=progressionRenderKey(next,lang,attributeLabel,groupLabel);
+  if(key===renderKey)return;
+  renderKey=key;hideTip(false,true);data=next;
+  const w=progressionWords(lang),selected=selectedProgressionAttributes(data.state,data.keyAttributes);
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
   fillControls(w,selected);
   if(focused)groups.querySelector('[data-progression-attribute="'+focused+'"]')?.focus();

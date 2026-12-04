@@ -297,3 +297,17 @@ test('D12 sporting-day ticks are consecutive regardless of viewport tick budget 
  const across=progressionXTicks({min:54,max:59,clock:'sporting'},'last_7','en',4);
  assert.deepEqual(across.map(t=>t.x),[54,55,56,57,58,59]);
 });
+
+import {progressionRenderKey} from '../assets/player-progression-view.mjs';
+test('D12 identical rendered snapshots preserve tooltip state; actual data changes invalidate it',()=>{
+ const data={state:{period:'season',season:null,selection:null},keyAttributes:['passing'],availableSeasons:[1],worldSeason:1,status:'ready',response:chart()};
+ const key=d=>progressionRenderKey(d,'en',k=>k,k=>k);
+ const copy=JSON.parse(JSON.stringify(data));
+ copy.response.asOfUtc='2026-12-04T00:00:00.000Z';copy.response.world={revision:99};
+ assert.equal(key(copy),key(data));
+ assert.notEqual(key({...data,status:'loading',response:null}),key(data));
+ assert.notEqual(key({...data,state:{...data.state,selection:[]}}),key(data));
+ copy.response.events[0].committedAt='2026-12-03T14:33:18.000Z';
+ assert.notEqual(key(copy),key(data));
+ assert.notEqual(progressionRenderKey(data,'it',k=>k,k=>k),key(data));
+});

@@ -114,6 +114,13 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await plot.locator('[data-progression-hit]').first().dispatchEvent('pointerenter',{pointerType:'mouse'});
    assert.equal(await tip.getAttribute('data-open'),'false','layout-driven pointerenter must not reopen tooltip');
    assert.equal(await tip.isVisible(),false);
+   if(width>=500){
+    const hit=plot.locator('[data-progression-hit="event"][data-progression-attribute-key="passing"]').first();
+    await hit.hover();await tip.waitFor({state:'visible'});
+    await page.waitForTimeout(220);
+    assert.equal(await tip.getAttribute('data-open'),'true','stationary hover remains open');
+    await trigger.hover();await tip.waitFor({state:'hidden'});
+   }
    assert.deepEqual(requests,['?period=last_28','?period=last_7']);
    await page.goBack();
    await page.waitForFunction(()=>document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false'&&new URLSearchParams(location.search).get('period')==='last_28');
@@ -130,6 +137,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(requests.length,2,'verified Last 28 chart should supply Overview without another progression request');
    await arrow.dispatchEvent('pointerenter',{pointerType:'mouse'});
    assert.equal(await page.locator('#player-progression-overview-tooltip').getAttribute('data-open'),'false');
+   if(width>=500){await arrow.hover();await page.locator('#player-progression-overview-tooltip').waitFor({state:'visible'});await page.waitForTimeout(220);assert.equal(await page.locator('#player-progression-overview-tooltip').innerText(),'+4');}
    await arrow.click();assert.match(await arrow.getAttribute('aria-label'),/60 → 64 \(\+4\)/);
    const overviewTip=page.locator('#player-progression-overview-tooltip');
    await overviewTip.waitFor({state:'visible'});
@@ -169,6 +177,29 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(requests.length,beforeDefault,'selecting visible default does not read again');
    const finalGeometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(finalGeometry.scroll<=finalGeometry.width+2,JSON.stringify(finalGeometry));
+   // Exercise actual renderer lifetime without disturbing the live controller.
+   const lifecycle=await page.evaluate(async({event,end,stamp})=>{
+    const {createProgressionChartView}=await import('/assets/player-progression-view.mjs');
+    const {PROGRESSION_KEYS}=await import('/assets/player-progression-model.mjs');
+    const host=document.createElement('section');host.style.cssText='position:fixed;left:0;top:0;width:300px;z-index:2000';
+    const controls=document.querySelector('[data-detail-progression] .app-progression-controls').cloneNode(true);
+    for(const node of controls.querySelectorAll('[id]'))node.id='lifetime-test-'+node.id;
+    host.append(controls);document.body.append(host);
+    const view=createProgressionChartView({host});
+    try{
+     const day=n=>({season:1,day:n}),state={period:'season',season:null,selection:['passing']};
+     const snapshot={status:'ready',state,availableSeasons:[1],worldSeason:1,keyAttributes:['passing'],response:{view:'chart',interval:{kind:'season',season:1,firstDay:day(0),lastDay:day(7)},coverage:{status:'available',start:{...day(0),atUtc:null},end:{...day(7),atUtc:null}},startAttributes:Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,60])),endAttributes:end,events:[event]}};
+     view.render(snapshot);
+     const plot=host.querySelector('.app-progression-plot'),tip=host.querySelector('.app-progression-tooltip'),svg=plot.firstElementChild;
+     plot.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+     const opened=tip.dataset.open==='true';
+     view.render({...JSON.parse(JSON.stringify(snapshot)),response:{...snapshot.response,asOfUtc:stamp}});
+     const retained=tip.dataset.open==='true'&&plot.firstElementChild===svg;
+     view.render({status:'loading',response:null});
+     return {opened,retained,hidden:tip.hidden&&tip.dataset.open==='false'};
+    }finally{view.dispose();host.remove();}
+   },{event,end,stamp});
+   assert.deepEqual(lifecycle,{opened:true,retained:true,hidden:true});
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
    count++;
   }finally{await context.close();}

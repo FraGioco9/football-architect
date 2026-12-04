@@ -178,8 +178,9 @@ export function createProgressionOverview({host,locale,attributeLabel,slotAttrib
    path.setAttribute('d','M2 8H13M9 4L13 8L9 12');path.setAttribute('transform','rotate(-'+band.angle+' 8 8)');svg.append(path);b.append(svg);slot.append(b);
    // Keep the full accessible name, but display only the numeric gain.
    const tooltipText='+'+delta;
-   b.addEventListener('pointermove',e=>{if(moved(e)&&anchor!==b)show(b,tooltipText);});
-   b.addEventListener('pointerleave',()=>{if(!pinned)hide();});
+   const hover=e=>{if(moved(e)&&anchor!==b)show(b,tooltipText);};
+   b.addEventListener('pointerenter',hover);b.addEventListener('pointermove',hover);
+   b.addEventListener('pointerleave',()=>{if(anchor===b&&!pinned)hide();});
    b.addEventListener('focus',()=>show(b,tooltipText));b.addEventListener('blur',hide);
    b.addEventListener('click',()=>{if(anchor===b&&pinned)hide();else show(b,tooltipText,true);});
    b.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();hide();}});
