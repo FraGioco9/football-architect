@@ -2563,6 +2563,7 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
    try{
     assert.throws(()=>lab.step(),TypeError);
     let touches=0,afterTurn=0,peakGap=0,missing=0;
+    const samples=[];
     for(let i=0;i<540;i++){
      const f=lab.step(i<120?carryTurnLabIntent(shotSide,i,phase):{phase,heading,stop:false});
      const o=f.carryMovementObservation;
@@ -2577,12 +2578,41 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
      }
      if(i>=120){
       peakGap=Math.max(peakGap,o.gapM);
-      if(!f.smallSidedMovementDecisions.find(d=>d.id===o.actorId)?.carryCycle)missing++;
+      const decision=f.smallSidedMovementDecisions.find(d=>d.id===o.actorId),cycle=decision?.carryCycle;
+       const dynamics=f.soloNativeFeet?.dynamics,feet=f.nativePairedFootEvidence?.[o.actorId];
+       const pre=dynamics?.preStepBallVelocityMps,post=dynamics?.postStepBallVelocityMps;
+       assert.ok([pre?.x,pre?.y,post?.x,post?.y].every(Number.isFinite),'profile trace requires native world-step velocity');
+       if(!cycle)missing++;
+       samples.push({tick:f.physicsTick,stage:cycle?.stage??null,kind:decision?.kind??null,
+        witness:cycle?.witnessTick??null,loose:decision?.carryLooseContinuation??null,
+        gap:o.gapM,runner:o.playerSpeedMps,pre:Math.hypot(pre.x,pre.y),post:Math.hypot(post.x,post.y),final:o.ballSpeedMps,
+        applied:o.appliedCarryAction,solver:o.solverCarryTouches,starts:feet?.started??[],active:feet?.active??[],
+        exclusive:feet?.exclusivePhysicalStart===true,rejection:f.physicalRejectionAudit?.noActionReason??null,
+        impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
+        proposalTarget:o.appliedCarryAction?f.action?.decisionContext?.nativeCarryTouch?.phaseProposal?.calibratedTargetSpeedMps??null:null});
      }
     }
     profileContacts.set(attrs,profileContacts.get(attrs)+touches);
+    const eliteSprint=phase==='sprint'&&attrs.speed===90&&attrs.dribbling===90;
+    assert.equal(samples.length,420);
+    assert.ok(afterTurn>0,'every measured profile scenario regained an authenticated action in V49');
+    assert.ok(peakGap<=1.35,'profile scenario exceeded the existing recovery envelope');
+    if(!eliteSprint)assert.equal(missing,0,'V49 continuous Carry regression outside elite Sprint');
+    const missingIndices=samples.map((s,i)=>s.stage===null?i:-1).filter(i=>i>=0);
+    const overspeed=samples.filter(s=>s.post>7.2||s.final>7.2);
+    const episode=lab.snapshot().carryTurnEpisode;
     console.log('ME-893 TURN PROFILE '+JSON.stringify({shotSide,phase,angle,attrs,touches,afterTurn,peakGap,missing,
-     episode:lab.snapshot().carryTurnEpisode}));
+     firstRedirectTick:episode?.firstRedirectTick??null,alignedMovingTicks:episode?.alignedMovingTicks??null,
+     peakNativeSpeed:Math.max(...samples.map(s=>s.post)),peakFinalSpeed:Math.max(...samples.map(s=>s.final)),
+     solverOnlyOverspeedTicks:overspeed.filter(s=>s.solver>0&&!s.applied).map(s=>s.tick),
+     overspeedTicks:overspeed.map(s=>s.tick),missingTicks:missingIndices.map(i=>samples[i].tick)}));
+    // Detailed bounded windows distinguish a solver speed spike, an added
+    // impulse, and normal suspension/recovery. No new physical threshold.
+    const windows=new Set();
+    for(const i of missingIndices)for(let k=Math.max(0,i-2);k<=Math.min(samples.length-1,i+2);k++)windows.add(k);
+    for(const s of overspeed){const i=s.tick-samples[0].tick;for(let k=Math.max(0,i-1);k<=Math.min(samples.length-1,i+1);k++)windows.add(k);}
+    for(const i of [...windows].sort((a,b)=>a-b))
+     console.log('ME-893 TURN PROFILE WINDOW '+JSON.stringify({shotSide,phase,angle,speed:attrs.speed,dribbling:attrs.dribbling,...samples[i]}));
    }finally{lab.dispose();}
   }
  }
