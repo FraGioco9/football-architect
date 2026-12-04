@@ -7,6 +7,9 @@ The published candidate artwork now occupies the canonical paths under `assets/c
 - [x] Move candidate artwork into canonical public paths, remove staged copies.
 - [x] Add explicit theme-aware URL and strict mixed legacy/new validation and generator output paths.
 - [x] Update source renderer for theme-specific inline rendering and international index cards.
-- [ ] Regenerate checked-in pages and all catalogue projections; synchronize canonical catalogue/scoreboard palette adoption and tests. Current published main is untouched; candidate branch is not release-ready.
+- [x] Update checked-in competition directory and five detail pages with the exact Light/Dark Compact artwork. Each inline SVG has its own explicit fills, not conflicting shared CSS classes.
+- [x] Synchronize Light palette fields for the five supplied identities in the canonical domestic/international sources, CSV, full/compact manifest and match public context. Update domestic scoreboard palette assertions; international scoreboard redesign remains #956. Dark palettes are in the identity registry and SVG metadata.
+- [x] Exact-head read-back: 46 canonical assets, 20 new variants, no rework tree, 18 directory logos, five detail pages use the exact theme-specific SVG geometries and fills, Light palette consistency across sources and both manifests.
+- [ ] Execute the full page generator and reconcile all other generated outputs / downstream palette assertions; current published main is untouched and candidate branch is not release-ready.
 - [ ] Verify actual Cinzel outlines of four earlier pilots (ES-1 verified in prior approved rebuild; four pilots retain not-verified status). Obtain ENG-1 Sword League and other missing masters. Do not invent typography or release without approvals.
 - [ ] Complete generator --check, site/browser QA and exact-head CI. No merge/deploy/database change authorized.

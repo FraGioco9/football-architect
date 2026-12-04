@@ -40,7 +40,7 @@ test("COMPETITIONS-06 keeps the index and renders approved SVG at first paint",(
   assert.ok(index.includes('href="/competitions/'+division.id.toLowerCase()+'/standings?season=1">'),division.id);
  }
  assert.equal((index.match(/data-division-variant="compact"/g)||[]).length,16);
- assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,16);
+ assert.equal((index.match(/shadowrootmode="open"/g)||[]).length,18);
  for(const division of manifest.divisions)assert.equal(division.visualAsset,undefined);
 
 });
