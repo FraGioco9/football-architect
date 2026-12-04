@@ -154,34 +154,51 @@ function mainSections(main, spec) {
   return sections;
 }
 
-// Canonical competition cards use sixteen declarative SVG-only shadow trees.
-// innerHTML does not instantiate declarative roots; explicitly restore them
-// on detached imported nodes, after validating their narrow generated shape.
-const divisionHostStyle=':host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}';
-function validateDivisionLogos(section,detail=false){
-  const templates=[...section.querySelectorAll(detail?'template[shadowrootmode]':'template')];
-  if(templates.length!==(detail?1:16))throw Error('Missing division logos');
-  for(const template of templates){
-    if(template.attributes.length!==1||template.getAttribute('shadowrootmode')!=='open'||
-       !template.parentElement?.matches('.app-competition-logo-approved[data-division-variant="compact"]')||
-       (detail?template.parentElement.id!=='app-competition-badge':template.parentElement.parentElement?.matches('a.app-division-card')!==true))
-      throw Error('Unexpected shadow logo host');
-    const parts=[...template.content.children];
-    if(parts.length!==2||parts[0].localName!=='style'||parts[0].attributes.length||
-       parts[0].textContent!==divisionHostStyle||parts[1].localName!=='svg')
-      throw Error('Unexpected division logo content');
-    for(const el of [parts[1],...parts[1].querySelectorAll('*')]){
-      if(el.namespaceURI!=='http://www.w3.org/2000/svg'||
-         !['svg','style','g','path'].includes(el.localName))
-        throw Error('Unexpected division SVG element');
-      for(const attr of el.attributes)
-        if(!['xmlns','version','viewBox','width','height','class','d','fill-rule'].includes(attr.name))
-          throw Error('Unexpected division SVG attribute');
-      if(el.localName==='style'&&
-         !/^(?:\s*(?:tspan\s*\{\s*white-space\s*:\s*pre\s*;?\s*\}|\.s\d+\s*\{\s*fill\s*:\s*#[0-9a-f]{6}\s*;?\s*\}))*\s*$/i.test(el.textContent))
-        throw Error('Unexpected division SVG style');
-    }
+// Canonical competition cards use eighteen theme-paired, SVG-only shadow trees.
+// innerHTML does not instantiate declarative roots; restore only the validated structure.
+const divisionHostStyle=':host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}.fc-logo-light{display:var(--fc-logo-light-display,none)}.fc-logo-dark{display:var(--fc-logo-dark-display,block)}';
+const logoTransform=/^(?:(?:translate|scale|matrix|rotate)\([-+\d. ,]+\)\s*)+$/;
+const logoPath=/^[MmZzLlHhVvCcSsQqTtAaEe\d\s.,+\-]+$/;
+const whitespaceOnly=node=>[...node.childNodes].every(child=>child.nodeType===1||(child.nodeType===3&&!child.textContent.trim()));
+function validatedLogoGeometry(svg,secondary){
+ if(!svg||svg.localName!=='svg'||svg.namespaceURI!=='http://www.w3.org/2000/svg'||
+    svg.getAttribute('viewBox')!=='0 0 1024 1024'||svg.getAttribute('width')!=='1024'||svg.getAttribute('height')!=='1024'||
+    svg.getAttribute('xmlns')!=='http://www.w3.org/2000/svg')throw Error('Unexpected competition logo canvas');
+ const inks=new Set();let paths=0;
+ function visit(el,inherited=null){
+  if(el.namespaceURI!=='http://www.w3.org/2000/svg'||!['svg','g','path'].includes(el.localName)||!whitespaceOnly(el))throw Error('Unexpected division SVG element');
+  const allowed=el===svg?['xmlns','viewBox','width','height']:el.localName==='g'?['transform','fill']:['transform','fill','d','fill-rule'];
+  for(const attr of el.attributes)if(!allowed.includes(attr.name))throw Error('Unexpected division SVG attribute');
+  if(el!==svg&&el.localName==='svg')throw Error('Nested division SVG');
+  const fill=el.getAttribute('fill')??inherited;
+  if(fill&&!/^#[0-9A-F]{6}$/.test(fill))throw Error('Unexpected division SVG ink');
+  if(el.hasAttribute('transform')&&!logoTransform.test(el.getAttribute('transform')))throw Error('Unexpected division SVG transform');
+  if(el.localName==='path'){
+   if(!fill||!logoPath.test(el.getAttribute('d')||'')||el.children.length|| (el.hasAttribute('fill-rule')&&!['nonzero','evenodd'].includes(el.getAttribute('fill-rule'))))throw Error('Unexpected division SVG path');
+   paths++;inks.add(fill);
   }
+  return [el.localName,[...el.attributes].map(a=>[a.name,a.name==='fill'?(a.value===secondary?'secondary':'primary'):a.value]).sort((a,b)=>a[0].localeCompare(b[0])),[...el.children].map(c=>visit(c,fill))];
+ }
+ const graph=visit(svg);
+ if(!paths||inks.size!==2||!inks.has(secondary))throw Error('Unexpected competition logo palette');
+ return JSON.stringify(graph);
+}
+function validateDivisionLogos(section,detail=false){
+ const templates=[...section.querySelectorAll(detail?'template[shadowrootmode]':'template')];
+ if(templates.length!==(detail?1:18))throw Error('Missing division logos');
+ for(const template of templates){
+  if(template.attributes.length!==1||template.getAttribute('shadowrootmode')!=='open'||
+     !template.parentElement?.matches('.app-competition-logo-approved[data-division-variant="compact"]')||
+     (detail?template.parentElement.id!=='app-competition-badge':template.parentElement.parentElement?.matches('a.app-division-card')!==true)||
+     !whitespaceOnly(template.content))throw Error('Unexpected shadow logo host');
+  const parts=[...template.content.children];
+  if(parts.length!==3||parts[0].localName!=='style'||parts[0].attributes.length||parts[0].textContent!==divisionHostStyle)throw Error('Unexpected division logo content');
+  const shapes=parts.slice(1).map((span,i)=>{
+   if(span.localName!=='span'||span.attributes.length!==1||span.getAttribute('class')!==(i?'fc-logo-dark':'fc-logo-light')||span.children.length!==1||!whitespaceOnly(span))throw Error('Unexpected theme logo wrapper');
+   return validatedLogoGeometry(span.firstElementChild,i?'#F5F1E8':'#243039');
+  });
+  if(shapes[0]!==shapes[1])throw Error('Theme logo geometry differs');
+ }
 }
 
 function importSection(doc,node,spec,origin){

@@ -447,24 +447,33 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
           <script data-fc-competition-tabs-scroll-first-paint>(function(){const tabs=document.querySelector(".app-competition-tabs");if(!tabs)return;const key="football-conductor:competition-tabs-scroll:"+location.pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");try{const valid=raw=>raw!==null&&raw.trim()!==""&&Number.isFinite(Number(raw))&&Number(raw)>=0,old=key.replace("football-conductor:","football-architect:");let saved=sessionStorage.getItem(key);if(!valid(saved)){const legacy=sessionStorage.getItem(old);if(valid(legacy)){saved=legacy;try{sessionStorage.setItem(key,legacy);sessionStorage.removeItem(old)}catch{}}}if(valid(saved))tabs.scrollLeft=Math.min(Number(saved),Math.max(0,tabs.scrollWidth-tabs.clientWidth))}catch{}const maximum=Math.max(0,tabs.scrollWidth-tabs.clientWidth);tabs.dataset.canScrollLeft=String(maximum>1&&tabs.scrollLeft>1);tabs.dataset.canScrollRight=String(maximum>1&&tabs.scrollLeft<maximum-1)})();</script>
 
           <header class="app-competition-header">
-            <div id="app-competition-badge" class="app-competition-logo-placeholder app-competition-logo-placeholder-large app-competition-logo-approved" data-division-variant="compact" aria-hidden="true"><template shadowrootmode="open"><style>:host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}</style><svg xmlns="http://www.w3.org/2000/svg" version="1.2" viewBox="180 52 664 920" width="664" height="920">
-	<style>
-.s0 { fill: #4a5063 }
-.s1 { fill: #243039 }
-</style>
-	<g>
-		<g>
-			<g>
-				<path class="s0" d="m512 52l56.5 102.48-56.5 102.48-56.5-102.48z"/>
-				<path class="s0" d="m430 168.46l-149 163.03 33 241.07 63 172.35 72 227.09h38v-167.7l-47-104.81-77-193.31z"/>
-				<path class="s0" d="m661 506.18l-77 193.31-47 104.81v167.7h38l72-227.09 63-172.35 33-241.07-149-163.03z"/>
-				<path class="s1" d="m512 269.77l112.5 249.22-112.5 249.21-112.5-249.21z"/>
-				<path class="s1" d="m260 421.16l-80 104.81 168 315.6 75 128.1-135-392.46z"/>
-				<path class="s1" d="m736 577.21l-135 392.46 75-128.1 168-315.6-80-104.81z"/>
-			</g>
-		</g>
-	</g>
-</svg></template><span>DE-1</span></div>
+            <div id="app-competition-badge" class="app-competition-logo-placeholder app-competition-logo-placeholder-large app-competition-logo-approved" data-division-variant="compact" aria-hidden="true"><template shadowrootmode="open"><style>:host{position:relative}svg{position:absolute;inset:0;display:block;width:100%;height:100%;overflow:visible}.fc-logo-light{display:var(--fc-logo-light-display,none)}.fc-logo-dark{display:var(--fc-logo-dark-display,block)}</style><span class="fc-logo-light"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g>
+    <g fill="#444D59">
+      <path d="M512 51.2 L578.807434944238 160.832713754647 L512 271.321933085502 L445.192565055762 160.832713754647 Z"/>
+      <path d="M416.927881040892 972.8 L416.927881040892 802.355390334572 L361.255018587361 675.592565055762 L303.869144981413 416.927881040892 L462.322676579926 223.357620817844 L384.380669144981 542.834200743494 L494.869888475836 787.794795539033 L496.582899628253 972.8 Z"/>
+      <path d="M527.417100371747 972.8 L529.130111524164 787.794795539033 L639.619330855019 542.834200743494 L561.677323420074 223.357620817844 L720.130855018587 416.927881040892 L662.744981412639 675.592565055762 L607.072118959108 802.355390334572 L607.072118959108 972.8 Z"/>
+    </g>
+    <g fill="#243039">
+      <path d="M512 294.447583643123 L618.206691449814 536.838661710037 L512 766.382156133829 L405.793308550186 536.838661710037 Z"/>
+      <path d="M399.797769516729 949.674349442379 L209.653531598513 616.493680297398 L299.586617100372 478.596282527881 L345.837918215613 698.718215613383 L398.084758364312 828.050557620818 Z"/>
+      <path d="M625.915241635688 828.050557620818 L678.162081784387 698.718215613383 L724.413382899628 478.596282527881 L814.346468401487 616.493680297398 L624.202230483271 949.674349442379 Z"/>
+    </g>
+  </g>
+</svg></span><span class="fc-logo-dark"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <g>
+    <g fill="#B5C0CD">
+      <path d="M512 51.2 L578.807434944238 160.832713754647 L512 271.321933085502 L445.192565055762 160.832713754647 Z"/>
+      <path d="M416.927881040892 972.8 L416.927881040892 802.355390334572 L361.255018587361 675.592565055762 L303.869144981413 416.927881040892 L462.322676579926 223.357620817844 L384.380669144981 542.834200743494 L494.869888475836 787.794795539033 L496.582899628253 972.8 Z"/>
+      <path d="M527.417100371747 972.8 L529.130111524164 787.794795539033 L639.619330855019 542.834200743494 L561.677323420074 223.357620817844 L720.130855018587 416.927881040892 L662.744981412639 675.592565055762 L607.072118959108 802.355390334572 L607.072118959108 972.8 Z"/>
+    </g>
+    <g fill="#F5F1E8">
+      <path d="M512 294.447583643123 L618.206691449814 536.838661710037 L512 766.382156133829 L405.793308550186 536.838661710037 Z"/>
+      <path d="M399.797769516729 949.674349442379 L209.653531598513 616.493680297398 L299.586617100372 478.596282527881 L345.837918215613 698.718215613383 L398.084758364312 828.050557620818 Z"/>
+      <path d="M625.915241635688 828.050557620818 L678.162081784387 698.718215613383 L724.413382899628 478.596282527881 L814.346468401487 616.493680297398 L624.202230483271 949.674349442379 Z"/>
+    </g>
+  </g>
+</svg></span></template><span>DE-1</span></div>
             <div class="app-competition-identity">
               <h1 class="app-page-title" id="divisions-title"><span id="division-detail-name">Meisterliga</span></h1>
               <div class="app-world-detail-meta"><span class="app-world-flag-frame" aria-hidden="true"><svg class="app-world-flag" id="app-competition-flag" aria-hidden="true" focusable="false" width="25" height="20" viewBox="0 0 5 4" xmlns="http://www.w3.org/2000/svg"><defs><clipPath id="fc-competition-flag-de"><rect width="5" height="4" rx="0.625" ry="0.625"/></clipPath></defs><g clip-path="url(#fc-competition-flag-de)"><svg x="0" y="0" width="5" height="4" viewBox="0 0 640 480" preserveAspectRatio="none">

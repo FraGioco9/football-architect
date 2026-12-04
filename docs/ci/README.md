@@ -19,6 +19,12 @@ For a direct-main crest-only PR, the economic selector may also inherit an execu
 
 **Important:** `backend/docs-*.md` is **not** covered by the `docs/` FAST classifier prefix and can trigger FULL. Never change selector or publication rules to avoid it. An older green HEAD, PENDING, skipped or cancelled run is not proof of current FULL acceptance. Ready-for-review may start another automatic cycle; do not manually dispatch duplicate suites.
 
+## Phase 3 CI namespace compatibility (#972)
+
+The private same-job scratch paths for impact plans, public inventory, the pinned historical Player checkout, Playwright installations and the manual Debug hash temporary directory use the FC namespace. Their producers and consumers must change together. Exact-head selection, trusted-base checkout locations, concurrency identities, workflow triggers, artifact upload names and published report formats remain unchanged.
+
+The runner-temp directory `fa-ci-artifacts` is intentionally retained: the Browser upload combines it with additional paths, so renaming it may change downloaded archive member paths. `FC_CI_REPORT_DIR` remains the explicit local diagnostic override. Keep the existing `FA_PERF`, `FA_PERF_SUMMARY` and `FA_VISUAL_FRAME` log framing byte-compatible with historical and potentially external consumers. A later protocol transition requires an independently reviewed parser/consumer inventory, versioned framing or compatibility plan, and archive-layout tests; do not dual-emit large screenshot payloads or rename trusted policy paths just for branding.
+
 ## Windows 11 PowerShell targeted reproduction
 
 Node.js 22; commands run at the repository root:

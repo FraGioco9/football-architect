@@ -287,7 +287,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // Uppercase tilde tokens denote the historical uppercase namespace.
  const reviewedCiTestRecords=[
   ["tests/ci-opt-01-node-runner.test.mjs","rejected legacy scheduler overrides",[["~U_ADMIN_API_TARGET",1],["~U_CI_SERIAL_CHROME",1],["~U_CLUB_QA_DIR",1]]],
-  ["tests/ci-opt-02-workflow-contract.test.mjs","Phase 3 workflow paths",[["~-lifecycle-browser",2],["~-player-browser",2]]],
+  ["tests/ci-opt-02-workflow-contract.test.mjs","Phase 3 workflow contracts",[]],
   ["tests/publication-gate.test.mjs","negative publication assertions",[["__~FixtureHooks",1],["__~_dev__",3]]],
   ["tests/ci-opt-04-05.test.mjs","legacy route transition and trusted checkout negative assertion",[["__~_match_engine__",2],["~-candidate",1]]],
   ["tests/ci-opt-01-workflow-events.test.mjs","synthetic workflow harness",[]],
@@ -470,7 +470,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["docs/brand/conductor/vertical-mono-graphite.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
   ["docs/brand/conductor/vertical-mono-white.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
   ["docs/calendar/world-calendar.en.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendar",1],["~LWorldCalendarModel",1]]],
-  ["docs/ci/README.md","Phase 3 CI or diagnostic documentation",[["~U_CI_SERIAL_CHROME",1]]],
+  ["docs/ci/README.md","Phase 3 diagnostic documentation and retained report protocols",[["~U_CI_SERIAL_CHROME",1],["~U_PERF",1],["~U_PERF_SUMMARY",1],["~U_VISUAL_FRAME",1],["~L-ci-arti~Lcts",1]]],
   ["docs/ci/ci-opt-04-05.md","Phase 3 CI or diagnostic documentation",[["~U-MAIN-PROTECTION",1]]],
   ["docs/ci/test-suite-508-baseline.md","Phase 3 CI or diagnostic documentation",[["~LCompetitionRoute",1]]],
   ["docs/clubs/club-fixtures-qa.md","Phase 5 historical design or behavioral evidence review",[["data-~L-standings-loading",1]]],
@@ -511,12 +511,11 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // Remaining code outside frontend, top-level tests and tooling: explicit path/count
  // ownership routing from the reconciled native inventory, not migration approval.
  const reviewedOtherCodeRecords=[
-  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-impact-plan",3],["~L-lifecycle-browser",4],["~L-player-browser",7],["~L-trusted-base",2]]],
+  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-trusted-base",2]]],
   [".github/workflows/ci-opt-03-full-gate.yml","Phase 3 CI artifact, environment or seed contract",[["~L-candidate",2],["~L-trusted-base",2]]],
-  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-impact-plan",3],["~L-trusted-public",2]]],
-  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-historical-player",2],["~L-impact-plan",3],["~L-public-inventory",3],["~L-site-",2],["~L-trusted-public",2]]],
+  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-trusted-public",2]]],
+  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-site-",2],["~L-trusted-public",2]]],
   [".github/workflows/manual-cloudflare-dev-preview.yml","Phase 3 CI artifact, environment or seed contract",[["~L-cloudflare-preview-package",2],["~L-response",5],["~L-wrangler",2]]],
-  [".github/workflows/manual-debug-manifest-hash.yml","Phase 3 CI artifact, environment or seed contract",[["~L-debug-manifest-",1]]],
   [".github/workflows/players-generation-trial.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",19],["~L-official-trial-01",8]]],
   ["backend/src/auth.ts","Phase 4 security or preview transport",[["~L-admin-csrf-v1:",1]]],
   ["backend/src/cc-read-projection.d.mts","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],

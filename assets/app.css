@@ -2398,3 +2398,7 @@ html:not([data-fc-fixture-hover-suspended]) .fc-bracket-card[data-fc-match-legs=
 .app-players-table.club-roster-table[data-players-table-mode="overview"] :is(th.club-roster-agent-col,td.club-roster-agent-cell){text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .app-players-table.club-roster-table[data-players-table-mode="overview"] th.club-roster-agent-col .app-players-sort-button{justify-content:flex-start}
 @media(max-width:720px){.app-players-table.club-roster-table[data-players-table-mode="overview"]{--app-players-agent-width:124px}}
+
+/* #955: theme-specific competition artwork is reserved and inline at first paint. */
+html{--fc-logo-light-display:none;--fc-logo-dark-display:block}
+html[data-theme="light"]{--fc-logo-light-display:block;--fc-logo-dark-display:none}

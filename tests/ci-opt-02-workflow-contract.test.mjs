@@ -68,12 +68,12 @@ test('explicit final verification on a Draft PR opts Site and Browser into full 
 test('CI browser provisioning limits OS mirror stalls but still runs real pinned engines',()=>{
  const admin=workflow;
  const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
- assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fa-player-browser\/node_modules\/\.bin\/playwright" install --with-deps "\$ENGINE"/);
- assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fa-lifecycle-browser\/node_modules\/\.bin\/playwright" install --with-deps chromium/);
+ assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-player-browser\/node_modules\/\.bin\/playwright" install --with-deps "\$ENGINE"/);
+ assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-lifecycle-browser\/node_modules\/\.bin\/playwright" install --with-deps chromium/);
  assert.match(browser,/timeout 120s npx playwright install --with-deps chromium webkit/);
  assert.match(browser,/npx playwright install chromium webkit/);
- assert.match(admin,/"\$RUNNER_TEMP\/fa-player-browser\/node_modules\/\.bin\/playwright" install "\$ENGINE"/);
- assert.match(admin,/"\$RUNNER_TEMP\/fa-lifecycle-browser\/node_modules\/\.bin\/playwright" install chromium/);
+ assert.match(admin,/"\$RUNNER_TEMP\/fc-player-browser\/node_modules\/\.bin\/playwright" install "\$ENGINE"/);
+ assert.match(admin,/"\$RUNNER_TEMP\/fc-lifecycle-browser\/node_modules\/\.bin\/playwright" install chromium/);
  assert.doesNotMatch(admin+browser,/PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|continue-on-error:\s*true/);
 });
 
@@ -202,4 +202,39 @@ test('C03b canonical diagnostic opt-ins preserve isolated boundaries and reject 
   assert.ok(declaration,list);
   for(const flag of ['FC_CLUB_QA_DIR','FC_CLUB_QA_DIR'.replace(/^FC_/,'FA_'),'CLUB_FIXTURES_QA_DIR'])assert.ok(declaration.includes("'"+flag+"'"),list+' '+flag);
  }
+});
+
+test('C03c separates private runner paths from retained evidence protocols',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const legacy='f'+'a-',legacyUpper='F'+'A_';
+ for(const [path,pairs] of [
+  ['landing-checks.yml',[['impact-plan',3],['public-inventory',3],['historical-player',2]]],
+  ['admin-world-checks.yml',[['impact-plan',3],['player-browser',7],['lifecycle-browser',4]]],
+  ['int24-browser-qa.yml',[['impact-plan',3]]],
+  ['manual-debug-manifest-hash.yml',[['debug-manifest-',1]]]
+ ]){
+  const source=read('.github/workflows/'+path);
+  for(const [suffix,count] of pairs){
+   assert.equal(source.split('fc-'+suffix).length-1,count,path+' paired scratch path '+suffix);
+   assert.ok(!source.includes(legacy+suffix),path+' retired scratch path '+suffix);
+  }
+ }
+ const directory=legacy+'ci-artifacts';
+ for(const [path,n] of [
+  ['.github/workflows/landing-checks.yml',8],
+  ['.github/workflows/admin-world-checks.yml',4],
+  ['.github/workflows/int24-browser-qa.yml',1],
+  ['tools/ci-run.mjs',1],
+  ['tests/generator-windows.test.mjs',1],
+  ['tests/admin-world-lifecycle-runner.mts',1]
+ ])assert.equal(read(path).split(directory).length-1,n,path+' retained diagnostic directory');
+ assert.ok(read('tools/ci-run.mjs').includes('process.env.FC_CI_REPORT_DIR||'));
+ const perf=read('tools/benchmark-standings-first-paint.mjs');
+ for(const marker of ['PERF ','PERF_SUMMARY '])assert.ok(perf.includes(legacyUpper+marker));
+ assert.ok(read('tests/theme-browser.test.mjs').includes(legacyUpper+'VISUAL_FRAME|'));
+ const browser=read('.github/workflows/int24-browser-qa.yml');
+ assert.ok(browser.includes('int24-browser-artifacts/'));
+ assert.ok(browser.includes('/tmp/int24-preview.log'));
+ assert.ok(read('.github/workflows/landing-checks.yml').includes('path: '+legacy+'trusted-public'));
+ assert.ok(read('.github/workflows/admin-world-checks.yml').includes('path: '+legacy+'trusted-base'));
 });
