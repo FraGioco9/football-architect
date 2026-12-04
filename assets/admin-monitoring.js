@@ -13,7 +13,7 @@
  const values=Array.from(root.querySelectorAll('[data-monitoring-value]'));
  let snapshot=null,state='checking',busy=false,active=null,epoch=0;
  const num=v=>Number.isSafeInteger(v)&&v>=0?new Intl.NumberFormat(locale()).format(v):t('unknown');
- const date=v=>Number.isSafeInteger(v)&&v>0?new Intl.DateTimeFormat(locale(),{dateStyle:'short',timeStyle:'short'}).format(new Date(v*1000)):t('notRecorded');
+ const date=v=>Number.isSafeInteger(v)&&v>0?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(v*1000))+', '+new Intl.DateTimeFormat(locale(),{timeStyle:'short'}).format(new Date(v*1000)):t('notRecorded');
  const yesno=v=>v===true?t('yes'):v===false?t('no'):t('unknown');
  const render=()=>{
   translate();

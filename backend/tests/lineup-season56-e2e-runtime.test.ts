@@ -769,9 +769,28 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const priorTerms=await lifecycleDb.prepare("SELECT id,player_id,club_key,annual_salary_cc,scheduled_end_tick,closed_tick,close_reason FROM player_signed_contracts WHERE player_id IN (SELECT value FROM json_each(?)) ORDER BY player_id").bind(JSON.stringify([...lifecycleCases.keys()])).all<{id:number;player_id:number;club_key:string;annual_salary_cc:number;scheduled_end_tick:number;closed_tick:number|null;close_reason:string|null}>();
  expect(priorTerms.results).toHaveLength(3);
  expect(priorTerms.results.every(t=>t.closed_tick===null)).toBe(true);
+ // #952: reuse the already scheduled real rollover, not a second simulation.
+ const retiringId=[...lifecycleCases].find(([,kind])=>kind==='retirement')![0];
+ const careerRows=async()=>(await lifecycleDb.prepare("SELECT kind,generation,season_number,age,occurred_at FROM player_career_milestones WHERE player_id=? ORDER BY kind").bind(retiringId).all<{kind:string;generation:string;season_number:number;age:number;occurred_at:number}>()).results;
+ const beforeCareer=await careerRows();
+ expect(beforeCareer).toEqual([{kind:'turned_pro',generation:world.generation,season_number:1,age:39,occurred_at:expect.any(Number)}]);
+ const beforeRetirementClock=Math.floor(Date.now()/1000);
  const prepared=await prepareSeasonTwo(db,session,lifecycleCommand,
   'lineup-season2-prepare-0001',now);
+ const retirementCareer=await careerRows();
+ expect(retirementCareer).toHaveLength(2);
+ expect(retirementCareer[0]).toMatchObject({kind:'retired',generation:world.generation,season_number:1,age:40});
+ expect(retirementCareer[0].occurred_at).toBeGreaterThanOrEqual(beforeRetirementClock);
+ expect(retirementCareer[0].occurred_at).toBeLessThanOrEqual(Math.floor(Date.now()/1000));
+ expect(retirementCareer[1]).toEqual(beforeCareer[0]);
  expect(await prepareSeasonTwo(db,session,lifecycleCommand,'lineup-season2-prepare-0001',now)).toEqual(prepared);
+ expect(await careerRows()).toEqual(retirementCareer);
+ const retiredProfile=await publicGet('/api/players/'+retiringId);
+ expect(retiredProfile.player.careerMilestones).toEqual({
+  turnedPro:{season:1,age:39,occurredAt:beforeCareer[0].occurred_at},
+  retired:{season:1,age:40,occurredAt:retirementCareer[0].occurred_at}
+ });
+ expect(retiredProfile.player).not.toHaveProperty('retirement_age');
  const afterLifecycle=(await lifecycleDb.prepare("SELECT id,payload_json FROM generated_players ORDER BY id").all<{id:number;payload_json:string}>()).results;
  expect(afterLifecycle.map(row=>({id:row.id,payload:JSON.parse(row.payload_json)}))).toEqual(beforeLifecycle.map(row=>{
   const old=JSON.parse(row.payload_json),retires=lifecycleCases.get(row.id)==='retirement';
@@ -960,6 +979,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  const nextPrepareCommand=command();
  const third=await prepareQualifiedSeason(db,session,nextPrepareCommand,thirdKey,now);
  expect(await prepareQualifiedSeason(db,session,nextPrepareCommand,thirdKey,now)).toEqual(third);
+ expect(await careerRows()).toEqual(retirementCareer);
  world=third.world;
  expect(world).toMatchObject({seasonNumber:3,day:0,phase:'preparing'});
  expect(await db.prepare("SELECT closed_tick,close_reason FROM player_signed_contracts WHERE id=?").bind(carryover.id).first()).toEqual({closed_tick:112,close_reason:'expiry'});
@@ -1132,6 +1152,7 @@ it('#613 finalizes full V2 season (56 days, 4082 receipts, 54 ties), archives an
  expect(combined.total).toBe(matches3.total+matches4.total);
  const clubHistory=await readPublicClubHistoryLineupV1(db,trackedClub);
  expect(clubHistory.data.overviews.map(o=>o.selectedSeason)).toEqual([1,2,3,4]);
+ expect(await careerRows()).toEqual(retirementCareer);
  expect(await publicGet('/api/players/'+tracked+'/stats')).toEqual(stats4);
  expect(await publicGet('/api/players/'+tracked+'/matches?season=4&limit=20')).toEqual(matches4);
  expect(await publicGet('/api/clubs/'+trackedClub+'/history')).toEqual(clubHistory);

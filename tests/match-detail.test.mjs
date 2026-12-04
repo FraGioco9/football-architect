@@ -568,3 +568,15 @@ test('NAV-PERSIST-01 match controller owns reads and ignores an obsolete respons
   assert.equal(observers[1].disconnected,true);
  }finally{dispose();for(const request of requests)request.resolve({ok:false,status:404})}
 });
+
+
+test('UI-DATE-01 published match date is DD/MM/YYYY without changing the source calendar date',()=>{
+ const js=read('assets/match-detail.js');
+ const begin=js.indexOf(' const publishedDate=kickoff=>{'),end=js.indexOf(' const publishedStadium=venue=>{',begin);
+ assert.ok(begin>=0&&end>begin);
+ const format=runInNewContext(js.slice(begin,end)+'\npublishedDate');
+ assert.equal(format('2026-03-04'),'04/03/2026');
+ assert.equal(format('2026-03-04T23:59:00-05:00'),'04/03/2026');
+ assert.equal(format('2026-02-30'),'');
+ assert.equal(format(null),'');
+});
