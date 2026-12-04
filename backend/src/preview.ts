@@ -6,11 +6,14 @@ import {PREVIEW_RETENTION_CRON,pruneExpiredPlayerPreviews} from './player-previe
 import {parseRoute,competitionViews,clubViews} from '../../assets/routes-registry.mjs';
 export interface PreviewEnv extends Env {ASSETS:Pick<typeof globalThis,'fetch'>;PREVIEW_SOURCE_SHA?:string}
 const privateHeaders={'Cache-Control':'private, no-store, max-age=0','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','X-Content-Type-Options':'nosniff'};
+// Keep both private namespace generations and the local LAB document out of
+// hosted Preview, independently of the public package allowlist.
+const privateDevelopmentPath=/^\/(?:__f[ac]_(?:dev|match_engine)__|dev\/match-engine)(?:\/|$)/;
 // Only eligible missing documents receive the friendly HTML; resources keep
 // the binding's own response type/status, and APIs remain in the API router.
 function eligibleMissingDocument(request:Request,url:URL,file:string){
  const path=url.pathname;
- if(!file.endsWith('.html')||/^\/(?:assets|api|backend|tools|tests|docs|__f[ac]_dev__|\.git|\.github)(?:\/|$)/.test(path))return false;
+ if(!file.endsWith('.html')||privateDevelopmentPath.test(path)||/^\/(?:assets|api|backend|tools|tests|docs|\.git|\.github)(?:\/|$)/.test(path))return false;
  const accept=request.headers.get('Accept')||'';
  return !accept||accept.includes('text/html')||accept.includes('*/*');
 }
@@ -56,7 +59,7 @@ export default {
   if(url.pathname==='/api'||url.pathname.startsWith('/api/'))return site?error(404,'not_found'):api.fetch(request,env);
   if(!['GET','HEAD'].includes(request.method))return error(405,'method_not_allowed');
   if(url.pathname.includes('%')||url.pathname.includes('\\')||url.pathname.includes('//')||url.pathname.includes('\0'))return error(403,'forbidden');
-  if(/^\/(?:backend|tools|tests|docs|__f[ac]_dev__|\.git|\.github|\.wrangler)(?:\/|$)/.test(url.pathname))return error(404,'not_found');
+  if(privateDevelopmentPath.test(url.pathname)||/^\/(?:backend|tools|tests|docs|\.git|\.github|\.wrangler)(?:\/|$)/.test(url.pathname))return error(404,'not_found');
   if(site&&!publicDocument(url.pathname)&&!publicAsset(url.pathname)){
    // Public host never serves account/app HTML or APIs. Safe GET/HEAD navigation
    // uses a fixed destination; do not carry query tokens, cookies or credentials.
