@@ -333,3 +333,111 @@ test('NAV-PERSIST-01 public Profile document rejects protected, malformed and po
   f=fixture();mutate(f);assert.throws(()=>validatePublicProfileDocument(f.doc,f.root));
  }
 });
+
+import {createTrainingDraft,editGroupDraft,groupDraftDirty,trainingGroupRows,normalizeGroupName} from '../assets/training-group-model.mjs';
+test('D13 Group draft immutable edits, cap, read-only, occupied custom transitions and preserved individual settings',()=>{
+ const snapshot={"authority":{"canRead":true,"canEdit":true},"configuration":{"status":"ready","groups":[{"id":"goalkeepers","name":"Goalkeepers","program":"Goalkeeping","permanent":true},{"id":"defenders","name":"Defenders","program":"Defending","permanent":true},{"id":"midfielders","name":"Midfielders","program":"Midfield Play","permanent":true},{"id":"forwards","name":"Forwards","program":"Attacking","permanent":true}],"assignments":[{"playerId":1,"groupId":"forwards","individual":{"mode":"Focus","attribute":"shooting"}},{"playerId":2,"groupId":"goalkeepers","individual":{"mode":"Position","position":"GK"}}]},"roster":[{"id":1,"primaryPosition":"ST","displayName":"A. Player"},{"id":2,"primaryPosition":"GK","displayName":"B. Player"}],"catalog":{"programs":[{"id":"General Training"},{"id":"Goalkeeping"},{"id":"Defending"},{"id":"Midfield Play"},{"id":"Attacking"},{"id":"Ball Control"},{"id":"Passing"},{"id":"Crossing"},{"id":"Finishing"},{"id":"Aerial Play"},{"id":"Defensive Duels"},{"id":"Tactical Awareness"},{"id":"Decision Making"},{"id":"Playing Under Pressure"},{"id":"Defensive Organisation"},{"id":"Speed Training"},{"id":"Strength Training"},{"id":"Endurance Training"},{"id":"Agility Training"},{"id":"Shot Stopping"},{"id":"Handling"},{"id":"Goalkeeping Positioning"},{"id":"Aerial Command"}]}};
+ const base=createTrainingDraft(snapshot),programs=snapshot.catalog.programs,key='custom-00000000-0000-4000-8000-000000000001';
+ const edit=(d,a)=>editGroupDraft(d,a,programs,true,snapshot.roster);
+ const added=edit(base,{type:'create',groupId:key,name:' Cafe\\u0301 '.replace('\\u0301','\u0301')});
+ assert.equal(added.groups.at(-1).name,'Café');assert.equal(added.groups.at(-1).program,'General Training');assert.equal(base.groups.length,4);assert.ok(groupDraftDirty(base,added));
+ const moved=edit(edit(added,{type:'program',groupId:key,program:'Passing'}),{type:'move',playerId:1,groupId:key});
+ assert.equal(moved.assignments.length,2);assert.equal(moved.assignments[0].individual.attribute,'shooting');assert.equal(base.assignments[0].groupId,'forwards');
+ const renamed=edit(moved,{type:'rename',groupId:key,name:'Other'});
+ assert.equal(renamed.groups.at(-1).name,'Other');assert.deepEqual(renamed.assignments,moved.assignments);
+ const deleted=edit(moved,{type:'delete',groupId:key});assert.equal(deleted.groups.length,4);
+ assert.equal(deleted.assignments[0].groupId,'forwards');assert.deepEqual(deleted.assignments[0].individual,moved.assignments[0].individual);
+ assert.equal(moved.groups.at(-1).name,'Café');assert.equal(moved.assignments[0].groupId,key);
+ assert.throws(()=>editGroupDraft(moved,{type:'delete',groupId:key},programs,true,[]));
+ const emptied=edit(moved,{type:'move',playerId:1,groupId:'forwards'});assert.equal(edit(emptied,{type:'rename',groupId:key,name:'Other'}).groups.at(-1).name,'Other');assert.equal(edit(emptied,{type:'delete',groupId:key}).groups.length,4);
+ assert.throws(()=>edit(base,{type:'delete',groupId:'defenders'}));assert.throws(()=>edit(base,{type:'create',groupId:key,name:'defenders'}));assert.throws(()=>edit(base,{type:'program',groupId:'forwards',program:'Passing'}));assert.throws(()=>edit(base,{type:'move',playerId:999,groupId:'forwards'}));assert.throws(()=>editGroupDraft(base,{type:'move',playerId:1,groupId:'defenders'},programs,false));
+ assert.throws(()=>createTrainingDraft({...snapshot,authority:{canRead:false}}));assert.throws(()=>normalizeGroupName('a'.repeat(33)));assert.throws(()=>normalizeGroupName('bad\\nname'.replace('\\n','\n')));
+ let max=base;for(let i=1;i<=4;i++)max=edit(max,{type:'create',groupId:'custom-00000000-0000-4000-8000-00000000000'+i,name:'Group '+i});assert.equal(max.groups.length,8);assert.throws(()=>edit(max,{type:'create',groupId:'custom-00000000-0000-4000-8000-000000000005',name:'Group 5'}));
+ assert.equal(trainingGroupRows(base,snapshot.roster)[1].players.length,0);assert.equal(trainingGroupRows(base,snapshot.roster)[0].players[0].id,2);
+});
+
+test('D13 private Training route is separate from all public Club Detail views',()=>{
+ for(const country of countries)for(const id of [1,40]){
+  const path=buildRoute({kind:'club-training',country,id});
+  assert.equal(path,'/clubs/'+country+'/'+id+'/training');
+  assert.equal(parseRoute(path).kind,'club-training');
+  assert.equal(canonicalizeRoute(path+'/'),path);
+  assert.equal(clubRouteBase(path),null);
+  assert.equal(persistentFamily(path),null);
+ }
+ assert.equal(clubViews.includes('training'),false);
+ assert.equal(parseRoute('/clubs/it/41/training'),null);
+ assert.throws(()=>buildRoute({kind:'club',country:'it',id:1,view:'training'}));
+});
+
+import {individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort} from '../assets/training-group-model.mjs';
+test('D13 Individual natural targets, canonical attributes, caps, atomic union and view sorting',()=>{
+ const player={"id":42,"displayName":"Synthetic Player","nationality":"ITA","age":20,"primaryPosition":"ST","secondaryPositions":["RW"],"attributes":{"passing":99,"technique":50,"dribbling":50,"shooting":84,"crossing":50,"tackling":50,"marking":50,"heading":50,"vision":50,"positioning":50,"decisions":50,"composure":50,"speed":50,"strength":50,"stamina":50,"agility":50,"gk_reflexes":50,"gk_handling":50,"gk_positioning":50,"gk_aerial":50}},draft={"groups":[{"id":"forwards"}],"assignments":[{"playerId":42,"groupId":"forwards","individual":{"mode":"Position","position":"ST"}}]};
+ const groups=individualChoices(player);assert.deepEqual(groups.map(g=>g.category),['position','technical','mental','physical','goalkeeping']);assert.deepEqual(groups[0].options.map(o=>o.key),['Position:ST','Position:RW']);assert.equal(groups.flatMap(g=>g.options).length,22);assert.equal(groups[1].options[0].disabled,true);assert.equal(groups[1].options[3].value,84);
+ const focused=editIndividualDraft(draft,player,'Focus:shooting',true);assert.deepEqual(focused.assignments[0],{playerId:42,groupId:'forwards',individual:{mode:'Focus',attribute:'shooting'}});assert.equal(focused.groups,draft.groups);assert.equal(draft.assignments[0].individual.mode,'Position');
+ const switched=editIndividualDraft(focused,player,'Position:RW',true);assert.deepEqual(switched.assignments[0].individual,{mode:'Position',position:'RW'});assert.equal(individualKey(switched.assignments[0].individual),'Position:RW');
+ for(const key of ['Position:CB','Focus:passing','Focus:invented'])assert.throws(()=>editIndividualDraft(draft,player,key,true));assert.throws(()=>editIndividualDraft(draft,player,'Focus:shooting',false));assert.throws(()=>editIndividualDraft(draft,{...player,id:999},'Position:ST',true));assert.throws(()=>individualChoices({...player,attributes:{}}));
+ assert.equal(trainingIndividualRows(focused,[player],'Focus').length,1);assert.equal(trainingIndividualRows(focused,[player],'Position').length,0);
+ const keeper={...player,id:3,displayName:'A Keeper',primaryPosition:'GK',secondaryPositions:[],age:30},pair={...draft,assignments:[...draft.assignments,{playerId:3,groupId:'goalkeepers',individual:{mode:'Position',position:'GK'}}]};assert.equal(trainingIndividualRows(pair,[player,keeper])[0].player.id,3);assert.equal(trainingIndividualRows(pair,[player,keeper],'all','age','asc')[0].player.id,42);assert.deepEqual(nextIndividualSort(null,'desc','name'),{sort:'name',order:'desc'});assert.deepEqual(nextIndividualSort('name','desc','name'),{sort:'name',order:'asc'});assert.deepEqual(nextIndividualSort('name','asc','name'),{sort:null,order:'desc'});assert.throws(()=>individualChoices({...player,secondaryPositions:['BAD']}));
+});
+
+import {trainingSavePayload,reconcileTrainingDraft} from '../assets/training-group-model.mjs';
+test('D13 three-way merge keeps independent edits and explicitly resolves competing fields',()=>{
+ const ids=['goalkeepers','defenders','midfielders','forwards'],programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map(id=>({id}));
+ const attrs=Object.fromEntries(['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'].map(k=>[k,50]));
+ const original={clubKey:'IT-1',authority:{canRead:true,canEdit:true},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},catalog:{programs},roster:[{id:1,displayName:'One',primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'one',attributes:attrs}],configuration:{status:'ready',groups:ids.map((id,i)=>({id,name:id,permanent:true,program:programs[i+1].id})),assignments:[{playerId:1,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]}};
+ const local=createTrainingDraft(original);local.assignments[0].groupId='defenders';local.assignments[0].individual={mode:'Focus',attribute:'shooting'};
+ const latest=structuredClone(original);latest.version.token='c'.repeat(64);latest.configuration.groups[0].program='Passing';
+ let merged=reconcileTrainingDraft(original,local,latest);assert.equal(merged.conflicts.length,0);assert.equal(merged.draft.groups[0].program,'Passing');assert.equal(merged.draft.assignments[0].groupId,'defenders');assert.equal(merged.draft.assignments[0].individual.attribute,'shooting');
+ latest.configuration.assignments[0].groupId='midfielders';merged=reconcileTrainingDraft(original,local,latest);assert.equal(merged.conflicts[0].id,'member:1');assert.equal(reconcileTrainingDraft(original,local,latest,{'member:1':'local'}).draft.assignments[0].groupId,'defenders');
+ latest.roster[0].attributes.shooting=99;merged=reconcileTrainingDraft(original,local,latest,{'member:1':'server'});assert.deepEqual(merged.draft.assignments[0].individual,{mode:'Position',position:'ST'});
+ latest.roster[0].affiliationToken='new';merged=reconcileTrainingDraft(original,local,latest);assert.deepEqual(merged.draft.assignments,latest.configuration.assignments);assert.equal(merged.notices.length,2);
+ latest.version.worldEpoch='d'.repeat(64);assert.equal(reconcileTrainingDraft(original,local,latest).reset,true);
+ const payload=trainingSavePayload(original,local);assert.equal(payload.expectedVersion,original.version.token);assert.equal(Object.hasOwn(payload.configuration.groups[0],'permanent'),false);assert.equal(Object.hasOwn(payload.configuration.assignments[0],'affiliationToken'),false);
+});
+
+test('D13 group removal, structural conflict and reset reconciliation cannot resurrect old affiliation',()=>{
+ const ids=['goalkeepers','defenders','midfielders','forwards'],programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map(id=>({id}));
+ const attributes=Object.fromEntries(['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'].map(k=>[k,50]));
+ const extra={id:'custom-00000000-0000-4000-8000-000000000001',name:'Custom',permanent:false,program:'General Training'};
+ const original={clubKey:'IT-1',authority:{canRead:true,canEdit:true},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},catalog:{programs},roster:[{id:1,displayName:'One',primaryPosition:'ST',secondaryPositions:[],affiliationToken:'old',attributes}],configuration:{status:'ready',groups:[...ids.map((id,i)=>({id,name:id,permanent:true,program:programs[i+1].id})),extra],assignments:[{playerId:1,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]}};
+ const local=createTrainingDraft(original);local.assignments[0].groupId=extra.id;
+ const latest=structuredClone(original);latest.configuration.groups.pop();latest.version.token='c'.repeat(64);
+ let result=reconcileTrainingDraft(original,local,latest);assert.equal(result.conflicts[0].id,'missing:1');assert.equal(result.draft.assignments[0].groupId,'forwards');
+ result=reconcileTrainingDraft(original,local,latest,{'missing:1':'defenders'});assert.equal(result.conflicts.length,0);assert.equal(result.draft.assignments[0].groupId,'defenders');
+ latest.roster[0].affiliationToken='reentry';result=reconcileTrainingDraft(original,local,latest);assert.equal(result.conflicts.length,0);assert.equal(result.draft.assignments[0].groupId,'forwards');assert.equal(result.notices.length,2);
+ const removed=structuredClone(latest);removed.roster=[];removed.configuration.assignments=[];result=reconcileTrainingDraft(original,local,removed);assert.equal(result.draft.assignments.length,0);assert.equal(result.notices.length,1);
+ const local2=createTrainingDraft(original);for(let n=2;n<=4;n++)local2.groups.push({...extra,id:'local-'+n,name:'Local '+n});
+ const server2=structuredClone(original);server2.configuration.groups.push({...extra,id:'remote-2',name:'Remote 2'});result=reconcileTrainingDraft(original,local2,server2);assert.equal(result.conflicts.some(x=>x.id==='layout'),true);
+ result=reconcileTrainingDraft(original,local2,server2,{layout:'server'});assert.equal(result.conflicts.length,0);assert.equal(result.draft.groups.length,6);
+});
+
+import {trainingProgramLabel} from '../assets/training-group-model.mjs';
+test('D13 catalog translations preserve canonical IDs in all five locales',()=>{
+ const ids=["General Training","Goalkeeping","Defending","Midfield Play","Attacking","Ball Control","Passing","Crossing","Finishing","Aerial Play","Defensive Duels","Tactical Awareness","Decision Making","Playing Under Pressure","Defensive Organisation","Speed Training","Strength Training","Endurance Training","Agility Training","Shot Stopping","Handling","Goalkeeping Positioning","Aerial Command"];
+ for(const locale of ['en','de','es','fr','it']){
+  const labels=ids.map(id=>trainingProgramLabel(id,locale));
+  assert.equal(labels.length,23);assert.equal(new Set(labels).size,23);assert.ok(labels.every(Boolean));
+  if(locale==='en')assert.deepEqual(labels,ids);
+ }
+ assert.equal(trainingProgramLabel('General Training','it'),'Allenamento generale');
+ assert.equal(trainingProgramLabel('Passing','fr'),'Passes');
+ assert.equal(trainingProgramLabel('Passing','unknown'),'Passing');
+});
+test('D13 isolated browser model benchmark: 256 clubs, 6400 synthetic players',()=>{
+ const ids=['goalkeepers','defenders','midfielders','forwards'],programs=["General Training","Goalkeeping","Defending","Midfield Play","Attacking","Ball Control","Passing","Crossing","Finishing","Aerial Play","Defensive Duels","Tactical Awareness","Decision Making","Playing Under Pressure","Defensive Organisation","Speed Training","Strength Training","Endurance Training","Agility Training","Shot Stopping","Handling","Goalkeeping Positioning","Aerial Command"].map(id=>({id}));
+ const attributes=Object.fromEntries(['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'].map(k=>[k,50]));
+ const start=Date.now();let players=0,bytes=0;
+ for(let club=0;club<256;club++){
+  const roster=Array.from({length:25},(_,i)=>({id:club*25+i+1,displayName:'Fixture '+i,nationality:'ITA',age:18+i%12,primaryPosition:['GK','CB','CM','ST'][i%4],secondaryPositions:[],attributes,affiliationToken:'fixture-'+club+'-'+i}));
+  const snapshot={clubKey:'fixture-'+club,authority:{canRead:true,canEdit:true},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},catalog:{programs},roster,configuration:{status:'ready',groups:ids.map((id,i)=>({id,name:id,permanent:true,program:programs[i+1].id})),assignments:roster.map((p,i)=>({playerId:p.id,groupId:ids[i%4],individual:{mode:'Position',position:p.primaryPosition}}))}};
+  const base=createTrainingDraft(snapshot),moved=editGroupDraft(base,{type:'move',playerId:roster[0].id,groupId:'defenders'},programs,true);
+  const local=editIndividualDraft(moved,roster[0],'Focus:shooting',true);
+  const latest={...snapshot,version:{...snapshot.version,token:'c'.repeat(64)}};
+  const merged=reconcileTrainingDraft(snapshot,local,latest);
+  assert.equal(merged.conflicts.length,0);assert.equal(trainingGroupRows(merged.draft,roster).reduce((n,g)=>n+g.players.length,0),25);
+  assert.equal(trainingIndividualRows(merged.draft,roster,'Focus').length,1);assert.equal(merged.draft.assignments[0].groupId,'defenders');
+  const payload=JSON.stringify(trainingSavePayload(latest,merged.draft));assert.ok(payload.length<256*1024);bytes+=payload.length;players+=roster.length;
+ }
+ assert.equal(players,6400);console.log('D13 model synthetic benchmark: 256 clubs, '+players+' players, '+(Date.now()-start)+'ms, '+bytes+' ASCII payload bytes (aggregate, not per request)');
+});

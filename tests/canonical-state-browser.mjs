@@ -100,7 +100,14 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.evaluate(({lang,theme})=>window.name=JSON.stringify({lang,theme}),{lang,theme});
    for(const refresh of [false,true]){
     const navStart=timing.now();
-    if(refresh)await page.reload({waitUntil:'domcontentloaded'});else await page.goto(origin+path,{waitUntil:'domcontentloaded'});
+    if(refresh){
+     // The competition directory now loads theme-specific logo variants.
+     // Finish the previous document's eager resource loading before the
+     // ordinary reload scenario, rather than tearing down an in-flight
+     // WebKit document. No navigation retries or relaxed assertions.
+     if(path==='/competitions')await page.waitForLoadState('load');
+     await page.reload({waitUntil:'domcontentloaded'});
+    }else await page.goto(origin+path,{waitUntil:'domcontentloaded'});
     timing.sample('public-document-domcontentloaded',timing.now()-navStart);
     const readyStart=timing.now();
     // Wait for the *actual public world and localized header*, not 500ms of

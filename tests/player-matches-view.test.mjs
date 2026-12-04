@@ -67,7 +67,7 @@ test('#712 API and UI use verified read, only canonical match routes, five langu
  assert.match(controller,/if\(view==='matches'\)void ensurePlayerMatches\(\)/);
  assert.match(proxy,/const playerMatchesRead=/);
  assert.match(pub,/assets\/player-matches\.mjs/);
- assert.match(pub,/"player-stats.mjs","player-history.mjs","player-matches.mjs","match-detail.js"/);
+ assert.match(pub,/"player-stats\.mjs","player-history\.mjs","player-matches\.mjs","player-progression-model\.mjs","player-progression-read\.mjs","player-progression-view\.mjs","player-progression-host\.mjs","player-progression\.css","match-detail\.js"/);
 });
 
 test('#720 Matches controls and row navigation follow shared site patterns',()=>{

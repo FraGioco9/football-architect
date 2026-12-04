@@ -47,6 +47,7 @@ function route(url:URL){
  if((target?.kind as string|undefined)==='user-profile')return {file:'/profile/_shared/index.html'};
  if((target?.kind as string|undefined)==='player')return {file:'/players/_shared/index.html'};
  if((target?.kind as string|undefined)==='match')return {file:'/matches/_shared/index.html'};
+ if(target?.kind==='club-training')return {file:'/clubs/_training/index.html'};
  if(target?.kind==='club')return {file:'/clubs/_shared/index.html'};
  if(target?.kind==='competition'||target?.kind==='cup')return {file:target.base+'/index.html'};
  return {file:path==='/'?'/index.html':/\.[a-z0-9]+$/i.test(path)?path:path+'/index.html'};

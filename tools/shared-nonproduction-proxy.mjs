@@ -2,6 +2,7 @@
 import {request as httpsRequest} from 'node:https';
 import {isIP} from 'node:net';
 import {accountClubRoleMethod} from '../backend/src/account-club-role-routes.mjs';
+import {isTrainingTransportPath} from '../backend/src/api-route-inventory.mjs';
 import {isPublicMatchId,referenceFromPublicMatch} from '../assets/match-references.mjs';
 // Keep ordinary private responses tightly bounded. Player previews contain up to
 // 1000 full player records, so only these exact protected routes get a larger cap.
@@ -118,10 +119,11 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
   const result=validResponse(await send(new URL(path,url),{method:req.method,headers,body,limit:maxResponseBytes,timeoutMs:upstreamTimeoutMs(path,req.method)}),maxResponseBytes);
   JSON.parse(result.body.toString('utf8'));
   const out={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
-  if(!publicRead&&(/^\/api\/account\/inbox(?:[/?]|$)/.test(path)||accountClubRoleMethod(path)))Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
+  if(!publicRead&&(/^\/api\/account\/inbox(?:[/?]|$)/.test(path)||accountClubRoleMethod(path)||isTrainingTransportPath(path)))Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
   if(!publicRead){
    const cookie=responseCookie(result.headers['set-cookie']);if(cookie)out['set-cookie']=cookie;
    for(const key of ['retry-after','allow'])if(typeof result.headers[key]==='string')out[key]=result.headers[key];
+   if(isTrainingTransportPath(path)&&typeof result.headers['x-csrf-token']==='string')out['X-CSRF-Token']=result.headers['x-csrf-token'];
   }
   if(publicRead&&/^\/api\/players\/[1-9][0-9]*$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
   res.writeHead(result.status,out);res.end(result.body);return true;

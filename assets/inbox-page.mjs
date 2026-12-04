@@ -174,7 +174,7 @@ export function mountInbox(root,win=window){
   const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{resetList();skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');filter.disabled=refresh.disabled=true;read.hidden=true}
   render();
   try{
-   if(authenticate||!session){const value=await request('/api/account/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value)}
+   if(authenticate||!session){const value=await request('/api/account/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value);win.fcClubTrainingNavigation?.accept(value)}
    const params=new URLSearchParams({filter:filter.value,limit:'25'});
    const data=await request('/api/account/inbox?'+params,job);if(!live(job))return;
    if(!Array.isArray(data.messages))throw Error('Invalid inbox list');

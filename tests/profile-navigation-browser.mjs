@@ -860,5 +860,672 @@ try{
    assert.deepEqual(errors,[]);checks++;
   }finally{await context.close()}
  }
+
+ // D13 Group route uses only a server response, and group edits stay local.
+ const trainingContext=await browser.newContext({viewport:{width:1440,height:900}});
+ try{
+  const page=await trainingContext.newPage();let reads=0,writes=0,mode='write',version='a'.repeat(64),postMode='ok',lastKey='',lastBody='';
+  let releasePost;const pendingPost=new Promise(resolve=>{releasePost=resolve});
+  const ids=['goalkeepers','defenders','midfielders','forwards'];
+  const names=['Goalkeepers','Defenders','Midfielders','Forwards'];
+  const programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map((id,i)=>({id,category:i===0?'general':i<5?'department':i<11?'technical':i<15?'mental_tactical':i<19?'physical':'goalkeeping',targetType:i===0?'natural_position':'attributes',attributes:i===0?[]:['passing']}));
+  const configuration={status:'ready',groups:ids.map((id,i)=>({id,name:names[i],program:programs[i+1].id,permanent:true})),assignments:[{playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]};
+  await page.route('**/api/account/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
+  const trainingProjection=()=>({clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:version,worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Alessandro Massimiliano Castellammare',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],affiliationToken:'fixture-episode',attributes:{passing:99,technique:50,dribbling:50,shooting:84,crossing:50,tackling:50,marking:50,heading:50,vision:50,positioning:50,decisions:50,composure:50,speed:50,strength:50,stamina:50,agility:50,gk_reflexes:50,gk_handling:50,gk_positioning:50,gk_aerial:50}}],catalog:{programs}});
+  await page.route('**/api/clubs/*/training',r=>{
+   if(r.request().method()==='POST'){writes++;assert.equal(r.request().headers()['x-csrf-token'],'fixture-csrf');const body=r.request().postData();const key=r.request().headers()['idempotency-key'];if(postMode==='network'){lastKey=key;lastBody=body;return pendingPost.then(()=>r.abort())}if(postMode==='conflict'){version='c'.repeat(64);configuration.assignments[0].groupId='midfielders';return r.fulfill({status:409,json:{error:{code:'training_version_conflict'}}})}if(lastKey){assert.equal(key,lastKey);assert.equal(body,lastBody);lastKey=''}const input=JSON.parse(body);assert.equal(input.expectedVersion,version);configuration.groups=input.configuration.groups.map(g=>({...g,permanent:ids.includes(g.id)}));configuration.assignments=input.configuration.assignments;version='d'.repeat(64);return r.fulfill({json:{save:{status:'saved',replayed:false},training:trainingProjection()}})}
+   reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):mode==='unavailable'?r.fulfill({status:503,json:{error:{code:'training_unavailable'}}}):r.fulfill({headers:mode==='write'?{'X-CSRF-Token':'fixture-csrf'}:{},json:mode==='reconcile'?{...trainingProjection(),configuration:{status:'reconciliation_required'}}:trainingProjection()})});
+  // Actual cold first paint -> pending GET -> hydrated headers, measured
+  // in the same page. Isolated fixture only, no private reads or writes.
+  const prepaint=await trainingContext.newPage();
+  try{
+   await prepaint.route('**/api/account/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
+   let releaseGet,arriveGet,holdGet,arrivedGet,canEdit=true;
+   let releaseModule,holdModule;
+   await prepaint.route('**/assets/training-page.mjs',async r=>{if(holdModule)await holdModule;await r.continue()});
+   await prepaint.route('**/api/clubs/*/training',async r=>{
+    assert.equal(r.request().method(),'GET');arriveGet();await holdGet;
+    const value=trainingProjection();value.authority.canEdit=canEdit;
+    await r.fulfill({headers:canEdit?{'X-CSRF-Token':'fixture-csrf'}:{},json:value});
+   });
+   const geometry=()=>prepaint.evaluate(()=>{
+    const tables=[...document.querySelectorAll('#training-page .training-table')].filter(n=>n.getClientRects().length);
+    return tables.map(table=>{
+     const t=table.getBoundingClientRect(),age=table.querySelector('th.training-age-col'),cell=age.getBoundingClientRect();
+     const label=age.querySelector('.training-heading-text'),range=document.createRange();range.selectNodeContents(label);
+     const text=range.getBoundingClientRect();
+     const headingGlyphs=[...table.querySelectorAll('thead .training-heading-text')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility==='visible').map(n=>{
+      const th=n.closest('th'),c=th.getBoundingClientRect(),walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),glyphs=[];
+      const flag=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col')&&th.previousElementSibling.getClientRects().length?th.previousElementSibling:null;
+      const left=flag?flag.getBoundingClientRect().left:c.left;
+      while(walker.nextNode()){
+       const node=walker.currentNode;if(!node.textContent.trim())continue;
+       const r=document.createRange();r.selectNodeContents(node);
+       for(const b of r.getClientRects())if(b.width&&b.height){
+        if(b.left<left-1||b.right>c.right+1||b.top<c.top-1||b.bottom>c.bottom+1)throw Error('Training header outside cell: '+n.innerText+' at '+innerWidth+' / '+document.documentElement.lang);
+        glyphs.push(b.left-c.left,b.top-c.top,b.width,b.height);
+       }
+      }
+      return glyphs;
+     });
+     const visible=[...table.tHead.rows[0].cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+     const corners=visible.map(c=>{const style=getComputedStyle(c);return [parseFloat(style.borderStartStartRadius),parseFloat(style.borderStartEndRadius)]});
+     if(corners[0][0]!==6||corners.at(-1)[1]!==6||corners.slice(1).some(c=>c[0]!==0)||corners.slice(0,-1).some(c=>c[1]!==0))throw Error('Incorrect Training header corner radii '+JSON.stringify(corners));
+     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height],corners,headingGlyphs};
+    });
+   });
+   const compare=(before,after,label,{glyphs=true}={})=>{
+    assert.equal(after.length,before.length,label+' table count');
+    for(let i=0;i<before.length;i++){
+     const a=before[i],b=after[i];
+     assert.equal(a.columns.length,b.columns.length,label+' column count');
+     const pairs=[['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Header corners',a.corners.flat(),b.corners.flat()]];
+     if(glyphs)pairs.push(['Age glyph',a.age,b.age],['Header glyphs',a.headingGlyphs.flat(),b.headingGlyphs.flat()]);
+     for(const [key,expected,actual] of pairs)
+      assert.ok(expected.length===actual.length&&expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
+    }
+   };
+   const cases=[...([320,375,480,481,720,721,1024,1440].map(width=>({language:'en',width}))),...['it','de','es','fr'].flatMap(language=>[375,1024].map(width=>({language,width})))];
+   for(const {language,width} of cases){
+    await prepaint.setViewportSize({width,height:900});
+    for(const view of ['group','individual']){
+     for(const editable of (language==='en'&&view==='group'&&width===375?[true,false]:[true])){
+      canEdit=editable;holdGet=new Promise(resolve=>{releaseGet=resolve});arrivedGet=new Promise(resolve=>{arriveGet=resolve});
+      const url='http://app.localhost:2000/clubs/it/1/training?view='+view;
+      const cold=language==='en'&&[375,1024].includes(width);
+      holdModule=cold?new Promise(resolve=>{releaseModule=resolve}):null;
+      // The first navigation has the default English locale. Subsequent
+      // navigations set the stored language before loading the new document.
+      if(prepaint.url().startsWith('http'))await prepaint.evaluate(lang=>localStorage.setItem('football-conductor:language',lang),language);
+      try{
+       await prepaint.goto(url,{waitUntil:cold?'commit':'domcontentloaded'});
+       let staticPaint=null;
+       if(cold){
+        await prepaint.waitForFunction(()=>[...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed'));
+        staticPaint=await geometry();
+        releaseModule();
+       }
+       await arrivedGet;
+       await prepaint.locator('#training-page[data-training-phase=loading]').waitFor();
+       const beforeFonts=await geometry();
+       await prepaint.evaluate(()=>document.fonts.ready);
+       assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
+       const before=await geometry();
+       compare(beforeFonts,before,view+' '+language+' '+width+' font load',{glyphs:false});
+       if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
+       assert.equal(before.length,view==='group'?4:1);
+       for(const table of before){const flag=table.columns[view==='group'?1:0];assert.equal(flag[1]===0,width<=480,'Flag visibility at first paint '+view+' '+width);}
+       releaseGet();
+       await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
+       await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
+       const ready=await geometry();compare(before,ready,view+' '+language+' '+width+' editable='+editable);
+       if(view==='individual'){
+        const ageSort=prepaint.locator('[data-individual-sort="age"]');
+        const assertAgeChevron=async(order)=>{
+         const bounds=await ageSort.evaluate(n=>{
+          const label=n.querySelector('.training-heading-text'),arrow=n.querySelector('.training-sort-chevron'),range=document.createRange();
+          range.selectNodeContents(label);
+          const text=range.getBoundingClientRect(),icon=arrow.getBoundingClientRect(),cell=n.closest('th').getBoundingClientRect();
+          return {textRight:text.right,iconLeft:icon.left,iconRight:icon.right,cellRight:cell.right,dy:Math.abs((text.top+text.bottom-icon.top-icon.bottom)/2),visible:getComputedStyle(arrow).visibility==='visible',lines:[...range.getClientRects()].filter(r=>r.width>0&&r.height>0).map(r=>Math.round(r.top))};
+         });
+         assert.equal(bounds.visible,order!=='none','Age sort visibility '+width);
+         assert.ok(new Set(bounds.lines).size===1,'Age stays on one line '+width);
+         assert.ok(bounds.iconLeft>=bounds.textRight+1&&bounds.iconRight<=bounds.cellRight+1,'Age chevron sits beside label '+width+' '+JSON.stringify(bounds));
+         assert.ok(bounds.dy<=2,'Age chevron stays on same baseline row '+width+' '+JSON.stringify(bounds));
+        };
+        await assertAgeChevron('none');
+        for(const order of ['descending','ascending','none']){
+         await ageSort.click();assert.equal(await ageSort.locator('..').getAttribute('aria-sort'),order);compare(ready,await geometry(),'Age '+width+' '+order);
+         await assertAgeChevron(order);
+        }
+       }
+      }finally{releaseModule?.();holdModule=null;releaseGet()}
+     }
+    }
+   }
+   await prepaint.evaluate(()=>localStorage.setItem('football-conductor:language','en'));
+  }finally{await prepaint.close()}
+  await page.goto('http://app.localhost:2000/dashboard');
+  const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
+  assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
+  await nav.click();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(reads,1);
+  assert.equal(await page.locator('[data-training-group]').count(),4);
+  const forwardCard=page.locator('[data-training-group="forwards"]');
+  const movePlayer=forwardCard.getByRole('combobox',{name:'Move Alessandro Massimiliano Castellammare'});
+  assert.equal(await movePlayer.locator('svg[aria-hidden=true]').count(),1);
+  assert.ok((await movePlayer.boundingBox()).width<=40);
+  const titleBox=await forwardCard.locator('h2').boundingBox();
+  const countBox=await forwardCard.locator('.training-group-count').boundingBox();
+  assert.ok(Math.abs(countBox.x-titleBox.x-titleBox.width)<=10);
+  assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(1)');
+  await movePlayer.focus();await movePlayer.press('Enter');
+  assert.equal(await movePlayer.getAttribute('aria-expanded'),'true');
+  await movePlayer.press('Escape');
+  assert.equal(await movePlayer.getAttribute('aria-expanded'),'false');
+  const chooseTraining=async(selector,key)=>{const trigger=page.locator(selector);await trigger.click();const id=await trigger.getAttribute('aria-controls');assert.ok(id);const menu=page.locator('[id="'+id+'"]');await menu.waitFor();await menu.locator('[data-menu-value="'+key+'"]').click()};
+  assert.equal(await page.locator('[data-training-group] [data-training-program]').count(),0);
+  assert.equal(await forwardCard.locator('.training-program-value').innerText(),'Attacking');
+  assert.equal(await forwardCard.locator('[title],[data-move-hint]').count(),0);
+  await page.locator('[data-training-new-group]').click();
+  await page.locator('[data-training-name-input]').fill('Custom session');
+  await page.locator('[data-training-name-submit]').click();
+  assert.equal(await page.locator('.training-save-count').innerText(),'1 unsaved change');
+  const bar=page.locator('[data-training-draft-status]');
+  const barGeometry=()=>bar.evaluate(node=>[node.offsetWidth,node.offsetHeight,node.querySelector('.training-save-actions').offsetLeft]);
+  const singleChangeGeometry=await barGeometry();
+  const renameAction=page.getByRole('button',{name:'Rename',exact:true}),deleteAction=page.getByRole('button',{name:'Delete',exact:true});
+  assert.equal(await renameAction.locator('svg').count(),1);assert.equal(await deleteAction.locator('svg').count(),1);
+  assert.equal(await renameAction.innerText(),'');assert.equal(await deleteAction.innerText(),'');
+  await renameAction.hover();await deleteAction.focus();
+  assert.equal(await page.locator('.training-action-tooltip').count(),0);
+  assert.equal(await renameAction.getAttribute('title'),null);assert.equal(await deleteAction.getAttribute('title'),null);
+  const groupProgram=page.locator('[data-training-program]').first();
+  assert.equal(await groupProgram.getAttribute('role'),'combobox');
+  await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
+  await groupProgram.click();const programMenu=page.locator('[id="'+await groupProgram.getAttribute('aria-controls')+'"]');
+  assert.equal(await programMenu.getAttribute('data-training-menu-motion'),'');
+  await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
+  if(await programMenu.isVisible())assert.equal(await programMenu.evaluate(n=>n.inert),true);
+  await groupProgram.click();assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');assert.equal(await programMenu.evaluate(n=>n.inert),false);
+  const motionControls=page.locator('#training-page :is([data-training-discard],[data-training-info],[data-training-new-group],[data-training-save],[data-training-program])');
+  assert.ok(await motionControls.evaluateAll(nodes=>nodes.length>=5&&nodes.every(n=>getComputedStyle(n).transitionDuration.split(',').some(v=>parseFloat(v)>0))),'Desktop controls have animated state feedback');
+  assert.deepEqual(await programMenu.getByRole('group').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('aria-label'))),['General','Department','Technical','Mental','Physical','Goalkeeping']);
+  const separators=programMenu.locator('.training-choice-group+.training-choice-group');
+  assert.equal(await separators.count(),5);assert.ok(await separators.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).borderTopWidth)>0)));
+  const programBounds=await programMenu.boundingBox(),triggerBounds=await groupProgram.boundingBox();
+  assert.ok(programBounds&&triggerBounds&&Math.abs(programBounds.width-triggerBounds.width)<=1,'Program dropdown matches trigger width');
+  await groupProgram.press('Escape');
+  await chooseTraining('[data-training-program]','Finishing');assert.match(await groupProgram.innerText(),/Finishing/);
+  assert.equal(await page.locator('#training-page select').count(),0);
+  // Same control geometry in the narrow shell; popup stays inside content
+  // and opening it does not change the row height.
+  await page.setViewportSize({width:390,height:844});
+  const mobileMove=page.locator('[data-training-move="42"]'),mobileRow=page.locator('[data-player-id="42"]');
+  const mobileHeight=await mobileRow.evaluate(el=>el.getBoundingClientRect().height);
+  await mobileMove.click();const moveMenu=page.locator('[id="'+await mobileMove.getAttribute('aria-controls')+'"]');
+  const bounds=await moveMenu.boundingBox(),pane=await page.locator('.fc-shell-content-scroll').boundingBox();
+  assert.ok(bounds&&pane&&bounds.x>=pane.x-1&&bounds.x+bounds.width<=pane.x+pane.width+1,'Move menu fits narrow content');
+  assert.equal(await mobileRow.evaluate(el=>el.getBoundingClientRect().height),mobileHeight);
+  await mobileMove.press('Escape');await page.setViewportSize({width:1440,height:900});
+  await chooseTraining('[data-training-move="42"]','defenders');
+  await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(0)');
+  assert.equal(await page.locator('.training-save-count').innerText(),'2 unsaved changes');
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Counter singular/plural keeps the floating menu and actions fixed');
+  assert.equal(reads,1,'Group moves never call the API');
+  await page.locator('[data-training-view="individual"]').click();
+  const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
+  const row=page.locator('[data-individual-player="42"]'),height=await row.evaluate(el=>el.getBoundingClientRect().height);
+  await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
+  const individualMenu=page.locator('[id="'+await target.getAttribute('aria-controls')+'"]'),capped=individualMenu.locator('[data-menu-value="Focus:passing"]');
+  await capped.hover();assert.equal(await capped.getAttribute('data-active'),null);
+  assert.equal(await capped.evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
+  await individualMenu.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
+  assert.equal(await individualMenu.locator('[data-active=true]').count(),0);
+  await individualMenu.evaluate(n=>{n.scrollTop=0;n.dispatchEvent(new Event('scroll'))});
+  await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
+  await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 unsaved changes');
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Shared Group/Individual counter keeps the same menu size');
+  assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
+  assert.equal(await row.count(),1,'Changing target keeps the player visible without a filter');assert.equal(reads,1);
+  const sort=page.locator('[data-individual-sort="age"]');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'descending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'none');
+  await target.focus();await target.press('Enter');assert.equal(await target.getAttribute('aria-expanded'),'true');await target.press('Escape');assert.equal(await target.getAttribute('aria-expanded'),'false');
+  await page.locator('[data-training-view="group"]').click();
+  await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  await page.locator('[data-training-view="individual"]').click();await target.waitFor();assert.match(await target.innerText(),/Shooting \(84\)/);
+  await page.locator('[data-training-view="group"]').click();
+  assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
+  await page.locator('[data-player-id="42"] a').click();await page.getByRole('dialog',{name:'You have unsaved changes'}).waitFor();await page.getByRole('button',{name:'Stay',exact:true}).click();await page.locator('[data-training-dialog]').waitFor({state:'detached'});assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
+  // A full-document reload must show the native warning. Dismissing it
+  // retains the exact draft; it must not invoke Save or fetch a new projection.
+  const reloadWarning=page.waitForEvent('dialog',{timeout:10000});
+  await page.evaluate(()=>{setTimeout(()=>location.reload(),0)});
+  const cancelledReload=await reloadWarning;
+  try{assert.equal(cancelledReload.type(),'beforeunload')}finally{await cancelledReload.dismiss()}
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 unsaved changes');
+  assert.equal(reads,1);assert.equal(writes,0);
+  assert.deepEqual(await barGeometry(),singleChangeGeometry);
+  const unexpectedDialogs=[];
+  const onUnexpectedDialog=async dialog=>{unexpectedDialogs.push(dialog.type());await dialog.dismiss()};
+  page.on('dialog',onUnexpectedDialog);
+  const editedRow=await page.locator('[data-player-id="42"]').elementHandle();
+  postMode='network';const saveAction=page.locator('[data-training-save]'),discardAction=page.locator('[data-training-discard]');
+  const background=node=>getComputedStyle(node).backgroundColor;
+  assert.notEqual(await saveAction.evaluate(background),await discardAction.evaluate(background));
+  const dimensions=node=>[node.offsetWidth,node.offsetHeight];
+  const idleSize=await saveAction.evaluate(dimensions);
+  assert.ok(idleSize[1]<=36,'Compact Save/Discard control height');
+  assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
+  await saveAction.click();
+  try{
+   assert.equal(await saveAction.innerText(),'Saving…');
+   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Saving preserves the complete floating menu geometry');
+   assert.deepEqual(await saveAction.evaluate(dimensions),idleSize);
+   assert.deepEqual(await discardAction.evaluate(dimensions),idleSize);
+   assert.equal(await saveAction.getAttribute('aria-busy'),'true');
+   assert.ok(await saveAction.isDisabled()&&await discardAction.isDisabled());
+  }finally{releasePost()}
+  await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();
+  const savedAction=page.locator('[data-training-saved]');await savedAction.waitFor();assert.equal(await savedAction.innerText(),'Saved');assert.equal(await savedAction.locator('svg').count(),1);assert.equal(await savedAction.isDisabled(),true);
+  assert.deepEqual(await barGeometry(),singleChangeGeometry,'Saved retains Saving menu geometry');
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 changes saved');
+  assert.deepEqual(await savedAction.evaluate(dimensions),idleSize);
+  await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);assert.equal(await editedRow.evaluate(node=>node.isConnected),true);
+  await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();assert.equal(await page.locator('[data-training-dialog]').count(),0);await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,2);
+  configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
+  const trainingUrl=page.url();
+  await chooseTraining('[data-training-move="42"]','defenders');
+  await page.route('**/players/42',route=>route.fulfill({contentType:'text/html',body:'<title>Player</title>'}));
+  await page.locator('[data-player-id="42"] a').click();
+  await page.locator('[data-training-leave]').click();await page.waitForURL('**/players/42');
+  assert.equal(writes,3,'Leaving with a draft does not save it');
+  mode='read';await page.goto(trainingUrl);await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
+  assert.equal(await page.locator('[data-training-grid] select,[data-training-grid] .language-trigger').count(),0);
+  assert.equal(await page.locator('.training-grip').count(),0);
+  assert.equal(await forwardCard.locator('.training-grip-col,.training-move-col').count(),0);
+  assert.equal(await forwardCard.locator('thead th').count(),6,'Read-only keeps the same six physical columns as the skeleton');
+  assert.equal(await forwardCard.locator('thead th.training-grip-reserve[aria-hidden=true],thead th.training-move-reserve[aria-hidden=true]').count(),2);
+  assert.equal(await forwardCard.locator('thead th:not([aria-hidden=true])').count(),4,'Only four semantic headers in read-only Group');
+  assert.equal(await forwardCard.locator('.training-grip-reserve :is(button,a,[role=combobox]),.training-move-reserve :is(button,a,[role=combobox])').count(),0,'Neutral slots expose no actions');
+  await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
+  mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
+  assert.equal(await page.locator('[data-training-authority-link]').count(),0);
+  const failure=page.locator('[data-training-status].training-failure');
+  const assertFailure=async title=>{
+   await failure.getByRole('heading',{name:title,exact:true}).waitFor();
+   assert.equal(await page.locator('[data-training-tabs]').isVisible(),false);
+   assert.equal(await page.locator('.training-topline').isVisible(),false);
+   assert.equal(await page.locator('[data-player-id],[data-individual-player],[data-training-group]').count(),0);
+   assert.equal(await bar.isVisible(),false);
+  };
+  await assertFailure('Access denied');assert.equal(await failure.getByRole('link',{name:'Back to dashboard'}).getAttribute('href'),'/dashboard');
+  mode='unavailable';await page.reload();await assertFailure('Training unavailable');
+  mode='reconcile';await failure.getByRole('button',{name:'Try again'}).click();await assertFailure('Requires reconciliation');
+  mode='write';await failure.getByRole('button',{name:'Try again'}).click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await failure.count(),0);assert.equal(await page.locator('[data-training-tabs]').isVisible(),true);
+  assert.deepEqual(unexpectedDialogs,[],'Confirmed internal Leave and clean reload must not show a native warning');
+  page.off('dialog',onUnexpectedDialog);
+  // Accepting the native warning discards only the unsaved in-memory draft.
+  mode='write';await page.goto(trainingUrl);
+  await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  await chooseTraining('[data-training-move="42"]','defenders');
+  const readsBeforeReload=reads,writesBeforeReload=writes;
+  const acceptedWarning=page.waitForEvent('dialog',{timeout:10000});
+  const reloaded=page.waitForNavigation({waitUntil:'domcontentloaded'});
+  await page.evaluate(()=>{setTimeout(()=>location.reload(),0)});
+  const acceptedReload=await acceptedWarning;
+  try{assert.equal(acceptedReload.type(),'beforeunload')}finally{await acceptedReload.accept()}
+  await reloaded;
+  await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  assert.equal(await bar.isVisible(),false);
+  assert.equal(reads,readsBeforeReload+1);assert.equal(writes,writesBeforeReload);
+  checks++;
+ }finally{await trainingContext.close()}
+ // Local-only Training Debug exercises the same UI with zero Training API
+ // calls, even when Save is clicked. OFF returns to the real protected flow.
+ preview.closeAllConnections();await new Promise(r=>preview.close(r));
+ const localDebug=createPreviewServer({subdomains:true,devPreview:true});
+ localDebug.listen(2000,'127.0.0.1');await once(localDebug,'listening');
+ const debugContext=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ try{
+  // Simulate an insecure LAN preview on a phone: getRandomValues is available, randomUUID is not.
+  await debugContext.addInitScript(()=>{Object.defineProperty(Crypto.prototype,'randomUUID',{configurable:true,value:undefined})});
+  const page=await debugContext.newPage();let reads=0,writes=0;const trainingPageErrors=[];page.on('pageerror',error=>trainingPageErrors.push(error.message));
+  await page.route('**/api/clubs/*/training',r=>{if(r.request().method()==='POST')writes++;else reads++;return r.fulfill({status:403,json:{error:{code:'training_access_denied'}}})});
+  await page.goto('http://app.localhost:2000/clubs/it/1/training');
+  await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(reads,1);assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
+  await page.getByRole('button',{name:'Debug Settings',exact:true}).click();
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-dev-control="debug-enabled"]').click()]);
+  await page.locator('#training-page[data-training-simulation="true"]').waitFor();await page.locator('[data-player-id]').first().waitFor();assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
+  assert.equal(await page.locator('[data-player-id]').count(),25);
+  assert.equal(await page.locator('[data-player-id] a').count(),0);
+  await page.locator('[data-training-view="individual"]').tap();await page.locator('[data-individual-player]').first().waitFor();
+  await page.reload();await page.locator('[data-individual-player]').first().waitFor();
+  assert.equal(await page.locator('#training-page').getAttribute('data-training-phase'),'ready');
+  assert.equal(await page.locator('[data-training-grid]').isVisible(),false);
+  assert.deepEqual(trainingPageErrors,[],'Mobile direct reload must initialize without JS errors');
+  await page.locator('[data-training-view="group"]').tap();await page.locator('[data-player-id]').first().waitFor();
+  const tableGeometry=async kind=>page.evaluate(kind=>{
+   const tables=[...document.querySelectorAll(kind==='group'?'[data-training-grid] .training-table':'[data-training-individual] .training-table')];
+   return tables.map(table=>({width:table.getBoundingClientRect().width,headers:[...table.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),
+    rows:[...table.tBodies[0].rows].filter(r=>r.hasAttribute('data-player-id')||r.hasAttribute('data-individual-player')).map(row=>{
+     const flag=row.querySelector('.app-players-nationality-flag'),cell=flag?.closest('td'),f=flag?.getBoundingClientRect(),c=cell?.getBoundingClientRect(),r=row.getBoundingClientRect(),name=row.querySelector('.training-player-name');
+     return {height:r.height,cols:[...row.cells].map(c=>c.getBoundingClientRect().width),flag:f?{w:f.width,h:f.height,dx:Math.abs(f.left+f.width/2-c.left-c.width/2),dy:Math.abs(f.top+f.height/2-r.top-r.height/2),loaded:flag.complete&&flag.naturalWidth>0}:null,nameWidth:name?.getBoundingClientRect().width};
+    }),overflow:table.scrollWidth>table.clientWidth+1}));
+  },kind);
+  // Check real line boxes, including a descender sample using the same
+  // production name/label styles. Horizontal ellipsis is allowed; vertical
+  // clipping is not. Keep the fixture roster and layout unchanged afterwards.
+  const assertTrainingText=async(label)=>page.evaluate(label=>{
+   const selectors='.training-player-name,.training-heading-text,.training-target-label,.training-positions-text,.fc-positions-visible,.training-readonly-target';
+   const nodes=[...document.querySelectorAll('#training-page .training-table :is('+selectors+')')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().width>0&&getComputedStyle(n).visibility==='visible'&&n.innerText.trim());
+   if(!nodes.length)throw Error(label+' missing visible text');
+   for(const node of nodes){
+    const box=node.getBoundingClientRect(),style=getComputedStyle(node);
+    const range=document.createRange();range.selectNodeContents(node);
+    for(const rect of range.getClientRects()){
+     if(!rect.width||!rect.height)continue;
+     if(rect.top<box.top-1||rect.bottom>box.bottom+1)throw Error(label+' vertical text clipping: '+node.innerText);
+    }
+    if(parseFloat(style.paddingBottom)<2)throw Error(label+' missing descender clearance: '+node.className);
+   }
+   const name=nodes.find(n=>n.classList.contains('training-player-name'));
+   if(name){
+    const probe=name.cloneNode(false);probe.textContent='g p q j y';probe.style.position='absolute';probe.style.visibility='hidden';name.parentElement.append(probe);
+    try{const b=probe.getBoundingClientRect(),range=document.createRange();range.selectNodeContents(probe);const r=range.getBoundingClientRect();if(r.top<b.top-1||r.bottom>b.bottom+1)throw Error(label+' descender sample clipped');}
+    finally{probe.remove()}
+   }
+  },label);
+  // Headings must fit in their cells, not merely avoid document overflow.
+  // Check visible text fragments against the actual content box and sort slot.
+  const assertTrainingHeadings=async(label,singleLine)=>page.evaluate(({label,singleLine})=>{
+   const headings=[...document.querySelectorAll('#training-page .training-table thead .training-heading-text')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility==='visible'&&n.innerText.trim());
+   if(!headings.length)throw Error(label+' missing headings');
+   for(const node of headings){
+    const box=node.getBoundingClientRect(),th=node.closest('th'),cell=th.getBoundingClientRect();
+    const range=document.createRange();range.selectNodeContents(node);
+    const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0);
+    if(!rects.length)throw Error(label+' empty heading '+node.innerText);
+    for(const rect of rects){
+     // Player alone may extend into the immediately preceding flag header.
+     const borrowed=th.classList.contains('training-name-col')&&th.previousElementSibling?.classList.contains('training-flag-col')&&th.previousElementSibling.getClientRects().length>0;
+     const leftLimit=borrowed?th.previousElementSibling.getBoundingClientRect().left:cell.left;
+     if(rect.left<Math.max(box.left,leftLimit)-1||rect.right>Math.min(box.right,cell.right)+1||rect.top<cell.top-1||rect.bottom>cell.bottom+1)throw Error(label+' clipped heading '+node.innerText);
+     if(borrowed){
+      const flagSort=th.previousElementSibling.querySelector('.training-sort');
+      if(flagSort)if(rect.left<flagSort.getBoundingClientRect().right-1)throw Error(label+' Player overlaps nationality sort');
+     }
+     const arrow=th.querySelector('.training-sort-chevron');
+     if(arrow&&getComputedStyle(arrow).visibility==='visible'){
+      const a=arrow.getBoundingClientRect();
+      if(rect.left<a.right-1&&rect.right>a.left+1&&rect.top<a.bottom-1&&rect.bottom>a.top+1)throw Error(label+' heading overlaps sort arrow: '+node.innerText);
+     }
+    }
+    if(singleLine&&th.classList.contains('training-positions-col')&&node.innerText.trim()==='Positions'&&new Set(rects.map(r=>Math.round(r.top))).size!==1)throw Error(label+' Positions wraps unnecessarily');
+   }
+  },{label,singleLine});
+  const assertTrainingWidth=async(label)=>page.evaluate(label=>{
+   const pane=document.querySelector('.fc-shell-content-scroll'),page=document.querySelector('#training-page');
+   const failures=[['shell',pane],['Training',page],['tabs',page.querySelector('[data-training-tabs]')]].filter(([,n])=>n.scrollWidth>n.clientWidth+1).map(([name,n])=>name+': '+n.scrollWidth+' > '+n.clientWidth);
+   if(document.documentElement.scrollWidth>innerWidth+1)failures.push('document');
+   if(failures.length)throw Error(label+' horizontal overflow: '+failures.join(', '));
+  },label);
+  for(const width of [320,374,375,376,390,420,421,479,480,481,719,720,721,768,1023,1024,1025,1280,1440,1920]){
+   await page.setViewportSize({width,height:900});
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
+   await assertTrainingWidth('Group '+width);await assertTrainingText('Group '+width);await assertTrainingHeadings('Group '+width,width>=374);
+   const spacing=await page.locator('.training-topline').evaluate(n=>{const s=getComputedStyle(n);return [s.marginTop,s.marginBottom]});
+   assert.equal(spacing[0],spacing[1],'Equal topline spacing '+width);
+   const cards=await tableGeometry('group');assert.equal(cards.length,4);
+   const edgeInfo=page.locator('[data-training-info]').last();
+   await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();
+   await assertTrainingWidth('Group tooltip '+width);
+   const edgeBounds=await edgePopup.boundingBox(),pageBounds=await page.locator('#training-page').boundingBox();
+   assert.ok(edgeBounds.x>=pageBounds.x-1&&edgeBounds.x+edgeBounds.width<=pageBounds.x+pageBounds.width+1,'Tooltip fits Training content '+width);
+   await edgeInfo.press('Escape');await edgePopup.waitFor({state:'hidden'});
+   for(const table of cards){assert.equal(table.overflow,false,'Group table overflow '+width);assert.ok(table.headers[2]>=58,'Group player column '+width+': '+table.headers[2]);for(const row of table.rows){assert.equal(row.height,36);if(width<=480){assert.equal(table.headers[1],0,'Group flag header hidden '+width);assert.equal(row.cols[1],0,'Group flag cell hidden '+width);assert.equal(row.flag?.w,0);assert.equal(row.flag?.h,0)}else{assert.ok(row.flag?.loaded);assert.equal(row.flag.w,20);assert.equal(row.flag.h,15);assert.ok(row.flag.dx<=1&&row.flag.dy<=1);}assert.ok(row.cols.every((v,i)=>Math.abs(v-table.headers[i])<=1));}}
+   assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
+   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
+   await assertTrainingWidth('Individual '+width);await assertTrainingText('Individual '+width);await assertTrainingHeadings('Individual '+width,width>=374);
+   assert.equal(await page.locator('[data-individual-sort="nationality"]').isVisible(),width>480,'Nationality sort follows flag column '+width);
+   if(width===375){
+    const posSort=page.locator('[data-individual-sort="positions"]');
+    for(const order of ['descending','ascending','none']){await posSort.click();assert.equal(await posSort.locator('..').getAttribute('aria-sort'),order);await assertTrainingHeadings('Individual 375 '+order,true);}
+   }
+   const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
+   const edgeTarget=page.locator('[data-individual-trigger]').first();await edgeTarget.click();
+   const edgeMenu=page.locator('[id="'+await edgeTarget.getAttribute('aria-controls')+'"]');await edgeMenu.waitFor();
+   await assertTrainingWidth('Individual dropdown '+width);
+   const targetBox=await edgeTarget.boundingBox(),menuBox=await edgeMenu.boundingBox();
+   assert.ok(Math.abs(targetBox.x+targetBox.width-menuBox.x-menuBox.width)<=2,'Individual menu aligned to generator right edge '+width);
+   if(width>=1024)assert.ok(Math.abs(targetBox.width-menuBox.width)<=1,'Desktop menu and generator equal width '+width);
+   else assert.ok(Math.abs(menuBox.width-targetBox.width)<=1,'Mobile menu matches generator width '+width);
+   assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
+   await edgeTarget.press('Escape');await edgeMenu.waitFor({state:'hidden'});
+   assert.equal(individual.headers.length,6,'Individual includes a spacer before its target');assert.ok(individual.headers[1]>=48,'Individual player column '+width);
+   const identityWidths=await page.locator('.training-individual-table').evaluate(table=>{
+    const ref=document.createElement('table');ref.className='app-players-table';ref.dataset.playersPublic='';ref.dataset.playersTableMode='overview';ref.hidden=true;document.body.append(ref);
+    const s=getComputedStyle(ref),expected=['flag','name','positions','age'].map(key=>parseFloat(s.getPropertyValue('--app-players-'+key+'-width')));ref.remove();
+    return {expected,content:table.parentElement.clientWidth};
+   });
+   const exact=identityWidths.content>=900;
+   if(width>=1440)assert.ok(individual.headers[4]>0,'Wide Individual layout uses elastic spacer');
+   if(exact)assert.ok(individual.headers.slice(0,4).every((v,i)=>Math.abs(v-identityWidths.expected[i])<=1),'Individual columns match Players '+width+': '+individual.headers.slice(0,4)+' vs '+identityWidths.expected);
+   for(const row of individual.rows){assert.equal(row.height,36);if(width<=480){assert.equal(individual.headers[0],0,'Individual flag header hidden '+width);assert.equal(row.cols[0],0,'Individual flag cell hidden '+width);assert.equal(row.flag?.w,0);assert.equal(row.flag?.h,0)}else{assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);}assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
+   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
+  }
+  // Geometry-only sweep across the full supported desktop/phone range.
+  // Keep the expensive interaction matrix above; here step by 16px plus
+  // every pixel around responsive viewport cutoffs to catch narrow gaps.
+  const sweepWidths=[...new Set([...Array.from({length:101},(_,i)=>320+i*16),...Array.from({length:17},(_,i)=>472+i),...Array.from({length:17},(_,i)=>712+i),...Array.from({length:17},(_,i)=>1016+i)])].sort((a,b)=>a-b);
+  for(const view of ['group','individual']){
+   await page.locator('[data-training-view="'+view+'"]').click();
+   await page.locator(view==='group'?'[data-player-id]':'[data-individual-player]').first().waitFor();
+   for(const width of sweepWidths){
+    await page.setViewportSize({width,height:900});
+    // ResizeObserver fits even invisible help popups to the new pane and
+    // schedules mobile presentation on the next animation frame. Measure the
+    // settled layout, not the previous viewport's tooltip offsets in WebKit.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+    await page.evaluate(({view,width})=>{
+     const root=document.querySelector('#training-page'),pane=document.querySelector('.fc-shell-content-scroll');
+     const fail=reason=>{throw Error('Training sweep '+view+' '+width+': '+reason)};
+     const overflow=[['document',document.documentElement,innerWidth],['Training',root,root.clientWidth],['shell',pane,pane.clientWidth]].filter(([,n,limit])=>n.scrollWidth>limit+1);
+     if(overflow.length){
+      const bounds=root.getBoundingClientRect();
+      const offenders=[...root.querySelectorAll('*')].filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&(r.right>bounds.right+1||r.left<bounds.left-1)}).slice(0,12).map(n=>n.tagName+'.'+String(n.getAttribute('class')??''));
+      fail('horizontal overflow: '+overflow.map(([name,n,limit])=>name+' '+n.scrollWidth+' > '+limit).join(', ')+'; outside Training: '+offenders.join(', '));
+     }
+     for(const table of root.querySelectorAll('.training-table')){
+      if(!table.getClientRects().length)continue;
+      if(table.scrollWidth>table.clientWidth+1)fail('table overflow');
+      const cells=[...table.tHead.rows[0].cells],name=table.querySelector('th.training-name-col'),age=table.querySelector('th.training-age-col'),flag=table.querySelector('th.training-flag-col');
+      if(name.getBoundingClientRect().width<(view==='group'?58:48)-1)fail('player column too narrow');
+      if(age.getBoundingClientRect().width<(view==='individual'?54:36)-1)fail('Age column too narrow');
+      if((flag.getBoundingClientRect().width===0)!==(width<=480))fail('flag breakpoint mismatch');
+      for(const row of table.tBodies[0].rows){
+       if(row.classList.contains('training-empty-row')){
+        const visible=[...row.cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
+        const headers=cells.filter(c=>getComputedStyle(c).display!=='none');
+        if(visible.length!==1||visible[0].colSpan!==headers.length||Math.abs(visible[0].getBoundingClientRect().width-table.getBoundingClientRect().width)>1)fail('empty row must span exactly the visible columns');
+        continue;
+       }
+       if(row.cells.length!==cells.length)continue;
+       for(let i=0;i<cells.length;i++)if(Math.abs(row.cells[i].getBoundingClientRect().width-cells[i].getBoundingClientRect().width)>1)fail('header/body column mismatch');
+      }
+     }
+    },{view,width});
+   }
+  }
+  await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
+  await page.setViewportSize({width:390,height:844});
+  // Real mouse path (Chromium/WebKit), including cancellation and local-only drop.
+  await page.setViewportSize({width:1440,height:1000});
+  const grip=page.locator('[data-training-drag="900000001"]'),destination=page.locator('[data-training-group="defenders"] .training-group-head');
+  await grip.scrollIntoViewIfNeeded();
+  const from=await grip.boundingBox(),to=await destination.boundingBox();assert.ok(from&&to);
+  const x=from.x+from.width/2,y=from.y+from.height/2,tx=to.x+to.width/2,ty=to.y+to.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:10});
+  await page.locator('.training-drag-ghost').waitFor();await page.locator('[data-training-group="defenders"].is-drop-target').waitFor();
+  await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
+  assert.equal(await page.locator('[data-training-group="goalkeepers"] [data-player-id="900000001"]').count(),1);
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:10});await page.mouse.up();
+  await page.locator('[data-training-group="defenders"] [data-player-id="900000001"]').waitFor();
+  assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);assert.equal(reads,1);assert.equal(writes,0);
+  // Touch pointer lifecycle in both engines; actual device gestures remain manual QA.
+  const touch=page.locator('[data-training-drag="900000001"]'),touchTarget=page.locator('[data-training-group="goalkeepers"] .training-group-head');
+  await touch.scrollIntoViewIfNeeded();
+  const tf=await touch.boundingBox(),tt=await touchTarget.boundingBox();assert.ok(tf&&tt);
+  await page.evaluate(({x,y,tx,ty})=>{
+   const node=document.querySelector('[data-training-drag="900000001"]'),options={bubbles:true,cancelable:true,pointerId:77,pointerType:'touch',isPrimary:true,button:0};
+   node.dispatchEvent(new PointerEvent('pointerdown',{...options,clientX:x,clientY:y}));
+   window.dispatchEvent(new PointerEvent('pointermove',{...options,clientX:tx,clientY:ty}));
+   window.dispatchEvent(new PointerEvent('pointerup',{...options,clientX:tx,clientY:ty}));
+  },{x:tf.x+tf.width/2,y:tf.y+tf.height/2,tx:tt.x+tt.width/2,ty:tt.y+tt.height/2});
+  await page.locator('[data-training-group="goalkeepers"] [data-player-id="900000001"]').waitFor();
+  assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
+  const info=page.locator('[data-training-info="goalkeepers"]');await info.click();assert.equal(await info.locator('svg').count(),1);await page.locator('#training-program-help-goalkeepers').waitFor();await info.press('Escape');await page.locator('#training-program-help-goalkeepers').waitFor({state:'hidden'});
+  await page.setViewportSize({width:390,height:844});
+  // Flags remain passive at every width: hidden on phones, visible and
+  // noninteractive above the 480px cutoff. Exercise both states in both views.
+  const assertPassiveFlags=async()=>{
+   const flags=page.locator('#training-page .app-players-nationality-flag');
+   assert.ok(await flags.count()>0);
+   assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.alt&&n.tabIndex===-1&&!n.hasAttribute('data-player-country')&&!n.hasAttribute('title')&&!n.hasAttribute('aria-describedby'))),true);
+   for(const width of [390,480,481,1440]){
+    await page.setViewportSize({width,height:844});
+    const flag=flags.first();
+    if(width<=480){
+     await flag.waitFor({state:'hidden'});
+     assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.getClientRects().length===0)),true);
+    }else{
+     await flag.waitFor({state:'visible'});await flag.hover();
+     assert.equal(await flag.getAttribute('aria-describedby'),null);
+    }
+    assert.equal(await page.locator('#app-players-nationality-tooltip:not([hidden])').count(),0);
+   }
+   await page.setViewportSize({width:390,height:844});
+  };
+  await assertPassiveFlags();await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+  await assertPassiveFlags();
+  // WebKit can append a layout-generated newline to a table header.
+  // Compare the exact visible copy, ignoring only outer whitespace.
+  const individualHeading=page.locator('.training-individual-table th.training-target-col');
+  assert.equal((await individualHeading.innerText()).trim(),'Individual');
+  assert.equal(await individualHeading.locator('.training-mobile-label').isVisible(),true);
+  assert.equal(await individualHeading.locator('.training-full-label').isHidden(),true);
+  assert.ok(await page.locator('[data-individual-player] .training-player-name .training-mobile-label').first().isVisible());
+  assert.ok(await page.locator('[data-individual-player] .training-player-name .training-full-label').first().isHidden());
+  const mobileTarget=page.locator('[data-individual-trigger]').first();assert.doesNotMatch(await mobileTarget.innerText(),/Position - /);
+  await mobileTarget.tap();const mobileList=page.locator('[id="'+await mobileTarget.getAttribute('aria-controls')+'"]');await mobileList.waitFor();
+  await mobileTarget.tap();assert.equal(await mobileTarget.getAttribute('aria-expanded'),'false');
+  if(await page.evaluate(()=>matchMedia('(hover:none) and (pointer:coarse)').matches)){assert.equal(await mobileList.getAttribute('data-training-menu-closing'),'');assert.equal(await mobileList.evaluate(n=>n.inert),true)}
+  await mobileTarget.tap();await mobileList.waitFor();assert.equal(await mobileTarget.getAttribute('aria-expanded'),'true');
+  assert.equal(await mobileList.evaluate(n=>n.inert),false);await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&!n.hidden&&n.getAnimations().every(a=>a.playState!=='running')},await mobileList.getAttribute('id'));
+  const mobileChoice=mobileList.locator('[data-menu-value^="Focus:"]:not([aria-disabled=true])').first();
+  // Menu option and trigger can have different layout-generated trailing
+  // newlines in WebKit. Preserve exact semantic text and the no-count check.
+  const choiceName=(await mobileChoice.innerText()).trim();
+  assert.ok(choiceName);assert.doesNotMatch(choiceName,/\(\d+\)/);
+  await mobileChoice.tap();
+  assert.equal((await mobileTarget.locator('.training-target-label').innerText()).trim(),choiceName);
+  await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
+
+  // Observe real animation calls without depending on test-runner timing.
+  await page.evaluate(()=>{
+   const native=Element.prototype.animate;window.__trainingInfoMotion=[];
+   Element.prototype.animate=function(frames,options){if(this.classList.contains('training-help-popup'))window.__trainingInfoMotion.push({id:this.id,to:frames.at(-1).opacity,duration:options.duration});return native.call(this,frames,options)};
+  });
+  async function checkMobileInfo(control){
+   await control.scrollIntoViewIfNeeded();
+   const id=await control.getAttribute('aria-controls'),tip=page.locator('[id="'+id+'"]');
+   await control.tap();assert.equal(await control.getAttribute('aria-expanded'),'true');
+   await tip.waitFor();await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&getComputedStyle(n).opacity==='1'},id);
+   await control.tap();assert.equal(await tip.getAttribute('aria-hidden'),'true');
+   await tip.waitFor({state:'hidden'});
+   const trace=await page.evaluate(id=>window.__trainingInfoMotion.filter(e=>e.id===id).slice(-2),id);
+   assert.deepEqual(trace,[{id,to:1,duration:160},{id,to:0,duration:140}],'Info uses full motion lifecycle: '+id);
+   const appearance=await control.evaluate(n=>({transition:getComputedStyle(n).transitionDuration,expanded:n.getAttribute('aria-expanded')}));
+   assert.ok(appearance.transition.split(',').some(v=>parseFloat(v)>0));assert.equal(appearance.expanded,'false');
+  }
+  const mobileInfos=page.locator('[data-training-info]');
+  assert.equal(await mobileInfos.count(),4);
+  for(let i=0;i<await mobileInfos.count();i++)await checkMobileInfo(mobileInfos.nth(i));
+  const mobileInfo=mobileInfos.first(),mobileTip=page.locator('[id="'+await mobileInfo.getAttribute('aria-controls')+'"]');
+  await mobileInfo.tap();await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'true');await mobileInfo.tap();assert.equal(await mobileTip.getAttribute('aria-hidden'),'false');
+  await page.waitForFunction(id=>{const n=document.getElementById(id);return n&&getComputedStyle(n).opacity==='1'},await mobileTip.getAttribute('id'));
+  await mobileInfo.tap();await mobileTip.waitFor({state:'hidden'});
+  const add=page.locator('[data-training-new-group]'),dialog=page.locator('[data-training-dialog]'),name=page.locator('[data-training-name-input]');
+  await add.scrollIntoViewIfNeeded();const gridBefore=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);await add.click();await dialog.waitFor();
+  assert.equal(await dialog.evaluate(el=>el.open),true);assert.equal(await name.evaluate(el=>document.activeElement===el),true);
+  const cancelCreate=dialog.locator('[data-training-dialog-cancel]'),create=dialog.locator('[data-training-name-submit]');
+  assert.deepEqual(await cancelCreate.evaluate(n=>[n.offsetWidth,n.offsetHeight]),await create.evaluate(n=>[n.offsetWidth,n.offsetHeight]));
+  assert.notEqual(await cancelCreate.evaluate(n=>getComputedStyle(n).backgroundColor),await create.evaluate(n=>getComputedStyle(n).backgroundColor));
+  assert.ok(['app-search-in','training-touch-in'].includes(await dialog.locator('.training-dialog-panel').evaluate(el=>getComputedStyle(el).animationName)));
+  const gridDuring=await page.locator('[data-training-grid]').evaluate(el=>el.offsetTop);assert.equal(gridBefore,gridDuring);
+  await name.press('Escape');await dialog.waitFor({state:'detached'});assert.equal(await add.evaluate(el=>document.activeElement===el),true);
+  await add.tap();await name.fill('');await page.locator('[data-training-name-submit]').tap();
+  await dialog.locator('[role="alert"]').waitFor();assert.equal((await dialog.locator('[role="alert"]').innerText()).trim(),'Enter a valid group name');
+  await name.fill('Goalkeepers');await page.locator('[data-training-name-submit]').tap();await dialog.locator('[role="alert"]').waitFor();assert.equal(await dialog.evaluate(el=>el.open),true);
+  assert.equal((await dialog.locator('.training-name-footer>[role="alert"]').innerText()).trim(),'A group with this name already exists.');
+  await name.fill('Debug extra group');await page.locator('[data-training-name-submit]').tap();await dialog.waitFor({state:'detached'});assert.equal(await page.locator('[data-training-group]').count(),5);
+  const custom=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug extra group',exact:true})});
+  await checkMobileInfo(custom.locator('[data-training-info]'));
+  await custom.locator('[data-training-delete]').tap();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
+  assert.equal((await dialog.locator('.training-delete-name').innerText()).trim(),'Debug extra group');
+  assert.equal(await dialog.locator('.training-dialog-message').count(),0,'Empty group confirmation has no redundant question');
+  await dialog.locator('[data-training-dialog-cancel]').tap();await dialog.waitFor({state:'detached'});
+  assert.equal(await custom.count(),1);
+  await custom.locator('[data-training-rename]').click();await name.fill('Debug renamed group');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});await page.getByRole('heading',{name:'Debug renamed group',exact:true}).waitFor();
+  assert.equal(writes,0);assert.equal(reads,1);
+  const program=page.locator('[data-training-program]');
+  for(const width of [320,390,768,1024,1440,1920]){
+   await page.setViewportSize({width,height:900});
+   const programHeights=await page.locator('.training-program:has([data-training-program])').evaluateAll(rows=>rows.map(row=>[row.querySelector('[data-training-program]').getBoundingClientRect().height,row.querySelector('[data-training-info]').getBoundingClientRect().height]));
+   assert.ok(programHeights.length>0&&programHeights.every(([program,info])=>Math.abs(program-info)<=1&&info===28),'Program and info controls share the same height '+width);
+   await program.click();
+   const programList=page.locator('[id="'+await program.getAttribute('aria-controls')+'"]');
+   const options=programList.locator('[role=option]');
+   assert.ok(await options.count()>0&&await options.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).minHeight)===28&&n.getBoundingClientRect().height>=27)),'Program option compact height '+width);
+   await programList.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
+   assert.equal(await programList.locator('[data-active=true]').count(),0);
+   assert.equal(await programList.getAttribute('data-pointer-scrolling'),'');
+   await program.press('Escape');
+  }
+  await page.setViewportSize({width:390,height:844});
+  await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
+  // A real click must work at the default mobile widget position.
+  // Wait for the entry animation/observer to reconcile the obstacle.
+  await page.waitForFunction(()=>{
+   const widget=document.querySelector('.fc-dev-widget'),bar=document.querySelector('[data-training-draft-status]');
+   if(!widget||!bar||bar.hidden)return false;
+   const a=widget.getBoundingClientRect(),b=bar.getBoundingClientRect();
+   return a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom;
+  });
+  assert.equal(await page.locator('.fc-dev-widget').isVisible(),true);
+  const mobileBar=page.locator('[data-training-draft-status]');
+  const sameLine=await mobileBar.evaluate(n=>{const a=n.querySelector('.training-save-label').getBoundingClientRect(),b=n.querySelector('.training-save-actions').getBoundingClientRect();return a.top<b.bottom&&b.top<a.bottom});assert.ok(sameLine,'Mobile count and actions share a row');
+  await page.locator('[data-training-save]').tap();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.deepEqual(trainingPageErrors,[],'Mobile Save and New group must work without randomUUID');
+  assert.equal(reads,1);assert.equal(writes,0);assert.match(await program.innerText(),/Finishing/);
+  const occupied=page.locator('[data-training-group]').filter({has:page.getByRole('heading',{name:'Debug renamed group',exact:true})});
+  const groupId=await occupied.getAttribute('data-training-group');
+  const moveToCustom=page.locator('[data-training-move="900000001"]');
+  await moveToCustom.click();await page.locator('[id="'+await moveToCustom.getAttribute('aria-controls')+'"]').locator('[data-menu-value="'+groupId+'"]').click();
+  await occupied.locator('[data-player-id="900000001"]').waitFor();
+  await occupied.locator('[data-training-rename]').scrollIntoViewIfNeeded();
+  const scrollPane=page.locator('.fc-shell-content-scroll'),beforeRename=await scrollPane.evaluate(n=>n.scrollTop);
+  assert.ok(beforeRename>0,'Exercise an actually scrolled view');
+  await occupied.locator('[data-training-rename]').click();
+  const renameLabel=dialog.locator('.training-dialog-label');assert.equal(await name.getAttribute('aria-labelledby'),await renameLabel.getAttribute('id'));
+  // Older WebKit exposes only the prefixed computed CSS property.
+  assert.equal(await renameLabel.evaluate(n=>{
+   const style=getComputedStyle(n);
+   return style.getPropertyValue('user-select')||style.getPropertyValue('-webkit-user-select');
+  }),'none');
+  await dialog.locator('[data-training-dialog-cancel]').focus();await renameLabel.click();
+  assert.equal(await name.evaluate(n=>document.activeElement===n),false,'Clicking the label does not focus input');
+  await name.fill('Occupied renamed');await page.locator('[data-training-name-submit]').click();await dialog.waitFor({state:'detached'});
+  const renamed=page.locator('[data-training-group="'+groupId+'"]');
+  assert.equal((await renamed.locator('h2').innerText()).trim(),'Occupied renamed');assert.equal(await renamed.locator('[data-player-id="900000001"]').count(),1);
+  assert.ok(Math.abs(await scrollPane.evaluate(n=>n.scrollTop)-beforeRename)<=1,'Rename retains scroll position');
+  await renamed.locator('[data-training-delete]').click();await dialog.getByRole('heading',{name:'Delete group?'}).waitFor();
+  assert.match(await dialog.innerText(),/Players will return to their default groups/);
+  await dialog.locator('[data-training-dialog-cancel]').click();await dialog.waitFor({state:'detached'});assert.equal(await renamed.locator('[data-player-id="900000001"]').count(),1);
+  await renamed.locator('[data-training-delete]').click();await dialog.locator('[data-training-delete-confirm]').click();await dialog.waitFor({state:'detached'});
+  assert.equal(await renamed.count(),0);await page.locator('[data-training-group="goalkeepers"] [data-player-id="900000001"]').waitFor();
+  assert.equal(await page.locator('[data-player-id]').count(),25);assert.equal(reads,1);assert.equal(writes,0);
+  await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});
+  await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+  assert.equal(await page.locator('[data-individual-player]').count(),25);
+  await page.getByRole('button',{name:'Debug Settings',exact:true}).click();
+  await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-dev-control="debug-enabled"]').click()]);
+  await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
+  assert.equal(reads,2);assert.equal(writes,0);assert.equal(await page.locator('[data-training-debug-notice],[data-individual-player],[data-player-id]').count(),0);checks++;
+ }finally{await debugContext.close();localDebug.closeAllConnections();await new Promise(r=>localDebug.close(r))}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');
 }finally{preview.closeAllConnections();await new Promise(r=>preview.close(r));await browser.close();}

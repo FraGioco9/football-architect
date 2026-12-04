@@ -67,7 +67,11 @@ test('public sidebar cannot treat malformed cached values as Admin authorization
  assert.equal(cache.read(),null);
  assert.equal(data.has('fc:admin:permissions:v1'),false);
  const nav=readFileSync(new URL('../assets/profile-navigation.js',import.meta.url),'utf8');
- assert.doesNotMatch(nav,/pageshow[^\n]*check\(/);
+ // BFCache may refresh Training authority, but only for a non-anonymous tab that needs a fresh proof.
+ const restore=nav.split('\n').filter(line=>line.includes('pageshow')&&line.includes('check()'));
+ assert.equal(restore.length,1);
+ assert.match(restore[0],/event\.persisted&&!anonymousHint\(\)&&win\.fcClubTrainingNavigation\?\.needsProbe\(\)/);
+ assert.match(nav,/if\(cached!==null\)\{show\(canAccessAdmin\(cached\)\);if\(anonymousHint\(\)\|\|!win\.fcClubTrainingNavigation\?\.needsProbe\(\)\)return\}/);
 });
 
 test('anonymous Profile navigation avoids redundant 401 requests on Login',()=>{

@@ -14,7 +14,10 @@ import {readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPay
 import {executeCoachNewTermAcceptance} from './club-coach-invitation-plans.ts';
 import {executeCoachFinancialExit} from './club-coach-exit-plans.ts';
 import {accountClubRoleMethod,coachNonEconomicRoute,coachInvitationRoute,coachFinancialExitRoute} from './account-club-role-routes.mjs';
-import {ACCOUNT_ROUTE_METHODS,staticRouteMethod,isPublicAccountCommand} from './api-route-inventory.mjs';
+import {ACCOUNT_ROUTE_METHODS,staticRouteMethod,isPublicAccountCommand,trainingRoute} from './api-route-inventory.mjs';
+import {readPrivateTraining,trainingReadError} from './domain/progression/training-read-api.ts';
+import {savePrivateTraining,trainingWriteError} from './domain/progression/training-save-api.ts';
+import {parseTrainingSaveRequest,TRAINING_SAVE_MAX_BYTES} from './domain/progression/training-save-request.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -27,7 +30,9 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
  const financialExit=coachFinancialExitRoute(path);
- const method=inbox?.method??accountClubRoleMethod(path)??staticRouteMethod(ACCOUNT_ROUTE_METHODS,path);if(!method)return json(404,{error:{code:'not_found'}});
+ const training=trainingRoute(path);
+ if(training&&!['GET','POST'].includes(request.method))return json(405,{error:{code:'method_not_allowed'}},{Allow:'GET, POST'});
+ const method=(training?request.method:undefined)??inbox?.method??accountClubRoleMethod(path)??staticRouteMethod(ACCOUNT_ROUTE_METHODS,path);if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -74,6 +79,18 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(unexpectedQuery&&(accountClubRoleMethod(path)||staticRouteMethod(ACCOUNT_ROUTE_METHODS,path))){
    if(request.method==='POST')await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    throw new ApiError(422,accountClubRoleMethod(path)?'invalid_club_role_request':'invalid_account_request');
+  }
+  if(training){
+   if(method==='GET'){
+    if(unexpectedQuery)throw new ApiError(400,'invalid_training_request');
+    const trainingView=await readPrivateTraining(db,session,training[1],now);
+    // Same authenticated, no-store response; no redundant session GET.
+    return json(200,trainingView,trainingView.authority.canEdit?{'X-CSRF-Token':await playerCsrfFor(token)}:{});
+   }
+   await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+   if(unexpectedQuery)throw new ApiError(400,'invalid_training_request');
+   const input=parseTrainingSaveRequest(await readJsonBody(request,TRAINING_SAVE_MAX_BYTES),request.headers.get('Idempotency-Key'));
+   return json(200,await savePrivateTraining(db,session,training[1],now,input));
   }
   if(path==='/api/account/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){
@@ -138,6 +155,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
   if(path==='/api/account/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
   return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
  }catch(error){
+  if(training)return httpError('account',method==='POST'?trainingWriteError(error):trainingReadError(error),'training_unavailable');
   if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});
   return httpError('account',error,inbox?'inbox_unavailable':'player_unavailable');
  }

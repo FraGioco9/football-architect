@@ -11,6 +11,7 @@ import {augmentMonitoringDirectory,renderMonitoringShell} from './render-admin-m
 import {renderAdminContracts} from './render-admin-contracts.mjs';
 import {renderAdminLicenses} from './render-admin-licenses.mjs';
 import {renderInboxPage} from './render-inbox-page.mjs';
+import {renderTrainingPage} from './render-training-page.mjs';
 // Generates checked-in static app pages from the shared shell (Node.js 22, no npm).
 import {renderWorldCalendar,calendarBootstrap} from "./render-world-calendar.mjs";
 import {buildRoute} from "../assets/routes-registry.mjs";
@@ -370,6 +371,7 @@ function accountTemplate(name){
 }
 writeOutput("account/index.html",renderAccountPage(accountTemplate("account-profile"),"Profile",["account-settings.js"]));
 writeFinal('inbox/index.html',renderInboxPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('inbox-content')));
+writeFinal('clubs/_training/index.html',renderTrainingPage(readFileSync(new URL('../account/index.html',import.meta.url),'utf8'),accountTemplate('training-content')));
 // #858: derive a minimal public identity shell from the just-verified account
 // output, removing all account-specific bootstraps and private content.
 {

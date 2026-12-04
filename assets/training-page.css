@@ -1,0 +1,560 @@
+/* D13 Group Training: stable shared-shell geometry, no invented roster rows. */
+#training-page{min-width:0}
+#training-page [hidden]{display:none!important}
+.training-meta,.training-toolbar,.training-group-head,.training-program{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-height:36px}
+.training-meta{margin-top:12px;color:var(--muted);font-size:.875rem}
+.training-toolbar{justify-content:space-between;margin:10px 0}
+.training-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--fc-space-4,16px);align-items:start}
+.training-group{min-width:0;padding:12px;border:1px solid var(--border);border-radius:var(--fc-radius-panel,12px);background:var(--surface)}
+.training-group h2{flex:0 1 auto;min-width:0;margin:0;font-size:1rem;overflow-wrap:anywhere}
+.training-group-count{font-variant-numeric:tabular-nums;color:var(--muted)}
+.training-program{margin:8px 0;min-height:36px;flex-wrap:nowrap}
+.training-program-value{flex:1;min-width:0}
+.training-control{color:var(--text);background:var(--surface);border:1px solid var(--border);border-radius:6px;min-height:34px;font:inherit;max-width:100%;padding:4px 8px}
+.training-control:focus-visible,.training-grip:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.training-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:.8rem}
+.training-table th,.training-table td{height:36px;padding:4px 3px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.training-table th{color:var(--muted);font-weight:600}
+.training-table a{color:var(--text);text-decoration:underline;text-underline-offset:2px}
+.training-grip{display:inline-grid;place-items:center;cursor:grab;touch-action:none;width:22px;min-height:30px;color:var(--muted);user-select:none}
+.training-group.is-drop-target{outline:2px solid var(--focus);outline-offset:1px}
+.training-placeholder{display:inline-block;width:90px;height:12px;border-radius:4px;background:color-mix(in srgb,var(--muted) 15%,var(--surface))}
+.training-count-placeholder{width:2ch}.training-program .training-placeholder{width:110px}
+.training-status{min-height:22px;color:var(--muted);font-size:.875rem}
+.training-empty{color:var(--muted);text-align:center!important}
+.training-table .training-empty-phone{display:none}
+.training-help{position:relative;flex:none}
+.training-help-popup{position:absolute;left:calc(50% + var(--training-tooltip-shift,0px));right:auto;top:calc(100% + 4px);z-index:10;width:min(220px,70vw);padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-raised);color:var(--text);font-size:.8rem;overflow-wrap:anywhere;box-shadow:0 6px 14px #0002}
+@media(max-width:800px){.training-grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:420px){.training-group{padding:8px}.training-control{padding:4px}}
+
+/* D13-I05: one roster table; overlays never expand its rows. */
+.training-sort{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:inherit;padding:0;max-width:100%;overflow-wrap:anywhere}
+.training-individual-control{width:100%;z-index:auto}
+.training-individual-control:has([aria-expanded=true]){z-index:45}
+.training-target-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.training-choice-heading{font-size:.75rem;font-weight:650;color:var(--muted);padding:6px 8px 2px}
+
+
+/* D13-I06: floating non-modal actions, no content reflow when dirty. */
+.training-draft-status{position:fixed;z-index:65;left:var(--training-popup-center,50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);max-width:min(92vw,640px);width:max-content;margin:0;padding:10px 12px;border:1px solid var(--border);border-radius:12px;background:var(--surface-raised,var(--surface));box-shadow:0 6px 24px #0003;display:flex;align-items:center;gap:12px;flex-wrap:wrap;color:var(--text);font-size:.875rem}
+.training-save-actions{display:flex;gap:8px;margin-inline-start:auto}.training-save-label{min-width:0;max-width:100%;overflow-wrap:anywhere}.training-review-panel{flex-basis:100%;max-height:min(45vh,340px);overflow:auto;border-top:1px solid var(--border);padding-top:8px}.training-review-item{display:flex;flex-direction:column;gap:4px;padding:6px 0}.training-review-item select{width:100%}.training-review-notice{margin:4px 0}.training-review-panel [data-training-review-done]{margin-top:8px}
+#training-page{padding-bottom:calc(112px + env(safe-area-inset-bottom,0px))}
+@media(max-width:420px){.training-draft-status{max-width:calc(100vw - 24px);gap:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));padding:8px}.training-save-label{flex-basis:100%}}
+
+/* I08: identical known columns during neutral hydration; never invent rows. */
+.training-draft-status{max-width:min(var(--training-popup-width,92vw),640px);box-sizing:border-box}
+.training-table th,.training-table td{box-sizing:border-box}
+.training-individual-table .training-target-col{overflow:visible}
+.training-control:focus-visible,.training-sort:focus-visible,.training-individual-trigger:focus-visible{outline:2px solid var(--focus,currentColor);outline-offset:2px}
+.training-program-value{min-height:34px;display:flex;align-items:center;overflow-wrap:anywhere}
+.training-help-popup{box-sizing:border-box;max-width:min(220px,70vw,var(--training-tooltip-max,100vw));background:var(--surface-raised,var(--surface))}
+@media(prefers-reduced-motion:reduce){#training-page *,#training-page *::before,#training-page *::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+
+/* Training uses the same shell typography, dropdowns and compact table rhythm as Roster. */
+#training-title{margin:0;color:var(--text);font-size:var(--app-page-title-size);font-weight:780;letter-spacing:-.035em;line-height:1.2}
+#training-page .app-competition-tab{display:flex;align-items:center;justify-content:center;text-decoration:none}
+#training-page .app-competition-tabs{margin-top:var(--app-page-section-gap)}
+.training-meta{margin-top:var(--fc-space-4,16px);min-height:28px;gap:4px 8px;line-height:1.4}
+.training-meta [data-training-session]{color:var(--text);font-weight:650}
+.training-meta [data-training-readonly]{margin-inline-start:auto}
+.training-toolbar{margin:8px 0 4px;min-height:var(--fc-control-height-regular,44px);gap:8px}
+.training-status{margin:0 0 4px;min-height:18px;line-height:18px}
+.training-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,max(420px,calc((100% - var(--fc-space-4,16px))/2))),1fr));gap:var(--fc-space-4,16px)}
+.training-group{padding:var(--fc-space-3,12px);border-radius:var(--fc-radius-panel,14px)}
+.training-group:has(.language-trigger[aria-expanded=true]),.training-group:has(.training-info-button[aria-expanded=true]){position:relative;z-index:5}
+.training-group-head{min-height:32px;gap:8px;align-items:center}
+.training-group-head h2{line-height:1.3;font-weight:700}
+.training-group-actions{margin-inline-start:auto;display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.training-program{--training-program-control-height:28px;margin:8px 0 12px;min-height:var(--training-program-control-height);gap:8px}
+.training-program .training-menu-control{flex:1;min-width:0}
+.training-program-value{min-height:var(--training-program-control-height)}
+.training-program .training-placeholder{width:min(150px,65%)}
+.training-control{box-sizing:border-box;min-height:var(--fc-control-height-compact,32px);padding:5px 10px;border-radius:var(--fc-radius-control,10px);font-size:12px;line-height:1.3}
+button.training-control{cursor:pointer;font-weight:650}
+button.training-control:disabled{opacity:.55;cursor:default}
+.training-toolbar>button,.training-name-editor>button,.training-save-actions>button{min-height:var(--fc-control-height-regular,44px)}
+.training-help-popup{pointer-events:none;opacity:0;visibility:hidden;transform:translateX(-50%);padding:10px;border-radius:var(--fc-radius-control,10px);box-shadow:var(--fc-dropdown-shadow)}
+.training-info-button[aria-expanded=true]+.training-help-popup{visibility:visible;opacity:1}
+.training-menu-control{width:100%;min-width:0;max-width:100%;z-index:auto}
+.training-menu-control:has(.language-trigger[aria-expanded=true]){z-index:45}
+.training-menu-control .language-trigger,.training-menu-control>select{box-sizing:border-box;width:100%;min-width:0;min-height:var(--fc-control-height-regular,44px);height:var(--fc-control-height-regular,44px);padding:8px 10px;gap:8px;font-size:var(--fc-text-control,13px);line-height:1.3}
+.training-menu-control .training-target-label{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.training-menu-control .language-chevron{width:16px;height:16px}
+.training-menu-control .language-menu{box-sizing:border-box;min-width:0;width:max(100%,184px);max-width:min(280px,calc(100vw - 48px));padding:5px;overflow-y:auto;overscroll-behavior:contain}
+.training-menu-start .language-menu{inset-inline-start:0;inset-inline-end:auto}
+.training-program .language-menu{width:100%;max-width:100%}
+.training-menu-control .language-option{box-sizing:border-box;min-height:40px;padding:8px 10px;font-size:var(--fc-text-control,13px);overflow-wrap:anywhere}
+.training-menu-control .language-option[aria-disabled=true]{opacity:.5;cursor:default;background:transparent}
+.training-menu-compact .language-trigger,.training-menu-compact>select{min-height:var(--fc-control-height-compact,32px);height:var(--fc-control-height-compact,32px);padding:4px 6px;gap:3px;font-size:12px}
+.training-menu-compact .language-chevron{width:14px;height:14px}
+.training-individual-control .language-menu{inset-inline-start:auto;inset-inline-end:0;width:100%;min-width:0;max-width:100%}
+.training-menu-inline{flex-direction:column;align-items:stretch}
+.training-menu-inline .language-menu{position:relative;inset:auto;width:100%;max-width:100%;max-height:200px;margin-top:6px;box-shadow:none}
+.training-table{font-size:12px;line-height:1.3}
+.training-table th,.training-table td{padding:2px 6px;vertical-align:middle}
+.training-table thead th{height:42px;background:#172d30;color:var(--muted);font-weight:700;letter-spacing:.02em}
+html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A}
+.training-table thead th:first-child{border-start-start-radius:6px}
+.training-table thead th:last-child{border-start-end-radius:6px}
+.training-table tbody tr:last-child td{border-bottom:0}
+.training-table .training-move-col,.training-table .training-target-col{overflow:visible}
+.training-table td:has(>a){font-weight:650}
+.training-individual-table td.training-target-col{padding-block:2px}
+.training-individual-table .training-individual-control{z-index:auto}
+.training-individual-table .training-individual-control:has(.language-trigger[aria-expanded=true]){z-index:45}
+.training-draft-status{border-radius:var(--fc-radius-panel,14px);gap:8px 12px}
+/* Size the normal counter by a fixed localized plural sample, not the current
+   number. The same grid cell reserves both width and wrapped height. */
+.training-save-label-count{display:grid;grid-template-columns:minmax(0,1fr);width:max-content;font-variant-numeric:tabular-nums}
+.training-save-label-count>span,.training-save-label-count::before,.training-save-label-count::after{grid-area:1 / 1;min-width:0}
+.training-save-label-count::before,.training-save-label-count::after{visibility:hidden;pointer-events:none}
+.training-save-label-count::before{content:attr(data-unsaved-reserve)}
+.training-save-label-count::after{content:attr(data-saved-reserve)}
+/* Both states reserve the exact button padding, border and icon gap plus
+   two pixels of rounding tolerance. The sample never enters the DOM text. */
+.training-save-actions[data-saving-label]{--training-action-pad:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:max-content;max-width:100%}
+.training-save-actions[data-saving-label]::after,.training-save-actions[data-saved-label]::before{visibility:hidden;grid-area:1 / 2;align-self:center;pointer-events:none;box-sizing:border-box;border:1px solid transparent;padding-inline:var(--training-action-pad) calc(var(--training-action-pad) + 22px);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
+.training-save-actions[data-saving-label]::after{content:attr(data-saving-label)}
+.training-save-actions[data-saved-label]::before{content:attr(data-saved-label)}
+.training-save-actions :is([data-training-discard],[data-training-stay],[data-training-dialog-cancel]){grid-area:1 / 1}
+.training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]){grid-area:1 / 2}
+.training-save-actions[data-saving-label]>button{width:100%;height:var(--fc-control-height-compact,32px);min-height:var(--fc-control-height-compact,32px);padding:4px var(--training-action-pad);box-sizing:border-box;line-height:1.2}
+.training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]){background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;gap:6px}
+.training-save-actions :is([data-training-discard],[data-training-stay],[data-training-dialog-cancel]):enabled:hover{background:var(--fc-field-hover-bg,var(--surface-raised));border-color:var(--fc-field-hover-border,var(--focus))}
+.training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]):enabled:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.training-save-actions [data-training-save][aria-busy=true]{opacity:1;cursor:progress}
+ .training-save-actions [data-training-save][aria-busy=true]::before{content:"";width:12px;height:12px;flex:0 0 12px;box-sizing:border-box;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:training-save-spin .8s linear infinite}
+@keyframes training-save-spin{to{transform:rotate(1turn)}}
+.training-review-item{gap:6px}
+@media(max-width:620px){
+ .training-grid{grid-template-columns:minmax(0,1fr)}
+ .training-group{padding:8px}
+ .training-meta{margin-top:12px}
+ .training-toolbar{margin-bottom:4px}
+ .training-table th,.training-table td{padding-inline:4px}
+ .training-menu-compact .language-trigger{padding-inline:4px;gap:2px}
+ .training-menu-control .language-option{min-height:44px}
+}
+@media(max-width:360px){.training-group-actions{flex-basis:100%}}
+
+/* Training table geometry: one width contract for skeleton, populated and
+   read-only states. The name column always receives the remaining width. */
+.training-group{container-type:inline-size}
+[data-training-individual]{container-type:inline-size;min-width:0}
+.training-table{
+ --training-flag-col-width:32px;
+ --training-grip-col-width:24px;
+ --training-age-col-width:38px;
+ --training-positions-col-width:clamp(76px,17cqi,112px);
+ --training-move-col-width:40px;
+ --training-target-col-width:clamp(148px,30%,280px);
+ color:var(--text);font-size:13px;font-variant-numeric:tabular-nums;
+ border-collapse:separate;border-spacing:0;
+}
+.training-table :is(th,td){height:36px;padding:2px 6px;line-height:18px;vertical-align:middle}
+.training-table thead th{height:42px;font-size:12px;line-height:1.2}
+.training-table :is(th,td):is(.training-grip-col,.training-grip-reserve){width:var(--training-grip-col-width);padding-inline:0;text-align:center}
+.training-table :is(th,td).training-flag-col{width:var(--training-flag-col-width);padding-inline:4px;text-align:center}
+.training-table :is(th,td).training-age-col{width:var(--training-age-col-width);padding-inline:2px;text-align:center}
+.training-table :is(th,td).training-positions-col{width:var(--training-positions-col-width);text-align:left}
+.training-table :is(th,td):is(.training-move-col,.training-move-reserve){width:var(--training-move-col-width);text-align:center;padding-inline:3px}
+.training-table :is(th,td).training-target-col{width:var(--training-target-col-width);text-align:left}
+.training-table td.training-move-col,.training-individual-table td.training-target-col{padding-block:1px}
+.training-table .training-name-col{text-align:left}
+.training-table tbody .training-name-col{font-weight:650}
+.training-player-name,.training-positions-text,.training-heading-text,.training-readonly-target{display:block;min-width:0;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.training-table .training-player-name{line-height:18px;color:inherit;text-decoration:none}
+.training-table a.training-player-name:hover,.training-table a.training-player-name:focus-visible{text-decoration:underline}
+.training-table .app-players-nationality-flag{display:block;width:20px;height:15px;object-fit:contain;margin-inline:auto;flex:none}
+.training-flag-fallback{display:block;font-size:10px;line-height:15px;text-align:center;white-space:nowrap}
+.training-grip{display:flex;align-items:center;justify-content:center;width:100%;height:30px;min-height:30px;line-height:1;font-size:16px}
+.training-sort.app-players-sort-button{display:flex;width:100%;height:36px;min-height:36px;gap:2px;justify-content:flex-start;overflow:hidden;padding:0;white-space:nowrap}
+.training-sort .training-heading-text{flex:0 1 auto}
+.training-sort-chevron{flex:0 0 12px;width:12px;height:12px;visibility:hidden;transform-origin:center}
+.training-table th[aria-sort=ascending] .training-sort-chevron{visibility:visible;transform:rotate(180deg)}
+.training-table th[aria-sort=descending] .training-sort-chevron{visibility:visible}
+.training-flag-col .training-sort,.training-age-col .training-sort{justify-content:center}
+.training-table .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
+.training-program .training-menu-list[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
+.training-individual-table{font-size:14px}
+.training-individual-table :is(th,td).training-name-col{width:var(--training-name-col-width)}
+.training-individual-table .training-individual-control{max-width:368px;margin-inline-start:auto}
+.training-individual-table :is(th,td).training-spacer-col{width:var(--training-spacer-col-width);padding:0}
+.training-individual-table .training-target-col .training-heading-text{max-width:368px;margin-inline-start:auto}
+.training-individual-table .training-menu-compact .language-trigger{font-size:var(--fc-text-control,13px);padding-inline:8px;gap:6px}
+.training-individual-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
+.training-individual-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
+.training-individual-menu .language-option{padding-inline-start:14px;min-height:32px;font-size:var(--fc-text-control,13px)}
+.training-menu-list .language-option[aria-disabled=true]{cursor:default}
+@container(max-width:600px){
+ .training-individual-control .language-menu{width:100%;min-width:0;max-width:100%}
+}
+.training-group .training-move-col .language-trigger{justify-content:center;padding-inline:0}
+.training-group .training-move-col .training-heading-text{visibility:hidden}
+@container(max-width:390px){
+ .training-group .training-table{--training-grip-col-width:20px;--training-flag-col-width:28px;--training-age-col-width:36px;--training-positions-col-width:clamp(72px,18cqi,84px);--training-move-col-width:40px}
+ .training-group .training-table :is(th,td){padding-inline:4px}
+ .training-group .training-table :is(th,td):is(.training-grip-col,.training-grip-reserve){padding-inline:0}
+ .training-group .training-table :is(th,td).training-flag-col{padding-inline:4px}
+ .training-group .training-table :is(th,td).training-age-col{padding-inline:2px}
+ .training-group .training-table :is(.training-move-col,.training-move-reserve){padding-inline:2px}
+}
+
+/* Training: one compact session/action row, no redundant group-total label
+   or reserved blank status line. Actual errors remain in the live region. */
+.training-topline{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;min-height:44px;margin:var(--fc-space-3,12px) 0;flex-wrap:wrap}
+.training-topline .training-meta{flex:1 1 160px;min-height:0;margin:0;gap:4px 6px}
+.training-topline .training-meta [data-training-readonly]{margin-inline-start:0}
+.training-topline .training-toolbar{flex:0 0 auto;min-height:0;margin:0 0 0 auto;justify-content:flex-end}
+.training-topline .training-toolbar:empty{display:none}
+.training-topline .training-toolbar>.training-placeholder{width:96px;height:var(--fc-control-height-regular,44px);border-radius:var(--fc-radius-control,10px)}
+.training-topline .training-toolbar>button{min-height:var(--fc-control-height-regular,44px)}
+#training-page[data-training-phase=loading] .training-status,.training-status:empty{position:absolute;width:1px;height:1px;min-height:0;margin:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.training-status:not(:empty){margin:0 0 8px}
+.training-group-head{min-height:28px}
+.training-program{margin:6px 0 8px}
+.training-group-count{line-height:1.2}
+.training-dialog.app-search-dialog{width:min(380px,calc(100vw - 28px));max-width:380px;color:var(--text)}
+.training-dialog-panel.app-search-panel{padding:16px;gap:12px;border-color:var(--border);border-radius:var(--fc-radius-panel,14px);background:var(--surface);color:var(--text);overflow-y:auto}
+.training-dialog-header{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.training-dialog-header h2{margin:0;font-size:var(--fc-text-panel-heading,18px);font-weight:750;line-height:1.3}
+.training-dialog .app-search-close{color:var(--muted)}
+.training-name-editor{display:flex;flex-direction:column;gap:8px;margin:0}
+.training-dialog-label{font-size:13px;font-weight:650;color:var(--muted);user-select:none;-webkit-user-select:none;cursor:default}
+.training-name-editor input{box-sizing:border-box;width:100%;min-width:0;min-height:var(--fc-control-height-regular,44px);font-size:16px}
+.training-dialog-actions{display:flex;justify-content:flex-end;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px}
+.training-dialog-actions .training-control{min-height:var(--fc-control-height-regular,44px)}
+.training-dialog-actions[data-saving-label]>.training-control{min-height:var(--fc-control-height-compact,32px)}
+.training-dialog-primary{border-color:var(--focus);font-weight:700}
+.training-dialog-message,.training-dialog-error{margin:0;font-size:13px;line-height:1.4;overflow-wrap:anywhere}
+.training-dialog-error{color:var(--danger,var(--text))}
+.training-dialog.is-closing{pointer-events:none}
+@keyframes training-popup-in{from{opacity:0;transform:translateY(-5px)}to{opacity:1;transform:translateY(0)}}
+.training-menu-list:not([hidden]),.training-review-panel{animation:training-popup-in 160ms ease-out both}
+@media(max-width:620px){
+ .training-topline{gap:6px 8px}
+ .training-topline .training-meta{font-size:12px;flex-basis:140px}
+ .training-dialog-panel.app-search-panel{padding:12px}
+ .training-group-head{min-height:28px}
+}
+@media(prefers-reduced-motion:reduce){.training-dialog::backdrop,.training-dialog-panel,.training-menu-list,.training-help-popup,.training-review-panel,.training-draft-status{animation:none!important}}
+
+/* Consistent vector icons; one pointer-based drag interaction for mouse,
+   pen and touch. Drag ghost never intercepts the destination hit-test. */
+.training-help .training-info-button{display:grid;place-items:center;box-sizing:border-box;width:var(--training-program-control-height);height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding:0;background:var(--surface);color:var(--muted)}
+.training-info-button svg{display:block;flex:none;width:16px;height:16px}
+.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
+@media(hover:hover) and (pointer:fine){.training-help .training-info-button:hover{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}}
+.training-grip{border:0;background:transparent;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.training-grip svg{pointer-events:none;flex:none}
+#training-page.is-training-dragging,#training-page.is-training-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.training-table tr.is-dragging{opacity:.45}
+.training-group.is-drop-target{outline:2px solid var(--focus);outline-offset:1px;background:color-mix(in srgb,var(--focus) 8%,var(--surface))}
+.training-drag-ghost{position:fixed;z-index:2147482996;pointer-events:none;max-width:min(240px,calc(100vw - 16px));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 12px;border:1px solid var(--focus);border-radius:var(--fc-radius-control,10px);background:var(--surface);color:var(--text);font-size:13px;font-weight:650;box-shadow:var(--fc-dropdown-shadow);user-select:none}
+
+/* Training group actions use the same compact icon geometry as the info control. */
+.training-group-actions .training-icon-action{display:grid;place-items:center;box-sizing:border-box;width:28px;height:28px;min-height:28px;padding:0;color:var(--muted);background:var(--surface)}
+.training-icon-action svg{width:16px;height:16px;display:block}
+.training-group-actions .training-icon-action:hover,.training-group-actions .training-icon-action:focus-visible{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
+.training-group-actions [data-training-delete]:hover,.training-group-actions [data-training-delete]:focus-visible{color:var(--danger,var(--text))}
+.training-program-menu .training-choice-group+.training-choice-group{margin-top:5px;padding-top:5px;border-top:1px solid var(--border)}
+.training-program-menu .training-choice-heading{padding:7px 10px 5px;color:var(--text);font-size:11px;font-weight:750;line-height:1.3;letter-spacing:.035em;text-transform:uppercase}
+.training-program-menu .training-choice-group>.language-option{min-height:var(--training-program-control-height);padding:4px 10px 4px 14px;line-height:1.3}
+/* Full-width page state, not a leftover session or empty roster. */
+#training-page .training-status.training-failure{position:static;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;box-sizing:border-box;max-width:100%;min-height:clamp(240px,38vh,360px);margin:var(--app-page-section-gap,16px) 0 0;padding:24px 20px;border:1px solid var(--border);border-radius:var(--fc-radius-panel,14px);background:var(--surface);text-align:center;line-height:1.4;overflow-wrap:anywhere}
+.training-failure-symbol{display:grid;place-items:center;width:48px;height:48px;border:1px solid var(--border);border-radius:50%;background:var(--surface-raised,var(--surface));color:var(--muted)}
+.training-failure-symbol svg{width:24px;height:24px}
+.training-failure-heading{font-size:var(--fc-text-panel-heading,18px);font-weight:750;color:var(--text)}
+.training-failure-description{max-width:420px;color:var(--muted);font-size:13px}
+.training-failure-actions{display:flex;justify-content:center;margin-top:4px}
+.training-failure-actions .app-link{width:auto;min-height:var(--fc-control-height-compact,32px);padding:5px 12px}
+
+/* Same action pair as the floating draft controls; field errors remain
+   beside the buttons (stack only when the translated copy needs space). */
+#training-page{overflow-anchor:none}
+.training-name-footer{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px;margin-top:4px}
+.training-name-footer>.training-dialog-error{flex:1 1 130px;min-width:0;font-size:12px}
+.training-name-footer>.training-group-dialog-actions{flex:0 1 auto;margin:0 0 0 auto}
+.training-group-dialog-actions{margin-inline-start:auto}
+.training-delete-name{margin:0;color:var(--text);font-size:14px;font-weight:700;overflow-wrap:anywhere}
+.training-help-popup{text-align:center}
+.training-name-editor input[aria-invalid=true]{border-color:var(--danger,var(--focus))}
+
+/* Fit the actual content column, including when a desktop sidebar is open.
+   Do not mask overflow with a page-wide clip: menus and focus rings stay usable. */
+#training-page,.training-grid,.training-group,.training-topline,.training-table,[data-training-individual]{box-sizing:border-box;min-width:0;max-width:100%}
+#training-page{width:100%}
+#training-page .app-competition-tabs{min-width:0;max-width:100%}
+#training-page .app-competition-tab{flex:0 1 var(--fc-tab-width-regular);min-width:0}
+.training-group-head,.training-group-actions,.training-program,.training-meta,.training-topline .training-toolbar{min-width:0;max-width:100%}
+.training-topline .training-toolbar{flex-shrink:1}
+.training-draft-status{max-width:min(var(--training-popup-width,92vw),calc(100vw - 24px),640px)}
+.training-save-label,.training-save-actions,.training-review-item{min-width:0;max-width:100%}
+
+/* Selected target, keyboard focus and real pointer movement are distinct.
+   Do not paint a hover on a capped attribute or under a stationary pointer
+   while the menu scrolls. Scoped to Training; other shared menus are unchanged. */
+.training-menu-list .language-option[aria-disabled=true],
+.training-menu-list .language-option[aria-disabled=true]:hover,
+html[data-theme="light"] .training-menu-list .language-option[aria-disabled=true]:hover,
+html[data-theme="light"] .training-menu-list .language-option[aria-disabled=true][data-active=true]{background:transparent;color:var(--muted);opacity:.55;cursor:default}
+.training-menu-list[data-pointer-scrolling] .language-option:not([aria-selected=true]):not([data-active=true]):hover,
+html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent}
+.training-menu-list[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
+html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
+
+/* Size Individual against the actual pane, not the viewport/sidebar breakpoint.
+   Fluid columns keep the player and target usable on either side of 720px and
+   around 1024px; the original Players widths return on a sufficiently wide pane. */
+.training-individual-table{
+ --training-flag-col-width:clamp(28px,calc(4.3334cqi + 15px),54px);
+ --training-age-col-width:clamp(54px,calc(7.5cqi + 10.5px),78px);
+ --training-positions-col-width:clamp(78px,calc(24cqi - 16px),200px);
+ --training-target-col-width:min(clamp(118px,calc(32cqi + 24px),400px),calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - 48px));
+ --training-name-col-width:min(248px,calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - var(--training-target-col-width)));
+ --training-spacer-col-width:auto;
+}
+.training-individual-table :is(th,td){padding-inline:clamp(4px,1cqi,16px)}
+.training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
+.training-individual-table :is(th,td).training-age-col{padding-inline:2px}
+@container(max-width:720px){
+ .training-individual-table{font-size:13px}
+ .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:5px;gap:3px}
+}
+@container(max-width:390px){
+ .training-individual-table{font-size:12px}
+ .training-individual-table :is(th,td){padding-inline:4px}
+ .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
+}
+@container(min-width:900px){
+ .training-individual-table{--training-flag-col-width:var(--app-players-flag-width);--training-age-col-width:var(--app-players-age-width);--training-positions-col-width:var(--app-players-positions-width);--training-name-col-width:var(--app-players-name-width)}
+ .training-individual-table :is(th,td){padding-inline:16px}
+ .training-individual-table :is(th,td).training-flag-col,.training-individual-table :is(th,td).training-age-col{padding-inline:8px}
+}
+
+/* Success replaces the Saving indicator without changing the action grid. */
+.training-save-actions [data-training-saved]{opacity:1;cursor:default}
+.training-save-actions [data-training-saved] svg{width:12px;height:12px;flex:0 0 12px}
+
+/* Responsive labels and shared Players position disclosure. */
+.training-mobile-label{display:none}
+.training-dialog-error{color:var(--danger,#d94f4f)}
+#training-page :is(button,[role=option],.training-dialog a){touch-action:manipulation}
+@media(max-width:720px){
+ .training-table .training-positions-col,.training-table .training-age-col{font-variant-numeric:tabular-nums;white-space:nowrap}
+ .training-table .training-positions-col .fc-positions-layout{gap:4px}
+ .training-table .training-positions-col .fc-positions-more{touch-action:manipulation}
+ .training-dialog .app-search-close{min-width:36px;min-height:36px;touch-action:manipulation}
+ .training-dialog-panel.app-search-panel{max-height:min(78dvh,560px);overscroll-behavior:contain}
+ .training-group-actions .training-icon-action{width:32px;height:32px;min-height:32px}
+ .training-draft-status{font-size:12px;gap:6px;max-width:min(var(--training-popup-width,92vw),calc(100vw - 16px),640px)}
+ .training-draft-status>.training-save-label{flex:0 1 auto;min-width:0}
+ .training-draft-status>.training-save-label-count{width:max-content;flex:1 1 112px}
+ .training-draft-status>.training-save-actions{gap:4px;flex-shrink:0}
+ .training-draft-status>.training-save-actions[data-saving-label]{--training-action-pad:6px}
+}
+
+/* Group program generator and information button share one height. */
+.training-program .training-program-menu :is(.language-trigger,select){box-sizing:border-box;height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding-block:2px}
+
+@media(hover:none){
+ .training-menu-list .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent;color:var(--muted)}
+ .training-menu-list .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
+ html[data-theme="light"] .training-menu-list .language-option:not([aria-selected=true]):not([data-active=true]):hover{background:transparent;color:var(--muted)}
+ html[data-theme="light"] .training-menu-list .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
+}
+
+/* Touch hit targets: keep passive labels/ornaments from consuming a tap.
+   The native dialog lives in the body/top layer, outside Training containment. */
+.training-dialog [hidden]{display:none!important}
+.training-dialog button,.training-dialog input{touch-action:manipulation}
+.training-dialog .app-search-close svg,#training-page button:not(.training-grip) svg{pointer-events:none}
+.training-draft-status[inert]{pointer-events:none}
+@media (hover:none) and (pointer:coarse){
+ .training-menu-list:not([hidden]),.training-review-panel,.training-dialog-panel.app-search-panel{animation:training-touch-in 160ms ease-out both}
+ .training-dialog.is-closing .training-dialog-panel{animation:training-touch-out 140ms ease-in both}
+ #training-page .training-grip{touch-action:none}
+ #training-page .training-menu-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
+ #training-page .training-menu-list .language-option{touch-action:pan-y}
+ .training-dialog .training-dialog-actions>button{min-height:40px;height:40px}
+ .training-dialog .training-name-editor input{font-size:16px}
+}
+
+/* Fade without translating hit targets on touch. Honor reduced motion. */
+@keyframes training-touch-in{from{opacity:0}to{opacity:1}}
+@keyframes training-touch-out{from{opacity:1}to{opacity:0}}
+@media(max-width:720px){
+ .training-individual-table .training-target-col{padding-inline:3px}
+ .training-individual-table .training-menu-compact .language-trigger{width:100%;min-width:0;padding-inline:5px;gap:3px}
+ .training-individual-control .language-menu{width:100%;min-width:0;max-width:100%;padding:4px}
+ .training-individual-menu .language-option{min-height:32px;padding:5px 6px;font-size:12px}
+ .training-individual-menu .training-choice-heading{padding:5px 6px;font-size:10px}
+ .training-individual-menu .training-choice-group+.training-choice-group{margin-top:4px;padding-top:4px}
+ .training-topline .training-toolbar>button,.training-draft-status .training-save-actions>button{min-height:40px}
+}
+
+/* Mobile Positions tooltip uses the same motion timing as Info. */
+@media(hover:none) and (pointer:coarse){
+ .fc-positions-popup[data-training-tooltip]{animation:training-touch-in 160ms ease-out both}
+ .fc-positions-popup[data-training-tooltip].is-closing{animation:training-touch-out 140ms ease-in both}
+}
+
+.training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}
+
+/* D13 interaction motion, desktop and touch. No geometry changes on buttons:
+   the hovered/pressed surface, focus and disabled feedback use site timing. */
+#training-page :is(button,.app-link,.language-option,select),
+.training-dialog :is(button,input,.app-link){
+ transition:var(--fc-field-transition,border-color 160ms ease,box-shadow 180ms ease,background-color 160ms ease),color 160ms ease,opacity 160ms ease,filter 120ms ease;
+}
+@media(hover:hover){
+ #training-page button.training-control:enabled:not(.app-link-primary):not(.training-grip):hover,
+ .training-dialog button.training-control:enabled:not(.app-link-primary):hover{
+  background:var(--fc-field-hover-bg,var(--surface-raised,var(--surface)));
+  border-color:var(--fc-field-hover-border,var(--focus));color:var(--text);
+ }
+ #training-page button.training-grip:enabled:hover{color:var(--text)}
+}
+#training-page :is(button:enabled,.language-option:not([aria-disabled=true])):active,
+.training-dialog button:enabled:active{filter:brightness(.91)}
+.training-menu-list[data-training-menu-motion]{animation:none!important}
+.training-menu-list[data-training-menu-closing]{pointer-events:none}
+.training-menu-control:has(.training-menu-list[data-training-menu-closing]){z-index:45}
+.training-group:has(.training-menu-list[data-training-menu-closing]),
+.training-group:has(.training-help-popup[data-training-tooltip-closing]){position:relative;z-index:5}
+.training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
+.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
+@media(prefers-reduced-motion:reduce){
+ #training-page :is(button,.app-link,.language-option,select),
+ .training-dialog :is(button,input,.app-link),.training-help-popup,
+ .training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
+}
+
+/* Every program Info (permanent and custom) uses the explicit reversible
+   opacity lifecycle. Keep the final CSS state after the effect is removed. */
+.training-help-popup[data-training-tooltip-motion],
+.training-info-button[aria-expanded=true]+.training-help-popup[data-training-tooltip-motion]{
+ transition:none!important;transform:translateX(-50%);pointer-events:none;
+}
+.training-help-popup[data-training-tooltip-closing]{visibility:visible}
+.training-group:has(.training-info-button[aria-expanded=true]){position:relative;z-index:6}
+.training-help .training-info-button{transition:background-color 160ms ease,border-color 160ms ease,color 160ms ease,box-shadow 180ms ease,filter 120ms ease}
+@media(hover:none),(pointer:coarse){
+ .training-help .training-info-button[aria-expanded=false]{background:var(--surface);color:var(--muted);border-color:var(--border)}
+ .training-help .training-info-button[aria-expanded=true]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text);border-color:var(--fc-field-hover-border,var(--focus))}
+ .training-help .training-info-button:enabled:active{filter:brightness(.91)}
+}
+@media(prefers-reduced-motion:reduce){
+ .training-help .training-info-button,.training-help-popup[data-training-tooltip-motion]{transition:none!important}
+ .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,
+ .fc-positions-popup[data-training-tooltip],.fc-positions-popup[data-training-tooltip].is-closing{animation:none!important}
+}
+
+/* Compact copy follows the available table width. Keep abbreviated names on
+   mobile even when Group has a single, relatively wide card. */
+@container(max-width:720px){
+ .training-individual-table .training-full-label{display:none}
+ .training-individual-table .training-mobile-label{display:inline}
+}
+@container(max-width:440px){
+ .training-group .training-full-label{display:none}
+ .training-group .training-mobile-label{display:inline}
+}
+@media(max-width:720px){
+ .training-group .training-full-label{display:none}
+ .training-group .training-mobile-label{display:inline}
+}
+
+/* Reserve room below the baseline inside every ellipsis box. Do not clip
+   descenders or underline decoration to a font-height-sized flex item.
+   Row heights, trigger hitboxes and popup overflow remain unchanged. */
+.training-table :is(.training-player-name,.training-positions-text,.training-heading-text,.training-readonly-target,.training-target-label,.fc-positions-visible),
+.training-menu-control .training-target-label{
+ box-sizing:border-box;line-height:1.45;padding-block:2px;
+}
+.training-table .training-player-name{line-height:1.45}
+.training-sort.app-players-sort-button{align-items:center;line-height:1.4}
+.training-table .training-positions-col{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.training-table .training-target-col .training-heading-text{margin-inline-start:auto}
+
+/* Header labels must not use the body-cell ellipsis contract. Keep full
+   Positions / Player / Age / Individual copy even on compact panes; longer
+   translations may wrap instead of disappearing. The arrow has its own slot. */
+.training-table thead th .training-heading-text{
+ white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:1.35;
+}
+.training-table thead .training-sort.app-players-sort-button{
+ height:auto;min-height:36px;overflow:visible;white-space:normal;
+}
+.training-table thead .training-sort .training-heading-text{flex:0 1 auto}
+.training-table thead .training-sort-chevron{flex-shrink:0}
+@container(max-width:440px){
+ .training-table thead th{font-size:11px;letter-spacing:0}
+ .training-table thead th.training-positions-col{padding-inline:4px}
+ .training-individual-table thead .training-sort.app-players-sort-button{gap:2px}
+ .training-individual-table thead .training-sort-chevron{flex-basis:10px;width:10px;height:10px}
+ }
+
+/* First paint: reserve the same sort slot in the static header and the
+   hydrated one. Age remains centered over the values, regardless of sorting. */
+.training-individual-table thead{--training-sort-slot:14px}
+.training-individual-table[aria-hidden=true] thead :is(.training-name-col,.training-positions-col) .training-heading-text{padding-inline-end:var(--training-sort-slot)}
+/* Same single-line Age geometry across languages; give translated labels
+   the available width rather than reserving more than the actual arrow. */
+.training-individual-table thead .training-age-col .training-sort.app-players-sort-button{
+ position:relative;display:flex;justify-content:center;align-items:center;
+ height:auto;min-height:36px;padding:0;
+}
+.training-individual-table thead .training-age-col .training-heading-text{
+ display:flex;align-items:center;justify-content:center;min-height:36px;
+ max-width:100%;width:100%;padding:2px 10px;text-align:center;white-space:nowrap;overflow-wrap:normal;
+}
+.training-individual-table thead .training-age-col .training-sort-chevron{
+ position:absolute;inset:50% 0 auto auto;width:10px;height:10px;translate:0 -50%;
+}
+@container(max-width:440px){
+ .training-individual-table thead{--training-sort-slot:12px}
+}
+
+/* Compact Player heading may borrow the otherwise empty flag header, not
+   the flag or player body cells. Keep a separate nationality sort hitbox in
+   Individual and reserve identical space before hydration. */
+@container(max-width:720px){
+ .training-individual-table{--training-player-header-borrow:max(0px,calc(var(--training-flag-col-width) - 16px))}
+ .training-individual-table thead th.training-flag-col .training-sort{
+  width:12px;min-width:12px;max-width:12px;justify-content:center;margin-inline:0 auto;
+ }
+ .training-individual-table thead th.training-name-col .training-sort,
+ .training-individual-table[aria-hidden=true] thead th.training-name-col .training-heading-text{
+  position:relative;inset-inline-start:calc(-1 * var(--training-player-header-borrow));
+  width:calc(100% + var(--training-player-header-borrow));max-width:none;
+ }
+}
+@container(max-width:440px){
+ .training-group .training-table{--training-player-header-borrow:var(--training-flag-col-width)}
+ .training-group thead th.training-name-col .training-heading-text{
+  position:relative;inset-inline-start:calc(-1 * var(--training-player-header-borrow));
+  width:calc(100% + var(--training-player-header-borrow));max-width:none;
+ }
+}
+
+/* Phone-width Training: remove the entire flag column from the layout,
+   including its header and sort hitbox. CSS applies before hydration and
+   on resize, without changing the roster data or wider-table geometry. */
+@media(max-width:480px){
+ .training-group .training-table,.training-individual-table{
+  --training-flag-col-width:0px;
+  --training-player-header-borrow:0px;
+ }
+ #training-page .training-table :is(th,td).training-flag-col{display:none}
+ .training-table .training-empty-wide{display:none}
+ .training-table .training-empty-phone{display:table-cell}
+ /* Individual starts at Player when Flag is hidden; Group keeps its grip slot. */
+ .training-individual-table thead th.training-name-col{border-start-start-radius:6px}
+ .training-individual-table thead th.training-name-col .training-sort,
+ .training-individual-table[aria-hidden=true] thead th.training-name-col .training-heading-text,
+ .training-group thead th.training-name-col .training-heading-text{
+  inset-inline-start:0;width:100%;max-width:100%;
+ }
+}

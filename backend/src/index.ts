@@ -5,6 +5,7 @@ import {httpJson,routeMethod} from './http-contract.ts';
 import {assertEnvironmentPool,resolveAccountConfiguration} from './environment-pool.ts';
 import {handleAdmin,type AdminEnv} from './http-admin.ts';
 import {handlePlayer,type PlayerEnv} from './http-player.ts';
+import {trainingRoute} from './api-route-inventory.mjs';
 import {cloudflareEmailDeliveries,type CloudflareDeliveryEnv} from './cloudflare-email-delivery.ts';
 import {gmailEmailDeliveries,type GmailDeliveryEnv} from './gmail-email-delivery.ts';
 import {localInboxDeliveries,handleLocalInbox,type LocalInboxEnv} from './local-dev-inbox.ts';
@@ -50,6 +51,8 @@ export default {
         return json(200,{schemaVersion:1,pool:'dev-preview',origin:c.origin,sharedWorld:true,separateSignIn:true});
       }catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
+    // D13 is a club resource, but it is private; dispatch before public reads.
+    if(trainingRoute(url.pathname))return handlePlayer(request,env);
     if(url.pathname.startsWith('/api/')&&!url.pathname.startsWith('/api/account/')&&!url.pathname.startsWith('/api/admin/')){
       try{await assertEnvironmentPool(env)}catch{return json(503,{error:{code:'environment_unavailable'}})}
     }
