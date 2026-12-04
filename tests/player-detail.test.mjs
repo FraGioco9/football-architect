@@ -914,10 +914,10 @@ test('#822 signing timestamp includes local time and Representation has a balanc
  const makeButton=()=>({dataset:{},setAttribute(){},addEventListener(){}});
  const format=runInNewContext(js.slice(begin,end)+'\ncontractSignedDate',{document:{createElement:makeButton},hideContractTimeTooltip:()=>{}});
  for(const locale of ['en','it','de','es','fr']){
-  const stamp='2026-11-28T17:35:00Z';
-  assert.equal(format(stamp,locale,false),new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp)));
+  const stamp=new Date(2026,2,4,17,35).toISOString();
+  assert.equal(format(stamp,locale,false),'04/03/2026, '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
   const mobile=format(stamp,locale,true);
-  assert.equal(mobile.textContent,new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(stamp)));
+  assert.equal(mobile.textContent,'04/03/2026');
   assert.equal(mobile.dataset.contractTime,new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
  }
  assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);

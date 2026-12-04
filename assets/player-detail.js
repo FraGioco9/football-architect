@@ -448,12 +448,12 @@
  }
  function contractSignedDate(signedAt,locale,compact){
   const timestamp=new Date(signedAt);
-  if(!compact)return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp);
+  if(!compact)return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
   const trigger=document.createElement('button');trigger.type='button';
   trigger.className='app-player-stats-header-trigger app-player-contract-date-trigger';
-  trigger.textContent=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(timestamp);
+  trigger.textContent=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp);
   trigger.dataset.contractTime=new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
-  trigger.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp));
+  trigger.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp));
   trigger.addEventListener('click',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('focus',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('blur',hideContractTimeTooltip);
