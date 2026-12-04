@@ -1368,7 +1368,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=overview] tbody tr td:nth-child(4)')?.textContent==='31'");
      const domesticIds=['/players/1002','/players/1003','/players/1001'];
      assert.deepEqual(await ids(),domesticIds,'hidden Domestic goals order differs from All goals order');
-     assert.deepEqual(sortedRosterRequests.slice(readStart).sort(),['/api/clubs/IT-1/roster/stats?season=1','/api/clubs/IT-1/roster?denomination=cc2'].sort());
+     assert.deepEqual(sortedRosterRequests.slice(readStart).sort(),['/api/clubs/IT-1/roster/stats?season=1','/api/clubs/IT-1/roster'].sort());
      await run("document.querySelector('[data-club-roster-view=stats]').click()");
      await wait("document.querySelector('.club-roster[aria-busy=false][data-roster-mode=stats] tbody tr td:nth-child(6)')?.textContent==='3'");
      assert.deepEqual(await ids(),domesticIds);

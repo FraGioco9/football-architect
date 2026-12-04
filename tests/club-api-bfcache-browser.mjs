@@ -47,12 +47,12 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
    window.__fcBfcachePageshow=[];
    window.addEventListener('pageshow',event=>window.__fcBfcachePageshow.push(event.persisted));
   });
-  await page.route('**/api/player/permissions',route=>route.fulfill({
+  await page.route('**/api/account/permissions',route=>route.fulfill({
    status:401,contentType:'application/json',body:'{}'
   }));
   for(const [path,payload] of payloads){
    const body=JSON.stringify(payload);
-   await page.route('**'+path+(path===rosterPath?'?denomination=cc2':''),route=>route.fulfill({
+   await page.route('**'+path,route=>route.fulfill({
     status:200,contentType:'application/json',body
    }));
   }

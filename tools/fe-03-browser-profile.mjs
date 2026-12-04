@@ -48,7 +48,7 @@ try{
      localStorage.setItem('football-conductor:language',v.language)}catch{}
    },profile);
    await context.addInitScript(beginScript);
-   if(route.path.startsWith('/account/'))await context.route('**/api/player/session',req=>
+   if(route.path.startsWith('/account/'))await context.route('**/api/account/session',req=>
     req.fulfill({status:401,contentType:'application/json',body:'{}'}));
    const page=await context.newPage(),responses=[];
    page.on('response',r=>responses.push({status:r.status(),url:r.url(),type:r.request().resourceType()}));

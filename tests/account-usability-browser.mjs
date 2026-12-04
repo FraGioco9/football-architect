@@ -13,8 +13,8 @@ try{
    await context.addInitScript(({language,theme})=>{localStorage.setItem('football-conductor:language',language);localStorage.setItem('football-conductor:theme',theme);},{language,theme});
    const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
    let writes=0,status=202;
-   await page.route('**/api/player/session',r=>r.fulfill({status:401,body:'{}'}));
-   await page.route('**/api/player/register',r=>{writes++;return r.fulfill({status,body:status===409?'{"error":{"code":"username_unavailable"}}':'{}',contentType:'application/json'});});
+   await page.route('**/api/account/session',r=>r.fulfill({status:401,body:'{}'}));
+   await page.route('**/api/account/register',r=>{writes++;return r.fulfill({status,body:status===409?'{"error":{"code":"username_unavailable"}}':'{}',contentType:'application/json'});});
    await page.goto('http://app.localhost:2000/account/register/');
    const password=page.locator('[name=password]'),toggle=page.locator('[data-password-toggle]').first();
    assert.equal(await toggle.count(),1,'Password visibility control exists');
@@ -62,8 +62,8 @@ try{
   try{
    await context.addInitScript(lang=>localStorage.setItem('football-conductor:language',lang),language);
    const page=await context.newPage();let status=202;
-   await page.route('**/api/player/password-reset/request',r=>r.fulfill({status,body:'{}',contentType:'application/json'}));
-   await page.route('**/api/player/password-reset/complete',r=>r.fulfill({status:200,body:'{}',contentType:'application/json'}));
+   await page.route('**/api/account/password-reset/request',r=>r.fulfill({status,body:'{}',contentType:'application/json'}));
+   await page.route('**/api/account/password-reset/complete',r=>r.fulfill({status:200,body:'{}',contentType:'application/json'}));
    await page.goto('http://app.localhost:2000/account/recover/');
    await page.locator('[name=email]').fill('synthetic@example.invalid');await page.locator('#request-button').click();
    await page.waitForFunction(()=>document.getElementById('message').dataset.kind==='success');
@@ -81,13 +81,13 @@ try{
  const account=await browser.newContext();
  try{
   const page=await account.newPage();
-  await page.route('**/api/player/session',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[]})}));
+  await page.route('**/api/account/session',r=>r.fulfill({status:200,contentType:'application/json',body:JSON.stringify({authenticated:true,actor:{id:'synthetic-player',email:'synthetic@example.invalid'},csrfToken:'a'.repeat(64),permissions:[]})}));
   await page.goto('http://app.localhost:2000/account/');await page.locator('#protected[aria-busy=false]').waitFor();
   await page.locator('#security-tab').click();
   await page.locator('#change-title').click();
   const handshake=requestHandshake('account/change-password');
   let pending,calls=0;
-  await page.route('**/api/player/account/change-password',r=>{calls++;pending=r;handshake.arrive(r);});
+  await page.route('**/api/account/change-password',r=>{calls++;pending=r;handshake.arrive(r);});
   const form=page.locator('#change-form');
   const button=page.locator('#change-button');
   for(const input of await form.locator('input').all())await input.fill('synthetic-password-2026');

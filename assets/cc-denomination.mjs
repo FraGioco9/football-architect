@@ -1,7 +1,7 @@
-/** #830: shared, opt-in denomination boundary. Canonical accounting stays in
+/** #830: shared, canonical denomination boundary. Canonical accounting stays in
  * base units; the public denomination has 1,000 CC per base unit.
  * Never call these helpers on amounts that are already in the target unit.
- * No existing endpoint is switched by importing this module. */
+ * HTTP monetary values always use the public denomination. */
 export const CC_DENOMINATION=Object.freeze({
  version:'cc-denomination-v2',
  baseVersion:'cc-base-v1',

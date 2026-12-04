@@ -293,7 +293,7 @@ test('CLUB-ROSTER-API: revisiting the same club reuses one in-flight or complete
  const location={pathname:'/clubs/it/1/roster',search:'',hash:''};
  const pending=[];let requests=0,paints=0,replaces=0;
  const fetch=(url,options)=>{
-  assert.equal(url,'/api/clubs/IT-1/roster?denomination=cc2');
+  assert.equal(url,'/api/clubs/IT-1/roster');
   assert.equal(options.method,'GET');
   requests++;
   return new Promise(resolve=>pending.push(resolve));
@@ -483,11 +483,11 @@ test('Roster subview changes select the snapshot before one scoped render',async
  for(const view of ['info','attributes','stats','contracts','info','attributes'])switchTo(view);
  assert.equal(pending.size,3);assert.equal(paints,6,'exactly one render per click while reads are pending');
  const resolve=(suffix,players,extra={})=>pending.get('/api/clubs/IT-1/roster'+suffix)({ok:true,json:async()=>({clubKey:'IT-1',count:players.length,players,...extra})});
- resolve('/contracts?denomination=cc2',[],{ccDenomination:'cc-denomination-v2'});resolve('/stats',[],{season:1,competitions:[]});
+ resolve('/contracts',[],{ccDenomination:'cc-denomination-v2'});resolve('/stats',[],{season:1,competitions:[]});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,6,'offscreen results never repaint the current view');
  assert.equal(controller.snapshot().source,'loading');
- resolve('?denomination=cc2',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}],{ccDenomination:'cc-denomination-v2'});
+ resolve('',[{id:1,display_name:'Test Player',nationality:'ITA',primary_position:'CM'}],{ccDenomination:'cc-denomination-v2'});
  await new Promise(resolve=>setImmediate(resolve));
  assert.equal(paints,7);assert.equal(controller.snapshot().source,'ready');
  switchTo('contracts');assert.equal(controller.snapshot().count,0);assert.equal(paints,8);
@@ -559,7 +559,7 @@ test('TABLE-SORT-STATE-02 cold hidden sort waits for its source and reuses both 
  const controller=new Function('selected','fetch','history','location','window','paintRoster','model',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+memory+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot,order:retainedRosterOrder};')
   (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>paints++,model);
- const info='/api/clubs/IT-1/roster?denomination=cc2',contracts='/api/clubs/IT-1/roster/contracts?denomination=cc2';
+ const info='/api/clubs/IT-1/roster',contracts='/api/clubs/IT-1/roster/contracts';
  const players=[1,2,3].map(id=>({id,display_name:'Player '+id,nationality:'ITA',primary_position:'CM',attributes:{vision:id}}));
  const deliver=(url,rows)=>pending.get(url)({ok:true,json:async()=>({ccDenomination:'cc-denomination-v2',clubKey:'IT-1',count:rows.length,players:rows})});
  controller.refresh();
@@ -594,7 +594,7 @@ test('TABLE-SORT-STATE-02 source failures do not expose falsely sorted data and 
  const controller=new Function('selected','fetch','history','location','window','paintRoster','model',
   'let rosterSnapshot={source:"loading"},refreshClubRoster; '+memory+match[0]+'; return {refresh:refreshClubRoster,snapshot:()=>rosterSnapshot,order:retainedRosterOrder};')
   (selected,fetch,{replaceState(){}},location,{addEventListener(){}},()=>{},model);
- const info='/api/clubs/IT-1/roster?denomination=cc2',contracts='/api/clubs/IT-1/roster/contracts?denomination=cc2';
+ const info='/api/clubs/IT-1/roster',contracts='/api/clubs/IT-1/roster/contracts';
  const player={id:1,display_name:'Player',nationality:'ITA',primary_position:'CM',age:21};
  const deliver=(url,players)=>pending.get(url)({ok:true,json:async()=>({ccDenomination:'cc-denomination-v2',clubKey:'IT-1',count:players.length,players})});
  controller.refresh();

@@ -129,7 +129,7 @@
   return {state,
    async refresh(){
     const ticket=++epoch;value.busy=true;emit();
-    try{const session=await request('/api/admin/session');if(ticket!==epoch)return;acceptSession(session);const permissions=await request('/api/player/permissions');if(ticket!==epoch)return;value.permissions=Array.isArray(permissions.permissions)?permissions.permissions:[];if(!value.permissions.includes('admin.access')||!value.permissions.includes('admin.world.read'))throw Object.assign(Error('forbidden'),{status:403});await worldRead(ticket)}
+    try{const session=await request('/api/admin/session');if(ticket!==epoch)return;acceptSession(session);const permissions=await request('/api/account/permissions');if(ticket!==epoch)return;value.permissions=Array.isArray(permissions.permissions)?permissions.permissions:[];if(!value.permissions.includes('admin.access')||!value.permissions.includes('admin.world.read'))throw Object.assign(Error('forbidden'),{status:403});await worldRead(ticket)}
     catch(error){if(ticket===epoch){clear(error.status===401?'signedOut':error.status===403?'forbidden':'unavailable');return}}
     finally{if(ticket===epoch){value.busy=false;emit()}}
    },
@@ -241,18 +241,18 @@
   const permissionCache=doc.defaultView?.fcAdminPermissionsCache?.create(doc.defaultView);
   // UI-only per-tab snapshot. Each privileged Worker endpoint still reauthorizes.
   async function cachedAdminRequest(path,options){
-   if(path==='/api/player/permissions'){
+   if(path==='/api/account/permissions'){
     const cached=permissionCache?.read();
     if(cached!==null&&cached!==undefined)return {permissions:cached};
    }
    try{
     const data=await browserRequest(path,options);
     doc.defaultView?.fcInboxNavigation?.accept(data);
-    if(path==='/api/player/permissions')permissionCache?.write(data?.permissions);
+    if(path==='/api/account/permissions')permissionCache?.write(data?.permissions);
     return data;
    }catch(error){
     if(error?.status===401)doc.defaultView?.fcInboxNavigation?.clear();
-    if(error?.status===401&&path==='/api/player/permissions')permissionCache?.write([]);
+    if(error?.status===401&&path==='/api/account/permissions')permissionCache?.write([]);
     else if(error?.status===401||error?.status===403)permissionCache?.clear();
     throw error;
    }

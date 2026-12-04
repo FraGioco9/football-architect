@@ -245,8 +245,8 @@ test('official HTTP routing selects frozen V2 only and retires direct legacy sta
    'admin-calendar-publish.ts','season-archive-command.ts','season-close-command.ts'
   ])assert.ok(!imports.includes(obsolete),name+' imports old result authority '+obsolete);
  }
- assert.match(admin,/if\(path==='\/api\/admin\/seasons\/calendar'\|\|path==='\/api\/admin\/seasons\/start'\)/);
- assert.match(admin,/legacy_season_command_retired/);
+ assert.doesNotMatch(admin,/['"]\/api\/admin\/seasons\/(?:calendar|start)['"]/);
+ assert.doesNotMatch(admin,/legacy_season_command_retired/);
  assert.match(source('season-two-candidate-read.ts'),/verifyLineupSeasonArchiveV1/);
  assert.match(source('lineup-sporting-day-plan.ts'),/processSportingDayWithResolver/);
 });

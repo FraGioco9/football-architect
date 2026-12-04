@@ -114,15 +114,15 @@ test('readiness checks environment, world and Players API anonymously, without a
  const calls=[];
  const ready=await verifySharedPreviewReadiness(target,{send:async(url,options)=>{
   calls.push({path:url.pathname+url.search,options});
-  if(url.pathname==='/api/environment')
+  if(url.pathname==='/api/dev/environment')
    return payload({schemaVersion:1,pool:'dev-preview',origin:target,sharedWorld:true,separateSignIn:true});
   if(url.pathname==='/api/world')return payload({world:{generation:'world-id',seasonNumber:0}});
-  if(url.pathname+url.search==='/api/players?page=1')
+  if(url.pathname+url.search==='/api/players?offset=0')
    return payload({count:11,page:1,totalPages:1,players:Array.from({length:11},(_,i)=>({id:i+1}))});
   throw Error('unexpected request');
  }});
  assert.deepEqual(ready,{ready:true,count:11});
- assert.deepEqual(calls.map(c=>c.path),['/api/environment','/api/world','/api/players?page=1']);
+ assert.deepEqual(calls.map(c=>c.path),['/api/dev/environment','/api/world','/api/players?offset=0']);
  for(const c of calls){
   assert.equal(c.options.method,'GET');
   assert.deepEqual(c.options.headers,{'x-fa-expected-pool':'dev-preview'});
@@ -141,7 +141,7 @@ test('missing tables, stale Worker and wrong pool fail closed before launching a
   let n=0;
   const readiness=await verifySharedPreviewReadiness(target,{send:async(url)=>{
    if(n++===bad.step)return payload(bad.value);
-   if(url.pathname==='/api/environment')return payload({schemaVersion:1,pool:'dev-preview',origin:target,sharedWorld:true,separateSignIn:true});
+   if(url.pathname==='/api/dev/environment')return payload({schemaVersion:1,pool:'dev-preview',origin:target,sharedWorld:true,separateSignIn:true});
    if(url.pathname==='/api/world')return payload({world:{generation:'world-id'}});
    return payload({count:0,page:1,players:[]});
   }});

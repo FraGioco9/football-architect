@@ -459,7 +459,7 @@
    try{
     let perms=permissionCache?.read();
     if(perms==null){
-     const response=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+     const response=await win.fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store',signal:controller.signal});
      if(!response.ok){
       if(current===ticket&&response.status===401){permissionCache?.write([]);rememberAnonymous(true);win.fcInboxNavigation?.clear();}
       throw Error('permissions');

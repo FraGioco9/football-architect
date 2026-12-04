@@ -50,7 +50,7 @@ The prepare tool now selects the Worker name from the **exact** approved origin 
 1. Confirm `football-architect` subdomain availability and inventory all account Workers/routes. Preserve the current deployment/version and D1 recovery markers; never migrate/reset D1.
 2. Review a clean exact-source `preview:prepare` package targeting the new origin, with its Worker name `preview`, existing `dev-preview` D1 and no email settings/secrets. Inspect the manifest, hashes and bundle before publication.
 3. Plan the coordinated cutover: account subdomain switch followed by publishing the reviewed `preview` Worker; an interruption is possible while these changes propagate. Do not assume the old hostname continues to work. Publish only under the owner's approved nonproduction scope, never Production.
-4. Test HTTPS, `/api/environment`, anonymous pages, no-store/asset boundaries, login/register/logout, CSRF, Session/World isolation and redirects on the **new** exact origin. Existing sessions from the old hostname will not carry over; users may need to sign in again.
+4. Test HTTPS, `/api/dev/environment`, anonymous pages, no-store/asset boundaries, login/register/logout, CSRF, Session/World isolation and redirects on the **new** exact origin. Existing sessions from the old hostname will not carry over; users may need to sign in again.
 5. Update Gmail OAuth/allowlist activation documentation and any external links to the new host; keep outbound mail disabled until separately approved. Record rollback steps and observed availability before claiming completion.
 
 The migration does not change issue #170 completion count (13/15), Admin permissions or Draft/HOLD status. No cutover, secrets, remote D1 write or merge is implied by this document.

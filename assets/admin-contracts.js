@@ -83,7 +83,7 @@
     if(!session.ok){reportDraft(previewError('',session.status));return}
     const {csrfToken}=await session.json();
     if(ticket!==draftEpoch||!writer||!allowed)return;
-    const res=await win.fetch('/api/admin/contracts/preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify({...request,denomination:'cc2'})});
+    const res=await win.fetch('/api/admin/contracts/preview',{method:'POST',credentials:'same-origin',cache:'no-store',headers:{'Content-Type':'application/json','X-CSRF-Token':csrfToken},body:JSON.stringify(request)});
     const quote=await res.json();
     if(ticket!==draftEpoch||!writer||!allowed)return;
     if(!res.ok){reportDraft(previewError(quote?.error?.code,res.status));return}
@@ -167,7 +167,7 @@
    readAbort?.abort();const controller=new win.AbortController();readAbort=controller;
    const ticket=++epoch;draftLocked=false;draftReset();reportDraft('');loading();report('');controls();
    try{
-    const res=await win.fetch('/api/admin/contracts?page='+page+'&denomination=cc2',{credentials:'same-origin',cache:'no-store',signal:controller.signal}),data=await res.json();
+    const res=await win.fetch('/api/admin/contracts?page='+page,{credentials:'same-origin',cache:'no-store',signal:controller.signal}),data=await res.json();
     if(ticket!==epoch||controller.signal.aborted||!allowed)return;
     if(!res.ok){if([401,403].includes(res.status)){permissionCache?.clear();paint(false);return}throw Error('http_'+res.status)}
     if(data?.ccDenomination!=='cc-denomination-v2'||!win.fcMarketValue||!Array.isArray(data?.players)||!Array.isArray(data?.clubs)||!Number.isSafeInteger(data.page)||!Number.isSafeInteger(data.totalPages)||!Number.isSafeInteger(data.count)||data.players.some(p=>!Object.hasOwn(p,'contract')||(p.contract===null)!==(p.clubKey===null)))throw Error('invalid_contract_data');
@@ -179,7 +179,7 @@
    const ticket=++epoch;host.dataset.adminAccess='pending';
    const accept=permissions=>{const ok=['admin.access','admin.world.read'].every(k=>permissions.includes(k));writer=ok&&permissions.includes('admin.world.write');form.hidden=!writer;paint(ok);if(ok)void load()};
    const cached=permissionCache?.read();if(cached!==undefined&&cached!==null){accept(cached);return}
-   try{const res=await win.fetch('/api/player/permissions',{credentials:'same-origin',cache:'no-store'});
+   try{const res=await win.fetch('/api/account/permissions',{credentials:'same-origin',cache:'no-store'});
     if(!res.ok){if(res.status===401){permissionCache?.write([]);win.fcInboxNavigation?.clear()}throw Error('permission_denied')}
     const data=await res.json();if(ticket!==epoch)return;win.fcInboxNavigation?.accept(data);const perms=Array.isArray(data.permissions)?data.permissions:[];permissionCache?.write(perms);accept(perms)
    }catch{if(ticket===epoch)paint(false)}

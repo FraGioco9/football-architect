@@ -59,9 +59,9 @@ async function fixtureContext(config){
   localStorage.setItem('football-conductor:theme',theme);
  },config);
  // An account session is explicitly anonymous. No real credentials or remote service are used.
- await ctx.route('**/api/player/session',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await ctx.route('**/api/account/session',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
  await ctx.route('**/api/admin/**',route=>route.fulfill({status:401,contentType:'application/json',body:'{"error":{"code":"unauthorized"}}'}));
- await ctx.route('**/api/player/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
+ await ctx.route('**/api/account/permissions',route=>route.fulfill({status:401,contentType:'application/json',body:'{}'}));
  return ctx;
 }
 try{
