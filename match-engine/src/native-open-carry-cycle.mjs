@@ -210,6 +210,32 @@ export function planOpenCarryShoeTargets({player,ball,stance,profile,radiusM,for
     const ux=d>1e-8?dx/d:-s*sign,uy=d>1e-8?dy/d:c*sign;
     return Object.freeze({...prior,x:prior.x+.08*ux,y:prior.y+.08*uy});
    }
+   // After an explicit directional release both actual shoe centres can
+   // end up on the same side of the rolling sphere. A direct return to
+   // the opposite anatomical lane then crosses the clearance envelope
+   // and the independent radial guard can prevent it indefinitely.
+   // Route only the displaced shoe around the rear of the actual ball,
+   // keeping withdrawal active; END and the existing bilateral clearance
+   // gate still decide when a new strike is permitted.
+   if(near&&pushHeading&&!cycle.brakeRequested&&actualFeet){
+    const other=actualFeet[name==='left'?'right':'left'];
+    if([other?.x,other?.y,other?.facingRad,f.facingRad].every(Number.isFinite)){
+     const ox=other.x+forwardOffsetM*Math.cos(other.facingRad)-ball.x;
+     const oy=other.y+forwardOffsetM*Math.sin(other.facingRad)-ball.y;
+     const actualForward=dx*c+dy*s,actualSide=-dx*s+dy*c;
+     const otherSide=-ox*s+oy*c;
+     if(sign*actualSide<0&&sign*otherSide<0){
+      // The target stays behind the existing circumscribed envelope.
+      // Permit the lateral leg only after the actual centre reaches
+      // the same .025m clearance used by the native withdrawal gate.
+      const rearClear=envelope-.010;
+      const targetSide=actualForward<=-rearClear?clamp(side,-.42,.42):lateral+actualSide;
+      const angle=f.facingRad-player.facingRad;
+      return at(f,ahead-envelope-forwardOffsetM*Math.cos(angle),
+       targetSide-forwardOffsetM*Math.sin(angle));
+     }
+    }
+   }
    // Once geometrically clear, recover the ordinary lateral running
    // lane. The swept-step guard also protects this return trajectory.
    return at(f,Math.min(p.forward,-.08),clamp(side,-.42,.42));

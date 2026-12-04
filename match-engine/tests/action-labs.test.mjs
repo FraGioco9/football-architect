@@ -2417,6 +2417,8 @@ test('#893 native directional carry angle matrix records turn and reversal evide
         preSolverVelocity:f.soloNativeFeet?.dynamics?.postStepBallVelocityMps??null,
         impulse:o.appliedCarryAction?f.action?.impulseNs??null:null,
         shoePoses:feet?.locomotionTrace?.after??null,
+        withdrawalPending:feet?.locomotionTrace?.cycleWithdrawalPending??null,
+        selectedCarryFoot:feet?.locomotionTrace?.selectedCarryFoot??null,
         oldLineBallM:episode.peakOldLineBallM,oldLinePlayerM:episode.peakOldLinePlayerM});
       }
       previous=f;
@@ -2447,6 +2449,9 @@ test('#893 native directional carry angle matrix records turn and reversal evide
      console.log('ME-893 TURN ANGLE CONTACT '+JSON.stringify({phase,angleDeg,shotSide,
       acceptedTicks:samples.filter(s=>s.accepted).length,brakeTicks:samples.filter(s=>s.brakeRequested).length,
       strikeReadyTicks:ready.length,readyWithoutExclusiveStartTicks:ready.filter(s=>!s.exclusiveStart).length,
+      withdrawalPendingTicks:samples.filter(s=>s.withdrawalPending===true).length,
+      readyWithWithdrawalPendingTicks:ready.filter(s=>s.withdrawalPending===true).length,
+      readyWithSelectedFootTicks:ready.filter(s=>s.selectedCarryFoot!==null).length,
       exclusiveStartTicks:exclusive.map(s=>s.tick),rejectedExclusiveStartTicks:rejected.map(s=>s.tick),
       rejectionCounts,activeContactTicks:samples.filter(s=>s.active.length>0).length,
       solverTouchTicks:samples.filter(s=>s.solverTouches>0).map(s=>s.tick),
@@ -2463,6 +2468,7 @@ test('#893 native directional carry angle matrix records turn and reversal evide
        const p=samples[j-1];
        if(j===0||j===samples.length-1||s.tick%15===0||s.applied||s.started.length||s.ended.length||
         !p||p.stage!==s.stage||p.strikeReady!==s.strikeReady||p.brakeRequested!==s.brakeRequested||
+        p.withdrawalPending!==s.withdrawalPending||p.selectedCarryFoot!==s.selectedCarryFoot||
         (p.gap>1.35)!==(s.gap>1.35)){
         console.log('ME-893 TURN ANGLE CONTACT SAMPLE '+JSON.stringify({phase,angleDeg,shotSide,...s}));
        }

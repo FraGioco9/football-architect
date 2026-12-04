@@ -1705,3 +1705,46 @@ test('#893 a close authenticated opposed release retains its witness until separ
   assert.equal(planOpposedCarryFollowThrough({...next,player:{...player,vx:velocity.x,vy:velocity.y}}),null);
  }
 });
+
+
+test('#893 a displaced withdrawal shoe returns via the rear of the rolling sphere',()=>{
+ for(const facingRad of [0,Math.PI,Math.PI/2,-Math.PI/2,.35446]){
+  const c=Math.cos(facingRad),s=Math.sin(facingRad),player={x:3,y:2,facingRad};
+  const at=(f,l)=>({x:player.x+f*c-l*s,y:player.y+f*s+l*c,facingRad});
+  const profile={halfLengthM:.105,halfWidthM:.052,roundingM:.02};
+  const radiusM=.11,forwardOffsetM=.22,ahead=.269,ball=at(ahead,0);
+  const envelope=radiusM+Math.hypot(profile.halfLengthM,profile.halfWidthM)+profile.roundingM+.035;
+  const centre=(f,l)=>at(ahead+f-forwardOffsetM,l);
+  const relative=f=>({
+   forward:(f.x-ball.x)*c+(f.y-ball.y)*s+forwardOffsetM,
+   side:-(f.x-ball.x)*s+(f.y-ball.y)*c});
+  const stance={left:at(.03,.085),right:at(-.03,-.085)};
+  for(const sign of [-1,1]){
+   const wrong=sign===1?'left':'right',other=sign===1?'right':'left';
+   const actualFeet={left:centre(-.13,-sign*.34),right:centre(-.13,-sign*.35)};
+   const args={player,ball,stance,profile,radiusM,forwardOffsetM,actualFeet,
+    cycle:{stage:'strike',strikeReady:true,witnessTick:165},withdrawing:true,
+    pushHeading:{x:c*Math.cos(.43)-s*Math.sin(.43),y:s*Math.cos(.43)+c*Math.sin(.43)}};
+   const normal=planOpenCarryShoeTargets({...args,pushHeading:null});
+   const first=planOpenCarryShoeTargets(args),q=relative(first[wrong]);
+   assert.equal(first.selectedFoot,null);
+   assert.equal(first.stage,'withdrawal');
+   assert.ok(q.forward<=-envelope+1e-9);
+   assert.ok(sign*q.side<0,'stay on actual side before reaching rear clearance');
+   assert.deepEqual(first[other],normal[other]);
+   const second=planOpenCarryShoeTargets({...args,actualFeet:{...actualFeet,[wrong]:centre(-envelope,-sign*.34)}});
+   const r=relative(second[wrong]);
+   assert.ok(r.forward<=-envelope+1e-9);
+   assert.ok(sign*r.side>radiusM+profile.halfWidthM+profile.roundingM);
+   assert.equal(second.selectedFoot,null);
+   const clearFeet={left:centre(-.13,.34),right:centre(-.13,-.34)};
+   const clear={...args,actualFeet:clearFeet};
+   assert.deepEqual(planOpenCarryShoeTargets(clear),planOpenCarryShoeTargets({...clear,pushHeading:null}));
+   const brake={...args,cycle:{...args.cycle,brakeRequested:true}};
+   assert.deepEqual(planOpenCarryShoeTargets(brake),planOpenCarryShoeTargets({...brake,pushHeading:null}));
+   const closeFeet={...actualFeet,[wrong]:centre(-.02,-sign*.05)};
+   const close={...args,actualFeet:closeFeet};
+   assert.deepEqual(planOpenCarryShoeTargets(close),planOpenCarryShoeTargets({...close,pushHeading:null}));
+  }
+ }
+});

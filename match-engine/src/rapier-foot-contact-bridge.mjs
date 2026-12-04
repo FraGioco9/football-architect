@@ -1021,6 +1021,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation()),
      ...(id===explicitCarryTraceId?{locomotionTrace:Object.freeze({tick:nextTick,
       phaseRad:nativeStridePhases.get(id)??null,
+      cycleWithdrawalPending:pair.cycleWithdrawal,selectedCarryFoot:pair.cycleFoot,
       before:Object.freeze({...pairedPreviousPoses[id]}),
       after:Object.freeze({left:vector(bodies[leftIndex].translation()),right:vector(pair.body.translation())}),
       readOnly:true})}:{})});
