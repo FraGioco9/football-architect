@@ -75,7 +75,8 @@ const labels={
 // default selection. Use the canonical ST example, never infer a real role.
 const fictionalDefaultKeys=Object.freeze(['shooting','positioning','composure','heading']);
 const fallbackCopy={en:'Fictional ST default attributes; player profile unavailable.',it:'Attributi predefiniti ST fittizi; profilo giocatore non disponibile.',de:'Fiktive ST-Standardattribute; Spielerprofil nicht verfügbar.',es:'Atributos ST ficticios; perfil del jugador no disponible.',fr:'Attributs ST fictifs ; profil du joueur indisponible.'};
-export function progressionDebugDefaultAttributes(raw){
+export function progressionDebugDefaultAttributes(raw,profileState){
+ if(profileState===undefined||profileState==='loading')return {keys:[],source:'pending-profile'};
  const keys=typeof raw==='string'?raw.split(' ').filter(k=>PROGRESSION_KEYS.includes(k)):[];
  return keys.length?{keys:[...new Set(keys)],source:'player-role'}:{keys:[...fictionalDefaultKeys],source:'fictional-st'};
 }
@@ -185,8 +186,8 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(!mounted)return;
   const {season,day}=currentClock();
   if(state.season!==null&&state.season>season)state={...state,season:null};
-  const result=buildProgressionDebugFixture({season,day},state,scenario);
-  const defaults=progressionDebugDefaultAttributes(player.dataset.progressionDefaultKeys);
+  const defaults=progressionDebugDefaultAttributes(player.dataset.progressionDefaultKeys,player.dataset.progressionProfileState);
+  const result=buildProgressionDebugFixture({season,day},state,defaults.source==='pending-profile'?'loading':scenario);
   const lang=locale(),fallback=defaults.source==='fictional-st';
   mounted.wrapper.dataset.localProgressionDefaultSource=defaults.source;
   mounted.wrapper.setAttribute('aria-label',(labels[lang]||labels.en)+(fallback?' '+(fallbackCopy[lang]||fallbackCopy.en):''));
@@ -199,7 +200,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(started)return;started=true;
   const refresh=()=>queueMicrotask(sync);
   for(const event of ['fc:source-change','fc:dev-progress-change','fc:dev-world-day-change','fc:navigation-change','popstate','pageshow'])window.addEventListener(event,refresh);
-  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-player-detail-view','lang','data-progression-default-keys']});
+  const observer=new MutationObserver(refresh);observer.observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:['data-player-detail-view','lang','data-progression-default-keys','data-progression-profile-state']});
   window.addEventListener('pagehide',()=>{unmount();unmountOverview();});
   sync();
  }};

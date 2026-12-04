@@ -1166,10 +1166,11 @@ test('D12 local Debug always has useful defaults without guessing a real player 
  const role=source.match(/ST:\['([^']+)'/);
  assert.ok(role);
  const fallback={keys:role[1].split(' '),source:'fictional-st'};
- for(const value of [undefined,null,'','unknown'])assert.deepEqual(progressionDebugDefaultAttributes(value),fallback);
+ for(const value of [undefined,null,'','unknown'])assert.deepEqual(progressionDebugDefaultAttributes(value,'error'),fallback);
+ for(const value of [undefined,'',role[1]]){assert.deepEqual(progressionDebugDefaultAttributes(value,'loading'),{keys:[],source:'pending-profile'});assert.deepEqual(progressionDebugDefaultAttributes(value),{keys:[],source:'pending-profile'});}
  for(const code of ['GK','CB','CM','ST']){
   const match=source.match(new RegExp(code+":\\['([^']+)'"));
   assert.ok(match,code);
-  assert.deepEqual(progressionDebugDefaultAttributes(match[1]),{keys:match[1].split(' '),source:'player-role'});
+  assert.deepEqual(progressionDebugDefaultAttributes(match[1],'ready'),{keys:match[1].split(' '),source:'player-role'});
  }
 });

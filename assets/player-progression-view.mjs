@@ -296,16 +296,17 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
   const loading=data.status==='loading';
   all.disabled=loading||selected.length===PROGRESSION_KEYS.length;clear.disabled=loading||selected.length===0;
+  const legendOffset=legend.scrollLeft;
   legend.replaceChildren(...selected.map(key=>{
    const b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),{class:'app-progression-legend-item','data-progression-legend-key':key,'aria-label':attributeLabel(key)+' · '+w.clear});
    b.append(swatch(key),node('span',{},attributeLabel(key)),node('span',{'aria-hidden':'true'},'×'));bindHighlight(b,key);return b;
   }));
-  syncLegend();
+  legend.scrollLeft=legendOffset;syncLegend();
   const summaries=progressionAttributeSummaries(data.response,model);
   attributesPanel.dataset.loading=String(loading);
   groups.replaceChildren(...Object.entries(PROGRESSION_GROUPS).map(([group,keys])=>{
    const col=node('section',{class:'app-progression-group'}),head=button(groupLabel(group),()=>change(toggleProgressionGroup(data.state,group,data.keyAttributes),'selection'),
-    {class:'app-progression-group-toggle','aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
+    {class:'app-progression-group-toggle','data-progression-group':group,'aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
    head.disabled=loading;
    col.append(head,...keys.map(key=>{
     const checked=selected.includes(key),b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),
@@ -322,15 +323,15 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
     }
     b.append(arrow);
     const description=attributeLabel(key)+(summary?(checked?': '+summary.end+' ':' · ')+(summary.delta?'(+'+summary.delta+')':'(0)')+(data.response.coverage.status==='partial'?' · '+w.partial:''):'');
-    b.setAttribute('aria-label',description);b.title=description;
+    b.setAttribute('aria-label',description);
     if(checked)bindHighlight(b,key);return b;
    }));return col;
   }));
  }
  function draw(){
-  hideTip(false,true);expectedScrollLeft=null;plot.replaceChildren();markerNodes=[];markers=[];
+  hideTip(false,true);expectedScrollLeft=null;const offset=plot.scrollLeft;markerNodes=[];markers=[];
   drawSize=[plot.clientWidth,plot.clientHeight];
-  if(!model?.domain||!model.yAxis)return;
+  if(!model?.domain||!model.yAxis){plot.replaceChildren();return;}
   const viewportWidth=Math.max(280,Math.floor(plot.clientWidth||640)),height=Math.max(220,Math.floor(plot.clientHeight||320));
   const ticks=progressionXTicks(model.domain,data.response.interval.kind,locale(),viewportWidth<430?4:7,data.response.interval.season);
   const sportingDays=model.domain.clock==='sporting'&&data.response.interval.kind!=='all_time';
@@ -373,7 +374,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    picture.append(hit,dot);markerNodes.push(dot);
   }
 
-  plot.append(picture);drawSize=[plot.clientWidth,plot.clientHeight];
+  plot.replaceChildren(picture);plot.scrollLeft=offset;drawSize=[plot.clientWidth,plot.clientHeight];
  }
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(model?.domain&&(!drawSize||drawSize[0]!==plot.clientWidth||drawSize[1]!==plot.clientHeight))draw();}):null;
  observer?.observe(plot);
@@ -385,11 +386,17 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   // Loading is presentation-only: retain the requested selection in state,
   // but do not expose any role defaults, manual selection or legend yet.
   const w=progressionWords(lang),selected=data.status==='loading'?[]:selectedProgressionAttributes(data.state,data.keyAttributes);
-  const focused=document.activeElement?.getAttribute('data-progression-attribute');
+  const focused=document.activeElement;
+  const rowKey=focused?.getAttribute('data-progression-attribute'),groupKey=focused?.getAttribute('data-progression-group'),legendKey=focused?.getAttribute('data-progression-legend-key');
+  // Preserve the actual scroll containers, including the site's nested shell.
+  const scrolls=new Map();
+  for(let el=host.parentElement;el;el=el.parentElement)if(el.scrollHeight>el.clientHeight||el.scrollWidth>el.clientWidth)scrolls.set(el,[el.scrollLeft,el.scrollTop]);
+  if(document.scrollingElement&&!scrolls.has(document.scrollingElement))scrolls.set(document.scrollingElement,[document.scrollingElement.scrollLeft,document.scrollingElement.scrollTop]);
   model=null;
   if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';}}
   fillControls(w,selected);
-  if(focused)groups.querySelector('[data-progression-attribute="'+focused+'"]')?.focus();
+  const restoreFocus=rowKey?groups.querySelector('[data-progression-attribute="'+rowKey+'"]'):groupKey?groups.querySelector('[data-progression-group="'+groupKey+'"]'):legendKey?(legend.querySelector('[data-progression-legend-key="'+legendKey+'"]')??legend):null;
+  if(restoreFocus&&!restoreFocus.disabled)restoreFocus.focus({preventScroll:true});
   tip.setAttribute('aria-label',w.details);
   retry.textContent=w.retry;retry.hidden=data.status!=='error';
   plot.setAttribute('aria-label',w.title+' · '+w[data.state.period]+' · '+w.instructions);
@@ -399,6 +406,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const msg=code==='available'?'':w[code]??w.unavailable;
   status.textContent=msg;message.hidden=!msg&&retry.hidden;
   message.dataset.state=code;draw();
+  for(const [el,[left,top]] of scrolls){if(el.scrollLeft!==left)el.scrollLeft=left;if(el.scrollTop!==top)el.scrollTop=top;}
  }
  // Preserve the full named loading table even before the first host update.
  render(data);

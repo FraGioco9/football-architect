@@ -623,7 +623,7 @@
   syncViewEdges();
   // Publish the exact same role-derived defaults to the local fictional renderer.
   // Before profile hydration this stays empty, rather than inventing a position.
-  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;}
+  if(!preview){const keys=defaultProgressionKeys(player).join(' ');if(root.dataset.progressionProfileState!==state)root.dataset.progressionProfileState=state;if(root.dataset.progressionDefaultKeys!==keys)root.dataset.progressionDefaultKeys=keys;}
   syncProgression();
   syncStatsScoreLabel();
   if(view==='stats')void ensurePlayerStats();else statsController?.render();

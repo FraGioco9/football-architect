@@ -302,6 +302,29 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    await legend.press('End');
    assert.equal(await legendWrap.getAttribute('data-fade-left'),'true');
    assert.equal(await legendWrap.getAttribute('data-fade-right'),'false');
+   assert.equal(await panel.locator('.app-progression-attribute[title]').count(),0,'no native attribute tooltip');
+   const stableScroll=await panel.evaluate(host=>{
+    const legend=host.querySelector('.app-progression-legend'),row=host.querySelector('[data-progression-attribute="passing"]');
+    row.scrollIntoView({block:'center',inline:'nearest'});
+    const ancestors=[];for(let el=host.parentElement;el;el=el.parentElement)if(el.scrollHeight>el.clientHeight)ancestors.push(el);
+    if(!ancestors.includes(document.scrollingElement))ancestors.push(document.scrollingElement);
+    const top=()=>ancestors.map(el=>el.scrollTop);
+    legend.scrollLeft=Math.floor((legend.scrollWidth-legend.clientWidth)/2);
+    row.focus({preventScroll:true});
+    const before=top(),offset=legend.scrollLeft;
+    row.click();
+    const after=top(),next=host.querySelector('[data-progression-attribute="passing"]');
+    const deselected=next.getAttribute('aria-pressed')==='false',focused=document.activeElement===next;
+    const expected=Math.min(offset,Math.max(0,legend.scrollWidth-legend.clientWidth)),afterOffset=legend.scrollLeft;
+    next.click();
+    return {before,after,restored:top(),offset,expected,afterOffset,finalOffset:legend.scrollLeft,deselected,focused,selected:host.querySelector('[data-progression-attribute="passing"]').getAttribute('aria-pressed')==='true'};
+   });
+   assert.deepEqual(stableScroll.after,stableScroll.before);
+   assert.deepEqual(stableScroll.restored,stableScroll.before);
+   assert.ok(stableScroll.offset>0);
+   assert.ok(Math.abs(stableScroll.afterOffset-stableScroll.expected)<=1);
+   assert.ok(Math.abs(stableScroll.finalOffset-stableScroll.afterOffset)<=1);
+   assert.ok(stableScroll.deselected&&stableScroll.focused&&stableScroll.selected);
    const finalGeometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(finalGeometry.scroll<=finalGeometry.width+2,JSON.stringify(finalGeometry));
    // Exercise actual renderer lifetime without disturbing the live controller.
