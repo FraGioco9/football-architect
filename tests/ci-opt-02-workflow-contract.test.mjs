@@ -190,12 +190,20 @@ test('C03b canonical diagnostic opt-ins preserve isolated boundaries and reject 
    assert.equal(source.split('process.env.'+retired).length,2,path+' no retired activation/alias');
   }
  }
- const scale=read('.github/workflows/d12-f4-progression-scale.yml');
- assert.match(scale,/branches:\s*\n\s*- feat\/d12-f4-lifecycle-event-integration/);
- assert.match(scale,/github\.ref == 'refs\/heads\/feat\/d12-f4-lifecycle-event-integration'/);
+ const diagnostics=read('.github/workflows/ci-diagnostics.yml');
+ assert.match(diagnostics,/^  workflow_dispatch:$/m);
+ assert.doesNotMatch(diagnostics,/^  (?:push|pull_request|schedule|workflow_run):/m);
+ const scale=diagnostics.split('\n  progression-scale:\n')[1]?.split(/\n  [a-z][a-z-]+:\n/)[0];
+ assert.ok(scale,'standalone scale choice');
+ assert.match(scale,/needs: verify/);
+ assert.match(scale,/inputs\.diagnostic == 'progression-scale'/);
+ assert.match(scale,/timeout-minutes: 55/);
  assert.match(scale,/FC_RUN_DAILY_PROGRESSION_SCALE: '1'/);
  assert.match(scale,/FC_DAILY_SCALE_CLUBS: '256'/);
- assert.doesNotMatch(scale,/workflow_dispatch|pull_request|FC_RUN_PUBLIC_PROGRESSION_READ_SCALE|--remote/);
+ assert.match(scale,/WRANGLER_SEND_METRICS: 'false'/);
+ assert.match(scale,/node --experimental-strip-types --test tests\/daily-progression-full-rehearsal\.mts/);
+ assert.match(scale,/set -o pipefail/);
+ assert.doesNotMatch(scale,/FC_RUN_PUBLIC_PROGRESSION_READ_SCALE|--remote/);
  const runner=read('tools/ci-opt-01-node-runner.mjs');
  for(const list of ['forbiddenHeavyEnv','forbidden']){
   const declaration=runner.split('const '+list+'=[')[1]?.split('];')[0];

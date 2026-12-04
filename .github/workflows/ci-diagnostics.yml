@@ -13,6 +13,7 @@ on:
           - engine-expanded-pairs
           - engine-contact
           - engine-pressure
+          - progression-scale
       expected_sha:
         description: Exact SHA of the selected branch
         type: string
@@ -37,7 +38,7 @@ jobs:
           [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && "$GITHUB_REPOSITORY_ID" == 1405554413 && "$GITHUB_REPOSITORY" == FraGioco9/football-conductor ]]
           [[ "$GITHUB_ACTOR" == FraGioco9 && "$GITHUB_TRIGGERING_ACTOR" == FraGioco9 ]]
           [[ "$GITHUB_REF" == refs/heads/* && "$EXPECTED_SHA" =~ ^[a-f0-9]{40}$ && "$EXPECTED_SHA" == "$GITHUB_SHA" ]]
-          case "$DIAGNOSTIC" in players|engine-regulation|engine-pairs|engine-expanded-pairs|engine-contact|engine-pressure) ;; *) exit 1 ;; esac
+          case "$DIAGNOSTIC" in players|engine-regulation|engine-pairs|engine-expanded-pairs|engine-contact|engine-pressure|progression-scale) ;; *) exit 1 ;; esac
   players:
     needs: verify
     if: ${{ inputs.diagnostic == 'players' }}
@@ -467,3 +468,41 @@ jobs:
             match-engine/match-engine-m22-continuity.json
           if-no-files-found: warn
           retention-days: 30
+  progression-scale:
+    needs: verify
+    if: ${{ inputs.diagnostic == 'progression-scale' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify exact branch head
+        env:
+          EXPECTED: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci --prefix backend --no-audit --no-fund
+      - name: Actual synthetic 256-club progression rehearsal (local D1 only)
+        working-directory: backend
+        env:
+          FC_RUN_DAILY_PROGRESSION_SCALE: '1'
+          FC_DAILY_SCALE_CLUBS: '256'
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          set -o pipefail
+          node --experimental-strip-types --test tests/daily-progression-full-rehearsal.mts | tee "$RUNNER_TEMP/d12-f4-scale.log"
+      - name: Retain isolated performance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: d12-f4-local-scale-${{ github.sha }}
+          path: ${{ runner.temp }}/d12-f4-scale.log
+          if-no-files-found: warn
+          retention-days: 7
