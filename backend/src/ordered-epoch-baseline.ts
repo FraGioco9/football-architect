@@ -120,6 +120,11 @@ export async function verifyOrderedBaseline(db:Database,input:BaselineManifest){
  if(facts.terms.count!==input.terms.count||facts.terms.digest!==input.terms.digest||facts.mandates.count!==input.mandates.count||facts.mandates.digest!==input.mandates.digest)return bad();
  const guards=[abortUnless(db,epochSql,args),...o.guards,...t.guards,...m.guards];
  const identitySql=`SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM generated_players p WHERE p.world_generation=? AND p.id=json_extract(j.value,'$[0]') AND json_array(p.id,p.entry_season,p.batch_id,p.created_at)=j.value))`;
- for(let i=0;i<p.length;i+=PAGE){const a=[JSON.stringify(p.slice(i,i+PAGE)),g];if(!await db.prepare(identitySql).bind(...a).first())return bad();guards.push(abortUnless(db,identitySql,a));}
+ const identityGuards:Statement[]=[];
+ for(let i=0;i<p.length;i+=PAGE){const a=[JSON.stringify(p.slice(i,i+PAGE)),g];identityGuards.push(abortUnless(db,identitySql,a));}
+ // Verify all original identities in a single D1 call. They remain pinned
+ // again in the consuming transaction; no guard is replaced by a cached hash.
+ await db.batch(identityGuards);
+ guards.push(...identityGuards);
  return {digest,source,firstTick:first,guards};
 }

@@ -1,0 +1,153 @@
+/* D12 Progression: shared site controls and Player Detail geometry. */
+.app-player-detail-progression{--progression-panel-padding:12px;min-width:0;margin-top:5px}
+.app-player-detail-progression [hidden]{display:none!important}
+.app-progression-toolbar{display:flex;align-items:center;gap:12px;min-width:0;min-height:44px;margin-bottom:8px}
+.app-progression-controls{--season-width:64px;position:relative;z-index:5;display:grid;grid-template-columns:minmax(0,1fr) var(--season-width);flex:0 0 264px;min-width:0;align-items:center;gap:8px;min-height:44px;margin:0}
+.app-progression-controls:not([data-period="season"]):not(:has([data-progression-filter="season"]:not(.is-reserved))){grid-template-columns:minmax(0,1fr)}
+.app-progression-controls:not([data-period="season"]) .app-progression-filter.is-reserved{display:none}
+.app-progression-filter[data-progression-filter="season"]{--season-inline:7px;--season-icon:16px;--season-gap:4px;--season-menu-inset:5px;--season-label-width:calc(var(--season-width) - 2px - var(--season-inline) - var(--season-inline) - var(--season-icon) - var(--season-gap))}
+.app-progression-filter[data-progression-filter="season"] .language-trigger{display:grid;grid-template-columns:minmax(0,1fr) var(--season-icon);justify-items:center;align-items:center;padding-inline:var(--season-inline);gap:var(--season-gap);min-width:0;font-variant-numeric:tabular-nums}
+.app-progression-filter[data-progression-filter="season"] .language-trigger>span{width:100%;text-align:center;line-height:1.3}
+.app-progression-filter[data-progression-filter="season"] .language-chevron{width:16px;height:16px;justify-self:center;align-self:center}
+/* Keep the standard inset highlight across the entire option. Only the
+   label track is narrowed to align with the trigger's text, even when
+   a vertical scrollbar consumes some of the menu's right-hand space. */
+.app-progression-filter[data-progression-filter="season"] .language-menu{min-width:var(--season-width);padding:var(--season-menu-inset)}
+.app-progression-filter[data-progression-filter="season"] .language-option{display:grid;grid-template-columns:var(--season-label-width);justify-content:start;place-items:center;text-align:center;margin-inline:0;padding-inline:calc(var(--season-inline) - var(--season-menu-inset)) 0;font:inherit;font-variant-numeric:tabular-nums;line-height:1.3;white-space:nowrap;overflow-wrap:normal}
+.app-progression-filter.language-control{position:relative;min-width:0;max-width:100%;font-size:13px}
+.app-progression-filter.is-reserved{visibility:hidden;pointer-events:none}
+.app-progression-filter .language-trigger{box-sizing:border-box;display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-width:0;min-height:44px;height:44px;white-space:nowrap;font:inherit}
+.app-progression-filter .language-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-progression-filter .language-chevron{flex:none}
+.app-progression-filter .language-menu{inset-inline:0;box-sizing:border-box;width:100%;min-width:0;max-height:240px;z-index:30}
+.app-progression-filter .language-option{min-height:36px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;box-sizing:border-box;outline:2px solid transparent;outline-offset:-2px}
+.app-progression-filter:has(.language-trigger[aria-expanded="true"]){z-index:40}
+.app-progression-filter .language-trigger:disabled{opacity:.45;cursor:default;pointer-events:none}
+.app-player-detail-progression :is(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+/* Match the shared menu's rounded selected/hover states; keep keyboard
+   focus inside the highlighted row rather than clipping at the menu edge. */
+/* Listbox options receive programmatic keyboard focus. Preserve the ring
+   even when the browser does not match :focus-visible. */
+.app-progression-filter .language-option:focus,
+.app-progression-filter .language-option:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+.app-player-detail-progression button:disabled{opacity:.55;cursor:default}
+.app-progression-legend-wrap{display:flex;align-items:center;flex:1 1 0;min-width:0;min-height:44px}
+.app-progression-legend{display:flex;align-items:center;gap:6px;flex:1 1 0;min-width:0;height:44px;overflow-x:auto;overflow-y:hidden;box-sizing:border-box;padding:3px 2px;scrollbar-width:none}
+.app-progression-legend::-webkit-scrollbar{display:none}
+.app-progression-legend-wrap[data-fade-left="true"] .app-progression-legend{--legend-left:transparent;--legend-left-stop:22px}
+.app-progression-legend-wrap[data-fade-right="true"] .app-progression-legend{--legend-right:transparent;--legend-right-stop:calc(100% - 22px)}
+.app-progression-legend-wrap:is([data-fade-left="true"],[data-fade-right="true"]) .app-progression-legend{
+ -webkit-mask-image:linear-gradient(to right,var(--legend-left,#000) 0,#000 var(--legend-left-stop,0px),#000 var(--legend-right-stop,100%),var(--legend-right,#000) 100%);
+ mask-image:linear-gradient(to right,var(--legend-left,#000) 0,#000 var(--legend-left-stop,0px),#000 var(--legend-right-stop,100%),var(--legend-right,#000) 100%);
+}
+.app-progression-legend-item{display:flex;flex:none;align-items:center;gap:6px;min-height:28px;max-width:100%;padding:4px 8px;box-sizing:border-box;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface);color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+.app-progression-legend-item:hover{background:var(--fc-field-hover-bg,var(--surface))}
+.app-progression-legend-item>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.app-progression-legend-item>span:last-child{color:var(--muted);font-size:14px;line-height:1}
+.app-progression-frame{position:relative;min-width:0;border:1px solid var(--border);border-radius:var(--fc-radius-panel);background:var(--surface);padding:var(--progression-panel-padding)}
+/* Establish explicit paint order: the whole SVG is below the floating card. */
+.app-progression-plot{position:relative;z-index:0;height:320px;width:100%;min-width:0;box-sizing:border-box;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+.app-progression-svg{width:100%;max-width:none;height:100%;display:block;flex:none}
+.app-progression-grid{stroke:var(--line);stroke-width:1}
+.app-progression-grid-x{opacity:.45;stroke-dasharray:2 4}
+.app-progression-grid-y{opacity:.85}
+.app-progression-axis{stroke:var(--border);stroke-width:1;vector-effect:non-scaling-stroke}
+.app-progression-tick{fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.app-progression-series{stroke:var(--progression-dark);stroke-width:2.25;stroke-linejoin:round;stroke-linecap:round}
+.app-progression-series,.app-progression-marker,.app-progression-baseline{transition:opacity 140ms ease}
+.app-progression-series.is-muted,.app-progression-marker.is-muted,.app-progression-baseline.is-muted{opacity:.18}
+@media(prefers-reduced-motion:reduce){.app-progression-series,.app-progression-marker,.app-progression-baseline{transition:none}}
+.app-progression-marker,.app-progression-baseline{fill:var(--progression-dark);stroke:var(--surface);stroke-width:1.2}
+.app-progression-marker.is-inspected{stroke:var(--text);stroke-width:2;r:5}
+.app-progression-hit{fill:transparent;cursor:pointer}
+.app-progression-swatch{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--progression-dark);flex:none}
+html[data-theme="light"] .app-progression-series{stroke:var(--progression-light)}
+html[data-theme="light"] :is(.app-progression-marker,.app-progression-baseline){fill:var(--progression-light)}
+html[data-theme="light"] .app-progression-swatch{background:var(--progression-light)}
+.app-progression-message{position:absolute;z-index:1;inset:var(--progression-panel-padding);display:grid;place-content:center;justify-items:center;gap:8px;padding:8px;text-align:center;color:var(--muted);font-size:13px;pointer-events:none}
+.app-progression-message[data-state="partial"],.app-progression-message[data-state="available"]{inset:auto var(--progression-panel-padding) var(--progression-panel-padding);display:block;padding:0;line-height:16px;font-size:11px;overflow-wrap:anywhere}
+.app-progression-message button{pointer-events:auto}
+/* --surface is the site's opaque theme token; --surface-raised is undefined. */
+.app-progression-tooltip{position:absolute;z-index:20;top:8px;left:8px;max-width:calc(100% - 16px);width:max-content;max-inline-size:min(228px,calc(100% - 16px));padding:8px 10px;border:1px solid var(--border);border-radius:var(--fc-radius-control);background:var(--surface,#182B2D);color:var(--text);box-sizing:border-box;box-shadow:var(--fc-dropdown-shadow)}
+.app-progression-tooltip,.app-progression-overview-tip{opacity:0;visibility:hidden;transform:translateY(3px);pointer-events:none;transition:opacity 140ms ease,transform 140ms ease,visibility 0s linear 140ms}
+.app-progression-tooltip[data-open="true"],.app-progression-overview-tip[data-open="true"]{opacity:1;visibility:visible;transform:translateY(0);transition-delay:0s}
+.app-progression-frame{isolation:isolate;overflow:visible}
+/* Passive floating card: drawn in front of the SVG, no hit interception. */
+.app-progression-tooltip[data-open="true"]{pointer-events:none}
+.app-progression-tooltip[data-open="true"][data-overflow="true"]{pointer-events:auto;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin}
+@media(prefers-reduced-motion:reduce){.app-progression-tooltip,.app-progression-tooltip[data-open="true"],.app-progression-overview-tip,.app-progression-overview-tip[data-open="true"]{transition:none;transform:none}}
+.app-progression-details{display:grid;gap:2px;font-size:12px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.app-progression-tip-entry{display:grid;gap:2px;min-width:0}
+.app-progression-tip-entry+.app-progression-tip-entry{border-top:1px solid var(--line);padding-top:5px;margin-top:3px}
+.app-progression-tip-title{font-size:13px;font-weight:700;color:var(--text);margin-bottom:2px}
+.app-progression-tip-time,.app-progression-tip-sources{color:var(--muted)}
+.app-panel.app-progression-attributes-panel{margin-top:8px;padding:var(--progression-panel-padding);container:progression-attributes / inline-size}
+.app-progression-actions{display:flex;align-items:center;gap:8px;margin:0 0 6px;min-height:36px}
+.app-progression-actions strong{margin-right:auto;font-size:var(--fc-text-panel-heading);line-height:1.3}
+/* Secondary bulk actions belong to the heading, not a second toolbar. */
+.app-progression-text-action{appearance:none;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:4px 2px;border:0;border-radius:4px;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap;cursor:pointer}
+/* Reserve the widest localized label independently of either button.
+   Only the current action participates in hit testing and accessibility. */
+.app-progression-bulk{display:grid;flex:none}
+.app-progression-bulk>.app-progression-text-action,.app-progression-bulk::before,.app-progression-bulk::after{grid-area:1/1}
+.app-progression-bulk::before,.app-progression-bulk::after{visibility:hidden;pointer-events:none;padding:4px 2px;font:inherit;font-size:12px;font-weight:600;line-height:1.35;white-space:nowrap}
+.app-progression-bulk::before{content:attr(data-all-label)}
+.app-progression-bulk::after{content:attr(data-clear-label)}
+.app-progression-bulk:not([data-all-label])::before{content:"All"}
+.app-progression-bulk:not([data-clear-label])::after{content:"Clear"}
+.app-progression-bulk>.app-progression-text-action[hidden]{display:none!important}
+.app-progression-text-action[aria-pressed="true"]{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action,.app-progression-bulk::before,.app-progression-bulk::after{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
+.app-progression-text-action:not(:disabled):hover,.app-progression-text-action:not(:disabled):focus-visible{color:var(--text);text-decoration:underline;text-underline-offset:3px}
+.app-progression-text-action:disabled{opacity:.45;cursor:default}
+.app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
+.app-progression-group{display:flex;flex-direction:column;min-width:0}
+.app-progression-group-toggle,.app-progression-attribute{box-sizing:border-box;min-width:0;width:100%;font:inherit;color:var(--text);cursor:pointer;overflow-wrap:anywhere}
+.app-progression-group-toggle{min-height:34px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
+.app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:34px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
+.app-progression-attribute:last-child{border-bottom:0}
+.app-progression-attribute-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-progression-attribute{gap:4px}
+.app-progression-attributes-panel[data-loading="true"] .app-progression-attribute:disabled,.app-progression-attributes-panel[data-loading="true"] .app-progression-group-toggle:disabled{opacity:1;cursor:default}
+.app-progression-attribute-skeleton.app-skeleton-bar{display:block;width:100%;height:8px;min-width:0;margin:0}
+.app-progression-attribute-metric .app-progression-attribute-skeleton{width:calc(6ch + 3px)}
+.app-progression-attribute-metric{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex:none;white-space:nowrap;font-size:12px;line-height:19px;font-variant-numeric:tabular-nums}
+.app-progression-attribute-metric strong{min-width:2ch;text-align:right;font-weight:650;color:var(--text)}
+.app-progression-attribute-metric [data-progression-gain]{min-width:4ch;text-align:right;color:var(--muted);font-size:11px}
+.app-progression-attribute-arrow{display:grid;place-items:center;width:12px;height:16px;flex:none}
+.app-progression-attribute-arrow svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.app-progression-filter .language-trigger,.app-progression-filter .language-option{touch-action:manipulation}
+/* The canonical groups have 8/4/4/4 attributes. In a sufficiently
+   wide panel, Technical spans two columns and keeps one group toggle.
+   Four balanced rows replace eight rows with three half-empty columns.
+   The DOM/tab order remains column-major and selection semantics unchanged. */
+@container progression-attributes (min-width:800px){
+ .app-progression-groups{grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;align-items:start}
+ .app-progression-group:first-child{grid-column:span 2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:auto repeat(4,minmax(34px,auto));grid-auto-flow:column;column-gap:16px;align-content:start}
+ .app-progression-group:first-child>.app-progression-group-toggle{grid-column:1 / -1;grid-row:1}
+ .app-progression-group:first-child>.app-progression-attribute:nth-child(5){border-bottom:0}
+ .app-progression-group-toggle{min-height:34px;margin-bottom:4px}
+ .app-progression-attribute{min-height:34px}
+}
+.app-progression-attribute[aria-pressed="false"] .app-progression-swatch{visibility:hidden}
+.app-progression-attribute[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="true"],.app-progression-group-toggle[aria-pressed="mixed"]{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}
+@media(hover:hover){.app-progression-attribute:hover,.app-progression-group-toggle:hover{background:var(--fc-field-hover-bg,var(--surface));color:var(--text)}}
+@media(max-width:760px){.app-progression-groups{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:12px}}
+@media(max-width:620px){.app-progression-toolbar{flex-direction:column;align-items:stretch;gap:4px}.app-progression-controls{flex:none;width:100%;margin:0}.app-progression-legend-wrap{flex:none;order:1}.app-progression-filter .language-trigger{padding-inline:9px;gap:5px;font-size:12px}.app-progression-filter[data-progression-filter="season"] .language-option{font-size:12px}.app-progression-text-action{min-height:44px}}
+@media(max-width:460px){.app-progression-groups{grid-template-columns:minmax(0,1fr);row-gap:12px}.app-progression-plot{height:260px}.app-progression-group-toggle,.app-progression-attribute{min-height:44px}.app-progression-legend-item{min-height:32px} .app-progression-tooltip{max-inline-size:min(208px,calc(100% - 16px))}}
+
+/* D12 Overview: reserve the arrow on the left of the existing numeric
+   track at all stages; preview uses its original two columns. */
+[data-player-detail-mode="public"] .app-player-detail-attribute-line{grid-template-columns:minmax(0,1fr) 18px 34px;column-gap:4px}
+.app-progression-arrow-slot{position:relative;display:grid;place-items:center;width:18px;height:24px;min-width:0}
+.app-progression-arrow{appearance:none;display:grid;place-items:center;width:18px;height:24px;min-width:0;padding:0;border:0;background:transparent;cursor:pointer}
+.app-progression-arrow:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
+.app-progression-arrow svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="low"]{color:#e4bd49}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="medium"]{color:#9edb77}
+:is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="high"]{color:#45b96c}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="low"]{color:#a67a00}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="medium"]{color:#568c28}
+html[data-theme="light"] :is(.app-progression-arrow,.app-progression-attribute-arrow)[data-band="high"]{color:#16803c}
+.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;min-width:40px;padding:7px 11px;text-align:center;border:1px solid var(--line);border-radius:7px;background:var(--surface,#182B2D);color:var(--text);font-size:16px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 12px #0002;pointer-events:none}
+.app-progression-tooltip[hidden],.app-progression-overview-tip[hidden]{display:none!important;transition:none!important}

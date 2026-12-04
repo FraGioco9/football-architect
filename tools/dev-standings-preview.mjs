@@ -26,6 +26,7 @@ const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
   "/__fc_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fc_dev__/progression-preview.mjs": "dev-progression-preview.mjs",
   "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
   "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
@@ -37,6 +38,17 @@ const VIRTUAL = Object.freeze({
   "/__fc_dev__/stats-client.mjs": "dev-competition-stats-client.mjs"
 });
 // ME-01: explicit loopback + app-host only. Never listed in public artifacts.
+// Local player Debug uses fresh preview values after an explicit refresh.
+export function resetPlayerProgressionDebugOnReload(storage,type){
+ if(type!=='reload')return false;
+ for(const suffix of ['standings-dev-preview','standings-dev-season','standings-dev-matchdays','calendar-dev-world-day','dev-debug-widget-position','dev-debug-sections']){
+  for(const prefix of ['football-conductor:','football-architect:']){
+   try{storage.removeItem(prefix+suffix)}catch{}
+  }
+ }
+ return true;
+}
+const PLAYER_PROGRESSION_DEBUG_BOOTSTRAP='<script data-fc-local-player-progression>window.fcDevPlayerProgression=true;try{('+resetPlayerProgressionDebugOnReload.toString().replace(/^function /,'function ')+')(sessionStorage,performance.getEntriesByType("navigation")[0]?.type)}catch{}</script>';
 const MATCH_ENGINE_LAB = Object.freeze({
   '/dev/match-engine': 'match-engine/lab/index.html',
   '/__fc_match_engine__/core.mjs': 'match-engine/src/core.mjs',
@@ -379,6 +391,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fc_dev__/progression-preview.mjs"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
         if(raw==="/__fc_dev__/navigation-preview.js"){
@@ -403,6 +416,9 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         body = await safeFile(root, file);
         type = TYPES[extname(file)];
         if (!type) return respondMissingDocument(req,res,root,raw,{devPreview,sharedBackend,subdomains,remote:req.socket.remoteAddress});
+        // Isolated DEV only: loopback or the existing explicit private LAN opt-in.
+        // Public/protected artifacts and shared D1 remain unchanged.
+        if(file==="players/_shared/index.html"&&allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+PLAYER_PROGRESSION_DEBUG_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),"utf8");
         if(devPreview&&file==="clubs/_shared/index.html")body=Buffer.from(body.toString('utf8').replace('</head>',CLUB_SUMMARY_INJECTION+'\n</head>'),'utf8');
         if(devPreview&&file==="history/index.html"){
           // Protected Debug controls and fictional History projection only.
