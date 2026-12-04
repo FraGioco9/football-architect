@@ -1286,7 +1286,7 @@ try{
    if(width>=1024)assert.ok(Math.abs(targetBox.width-menuBox.width)<=1,'Desktop menu and generator equal width '+width);
    else assert.ok(Math.abs(menuBox.width-targetBox.width)<=1,'Mobile menu matches generator width '+width);
    assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
-   await edgeTarget.press('Escape');
+   await edgeTarget.press('Escape');await edgeMenu.waitFor({state:'hidden'});
    assert.equal(individual.headers.length,6,'Individual includes a spacer before its target');assert.ok(individual.headers[1]>=48,'Individual player column '+width);
    const identityWidths=await page.locator('.training-individual-table').evaluate(table=>{
     const ref=document.createElement('table');ref.className='app-players-table';ref.dataset.playersPublic='';ref.dataset.playersTableMode='overview';ref.hidden=true;document.body.append(ref);
@@ -1308,10 +1308,19 @@ try{
    await page.locator(view==='group'?'[data-player-id]':'[data-individual-player]').first().waitFor();
    for(const width of sweepWidths){
     await page.setViewportSize({width,height:900});
+    // ResizeObserver fits even invisible help popups to the new pane and
+    // schedules mobile presentation on the next animation frame. Measure the
+    // settled layout, not the previous viewport's tooltip offsets in WebKit.
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
     await page.evaluate(({view,width})=>{
      const root=document.querySelector('#training-page'),pane=document.querySelector('.fc-shell-content-scroll');
      const fail=reason=>{throw Error('Training sweep '+view+' '+width+': '+reason)};
-     if(document.documentElement.scrollWidth>innerWidth+1||root.scrollWidth>root.clientWidth+1||pane.scrollWidth>pane.clientWidth+1)fail('horizontal overflow');
+     const overflow=[['document',document.documentElement,innerWidth],['Training',root,root.clientWidth],['shell',pane,pane.clientWidth]].filter(([,n,limit])=>n.scrollWidth>limit+1);
+     if(overflow.length){
+      const bounds=root.getBoundingClientRect();
+      const offenders=[...root.querySelectorAll('*')].filter(n=>{const r=n.getBoundingClientRect();return r.width>0&&(r.right>bounds.right+1||r.left<bounds.left-1)}).slice(0,12).map(n=>n.tagName+'.'+String(n.getAttribute('class')??''));
+      fail('horizontal overflow: '+overflow.map(([name,n,limit])=>name+' '+n.scrollWidth+' > '+limit).join(', ')+'; outside Training: '+offenders.join(', '));
+     }
      for(const table of root.querySelectorAll('.training-table')){
       if(!table.getClientRects().length)continue;
       if(table.scrollWidth>table.clientWidth+1)fail('table overflow');
@@ -1362,15 +1371,25 @@ try{
   assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
   const info=page.locator('[data-training-info="goalkeepers"]');await info.click();assert.equal(await info.locator('svg').count(),1);await page.locator('#training-program-help-goalkeepers').waitFor();await info.press('Escape');await page.locator('#training-program-help-goalkeepers').waitFor({state:'hidden'});
   await page.setViewportSize({width:390,height:844});
-  // Training flags keep the shared dimensions and accessible name, but
-  // must never opt into the shared interactive nationality tooltip.
+  // Flags remain passive at every width: hidden on phones, visible and
+  // noninteractive above the 480px cutoff. Exercise both states in both views.
   const assertPassiveFlags=async()=>{
    const flags=page.locator('#training-page .app-players-nationality-flag');
    assert.ok(await flags.count()>0);
-   assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.alt&&n.tabIndex===-1&&!n.hasAttribute('data-player-country')&&!n.hasAttribute('title'))),true);
-   const flag=flags.first();await flag.hover();
-   assert.equal(await page.locator('#app-players-nationality-tooltip:not([hidden])').count(),0);
-   assert.equal(await flag.getAttribute('aria-describedby'),null);
+   assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.alt&&n.tabIndex===-1&&!n.hasAttribute('data-player-country')&&!n.hasAttribute('title')&&!n.hasAttribute('aria-describedby'))),true);
+   for(const width of [390,480,481,1440]){
+    await page.setViewportSize({width,height:844});
+    const flag=flags.first();
+    if(width<=480){
+     await flag.waitFor({state:'hidden'});
+     assert.equal(await flags.evaluateAll(nodes=>nodes.every(n=>n.getClientRects().length===0)),true);
+    }else{
+     await flag.waitFor({state:'visible'});await flag.hover();
+     assert.equal(await flag.getAttribute('aria-describedby'),null);
+    }
+    assert.equal(await page.locator('#app-players-nationality-tooltip:not([hidden])').count(),0);
+   }
+   await page.setViewportSize({width:390,height:844});
   };
   await assertPassiveFlags();await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
   await assertPassiveFlags();
