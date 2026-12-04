@@ -148,7 +148,7 @@
     const full=doc.createElement('span');full.className='fc-player-full-name';full.textContent=p.name;name.append(full);
     const short=doc.createElement('span');short.className='fc-player-short-name';short.textContent=compactPlayerName(p.name);short.setAttribute('aria-hidden','true');name.append(short);tr.append(name);
     const c=p.contract,locale=doc.documentElement.lang||'en';
-    const date=c&&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))?new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeZone:'UTC'}).format(new Date(c.signedAt)):'—';
+    const date=c&&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(c.signedAt)):'—';
     const values=[p.clubKey===null?l('unassigned'):(clubNames.get(p.clubKey)||p.clubKey),
      c?win.fcMarketValue.formatCompactCc(c.annualSalaryCc,locale):'—',c?String(c.durationSeasons):'—',
      c?sporting(c.startTick):'—',c?sporting(c.endTick-1):'—',date];

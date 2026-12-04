@@ -690,7 +690,7 @@
       date.hidden=!knownDate;
       if(knownDate){
         date.dateTime=kickoff;
-        date.textContent=new Intl.DateTimeFormat(document.documentElement.lang||"en",{dateStyle:"medium",timeStyle:"short"}).format(new Date(kickoff));
+        date.textContent=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(kickoff))+', '+new Intl.DateTimeFormat(document.documentElement.lang||"en",{timeStyle:'short'}).format(new Date(kickoff));
       }
       tooltip.hidden=false;tooltip.className="app-world-form-tooltip";
       tooltip.removeAttribute("aria-hidden");

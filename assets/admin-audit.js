@@ -111,7 +111,7 @@ function render(){
  if(!data.length&&state!=='ready'&&state!=='checking'){
   const row=doc.createElement('tr'),cell=doc.createElement('td');row.className='audit-empty';cell.colSpan=5;cell.textContent=tr(state);row.append(cell);body.append(row);return;
  }
- const date=new Intl.DateTimeFormat(locales[lang()],{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
+ const date=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'});
  const time=new Intl.DateTimeFormat(locales[lang()],{timeStyle:'medium',timeZone:'UTC'});
  for(const item of data){
   const row=doc.createElement('tr'),dateCell=doc.createElement('td'),instant=new Date(item.occurredAt*1000),day=doc.createElement('span'),clock=doc.createElement('span');

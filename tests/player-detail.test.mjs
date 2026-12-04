@@ -26,6 +26,23 @@ test('#733 Player Detail derives published club crests from stable IDs',()=>{
   'Stats and Matches must use the same ID/registry guard; History no longer renders matches');
 });
 
+test('#952 career format preserves precise seconds and unknown facts',()=>{
+ const source=read('assets/player-detail.js');
+ const start=source.indexOf(' function formatCareerMilestone('),end=source.indexOf('\n function renderCareer()',start);
+ assert.ok(start>0&&end>start);
+ const format=runInNewContext('('+source.slice(start,end).trim()+')',{Intl,Date});
+ for(const locale of ['en','it','de','es','fr']){
+  const value=format({season:1,age:18,occurredAt:1700000015},locale,'Season');
+  assert.equal(value.summary,'Season 1 (18)');
+  assert.match(value.timestamp,/\d{2}:\d{2}:\d{2}/);
+  const localStamp=new Date(2026,2,4,17,35,12);
+  assert.equal(format({season:1,age:18,occurredAt:localStamp.getTime()/1000},locale,'Season').timestamp,'04/03/2026, 17:35:12');
+  assert.equal(format({season:1,age:18,occurredAt:null},locale,'Season').timestamp,null);
+  assert.equal(format({season:0,age:18,occurredAt:1700000015,dateSource:'creation'},locale,'Season').summary,'Season 0 (18)');
+  assert.equal(format({season:0,age:18,occurredAt:1700000015},locale,'Season').summary,'— (18)');
+ }
+ assert.equal(format(null,'en','Season').summary,'—');
+});
 test('#502 persisted and protected preview detail routes are canonical and statically publishable',()=>{
  assert.equal(buildRoute({kind:'player',id:42}),'/players/42');
  assert.equal(parseRoute('/players/42')?.kind,'player');
@@ -84,6 +101,8 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/href="\/assets\/player-detail.css"/);
   assert.match(html,/class="app-skeleton-bar app-player-detail-name-skeleton"/);
   assert.equal((html.match(/data-detail-value="/g)||[]).length,5);
+  assert.equal((html.match(/data-career-value="/g)||[]).length,mode==='public'?2:0);
+  if(mode==='public')assert.match(html,/data-career-row="retired" hidden/);
   assert.equal((html.match(/data-detail-attr-value="/g)||[]).length,20);
   assert.equal((html.match(/data-detail-attribute-group="/g)||[]).length,4);
   assert.equal((html.match(/class="app-panel app-player-detail-/g)||[]).length,3);
@@ -914,10 +933,10 @@ test('#822 signing timestamp includes local time and Representation has a balanc
  const makeButton=()=>({dataset:{},setAttribute(){},addEventListener(){}});
  const format=runInNewContext(js.slice(begin,end)+'\ncontractSignedDate',{document:{createElement:makeButton},hideContractTimeTooltip:()=>{}});
  for(const locale of ['en','it','de','es','fr']){
-  const stamp='2026-11-28T17:35:00Z';
-  assert.equal(format(stamp,locale,false),new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(new Date(stamp)));
+  const stamp=new Date(2026,2,4,17,35).toISOString();
+  assert.equal(format(stamp,locale,false),'04/03/2026, '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
   const mobile=format(stamp,locale,true);
-  assert.equal(mobile.textContent,new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(new Date(stamp)));
+  assert.equal(mobile.textContent,'04/03/2026');
   assert.equal(mobile.dataset.contractTime,new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(new Date(stamp)));
  }
  assert.match(css,/\.app-player-contract-grid>\.app-panel>\.app-player-contract-representation\{margin:12px 0 0;padding-top:12px;border-top:3px solid var\(--line\)\}/);
