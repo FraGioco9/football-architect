@@ -278,7 +278,7 @@ test('B08c competition identity markers are coordinated across history and playe
 });
 
 test('non-code namespace inventory is exact-commit, separate from frontend guards',async()=>{
- const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {inventory,identifierInventory,nonCodeIdentifierInventory,auditRecordChunks,verifyAuditLog}=await import('../tools/brand-namespace-audit.mjs');
  const {mkdtempSync,writeFileSync,mkdirSync,rmSync}=await import('node:fs');
  const {tmpdir}=await import('node:os');
  const {join}=await import('node:path');
@@ -322,6 +322,30 @@ test('non-code namespace inventory is exact-commit, separate from frontend guard
   ]);
   assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='docs/old.md').area,'documentation-review');
   assert.equal(nonCode.identifiers[0].matches.find(item=>item.path==='backend/old.sql').area,'backend-review');
+  // The verifier can distinguish internally valid evidence from exact-checkout evidence.
+  const broad=inventory(root,head);
+  const groups=broad.groups.map(item=>({name:'rule:'+item.rule,records:item.matches.map(match=>match.path)}));
+  groups.push({name:'filenames',records:broad.filenames});
+  for(const [prefix,result] of [['symbol:',code],['noncode-symbol:',nonCode]]){
+   for(const item of result.identifiers)groups.push({name:prefix+item.identifier,records:item.matches.map(match=>[match.path,match.occurrences])});
+  }
+  const log=(items,trackedPaths=12)=>{
+   const frames=items.flatMap(item=>auditRecordChunks(item.name,item.records));
+   const begin={head,trackedPaths,rules:broad.groups.length,identifiers:code.identifiers.length,nonCodeIdentifiers:nonCode.identifiers.length,groups:items.length};
+   const end={head,groups:items.length,chunks:frames.length,records:items.reduce((sum,item)=>sum+item.records.length,0)};
+   return ['BRAND_AUDIT_V2_BEGIN '+JSON.stringify(begin),...frames.map(frame=>'BRAND_AUDIT_V2_ITEM '+JSON.stringify(frame)),'BRAND_AUDIT_V2_END '+JSON.stringify(end)].join('\n');
+  };
+  const genuine=log(groups);
+  assert.deepEqual(verifyAuditLog(genuine,head,root),verifyAuditLog(genuine,head));
+  const altered=groups.map(item=>item.name==='symbol:'+marker?{...item,records:[['source.js',2]]}:item);
+  assert.doesNotThrow(()=>verifyAuditLog(log(altered),head));
+  assert.throws(()=>verifyAuditLog(log(altered),head,root),/checkout records/);
+  const untracked=groups.map(item=>item.name==='symbol:'+marker?{...item,records:[['untracked.json',1]]}:item);
+  assert.doesNotThrow(()=>verifyAuditLog(log(untracked),head));
+  assert.throws(()=>verifyAuditLog(log(untracked),head,root),/checkout records/);
+  assert.doesNotThrow(()=>verifyAuditLog(log(groups,13),head));
+  assert.throws(()=>verifyAuditLog(log(groups,13),head,root),/checkout metadata/);
+  assert.throws(()=>verifyAuditLog(genuine,head,join(root,'missing')));
  }finally{rmSync(root,{recursive:true,force:true});}
 });
 

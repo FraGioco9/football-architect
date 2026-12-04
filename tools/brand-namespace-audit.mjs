@@ -163,7 +163,7 @@ export function auditRecordChunks(name,records,limit=900){
 }
 // Verify recovered native log frames independently of the inventory producer.
 // Missing, truncated, duplicated, stale-head or corrupted evidence fails closed.
-export function verifyAuditLog(log,expectedHead){
+export function verifyAuditLog(log,expectedHead,checkoutRoot){
  const fail=reason=>{throw Error('Invalid brand audit manifest: '+reason);};
  const integer=n=>Number.isSafeInteger(n)&&n>=0;
  if(!/^[a-f0-9]{40}$/.test(expectedHead))fail('expected exact commit');
@@ -203,11 +203,27 @@ export function verifyAuditLog(log,expectedHead){
   if(group.rows.length!==group.total||createHash('sha256').update(JSON.stringify(group.rows)).digest('hex')!==group.digest)fail('group completeness or digest '+name);
  }
  if(counts.rule!==begin.rules||counts.symbol!==begin.identifiers||counts['noncode-symbol']!==begin.nonCodeIdentifiers||counts.filenames!==1)fail('group types');
+ // Optional independent reconciliation against the exact Git object, not the working tree.
+ // A self-consistent log alone cannot prove that the producer omitted no group or path.
+ if(checkoutRoot!==undefined){
+  const broad=inventory(checkoutRoot,expectedHead),code=identifierInventory(checkoutRoot,expectedHead),nonCode=nonCodeIdentifierInventory(checkoutRoot,expectedHead);
+  if([broad,code,nonCode].some(result=>result.head!==expectedHead||result.trackedPaths!==begin.trackedPaths))fail('checkout metadata');
+  const expected=new Map(broad.groups.map(item=>['rule:'+item.rule,item.matches.map(match=>match.path)]));
+  expected.set('filenames',broad.filenames);
+  for(const [prefix,result] of [['symbol:',code],['noncode-symbol:',nonCode]]){
+   for(const item of result.identifiers)expected.set(prefix+item.identifier,item.matches.map(match=>[match.path,match.occurrences]));
+  }
+  if(expected.size!==groups.size)fail('checkout group count');
+  for(const [name,rows] of expected){
+   if(!groups.has(name)||JSON.stringify(groups.get(name).rows)!==JSON.stringify(rows))fail('checkout records '+name);
+  }
+ }
  return {head:expectedHead,trackedPaths:begin.trackedPaths,groups:groups.size,chunks,records};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  if(process.argv[2]==='--verify-log'){
-  if(process.argv.length!==5)throw Error('Usage: --verify-log <native-log-file> <exact-head>');
-  console.log(JSON.stringify(verifyAuditLog(readFileSync(process.argv[3],'utf8'),process.argv[4]),null,2));
+  const reconcile=process.argv[5]==='--verify-checkout';
+  if(process.argv.length!==5&&!(process.argv.length===6&&reconcile))throw Error('Usage: --verify-log <native-log-file> <exact-head> [--verify-checkout]');
+  console.log(JSON.stringify(verifyAuditLog(readFileSync(process.argv[3],'utf8'),process.argv[4],reconcile?process.cwd():undefined),null,2));
  }else console.log(JSON.stringify(inventory(process.cwd(),process.argv[2]||'HEAD'),null,2));
 }
