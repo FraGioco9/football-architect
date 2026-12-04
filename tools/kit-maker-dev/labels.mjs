@@ -1,4 +1,5 @@
 const rows={
+ clubPrimary:['Club primary','Primario club','Vereins-Hauptfarbe','Couleur principale du club','Principal del club'],clubSecondary:['Club secondary','Secondario club','Vereins-Zweitfarbe','Couleur secondaire du club','Secundario del club'],white:['White','Bianco','Weiß','Blanc','Blanco'],silver:['Silver','Argento','Silber','Argent','Plata'],grey:['Grey','Grigio','Grau','Gris','Gris'],charcoal:['Charcoal','Antracite','Anthrazit','Anthracite','Antracita'],black:['Black','Nero','Schwarz','Noir','Negro'],
  title:['Kit Maker','Editor divise','Trikoteditor','Créateur de maillots','Editor de equipaciones'],
  notice:['DEV — session only. No game data is saved.','DEV — solo sessione. Nessun dato di gioco salvato.','DEV — nur Sitzung. Keine Spieldaten gespeichert.','DEV — session uniquement. Aucune donnée de jeu enregistrée.','DEV — solo sesión. No se guardan datos del juego.'],
  language:['Language','Lingua','Sprache','Langue','Idioma'],theme:['Light / Dark','Chiaro / Scuro','Hell / Dunkel','Clair / Sombre','Claro / Oscuro'],

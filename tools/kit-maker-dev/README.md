@@ -5,3 +5,5 @@ From the repository root with Node 22: `node tools/kit-maker-dev/server.mjs`. Op
 Focused tests: `node --test tests/kit-geometry.test.mjs tests/kit-renderer.test.mjs tests/kit-dev-editor.test.mjs`.
 
 Owner visual follow-up: the standalone preview loads the canonical site landing.css and app.css directly, reuses app-panel, app-link, app-competition-tab, app-theme-choice and language-trigger, and adds only scoped layout/control adaptations. Native select/checkbox/range behavior is retained; browser popup rendering and final app-shell integration remain unverified. No world defaults generated.
+
+Visual follow-up: all dropdowns (including language) use canonical site trigger/menu/option/chevron styles and local accessible combobox behavior; the palette is now direct swatch buttons with a check, localized accessible names and hex in tooltips. No free color input. Native HTTP and physical browser QA remain pending.
