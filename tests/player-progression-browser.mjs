@@ -52,7 +52,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await panel.locator('.app-progression-legend-item').count(),0);
    assert.equal(await table.locator('.app-progression-attribute-metric').count(),0);
    assert.equal(await panel.getAttribute('aria-busy'),'true');
-   assert.equal(await panel.locator('.app-progression-frame').isVisible(),false,'Unknown chart coverage must not paint a box');
+   assert.equal(await panel.locator('.app-progression-frame').isVisible(),true,'Keep the chart footprint during a read');
+   assert.equal(await plot.locator('svg').count(),0,'No chart data before coverage is verified');
+   const pendingChart=await panel.locator('.app-progression-frame').boundingBox();
+   assert.ok(pendingChart&&pendingChart.height>200);
    assert.equal(await panel.locator('.app-progression-message').isVisible(),false,'No visible loading message');
    assert.equal(await table.getAttribute('data-loading'),'true');
    assert.equal(await table.locator('.app-progression-attribute-name').count(),20);
@@ -64,6 +67,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    releaseInitial();
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(await table.getAttribute('data-loading'),'false');
+   const readyChart=await panel.locator('.app-progression-frame').boundingBox();
+   assert.ok(readyChart&&['x','y','width','height'].every(key=>Math.abs(pendingChart[key]-readyChart[key])<=1),'Chart footprint stays fixed on hydration');
    assert.deepEqual(await table.locator('.app-progression-attribute').evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height)),loadingHeights);
    assert.ok(Math.abs((await table.boundingBox()).height-loadingTableHeight)<=1);
    assert.equal(await table.locator('.app-progression-attribute-skeleton').count(),0);

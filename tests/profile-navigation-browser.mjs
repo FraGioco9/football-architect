@@ -925,6 +925,15 @@ try{
       assert.ok(expected.length===actual.length&&expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
     }
    };
+   const sessionPaint=()=>prepaint.evaluate(()=>{
+    const line=document.querySelector('#training-page .training-topline').getBoundingClientRect();
+    const label=document.querySelector('[data-training-label="next"]').getBoundingClientRect();
+    const value=document.querySelector('[data-training-session]');
+    const bar=value.querySelector('.training-placeholder');
+    const range=document.createRange();range.selectNodeContents(value);
+    const rect=bar?bar.getBoundingClientRect():range.getBoundingClientRect();
+    return {x:rect.left-line.left,y:rect.top+rect.height/2-line.top,labelX:label.left-line.left,labelY:label.top+label.height/2-line.top,width:rect.width,pending:!!bar};
+   });
    const cases=[...([320,375,480,481,720,721,1024,1440].map(width=>({language:'en',width}))),...['it','de','es','fr'].flatMap(language=>[375,1024].map(width=>({language,width})))];
    for(const {language,width} of cases){
     await prepaint.setViewportSize({width,height:900});
@@ -956,6 +965,8 @@ try{
        await prepaint.evaluate(()=>document.fonts.ready);
        assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
        const before=await geometry();
+       const pendingSession=await sessionPaint();
+       assert.ok(pendingSession.pending&&pendingSession.width>0,'Session bar is visible during the held GET');
        compare(beforeFonts,before,view+' '+language+' '+width+' font load',{glyphs:false});
        if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
        assert.equal(before.length,view==='group'?0:1,'Only guaranteed tables may paint during a read');
@@ -968,6 +979,10 @@ try{
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
        const ready=await geometry();
+       const readySession=await sessionPaint();
+       assert.ok(!readySession.pending&&readySession.width>0,'Session text replaces the bar');
+       for(const key of ['x','labelX','labelY'])assert.ok(Math.abs(pendingSession[key]-readySession[key])<=1,'Session '+key+' moved '+view+' '+language+' '+width+' '+JSON.stringify([pendingSession,readySession]));
+       assert.ok(Math.abs(pendingSession.y-readySession.y)<=2,'Session bar/text line center differs '+view+' '+language+' '+width+' '+JSON.stringify([pendingSession,readySession]));
        if(view==='individual')compare(before,ready,view+' '+language+' '+width+' editable='+editable);
        else {
         assert.equal(ready.length,4,'Four verified groups appear only after the read');
