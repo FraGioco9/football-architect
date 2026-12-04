@@ -121,13 +121,13 @@ test('CI-ARCH-01 separates the exceptional full opening from ordinary operator t
  assert.match(standard,/committed prepare and idempotency outcome survive/);
  assert.match(standard,/opening world local plan and receipts survive/);
  assert.doesNotMatch(standard,/opening world end-to-end:|rehearsePublishedLifecycle|opening-world-full-rehearsal/);
- assert.match(manual,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
+ assert.match(manual,/FC_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
  assert.match(manual,/opening world end-to-end: audited 150 \+ 6250/);
  assert.match(manual,/await rehearsePublishedLifecycle\(/);
  assert.equal(inventory['backend/tests/opening-world-full-rehearsal.mts'],'manual');
  assert.doesNotMatch(packageScripts['test:operator'],/opening-world-full-rehearsal/);
  assert.match(archive,/backend\/tests\/opening-world-full-rehearsal\.mts/);
- assert.match(archive,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
+ assert.match(archive,/FC_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
  // The historical tool is available only through explicit manual invocation.
  assert.doesNotMatch(workflow,/Execute isolated economic rehearsal|ci-economic-inputs\.cjs/);
  assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
@@ -170,4 +170,36 @@ test('isolated lifecycle uses an independent runner and keeps exactly one lifecy
  assert.doesNotMatch(foundation,/Verify ongoing-world lifecycle without bootstrap/);
  assert.match(foundation,/--exclude tests\/lineup-season56-e2e-runtime\.test\.ts/);
  assert.match(workflow,/Ongoing-world runs in isolated job/);
+});
+
+test('C03b canonical diagnostic opt-ins preserve isolated boundaries and reject retired settings',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const consumers=[
+  ['tests/club-pages-browser.test.mjs','FC_CLUB_QA_DIR'],
+  ['backend/tests/daily-progression-full-rehearsal.mts','FC_RUN_DAILY_PROGRESSION_SCALE','FC_DAILY_SCALE_CLUBS','FC_RUN_PUBLIC_PROGRESSION_READ_SCALE'],
+  ['backend/tests/opening-world-full-rehearsal.mts','FC_RUN_OPENING_WORLD_FULL_REHEARSAL'],
+  ['tests/admin-world-lifecycle-runner.mts','FC_LOCAL_API_AUDIT'],
+  ['match-engine/tests/small-sided-lab.test.mjs','FC_MATCH_ENGINE_DEEP_RESEARCH']
+ ];
+ for(const [path,...flags] of consumers){
+  const source=read(path);
+  for(const flag of flags){
+   const retired=flag.replace(/^FC_/,'FA_');
+   assert.ok(source.includes('process.env.'+flag),path+' canonical '+flag);
+   assert.ok(source.includes('process.env.'+retired+'!==undefined'),path+' rejects retired '+retired);
+   assert.equal(source.split('process.env.'+retired).length,2,path+' no retired activation/alias');
+  }
+ }
+ const scale=read('.github/workflows/d12-f4-progression-scale.yml');
+ assert.match(scale,/branches:\s*\n\s*- feat\/d12-f4-lifecycle-event-integration/);
+ assert.match(scale,/github\.ref == 'refs\/heads\/feat\/d12-f4-lifecycle-event-integration'/);
+ assert.match(scale,/FC_RUN_DAILY_PROGRESSION_SCALE: '1'/);
+ assert.match(scale,/FC_DAILY_SCALE_CLUBS: '256'/);
+ assert.doesNotMatch(scale,/workflow_dispatch|pull_request|FC_RUN_PUBLIC_PROGRESSION_READ_SCALE|--remote/);
+ const runner=read('tools/ci-opt-01-node-runner.mjs');
+ for(const list of ['forbiddenHeavyEnv','forbidden']){
+  const declaration=runner.split('const '+list+'=[')[1]?.split('];')[0];
+  assert.ok(declaration,list);
+  for(const flag of ['FC_CLUB_QA_DIR','FC_CLUB_QA_DIR'.replace(/^FC_/,'FA_'),'CLUB_FIXTURES_QA_DIR'])assert.ok(declaration.includes("'"+flag+"'"),list+' '+flag);
+ }
 });
