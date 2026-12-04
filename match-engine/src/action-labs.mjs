@@ -389,10 +389,11 @@ export function createControlledActionLab(RAPIER,id,{
     !SOLO_CARRY_PHASES.includes(soloCarryLockedPhase)||
     id!=='carry-solo'||
     !(intentDrivenSoloCarry||nativeFixedCarryResearch||carryRunwayStart&&!historicalCarryPhysics)))||
-    (soloCarryPlayerAttributes!==null&&soloCarryLockedPhase===null))
+    (soloCarryPlayerAttributes!==null&&soloCarryLockedPhase===null&&
+      !(id==='carry-solo'&&carryRunwayStart&&bodyRelativeCarryStance&&bodyGuardEnabled&&collectiveApproaches&&!nativeSoleBrakeTrial)))
   throw new TypeError('Fixed Carry phase is available only in intentional solo DEV LAB');
  const sharedLockedCarry=soloCarryLockedPhase!==null&&!intentDrivenSoloCarry&&!nativeFixedCarryResearch;
- const selectedCarryAttributes=soloCarryLockedPhase===null?null:
+ const selectedCarryAttributes=soloCarryLockedPhase===null&&soloCarryPlayerAttributes===null?null:
   soloCarryPlayerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(soloCarryPlayerAttributes);
  const spec=getActionLabScenario(id);
@@ -600,8 +601,8 @@ export function createControlledActionLab(RAPIER,id,{
    ...(soloSprintPursuitLeadM!==0?{
     researchSoloSprintPursuitLeadM:soloSprintPursuitLeadM}:{}),
    ...(soloCarryLockedPhase!==null?{
-    researchSoloCarryLockedPhase:soloCarryLockedPhase,
-    researchSoloCarryPlayerAttributes:selectedCarryAttributes}:{}),
+    researchSoloCarryLockedPhase:soloCarryLockedPhase}:{}),
+    ...(selectedCarryAttributes!==null?{researchSoloCarryPlayerAttributes:selectedCarryAttributes}:{}),
    ...(collectiveApproaches?{researchCollectiveApproaches:true}:{}),
    ...(bodyGuardEnabled?{researchSmallSidedBodyFeedback:true}:{})
   }:sourceRestart?{
@@ -1363,7 +1364,9 @@ export function createControlledActionLab(RAPIER,id,{
  function step(carryMovementIntent=null){
   if(disposed)throw new Error('Action LAB disposed');
   const requestedCarry=validateCarryMovementIntent(carryMovementIntent);
-  if(requestedCarry&&(id!=='carry-solo'||
+   if(selectedCarryAttributes!==null&&soloCarryLockedPhase===null&&!requestedCarry)
+    throw new TypeError('Directional Carry profile requires explicit movement input');
+   if(requestedCarry&&(id!=='carry-solo'||
      intentDrivenSoloCarry||nativeFixedCarryResearch||
      historicalCarryPhysics||historicalEvidenceBaseline||soloCarryLockedPhase!==null))
    throw new TypeError('Explicit Carry movement requires current unlocked solo LAB');

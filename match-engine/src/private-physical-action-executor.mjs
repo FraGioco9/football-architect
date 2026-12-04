@@ -485,7 +485,9 @@ export function createPrivatePhysicalActionExecutor({
       playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes,
       ...(nativeFixedCarryResearch?{phase:playerFrame.soloCarryPhase.lockedPhase,nativeFixedSprintLongStride,historicalFixedCarry:true}:{})
      }:{}),
-     // Selection follows the existing exclusive START checks.
+      ...(soloActorId===contact.started[0]&&playerFrame.soloCarryPhase?.lockedPhase===undefined&&
+       playerFrame.soloCarryPhase?.carryPlayerAttributes?{playerAttributes:playerFrame.soloCarryPhase.carryPlayerAttributes}:{}),
+      // Selection follows the existing exclusive START checks.
      // The independent final post-solver direction gate is unchanged.
      contactShoe:contact.nativePairedFeet[contact.started[0]]?.exclusiveFootPosition??null
     }:null,

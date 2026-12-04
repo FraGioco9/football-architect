@@ -1906,7 +1906,11 @@ export function createPlayerMovement(options={}){
      options.researchSmallSidedSituation!=='carry-solo'||
      !SOLO_CARRY_PHASES.includes(options.researchSoloCarryLockedPhase)))||
     (options.researchSoloCarryPlayerAttributes!==undefined&&
-     options.researchSoloCarryLockedPhase===undefined)||
+      options.researchSoloCarryLockedPhase===undefined&&!(
+       options.researchSmallSidedSituation==='carry-solo'&&options.researchCarryRunwayStart===true&&
+       options.researchCollectiveApproaches===true&&options.researchSmallSidedBodyFeedback===true&&
+       options.researchNativeFixedCarry===undefined&&options.researchHistoricalCarryMotion===undefined&&
+       options.researchNativeSoleBrakeTrial===undefined))||
     (options.researchSoloSprintPursuitLeadM!==undefined&&(
      options.researchSoloSprintPursuitLeadM!==0.25||
      options.researchNativeFixedCarry!==true||
@@ -2312,6 +2316,8 @@ export function createPlayerMovement(options={}){
   priorRealTap=null,realBallVelocity=null,priorKeeperRebound=null,keeperCloseDown=false,directedDribble=false,duelTransition=null,interceptionState=null,blockState=null,collectiveControl=null,restartPlacement=null,attackPolarity=1,priorNativeAction=null,carryMovementIntent=null,priorSoleBrakeObservation=null){
   const rawCarryRequest=validateCarryMovementIntent(carryMovementIntent);
   let requestedCarry=rawCarryRequest;
+   if(researchCarryAttributes!==null&&options.researchSoloCarryLockedPhase===undefined&&!rawCarryRequest)
+    throw new TypeError('Directional Carry profile requires explicit movement input');
   if(requestedCarry&&(smallSided?.id!=='carry-solo'||
      options.researchHistoricalCarryMotion===true||
      options.researchNativeFixedCarry===true||options.researchSoloCarryLockedPhase!==undefined))
@@ -2331,7 +2337,7 @@ export function createPlayerMovement(options={}){
   const soleBrakeEntry=priorSoleBrakeObservation!==null&&requestedCarry?.stop?
    proposeNativeSoleBrakeEntry({sample:priorSoleBrakeObservation,tick,
     player:players.find(p=>p.id===explicitCarryActorId),intent:requestedCarry,
-    ballPosition,ballVelocity:realBallVelocity,configuration:nativeReferenceCarryKinematics(requestedCarry.phase)}):null;
+    ballPosition,ballVelocity:realBallVelocity,configuration:nativeReferenceCarryKinematics(requestedCarry.phase,researchCarryAttributes??undefined)}):null;
   validateAttackPolarity(attackPolarity);
   if(attackPolarity!==1&&(!smallSided?.fullField||options.researchCollectiveApproaches!==true||
      (!restartPlacement&&!nativePeriodSwitched)))
@@ -2394,7 +2400,8 @@ export function createPlayerMovement(options={}){
     ballGapM:Math.hypot(ball.x-actor.x,ball.y-actor.y),
     lockedPhase:options.researchSoloCarryLockedPhase??null,
     playerAttributes:researchCarryAttributes,
-    historicalKinematics:options.researchHistoricalCarryMotion===true,
+     directionalAttributes:researchCarryAttributes!==null&&options.researchSoloCarryLockedPhase===undefined,
+     historicalKinematics:options.researchHistoricalCarryMotion===true,
     historicalFixedCarry:options.researchNativeFixedCarry===true,
     previousCycle:options.researchHistoricalCarryMotion===true?null:lastSmallSidedMovementDecisions.find(d=>d.id===actor.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null
    });
@@ -2805,7 +2812,8 @@ export function createPlayerMovement(options={}){
   // target, limits and emitted phase must all describe the same decision.
   const openCarryMotion={},opposedCarryMotion={},explicitLooseRecovery={},looseCarryContinuation={};
   let soleBrakeTrial=null;
-  const planSharedCarryMotion=(p,previousCycle=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null)=>{
+   const requestProfile=p=>researchCarryAttributes!==null&&options.researchSoloCarryLockedPhase===undefined&&p.id===explicitCarryActorId;
+   const planSharedCarryMotion=(p,previousCycle=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null)=>{
    const activePlayers=players.filter(q=>smallActive.has(q.id));
    const opponent=nearestNativeCarryOpponent(p,ball,activePlayers);
    const motion=planNativeOpenCarryMotion({player:p,ball,velocity:realBallVelocity,opponent,attackPolarity,
@@ -2815,7 +2823,8 @@ export function createPlayerMovement(options={}){
     ...(requestedCarry&&p.id===explicitCarryActorId?{carryIntent:requestedCarry,
      pendingReversal:requestedCarry.stop&&pendingCarryReversal!==null,
      priorBrakeApproach:requestedCarry.stop&&lastSmallSidedMovementDecisions.some(d=>d.id===p.id&&d.tick===tick&&d.kind==='approach-ball'&&d.carryRecoveryApproach===true)}:{}),
-    ...(p.id===sprintPursuitRunner?.id&&options.researchSoloCarryLockedPhase!==undefined?{phase:options.researchSoloCarryLockedPhase,playerAttributes:researchCarryAttributes}:{})});
+    ...(p.id===sprintPursuitRunner?.id&&options.researchSoloCarryLockedPhase!==undefined?{phase:options.researchSoloCarryLockedPhase,playerAttributes:researchCarryAttributes}:{}),
+     ...(requestProfile(p)?{playerAttributes:researchCarryAttributes}:{})});
    if(motion)openCarryMotion[p.id]=motion;
    else{
     const opposed=planNativeOpposedCarryMotion({player:p,ball,velocity:realBallVelocity,opponent,attackPolarity});
@@ -2847,7 +2856,8 @@ export function createPlayerMovement(options={}){
      opponent:nearestNativeCarryOpponent(p,ball,activePlayers),control:collectiveControl,attackPolarity,
      carryAllowed:defensiveMask.includes('carry'),shotAllowed:defensiveMask.includes('shot'),
      ...(request?{carryIntent:request}:{}),
-     previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null};
+      ...(requestProfile(p)?{playerAttributes:researchCarryAttributes}:{}),
+      previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null};
     const previousDecision=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick);
     const continuation=request&&!request.stop?nativeLooseCarryContinuation({...approach,previousDecision,tick,movementKind:kind}):null;
     // A resumed loose approach starts fresh acquisition geometry, not

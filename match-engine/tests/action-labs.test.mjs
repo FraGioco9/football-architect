@@ -2540,3 +2540,45 @@ test('#893 native directional carry angle matrix records turn and reversal evide
   }
  }
 });
+
+test('#893 scoped directional Carry LAB routes custom attributes through real native actions',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ const profiles=[
+  {speed:25,agility:25,dribbling:25,technique:25},
+  {speed:90,agility:75,dribbling:25,technique:25},
+  {speed:25,agility:75,dribbling:90,technique:90},
+  {speed:90,agility:90,dribbling:90,technique:90}
+ ];
+ const opts={carryRunwayStart:true,bodyRelativeCarryStance:true,...resolveInlineActionLabOptions('carry-solo')};
+ assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,bodyRelativeCarryStance:false,soloCarryPlayerAttributes:profiles[0]}),TypeError);
+ assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,nativeSoleBrakeTrial:true,soloCarryPlayerAttributes:profiles[0]}),TypeError);
+ assert.throws(()=>createCurrentActionLab(R,'carry-solo',{...opts,soloCarryPlayerAttributes:{...profiles[0],speed:100}}),RangeError);
+ for(const shotSide of ['home','away'])for(const phase of ['control','moderate','sprint']){
+  const dir=shotSide==='home'?1:-1;
+  for(const attrs of profiles)for(const angle of phase==='sprint'?[135,180]:[135]){
+   const rad=angle*Math.PI/180;
+   const heading=angle===180?{x:-dir,y:0}:{x:dir*Math.cos(rad),y:dir*Math.sin(rad)};
+   const lab=createCurrentActionLab(R,'carry-solo',{...opts,shotSide,soloCarryPlayerAttributes:attrs});
+   try{
+    assert.throws(()=>lab.step(),TypeError);
+    let touches=0,afterTurn=0,peakGap=0,missing=0;
+    for(let i=0;i<540;i++){
+     const f=lab.step(i<120?carryTurnLabIntent(shotSide,i,phase):{phase,heading,stop:false});
+     const o=f.carryMovementObservation;
+     assert.equal(f.physicsTick,i+1);
+     assert.deepEqual(f.soloCarryPhase.carryPlayerAttributes,attrs);
+     assert.equal(f.soloCarryPhase.lockedPhase,undefined);
+     assert.ok([o.playerSpeedMps,o.ballSpeedMps,o.gapM].every(Number.isFinite));
+     assert.ok(o.playerStepM===null||o.playerStepM<=8/60+1e-5);
+     if(o.appliedCarryAction){
+      assert.deepEqual(f.action.decisionContext?.nativeCarryTouch?.phaseProposal?.attributes,attrs);
+      assert.equal(f.action.nativeShoeContactVerified,true);touches++;if(i>=120)afterTurn++;
+     }
+     if(i>=120){peakGap=Math.max(peakGap,o.gapM);if(o.cycleStage===null)missing++;}
+    }
+    console.log('ME-893 TURN PROFILE '+JSON.stringify({shotSide,phase,angle,attrs,touches,afterTurn,peakGap,missing,
+     episode:lab.snapshot().carryTurnEpisode}));
+   }finally{lab.dispose();}
+  }
+ }
+});

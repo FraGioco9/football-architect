@@ -83,10 +83,12 @@ export function soloCarryPhaseConfiguration(phase){
  return profiles[phase];
 }
 export function advanceSoloCarryPhase({previousPhase='control',tick,
- playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,historicalKinematics=false,historicalFixedCarry=false,previousCycle=null}={}){
+ playerSpeedMps,ballSpeedMps,ballGapM,lockedPhase=null,playerAttributes=null,directionalAttributes=false,historicalKinematics=false,historicalFixedCarry=false,previousCycle=null}={}){
  if(typeof historicalKinematics!=='boolean'||typeof historicalFixedCarry!=='boolean'||!SOLO_CARRY_PHASES.includes(previousPhase)||
     (lockedPhase!==null&&!SOLO_CARRY_PHASES.includes(lockedPhase))||
-    (lockedPhase===null&&playerAttributes!==null)||
+    typeof directionalAttributes!=='boolean'||
+    (directionalAttributes&&(lockedPhase!==null||playerAttributes===null||historicalKinematics||historicalFixedCarry))||
+    (lockedPhase===null&&playerAttributes!==null&&!directionalAttributes)||
     !Number.isSafeInteger(tick)||tick<1||
     ![playerSpeedMps,ballSpeedMps,ballGapM].every(n=>
      typeof n==='number'&&Number.isFinite(n)&&n>=0))
@@ -94,7 +96,7 @@ export function advanceSoloCarryPhase({previousPhase='control',tick,
  // Locked research constrains the available pace; automatic movement shares
  // the same observed transition policy as continuing collective carry.
  const phase=lockedPhase??selectNativeOpenCarryPhase({previousPhase,playerSpeedMps,ballSpeedMps,ballGapM,previousCycle:historicalKinematics?null:previousCycle});
- const attributeInputs=lockedPhase===null?null:
+ const attributeInputs=lockedPhase===null&&!directionalAttributes?null:
   playerAttributes===null?uniformSoloCarryAttributes(50):
    validateSoloCarryAttributes(playerAttributes);
  const calibrated=historicalKinematics&&attributeInputs===null?profiles[phase]:nativeReferenceCarryKinematics(phase,attributeInputs??uniformSoloCarryAttributes(50),{historicalFixedCarry:historicalKinematics||historicalFixedCarry});
@@ -421,7 +423,7 @@ export function nativeLooseBallCarryIntent({player,ball,velocity,opponent=null,c
 // but prepare the same incoming-side recovery as the reachable Brake.
 // First approach with lateral clearance; only then pass the ball.
 // The canonical mover applies the requested limits; no added reach.
-export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,carryIntent=null}={}){
+export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,carryIntent=null,playerAttributes=undefined}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(!requested?.stop||!nativeGroundCarryApproachEligible({player,ball,velocity,opponent,control,attackPolarity,carryAllowed,shotAllowed}))return null;
  const dx=ball.x-player.x,dy=ball.y-player.y;
@@ -441,7 +443,7 @@ export function planExplicitCarryLooseApproach({player,ball,velocity,opponent=nu
  const offset=ahead<.34?side*.48:0;
  const target=nativeCarryPursuitTarget({target:{x:ball.x+unit.x*along-unit.y*offset,
   y:ball.y+unit.y*along+unit.x*offset},player,ball,unit,team:player.team,polarity:attackPolarity});
- return Object.freeze({target,configuration:nativeReferenceCarryKinematics(requested.phase)});
+ return Object.freeze({target,configuration:nativeReferenceCarryKinematics(requested.phase,playerAttributes)});
 }
 export function nativeCarryMotionHasPriority({movementKind,restartPlacement=null,recoveryLocked=false,balance=null,slide=null,shoulder=null,deliveryPlan=null}={}){
  return movementKind==='carry-ball'&&!restartPlacement&&!recoveryLocked&&!balance&&!slide&&!shoulder&&!deliveryPlan;
