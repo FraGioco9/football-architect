@@ -25,10 +25,6 @@ const ORIGINAL_PINS=Object.freeze({
     "compact": "499464b643c1f01652e4e19fcb1982e4f5b4c585",
     "primary": "f2e96f85a72642f9d67d4ae5ef6e6859858cc97a"
   },
-  "ENG-1": {
-    "compact": "a7117d36f0eb001be79908ed91730ae41d55f809",
-    "primary": "aad72009ea89001a1bb6c1377270a6bbf788ef39"
-  },
   "ENG-2": {
     "compact": "ba597428bdddaf5847d97c077bde02a6deab54dc",
     "primary": "d589fc75573537692dacfa894db19dbc657a8232"
@@ -51,6 +47,12 @@ const ORIGINAL_PINS=Object.freeze({
   }
 });
 const NEW_PINS=Object.freeze({
+  "ENG-1": {
+    "primary": "9d5e6040e443115d9a51517be478e17271823f21",
+    "primary-dark": "95bcb6a93c9e1ad54e9901c0633cfb14a9fcec09",
+    "compact": "a62c89f197932035417c62ff0a4fea2656c9cb3e",
+    "compact-dark": "8f488877eb6a0615233bb4dc40bca29840532e63"
+  },
   "FR-2": {
     "primary": "3c1780ac11f838f780412ffde148055172babb01",
     "primary-dark": "d25abda7716b170ad5a27840904564b4306e5303",
@@ -176,6 +178,8 @@ export function validateModernSvg(raw,id,variant,theme){
  graph=graph.replace(/(<g) id="(?:Symbol|Wordmark)(?:Primary|Secondary)?"/g,"$1");
  // Strip only the exact pinned FR-1 semantic IDs from the inline projection.
  if(id==="FR-1")graph=graph.replace(/(<path) id="Symbol-(?:Primary|Secondary)"/g,"$1").replace(/(<g) id="Wordmark-(?:Primary|Secondary)"/g,"$1");
+ // Strip only ENG-1 IDs from its exact blob-pinned projection.
+ if(id==="ENG-1")graph=graph.replace(/(<path) id="(?:Blade|BladeAccent|Crossguard|GripLower|GripUpper|Pommel)"/g,"$1").replace(/(<g) id="(?:SWORD|LEAGUE)"/g,"$1");
  // The legacy restricted parser is reused only to validate a style-based
  // projection. Return explicit fills: two SVG styles in one shadow root
  // would otherwise allow the Dark .s0/.s1 rules to recolor Light.

@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 const root=new URL("../docs/divisions/sources/",import.meta.url);
 const pins={
+  "ENG-1": "395d00ac26ee56af1ef4ea585a2c71f6f7382335",
   "int-1": "b194782c6ae023a22be5f8a80f72171f9554b22e",
   "int-2": "da1fd17d04a09b6b8a955e45d2a5b695ad34056b",
   "IT-1": "9e036a3450a8621457e28f639c23e4b45a0311e4",
@@ -138,14 +139,14 @@ for(const [id,pin] of Object.entries(pins)){
  if(hash!==pin)throw Error("unreviewed master bytes: "+id);
  const sha=createHash("sha256").update(bytes).digest("hex");
  const raw=bytes.toString("utf8");
- if(id==="ES-1"||id==="ES-2"||id==="FR-1"||id==="FR-2"){
+ if(id==="ENG-1"||id==="ES-1"||id==="ES-2"||id==="FR-1"||id==="FR-2"){
   // Previously verified artwork provenance recorded in the approved master.
   // The original input and reconstruction report are available in Git history,
   // not in the canonical source directory. Verify the pinned master bytes and
   // recorded metadata; do not claim a fresh hash of the removed input.
-  const originalSha=id==="FR-2"?"5ad1735bc6ce0a4465832676d5574add9d83ab36ec9e7648c65572f9ec4903df":id==="FR-1"?"34d7eb19edb84768c5baa5b113c0a02accd1a5e21dcd44601a7b14567c9780ea":id==="ES-1"?"5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a":"0c3fb693ca9538695303312c7028335b6c7f6a71e65a77ce392636b2e5cf87b2";
+  const originalSha=id==="ENG-1"?"ac9a2c68ca47307095a0bd84984cd08a4cf66c8a783f967d5f7eedb20ba9ef81":id==="FR-2"?"5ad1735bc6ce0a4465832676d5574add9d83ab36ec9e7648c65572f9ec4903df":id==="FR-1"?"34d7eb19edb84768c5baa5b113c0a02accd1a5e21dcd44601a7b14567c9780ea":id==="ES-1"?"5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a":"0c3fb693ca9538695303312c7028335b6c7f6a71e65a77ce392636b2e5cf87b2";
   const approvedFontSha="3192c4e40421bf2824f40f5b0eba1047eacfa7b08d6e8ba6941b803e701a29bf";
-  if(sha!==(id==="FR-2"?"5a36d1f24917c8eac62dfebfcfdc83bfed816cecb45986d0d7d2ad4b986c03b1":id==="FR-1"?"292fbea615209a0f5a834bff1087464ceb9c579bb08342d47589508dbf18653e":id==="ES-1"?"26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753":"ee683f85365b95b5197eb17040d940afbb2477d3c184e053c7b52c343b2daac8"))throw Error("approved master SHA-256 drift");
+  if(sha!==(id==="ENG-1"?"515d0c6185ba047e192c83f1ba9212e71e904bb2870dbfe8c58e0dc2d2c7a614":id==="FR-2"?"5a36d1f24917c8eac62dfebfcfdc83bfed816cecb45986d0d7d2ad4b986c03b1":id==="FR-1"?"292fbea615209a0f5a834bff1087464ceb9c579bb08342d47589508dbf18653e":id==="ES-1"?"26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753":"ee683f85365b95b5197eb17040d940afbb2477d3c184e053c7b52c343b2daac8"))throw Error("approved master SHA-256 drift");
   const header=raw.match(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n(<svg [^<>]+>\n)  <title>[^<>]+<\/title>\n  <desc>[^<>]+<\/desc>\n  <metadata>([\s\S]*?)<\/metadata>\n/);
   if(!header)throw Error("approved master metadata missing");
   const meta=JSON.parse(header[2]);

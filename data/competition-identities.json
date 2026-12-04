@@ -39,7 +39,7 @@
       "name": "Sword League",
       "primaryLight": "#A52644",
       "primaryDark": "#F18BA8",
-      "masterAvailable": false,
+      "masterAvailable": true,
       "concept": "Sword"
     },
     {

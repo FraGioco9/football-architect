@@ -29,7 +29,7 @@ export const scoreboardThemes=Object.freeze({
 const approvedPrimary=Object.freeze({
  'BR-1':'#225B4C','BR-2':'#4B7651',
  'DE-1':'#4A5063','DE-2':'#6A6571',
- 'ENG-1':'#214D75','ENG-2':'#4A6480',
+ 'ENG-1':'#A52644','ENG-2':'#4A6480',
  'ES-1':'#B13927','ES-2':'#8E3C35',
  'FR-1':'#393F98','FR-2':'#6651A1',
  'IT-1':'#087047','IT-2':'#006C69',
