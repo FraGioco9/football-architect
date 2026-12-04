@@ -15,7 +15,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
  let count=0;
  for(const {width,theme,language} of [{width:1440,theme:'dark',language:'en'},{width:390,theme:'light',language:'it'}]){
   const context=await browser.newContext({viewport:{width,height:844},locale:language,hasTouch:width<500,reducedMotion:'reduce'});
-  const page=await context.newPage(),requests=[],errors=[];let forceConflict=false;
+  const page=await context.newPage(),requests=[],errors=[];let forceConflict=false,releaseInitial;
+  const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   page.on('pageerror',e=>errors.push(e.message));
   try{
    await context.addInitScript(({theme,language})=>{
@@ -24,9 +25,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    },{theme,language});
    await page.route('**/api/world',r=>r.fulfill({json:{world}}));
    await page.route('**/api/players/7?denomination=cc2',r=>r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}}));
-   await page.route('**/api/players/7/progression*',r=>{
+   await page.route('**/api/players/7/progression*',async r=>{
     const u=new URL(r.request().url()),q=u.searchParams,view=q.get('view')??'chart',kind=view==='overview'?'last_28':q.get('period')??'season';
     assert.equal(r.request().method(),'GET');assert.equal(q.has('attributes'),false);requests.push(u.search);
+    if(requests.length===1)await initialGate;
     if(forceConflict&&kind==='all_time')return r.fulfill({status:409,json:{error:{code:'stale_world'}}});
     const first=kind==='season'?0:1;
     const base={playerId:7,world:wireWorld,asOfUtc:stamp,interval:{kind,season:kind==='season'?1:null,firstDay:day(first),lastDay:day(7),fromUtc:null,toUtc:null},
@@ -36,7 +38,22 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const response=await page.goto('http://app.localhost:2000/players/7?view=progression&period=last_28&attributes=passing',{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200);
    const panel=page.locator('[data-detail-progression]'),plot=panel.locator('.app-progression-plot');
+   const table=panel.locator('.app-progression-attributes-panel');
+   await page.waitForFunction(()=>document.querySelector('[data-detail-progression] .app-progression-attribute[data-progression-attribute="passing"]')?.getAttribute('aria-pressed')==='true');
+   assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await table.getAttribute('data-loading'),'true');
+   assert.equal(await table.locator('.app-progression-attribute-name').count(),20);
+   assert.equal(await table.locator('.app-progression-attribute-arrow .app-skeleton-bar').count(),20);
+   assert.equal(await table.locator('[data-progression-end]').count(),0);
+   assert.equal(await table.locator('.app-progression-attribute-arrow svg').count(),0);
+   const loadingHeights=await table.locator('.app-progression-attribute').evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height));
+   const loadingTableHeight=(await table.boundingBox()).height;
+   releaseInitial();
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
+   assert.equal(await table.getAttribute('data-loading'),'false');
+   assert.deepEqual(await table.locator('.app-progression-attribute').evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height)),loadingHeights);
+   assert.ok(Math.abs((await table.boundingBox()).height-loadingTableHeight)<=1);
+   assert.equal(await table.locator('.app-progression-attribute-skeleton').count(),0);
    assert.equal(await plot.locator('.app-progression-series').count(),1);
    const attributeLayout=await panel.locator('.app-progression-attributes-panel').evaluate(e=>{
     const groups=e.querySelector('.app-progression-groups'),first=groups.firstElementChild,rows=[...first.querySelectorAll('.app-progression-attribute')].map(n=>n.getBoundingClientRect());
@@ -50,6 +67,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await passingRow.locator('[data-progression-gain]').innerText(),'(+1)');
    assert.equal(await passingRow.locator('.app-progression-attribute-arrow').getAttribute('data-band'),'low');
    assert.equal(await panel.locator('.app-progression-attribute-metric').count(),1);
+   assert.equal(await panel.locator('.app-progression-attribute-arrow svg').count(),3);
+   assert.equal(await panel.locator('[data-progression-attribute="technique"] .app-progression-attribute-arrow').getAttribute('data-band'),'medium');
+   assert.equal(await panel.locator('[data-progression-attribute="dribbling"] .app-progression-attribute-arrow').getAttribute('data-band'),'high');
+   assert.equal(await panel.locator('[data-progression-attribute="dribbling"] [data-progression-end]').count(),0);
    for(const selector of ['.app-progression-frame','.app-progression-attributes-panel']){
     const padding=await panel.locator(selector).evaluate(e=>{const s=getComputedStyle(e);return [s.paddingTop,s.paddingRight,s.paddingBottom,s.paddingLeft];});
     assert.deepEqual(padding,['12px','12px','12px','12px'],selector+' equal panel padding');
@@ -321,7 +342,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    }
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
    count++;
-  }finally{await context.close();}
+  }finally{releaseInitial();await context.close();}
  }
  return count;
 }

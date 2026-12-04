@@ -13,11 +13,17 @@ export function progressionArrowBand(delta){
  if(!Number.isSafeInteger(delta)||delta<1||delta>98)return null;
  return delta===1?{band:'low',angle:30}:delta<=3?{band:'medium',angle:60}:{band:'high',angle:90};
 }
-/** Summary of a selected, already validated chart series. Partial coverage is labelled by the view. */
+/** Summary of an already validated chart series. Partial coverage is labelled by the view. */
 export function progressionSeriesSummary(line){
  const start=line?.points?.[0]?.y,end=line?.points?.at(-1)?.y;
  if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<1||end>99||end<start)return null;
  const delta=end-start;return {end,delta,arrow:progressionArrowBand(delta)};
+}
+/** The chart validator checks the complete vector/change chain even when
+ * no attributes are selected. Summaries must share that verified coverage. */
+export function progressionAttributeSummaries(response,model){
+ if(!model?.domain||!['available','partial'].includes(response?.coverage?.status))return new Map();
+ return new Map(PROGRESSION_KEYS.map(key=>[key,progressionSeriesSummary({points:[{y:response.startAttributes[key]},{y:response.endAttributes[key]}]})]));
 }
 export const PROGRESSION_PERIODS=Object.freeze(['season','all_time','last_7','last_28','last_24h']);
 const keySet=new Set(PROGRESSION_KEYS);

@@ -1217,3 +1217,13 @@ test('D12 Progression is public-only and generated, with all dependencies allowl
  assert.doesNotMatch(preview,/data-detail-progression role="tabpanel"/);
  for(const asset of ['player-progression-model.mjs','player-progression-read.mjs','player-progression-view.mjs','player-progression-host.mjs','player-progression.css'])assert.equal(isAllowlistedPublicPath('assets/'+asset),true);
 });
+
+test('D12 static public progression shell renders all 20 named loading rows without invented values',()=>{
+ const html=read('players/_shared/index.html');
+ const table=html.slice(html.indexOf('<section class="app-panel app-progression-attributes-panel"'),html.indexOf('</section></section></section>',html.indexOf('<section class="app-panel app-progression-attributes-panel"')));
+ assert.match(table,/data-loading="true"/);
+ assert.equal((table.match(/data-progression-attribute="/g)||[]).length,20);
+ assert.equal((table.match(/class="app-progression-attribute-name"/g)||[]).length,20);
+ assert.equal((table.match(/class="app-skeleton-bar app-progression-attribute-skeleton"/g)||[]).length,20);
+ assert.doesNotMatch(table,/data-progression-end|data-progression-gain|data-band=/);
+});

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {PROGRESSION_KEYS,PROGRESSION_GROUPS,parseProgressionState,selectedProgressionAttributes,writeProgressionState,progressionChartQuery,toggleProgressionAttribute,toggleProgressionGroup,progressionYAxis,buildProgressionChart,progressionSeriesSummary} from '../assets/player-progression-model.mjs';
+import {PROGRESSION_KEYS,PROGRESSION_GROUPS,parseProgressionState,selectedProgressionAttributes,writeProgressionState,progressionChartQuery,toggleProgressionAttribute,toggleProgressionGroup,progressionYAxis,buildProgressionChart,progressionSeriesSummary,progressionAttributeSummaries} from '../assets/player-progression-model.mjs';
 const vector=v=>Object.fromEntries(PROGRESSION_KEYS.map(k=>[k,v]));
 const time='2026-12-03T14:32:18.000Z';
 const day=d=>({season:1,day:d});
@@ -388,4 +388,13 @@ test('D12 selected summary uses validated coverage endpoints, not current profil
  assert.deepEqual(progressionSeriesSummary(m.series[1]),{end:60,delta:0,arrow:null});
  assert.equal(progressionSeriesSummary(undefined),null);
  assert.equal(progressionSeriesSummary({points:[{y:60},{y:59}]}),null);
+});
+
+test('D12 verified arrow summaries include every attribute independent of chart selection',()=>{
+ const c=chart();
+ for(const selection of [[],['vision'],['passing']]){
+  const summaries=progressionAttributeSummaries(c,buildProgressionChart(c,selection));
+  assert.equal(summaries.size,20);assert.equal(summaries.get('passing').delta,3);assert.equal(summaries.get('passing').arrow.band,'medium');assert.equal(summaries.get('vision').arrow,null);
+ }
+ assert.equal(progressionAttributeSummaries(c,null).size,0);
 });

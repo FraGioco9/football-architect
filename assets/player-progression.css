@@ -89,14 +89,16 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-group-toggle{min-height:34px;text-align:left;font-size:14px;font-weight:700;line-height:1.5;border:0;border-bottom:1px solid var(--line);background:transparent;padding:5px 8px;margin:0 0 4px}
 .app-progression-attribute{display:flex;align-items:center;gap:8px;min-height:34px;border:0;border-bottom:1px solid var(--line);text-align:left;background:transparent;color:var(--muted);font-size:13px;line-height:19px;padding:5px 8px}
 .app-progression-attribute:last-child{border-bottom:0}
-.app-progression-attribute-name{flex:1;min-width:0;overflow-wrap:anywhere}
-.app-progression-attribute:has(.app-progression-attribute-metric){gap:4px}
+.app-progression-attribute-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app-progression-attribute{gap:4px}
+.app-progression-attributes-panel[data-loading="true"] .app-progression-attribute:disabled,.app-progression-attributes-panel[data-loading="true"] .app-progression-group-toggle:disabled{opacity:1;cursor:default}
+.app-progression-attribute-skeleton.app-skeleton-bar{display:block;width:100%;height:8px;min-width:0;margin:0}
+.app-progression-attribute-metric .app-progression-attribute-skeleton{width:calc(6ch + 3px)}
 .app-progression-attribute-metric{display:flex;align-items:center;justify-content:flex-end;gap:3px;flex:none;white-space:nowrap;font-size:12px;line-height:19px;font-variant-numeric:tabular-nums}
 .app-progression-attribute-metric strong{min-width:2ch;text-align:right;font-weight:650;color:var(--text)}
 .app-progression-attribute-metric [data-progression-gain]{min-width:4ch;text-align:right;color:var(--muted);font-size:11px}
 .app-progression-attribute-arrow{display:grid;place-items:center;width:12px;height:16px;flex:none}
 .app-progression-attribute-arrow svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-@container progression-attributes (min-width:800px){.app-progression-attribute:has(.app-progression-attribute-metric) .app-progression-attribute-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .app-progression-filter .language-trigger,.app-progression-filter .language-option{touch-action:manipulation}
 /* The canonical groups have 8/4/4/4 attributes. In a sufficiently
    wide panel, Technical spans two columns and keeps one group toggle.

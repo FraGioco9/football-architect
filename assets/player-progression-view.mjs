@@ -1,7 +1,7 @@
 /** D12 full-width chart renderer, independent of fetch, routing and page lifecycle.
  * Host supplies canonical localized attribute/group names and state callbacks.
  */
-import {PROGRESSION_GROUPS,PROGRESSION_KEYS,PROGRESSION_PERIODS,buildProgressionChart,progressionSeriesSummary,selectedProgressionAttributes,toggleProgressionAttribute,toggleProgressionGroup} from './player-progression-model.mjs';
+import {PROGRESSION_GROUPS,PROGRESSION_KEYS,PROGRESSION_PERIODS,buildProgressionChart,progressionAttributeSummaries,selectedProgressionAttributes,toggleProgressionAttribute,toggleProgressionGroup} from './player-progression-model.mjs';
 
 const strings={
  en:['Progression','Period','Season','All Time','Last 7d','Last 28d','Last 24h','Default season','Attributes','Select all','Clear','Loading progression…','Select attributes','No covered career interval','Progression history unavailable','Incomplete coverage','Unable to load progression','Retry','No recorded increases','Previous event','Next event','Close','Day','Natural Development','Training','Training','Match Experience','Initial value','Event details','Use left and right arrows to inspect changes, Enter to pin, Escape to close.'],
@@ -300,7 +300,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    b.append(swatch(key),node('span',{},attributeLabel(key)),node('span',{'aria-hidden':'true'},'×'));bindHighlight(b,key);return b;
   }));
   syncLegend();
-  const summaries=new Map((model?.series??[]).map(line=>[line.attribute,progressionSeriesSummary(line)]));
+  const summaries=progressionAttributeSummaries(data.response,model),loading=data.status==='loading';
+  attributesPanel.dataset.loading=String(loading);
   groups.replaceChildren(...Object.entries(PROGRESSION_GROUPS).map(([group,keys])=>{
    const col=node('section',{class:'app-progression-group'}),head=button(groupLabel(group),()=>change(toggleProgressionGroup(data.state,group,data.keyAttributes),'selection'),
     {class:'app-progression-group-toggle','aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
@@ -308,14 +309,19 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
     const checked=selected.includes(key),b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),
      {class:'app-progression-attribute','aria-pressed':String(checked),'data-progression-attribute':key});
     b.append(swatch(key),node('span',{class:'app-progression-attribute-name'},attributeLabel(key)));
-    const summary=checked?summaries.get(key):null;
-    if(summary){
-     const gain=summary.delta?'(+'+summary.delta+')':'(0)',metric=node('span',{class:'app-progression-attribute-metric','aria-hidden':'true'});
-     const arrow=node('span',{class:'app-progression-attribute-arrow'});
-     if(summary.arrow){arrow.dataset.band=summary.arrow.band;const picture=svg('svg',{viewBox:'0 0 16 16'});picture.append(svg('path',{d:'M2 8H13M9 4L13 8L9 12',transform:'rotate(-'+summary.arrow.angle+' 8 8)'}));arrow.append(picture);}
-     metric.append(arrow,node('strong',{'data-progression-end':''},String(summary.end)),node('span',{'data-progression-gain':''},gain));b.append(metric);
-     const description=attributeLabel(key)+': '+summary.end+' '+gain+(model.status==='partial'?' · '+w.partial:'');b.setAttribute('aria-label',description);b.title=description;
+    const summary=summaries.get(key),arrow=node('span',{class:'app-progression-attribute-arrow','aria-hidden':'true'});
+    const placeholder=()=>node('span',{class:'app-skeleton-bar app-progression-attribute-skeleton','aria-hidden':'true'});
+    if(summary?.arrow){arrow.dataset.band=summary.arrow.band;const picture=svg('svg',{viewBox:'0 0 16 16'});picture.append(svg('path',{d:'M2 8H13M9 4L13 8L9 12',transform:'rotate(-'+summary.arrow.angle+' 8 8)'}));arrow.append(picture);}
+    else if(loading)arrow.append(placeholder());
+    if(checked&&(summary||loading)){
+     const metric=node('span',{class:'app-progression-attribute-metric','aria-hidden':'true'});
+     if(summary){const gain=summary.delta?'(+'+summary.delta+')':'(0)';metric.append(node('strong',{'data-progression-end':''},String(summary.end)),node('span',{'data-progression-gain':''},gain));}
+     else metric.append(placeholder());
+     b.append(metric);
     }
+    b.append(arrow);
+    const description=attributeLabel(key)+(summary?(checked?': '+summary.end+' ':' · ')+(summary.delta?'(+'+summary.delta+')':'(0)')+(data.response.coverage.status==='partial'?' · '+w.partial:''):'');
+    b.setAttribute('aria-label',description);b.title=description;
     if(checked)bindHighlight(b,key);return b;
    }));return col;
   }));
@@ -391,5 +397,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   status.textContent=msg;message.hidden=!msg&&retry.hidden;
   message.dataset.state=code;draw();
  }
+ // Preserve the full named loading table even before the first host update.
+ render(data);
  return {render,dispose(){lifetime.abort();observer?.disconnect();legendObserver?.disconnect();hideTip(false,true);host.replaceChildren();}};
 }
