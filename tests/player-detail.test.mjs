@@ -1012,6 +1012,27 @@ test('#822 mobile Signed on tooltip button cannot enlarge the row compared with 
 });
 
 
+test('Player tab labels follow semantic IDs after hydration in every locale, public and preview',()=>{
+ const js=read('assets/player-detail.js');
+ const extra=runInNewContext(js.slice(js.indexOf(' const extra={'),js.indexOf(' const language='))+'\nextra');
+ const renderTabs=js.slice(js.indexOf('  views.forEach(tab=>{'),js.indexOf('  syncViewEdges();',js.indexOf('  views.forEach(tab=>{')));
+ const expected={
+  en:['Overview','Info','Stats','Matches','Progression','History'],
+  it:['Panoramica','Info','Statistiche','Partite','Progressione','Storia'],
+  de:['Übersicht','Info','Statistik','Spiele','Entwicklung','Historie'],
+  es:['Resumen','Info','Estadísticas','Partidos','Progresión','Historial'],
+  fr:['Vue d’ensemble','Info','Statistiques','Matchs','Progression','Historique']
+ };
+ const ids=['overview','info','stats','matches','progression','history'];
+ for(const [locale,labels] of Object.entries(expected)){
+  for(const order of [['overview','info','contract','stats','matches','progression','history'],['overview','info','stats','progression','history']]){
+   const views=order.map(id=>({dataset:{detailView:id},classList:{toggle(){}},setAttribute(){}}));
+   runInNewContext(renderTabs,{views,view:'overview',e:extra[locale],contractWords:()=>['CONTRACT']});
+   assert.deepEqual(views.map(tab=>tab.textContent),order.map(id=>id==='contract'?'CONTRACT':labels[ids.indexOf(id)]),locale+' '+order.join(','));
+  }
+ }
+});
+
 test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
  for(const [file,allowed] of [
   ['players/_shared/index.html',['overview','info','contract','stats','matches','progression','history']],

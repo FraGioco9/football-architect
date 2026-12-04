@@ -398,6 +398,17 @@ try{
   }finally{await context.close();}
  }
 
+ // With scripts enabled, translated labels must keep matching their semantic IDs.
+ await visit({width:1024,height:844,language:'it',theme:'dark'},'/players/33?view=progression',async page=>{
+  await page.waitForFunction(()=>document.querySelector('[data-detail-view="overview"]')?.textContent==='Panoramica');
+  const tabs=await page.locator('.app-player-detail-tabs [data-detail-view]').evaluateAll(nodes=>nodes.map(t=>[t.dataset.detailView,t.textContent]));
+  assert.deepEqual(tabs.filter(([id])=>id!=='contract'),[['overview','Panoramica'],['info','Info'],['stats','Statistiche'],['matches','Partite'],['progression','Progressione'],['history','Storia']]);
+  assert.equal(await page.locator('[data-detail-view="progression"]').getAttribute('aria-selected'),'true');
+  await page.locator('[data-detail-view="progression"]').press('ArrowRight');
+  assert.equal(await page.locator('[data-detail-view="history"]').getAttribute('aria-selected'),'true');
+  assert.equal(new URL(page.url()).searchParams.get('view'),'history');
+ });
+
  // #720: real browser geometry for Matches crest/skeleton parity at phone and desktop widths.
  // A verified fixture image is used because empty public worlds have no recorded match rows.
  for(const width of [320,390,768,1440]){
