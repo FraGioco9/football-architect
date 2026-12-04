@@ -44,7 +44,8 @@ export function progressionXTicks(domain,kind,locale,maxTicks=7){
 }
 export function progressionMarkerDescription(marker,label,locale){
  const w=progressionWords(locale);
- const timestamp=new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(new Date(marker.committedAt));
+ const instant=new Date(marker.committedAt);
+ const timestamp=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);
  return [label(marker.attribute)+': '+marker.before+' → '+marker.after+' (+'+marker.delta+')',w.season+' '+marker.season+' · '+w.day+' '+marker.day,timestamp,marker.sources.map(s=>w[s]).join(' · ')].join('\n');
 }
 const ns='http://www.w3.org/2000/svg';

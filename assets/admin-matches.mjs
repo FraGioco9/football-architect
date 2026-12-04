@@ -109,7 +109,7 @@ function mount(){
   if(r.recordedAt===null)add('recordedAt','—');
   else{
    const instant=new Date(r.recordedAt*1000),recorded=node('span',null,'admin-matches-recorded');
-   recorded.append(node('span',new Intl.DateTimeFormat(locale(),{dateStyle:'short',timeZone:'UTC'}).format(instant)),node('span',new Intl.DateTimeFormat(locale(),{timeStyle:'short',timeZone:'UTC',hourCycle:'h23'}).format(instant),'admin-matches-time'));
+   recorded.append(node('span',new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(instant)),node('span',new Intl.DateTimeFormat(locale(),{timeStyle:'short',timeZone:'UTC',hourCycle:'h23'}).format(instant),'admin-matches-time'));
    add('recordedAt',recorded).title=instant.toISOString();
   }
   return tr;

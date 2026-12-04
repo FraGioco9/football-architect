@@ -1059,3 +1059,47 @@ test("DEV shell events use the canonical FC namespace consistently",()=>{
   assert.ok(!consumer.includes("fa:"+name));
  }
 });
+
+import {buildProgressionDebugFixture,PROGRESSION_DEBUG_SCENARIOS} from '../tools/dev-progression-preview.mjs';
+import {buildProgressionChart,PROGRESSION_KEYS,PROGRESSION_PERIODS} from '../assets/player-progression-model.mjs';
+test('D12 local Debug fixture has bounded deterministic chart chronology for every period and scenario',()=>{
+ for(const season of [0,1,2,4])for(const day of season===0?[0]:[1,7,28,56])for(const period of PROGRESSION_PERIODS)for(const scenario of PROGRESSION_DEBUG_SCENARIOS){
+  const clock={season,day};const state={period,season:null,selection:null};
+  const result=buildProgressionDebugFixture(clock,state,scenario);
+  assert.deepEqual(result,buildProgressionDebugFixture(clock,state,scenario));
+  if(result.status==='ready'){
+   const chart=buildProgressionChart(result.response,PROGRESSION_KEYS);
+   assert.ok(chart.series.every(s=>s.points.every(p=>p.y>=1&&p.y<=99)));
+   if(scenario==='flat')assert.equal(chart.markers.length,0);
+  }else assert.equal(result.response,null);
+ }
+ for(const selected of [0,1,2,3,4]){
+  const state={period:'season',season:selected,selection:null};
+  const r=buildProgressionDebugFixture({season:4,day:28},state,'growth');
+  buildProgressionChart(r.response,PROGRESSION_KEYS);
+  assert.ok(r.response.events.every(e=>e.season===selected));
+ }
+ assert.equal(isAllowlistedPublicPath('tools/dev-progression-preview.mjs'),false);
+ assert.equal(planPublicFiles().includes('tools/dev-progression-preview.mjs'),false);
+ assert.doesNotMatch(read('players/_shared/index.html').toString(),/progression-preview\.mjs|localProgressionDebug/);
+ assert.doesNotMatch(read('assets/player-progression-host.mjs').toString(),/buildProgressionDebugFixture|localProgressionDebug/);
+ assert.match(serverSource,/file==="players\/_shared\/index\.html"&&isLoopback\(remote\)&&req\.headers\.host==="app\.localhost:2000"/);
+});
+
+test('D12 Debug module and player shell injection are isolated to the local app host',async()=>{
+ const host='app.localhost:2000',asset='/__fc_dev__/progression-preview.mjs';
+ await withServer(async get=>{
+  const page=await get('/players/42?view=progression',{host});
+  assert.equal(page.status,200);assert.match(page.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
+  const module=await get(asset,{host});assert.equal(module.status,200);assert.match(module.body,/buildProgressionDebugFixture/);
+  assert.equal((await get(asset,{host:'localhost:2000'})).status,404);
+  const preview=await get('/admin/players/preview/player?player=42',{host});
+  assert.doesNotMatch(preview.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
+ },{subdomains:true});
+ await withServer(async get=>{
+  assert.equal((await get(asset,{host})).status,404);
+  const page=await get('/players/42?view=progression',{host});
+  assert.equal(page.status,200);assert.doesNotMatch(page.body,/src="\/__fc_dev__\/debug-settings\.mjs"/);
+ },{subdomains:true,devPreview:false});
+ assert.match(widget,/control\.syncValue===true/);
+});

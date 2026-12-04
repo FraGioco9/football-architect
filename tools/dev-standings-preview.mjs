@@ -26,6 +26,7 @@ const HOST = LAN_ENABLED ? "0.0.0.0" : LOOPBACK;
 const PORT = 2000;
 const VIRTUAL = Object.freeze({
   "/__fc_dev__/debug-settings.mjs": "dev-debug-settings.mjs",
+  "/__fc_dev__/progression-preview.mjs": "dev-progression-preview.mjs",
   "/__fc_dev__/navigation-preview.js": "dev-navigation-preview.js",
   "/__fc_dev__/debug-widget.mjs": "dev-debug-widget.mjs",
   "/__fc_dev__/dev-debug-config.mjs": "dev-debug-config.mjs",
@@ -379,6 +380,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
       let body, type;
       if (virtual) {
         if(!devPreview)return reject(res,404);
+        if(raw==="/__fc_dev__/progression-preview.mjs"&&(!isLoopback(remote)||req.headers.host!=="app.localhost:2000"))return reject(res,404);
         if(raw==="/__fc_dev__/navigation-preview.js"&&!allowsNavigationPreview({devPreview,subdomains,remote,host:req.headers.host}))return reject(res,404);
         body = await safeFile(HERE, virtual);
         if(raw==="/__fc_dev__/navigation-preview.js"){
@@ -403,6 +405,8 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         body = await safeFile(root, file);
         type = TYPES[extname(file)];
         if (!type) return respondMissingDocument(req,res,root,raw,{devPreview,sharedBackend,subdomains,remote:req.socket.remoteAddress});
+        // Local isolated player detail only; public/protected artifact and shared D1 stay unchanged.
+        if(devPreview&&file==="players/_shared/index.html"&&isLoopback(remote)&&req.headers.host==="app.localhost:2000")body=Buffer.from(body.toString("utf8").replace("</head>",DEBUG_MODE_BOOTSTRAP+'<script type="module" src="/__fc_dev__/debug-settings.mjs"></script>\n</head>'),"utf8");
         if(devPreview&&file==="clubs/_shared/index.html")body=Buffer.from(body.toString('utf8').replace('</head>',CLUB_SUMMARY_INJECTION+'\n</head>'),'utf8');
         if(devPreview&&file==="history/index.html"){
           // Protected Debug controls and fictional History projection only.

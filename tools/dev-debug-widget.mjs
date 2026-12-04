@@ -254,7 +254,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
    }
    const entry={close,paint,refresh(){
     rebuild();
-    if(control.id.startsWith("navigation-")&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
+    if((control.id.startsWith("navigation-")||control.syncValue===true)&&typeof control.value==="function"){select.value=String(control.value());select.dataset.previous=select.value}
     paint();
    },contains:node=>wrap.contains(node)||menu.contains(node)};
    dropdowns.set(control.id,entry);
@@ -297,7 +297,7 @@ html[data-theme="light"] .fc-dev-widget-option input[type=number]{color-scheme:l
   row.append(input);
   target.append(row);
  }
- root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}};
+ root.syncVisibility=()=>{for(const control of controls){const row=panel.querySelector(`[data-dev-control-row="${control.id}"]`);if(row){row.hidden=typeof control.visible==="function"?!control.visible():control.visible===false;const disabled=typeof control.disabled==="function"?control.disabled():control.disabled===true;row.dataset.disabled=String(disabled);if(control.disabled!==undefined)for(const input of row.querySelectorAll("input,button,select"))input.disabled=disabled}}for(const control of controls)if(control.syncValue===true)dropdowns.get(control.id)?.refresh();};
  function syncVisibility(){root.syncVisibility();for(const dropdown of dropdowns.values())dropdown.refresh()}
  for(const details of sections.values())if(details.children.length>1)panel.append(details);
  syncVisibility();

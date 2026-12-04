@@ -772,7 +772,7 @@ for(const [engine,driver] of Object.entries(engines)){
        'Neutral matches must not inherit a registered home stadium');
      }
      if(status==='postponed'){
-      assert.match(await page.locator('[data-match-overview="date"]').textContent(),/25.*Nov.*2026/i);
+      assert.equal(await page.locator('[data-match-overview="date"]').textContent(),'25/11/2026');
       assert.equal(await page.locator('[data-match-overview="stadium"]').textContent(),'Stadio Aurora');
       await page.waitForFunction(()=>document.querySelector('[data-match-form="home"]')?.children.length===2);
       assert.deepEqual(await page.locator('[data-match-form="home"] .app-match-form-cell').evaluateAll(els=>els.map(el=>el.dataset.outcome)),['w','d']);
