@@ -110,7 +110,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
  function hideTip(focus=false,immediate=false){cancelHide();if(focus||tip.contains(document.activeElement))plot.focus({preventScroll:true});tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.inert=true;if(immediate)tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));}
- function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned)hideTip();},150);}
+ function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned&&!tip.matches(':hover'))hideTip();},220);}
  tip.addEventListener('pointerenter',cancelHide,{signal});tip.addEventListener('pointerleave',scheduleHide,{signal});
  function inspect(i,pin=false){
   if(!markers.length)return;
@@ -119,14 +119,15 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   cancelHide();
   const [title,date,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
   tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
-  // Position beside the actual dot, constrained to the plot and viewport.
+  // Float above the chart, aligned horizontally to the selected point.
+  // Never cover the plotted series or change chart height.
   tip.hidden=false;
-  const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect(),pad=8,gap=10;
+  const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect(),pad=8;
   const minX=Math.max(pad,8-box.left),maxX=Math.max(minX,Math.min(box.width-pad-size.width,innerWidth-8-box.left-size.width));
-  const minY=Math.max(pad,8-box.top),maxY=Math.max(minY,Math.min(box.height-pad-size.height,innerHeight-8-box.top-size.height));
-  const x=a.right-box.left+gap<=maxX?a.right-box.left+gap:a.left-box.left-gap-size.width;
-  const y=a.top-box.top+a.height/2-size.height/2;
-  tip.style.left=Math.max(minX,Math.min(maxX,x))+'px';tip.style.top=Math.max(minY,Math.min(maxY,y))+'px';
+  const x=a.left+a.width/2-box.left-size.width/2;
+  tip.style.left=Math.max(minX,Math.min(maxX,x))+'px';
+  // Commit the closed style after removing hidden so first-open also fades.
+  void getComputedStyle(tip).opacity;
   tip.dataset.open='true';tip.setAttribute('aria-hidden','false');tip.inert=false;
   prev.disabled=activeMarker===0;next.disabled=activeMarker===markers.length-1;
   markerNodes.forEach((n,j)=>n.classList.toggle('is-inspected',j===activeMarker));

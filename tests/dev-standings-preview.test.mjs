@@ -1103,3 +1103,10 @@ test('D12 Debug module and player shell injection are isolated to the local app 
  },{subdomains:true,devPreview:false});
  assert.match(widget,/control\.syncValue===true/);
 });
+
+test('D12 local debug renders the simulated chart without a visible banner',()=>{
+ const source=read('tools/dev-progression-preview.mjs').toString();
+ assert.match(source,/wrapper\.append\(panel\)/);
+ assert.doesNotMatch(source,/wrapper\.append\(banner|mounted\.banner|banner\.textContent/);
+ assert.match(source,/wrapper\.setAttribute\('aria-label',labels\[locale\(\)\]/);
+});

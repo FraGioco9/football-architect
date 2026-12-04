@@ -59,7 +59,10 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.match(await tip.locator('.app-progression-tip-title').innerText(),/60 → 61 \(\+1\)/);
    assert.match(await tip.locator('.app-progression-tip-time').innerText(),/03\/12\/2026/);
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
-   const card=await tip.boundingBox();assert.ok(card&&card.width<=229&&card.x>=0&&card.x+card.width<=width+2);
+   const card=await tip.boundingBox(),chartFrame=await panel.locator('.app-progression-frame').boundingBox();
+   assert.ok(card&&chartFrame&&card.width<=229&&card.x>=0&&card.x+card.width<=width+2);
+   assert.ok(card.y+card.height<=chartFrame.y,'tooltip must float entirely above chart');
+   const tipPlot=await plot.boundingBox();assert.ok(tipPlot&&Math.abs(tipPlot.height-bounds.height)<=1,'tooltip does not resize plot');
    assert.equal(await tip.locator('.app-progression-tip-nav button[aria-label]').count(),3);
    await plot.press('ArrowRight');assert.match(await tip.innerText(),/60 → 62 \(\+2\)/);
    await plot.press('End');assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 62$/);

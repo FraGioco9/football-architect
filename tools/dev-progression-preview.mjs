@@ -80,15 +80,17 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
    trigger.setAttribute('aria-controls',menu.id);trigger.setAttribute('aria-expanded','false');
   }
   const wrapper=document.createElement('section');wrapper.className='app-player-detail-progression';wrapper.dataset.localProgressionDebug='true';
-  const banner=document.createElement('p');banner.className='app-panel';banner.style.cssText='padding:8px 12px;margin:0 0 10px;font-weight:650';banner.setAttribute('role','status');
-  const panel=document.createElement('section');panel.className='app-player-detail-progression';panel.append(controls);wrapper.append(banner,panel);
+  // Debug state is available in the existing widget and accessible label;
+  // no visible banner or extra spacing in the simulated page.
+  wrapper.setAttribute('role','region');wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
+  const panel=document.createElement('section');panel.className='app-player-detail-progression';panel.append(controls);wrapper.append(panel);
   const oldDisplay=real.style.display;let view;
   try{
    view=createProgressionChartView({host:panel,locale,
     attributeLabel:key=>player.querySelector('[data-detail-attr-label="'+key+'"]')?.textContent||key,
     groupLabel:key=>player.querySelector('[data-detail-group-title="'+key+'"]')?.textContent||key,
     onStateChange:next=>{state=next;sync();},onRetry:()=>{scenario='growth';sync();syncControls();}});
-   real.after(wrapper);real.style.display='none';mounted={real,oldDisplay,wrapper,view,banner,panel};
+   real.after(wrapper);real.style.display='none';mounted={real,oldDisplay,wrapper,view,panel};
   }catch(error){view?.dispose();wrapper.remove();real.style.display=oldDisplay;throw error;}
  }
  function sync(){
@@ -100,7 +102,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   const clock=readClock(),season=clock.season,day=season===0?0:clock.day;
   if(state.season!==null&&state.season>season)state={...state,season:null};
   const result=buildProgressionDebugFixture({season,day},state,scenario);
-  mounted.banner.textContent=labels[locale()]||labels.en;
+  mounted.wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
   mounted.view.render({state,keyAttributes:['passing','technique','dribbling'],...result});
  }
  const controls=[{type:'select',id:'progression-scenario',label:'Progression scenario',scope:'general',
