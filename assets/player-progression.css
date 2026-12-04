@@ -20,7 +20,7 @@
 .app-progression-filter .language-trigger>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .app-progression-filter .language-chevron{flex:none}
 .app-progression-filter .language-menu{inset-inline:0;box-sizing:border-box;width:100%;min-width:0;max-height:240px;z-index:30}
-.app-progression-filter .language-option{min-height:36px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;box-sizing:border-box}
+.app-progression-filter .language-option{min-height:36px;padding:8px 10px;font-size:13px;overflow-wrap:anywhere;box-sizing:border-box;outline:2px solid transparent;outline-offset:-2px}
 .app-progression-filter:has(.language-trigger[aria-expanded="true"]){z-index:40}
 .app-progression-filter .language-trigger:disabled{opacity:.45;cursor:default;pointer-events:none}
 .app-player-detail-progression :is(button,[tabindex]):focus-visible{outline:2px solid var(--focus);outline-offset:2px}

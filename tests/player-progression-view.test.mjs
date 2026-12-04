@@ -344,7 +344,8 @@ test('D12 narrow season menu keeps inset highlight and the same numeric text tra
  assert.match(css,/--season-menu-inset:5px/);
  assert.match(css,/padding:var\(--season-menu-inset\)/);
  assert.match(css,/grid-template-columns:var\(--season-label-width\)/);
- assert.match(css,/\.app-progression-filter \.language-option:focus-visible\{[^}]*outline-offset:-2px/);
+ assert.match(css,/\.app-progression-filter \.language-option\{[^}]*outline:2px solid transparent;outline-offset:-2px/);
+ assert.match(css,/\.app-progression-filter \.language-option:focus,\s*\.app-progression-filter \.language-option:focus-visible\{[^}]*outline:2px solid var\(--focus\);outline-offset:-2px/);
 });
 
 test('D12 compact desktop attribute panel balances canonical 8/4/4/4 groups',()=>{

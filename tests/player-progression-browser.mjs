@@ -193,13 +193,25 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await trigger.getAttribute('aria-expanded'),'true');
    assert.equal(await menu.locator('[aria-selected="true"]').getAttribute('data-menu-value'),'last_28');
    const selectedPeriod=menu.locator('[aria-selected="true"]');
-   assert.equal(await selectedPeriod.evaluate(e=>document.activeElement===e),true);
-   assert.equal(await selectedPeriod.evaluate(e=>getComputedStyle(e).outlineOffset),'-2px');
-   await selectedPeriod.press('ArrowDown');
+   // Inspect the actual focused option, with a stable identity across
+   // focus transfer. Require a painted inset outline, not only its offset.
+   const expectOptionFocus=async option=>{
+    await page.waitForFunction(value=>{
+     const el=document.querySelector('[data-progression-filter="period"] [data-menu-value="'+value+'"]');
+     if(!el||document.activeElement!==el)return false;
+     const s=getComputedStyle(el);
+     return s.outlineOffset==='-2px'&&s.outlineStyle==='solid'&&s.outlineWidth==='2px'&&
+      s.outlineColor!=='transparent'&&s.outlineColor!=='rgba(0, 0, 0, 0)';
+    },await option.getAttribute('data-menu-value'));
+    assert.equal(await option.evaluate(e=>document.activeElement===e),true);
+    assert.equal(await option.evaluate(e=>getComputedStyle(e).outlineOffset),'-2px');
+   };
+   await expectOptionFocus(selectedPeriod);
+   await page.keyboard.press('ArrowDown');
    assert.equal(await selectedPeriod.getAttribute('aria-selected'),'true','keyboard navigation does not change committed selection');
-   const activeOption=menu.locator('[role="option"]:focus');
-   assert.equal(await activeOption.count(),1);
-   assert.equal(await activeOption.evaluate(e=>getComputedStyle(e).outlineOffset),'-2px');
+   const activeOption=menu.locator('[data-menu-value="last_24h"]');
+   assert.equal(await activeOption.getAttribute('aria-selected'),'false');
+   await expectOptionFocus(activeOption);
    await activeOption.press('Escape');
    assert.equal(await trigger.getAttribute('aria-expanded'),'false');
    assert.equal(await menu.isVisible(),false);
