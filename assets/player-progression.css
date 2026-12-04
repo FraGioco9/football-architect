@@ -79,5 +79,5 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 html[data-theme="light"] .app-progression-arrow[data-band="low"]{color:#a67a00}
 html[data-theme="light"] .app-progression-arrow[data-band="medium"]{color:#568c28}
 html[data-theme="light"] .app-progression-arrow[data-band="high"]{color:#16803c}
-.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;padding:4px 7px;border:1px solid var(--line);border-radius:5px;background:var(--surface,#182B2D);color:var(--text);font-size:12px;line-height:1.4;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 12px #0002;pointer-events:none}
+.app-progression-overview-tip{position:fixed;z-index:1000;max-width:calc(100vw - 16px);width:max-content;min-width:40px;padding:7px 11px;text-align:center;border:1px solid var(--line);border-radius:7px;background:var(--surface,#182B2D);color:var(--text);font-size:16px;font-weight:650;line-height:1.3;font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:0 3px 12px #0002;pointer-events:none}
 .app-progression-overview-tip[hidden]{display:none}

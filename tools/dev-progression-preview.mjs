@@ -178,7 +178,7 @@ export function createProgressionDebug({readClock,syncControls=()=>{}}){
   if(state.season!==null&&state.season>season)state={...state,season:null};
   const result=buildProgressionDebugFixture({season,day},state,scenario);
   mounted.wrapper.setAttribute('aria-label',labels[locale()]||labels.en);
-  mounted.view.render({state,keyAttributes:['passing','technique','dribbling'],...result});
+  mounted.view.render({state,keyAttributes:['passing','technique','dribbling'],...result,worldSeason:season});
  }
  const controls=[{type:'select',id:'progression-scenario',label:'Progression scenario',scope:'general',
   stringValue:true,syncValue:true,options:PROGRESSION_DEBUG_SCENARIOS,optionLabel:value=>({growth:'Growth',flat:'No increases',partial:'Partial history',empty:'No covered interval',unavailable:'Unavailable',error:'Read error',loading:'Loading'})[value],

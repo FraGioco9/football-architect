@@ -127,6 +127,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const overviewTip=page.locator('#player-progression-overview-tooltip');
    await overviewTip.waitFor({state:'visible'});
    assert.equal(await overviewTip.innerText(),'+4');
+   assert.equal(await overviewTip.evaluate(e=>getComputedStyle(e).fontSize),'16px');
    await arrow.press('Escape');await overviewTip.waitFor({state:'hidden'});
    const geometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(geometry.scroll<=geometry.width+2,JSON.stringify(geometry));
@@ -152,8 +153,13 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.ok(Math.abs(finalPlotOffset-initialPlotOffset)<=2&&Math.abs(finalPlot.height-bounds.height)<=1,'period changes preserve chart geometry');
    await seasonTrigger.click();const seasonMenu=seasonPicker.getByRole('listbox');await seasonMenu.waitFor({state:'visible'});
    const menuBounds=await seasonMenu.boundingBox();assert.ok(menuBounds&&menuBounds.x>=0&&menuBounds.x+menuBounds.width<=width+2,'dropdown stays in viewport');
+   assert.equal(await seasonMenu.locator('[data-menu-value=""]').count(),0);
+   assert.equal(await seasonMenu.locator('[data-menu-value="1"]').getAttribute('aria-selected'),'true');
+   assert.match(await seasonTrigger.innerText(),/1$/);
+   const beforeDefault=requests.length;
    await seasonMenu.locator('[data-menu-value="1"]').click();
-   await page.waitForFunction(()=>new URLSearchParams(location.search).get('season')==='1'&&document.querySelector('[data-detail-progression]')?.getAttribute('aria-busy')==='false');
+   assert.equal(new URL(page.url()).searchParams.has('season'),false);
+   assert.equal(requests.length,beforeDefault,'selecting visible default does not read again');
    const finalGeometry=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth}));
    assert.ok(finalGeometry.scroll<=finalGeometry.width+2,JSON.stringify(finalGeometry));
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');

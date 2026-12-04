@@ -148,6 +148,6 @@ export function buildProgressionChart(response,selected){
   if(prior.x!==end.x||prior.y!==end.y)line.points.push(end);
  }
  return {status:keys.length?coverage.status:'no_selection',series,markers,
-  domain:{min:requestedFrom,max:requestedTo,coverageMin:from,coverageMax:to,clock:utc?'utc':'sporting'},
+  domain:{min:from,max:to,coverageMin:from,coverageMax:to,clock:utc?'utc':'sporting'},
   yAxis:progressionYAxis(series.flatMap(s=>s.points.map(p=>p.y)))};
 }

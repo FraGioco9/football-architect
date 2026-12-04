@@ -19,10 +19,14 @@ export function progressionSeriesStyle(key){
  if(i<0)throw Error('invalid_progression_attribute');
  return {light:palette[i],dark:dark[i],dash:['none','7 3','2 3','9 3 2 3','4 2'][Math.floor(i/4)]};
 }
-export function progressionXTicks(domain,kind,locale,maxTicks=7){
+export function progressionXTicks(domain,kind,locale,maxTicks=7,selectedSeason=null){
  if(!domain||!Number.isFinite(domain.min)||!Number.isFinite(domain.max)||domain.min>domain.max)return [];
  const {min,max,clock}=domain,w=progressionWords(locale);
- if(min===max)return [{x:min,label:clock==='utc'?new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit'}).format(min):kind==='all_time'?'S'+(min===0?0:Math.ceil(min/56)):'0'}];
+ // Day labels stay absolute within the requested season, even when the
+ // verified history begins later. A clipped domain is not a new season.
+ const seasonOrigin=Number.isSafeInteger(selectedSeason)?Math.max(0,selectedSeason-1)*56:Math.floor(min/56)*56;
+ const day=t=>t===0?0:(t-1)%56+1;
+ if(min===max)return [{x:min,label:clock==='utc'?new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit'}).format(min):kind==='all_time'?'S'+(min===0?0:Math.ceil(min/56)):kind==='season'?String(min-seasonOrigin):String(day(min))}];
  if(clock==='utc'){
   const fmt=new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit'});
   const count=Math.max(2,Math.min(5,maxTicks));
@@ -38,9 +42,9 @@ export function progressionXTicks(domain,kind,locale,maxTicks=7){
  }
  const n=Math.max(2,maxTicks);
  for(let i=1;i<n-1;i++)vals.add(Math.round(min+(max-min)*i/(n-1)));
- const season=t=>Math.max(1,Math.ceil(t/56)),day=t=>t===0?0:(t-1)%56+1;
+ const season=t=>Math.max(1,Math.ceil(t/56));
  const crossed=kind!=='season'&&season(min)!==season(max);
- return [...vals].sort((a,b)=>a-b).map(x=>({x,label:kind==='season'?String(x-min):crossed?'S'+season(x)+' · '+w.day+' '+day(x):String(day(x))}));
+ return [...vals].sort((a,b)=>a-b).map(x=>({x,label:kind==='season'?String(x-seasonOrigin):crossed?'S'+season(x)+' · '+w.day+' '+day(x):String(day(x))}));
 }
 // Both boundary and event dates use local civil time, without a displayed
 // timezone suffix. Exact source UTC timestamps remain unchanged.
@@ -83,6 +87,15 @@ export function progressionTooltipPosition({width,height,cardWidth,cardHeight,x,
  const top=Math.max(pad,Math.min(maxY,above>=pad?above:below<=maxY?below:above));
  return {left,top};
 }
+// The canonical default follows the current (or last active) career season.
+export function progressionSeasonChoices({availableSeasons=[],response=null,state,worldSeason=null},w){
+ const known=[...new Set([...availableSeasons,...(response?.availableSeasons??[])])].filter(s=>Number.isSafeInteger(s)&&s>=0).sort((a,b)=>b-a);
+ const resolved=state.period==='season'&&state.season===null&&response?.interval.kind==='season'?response.interval.season:null;
+ const defaultSeason=Number.isSafeInteger(resolved)?resolved:known[0]??(Number.isSafeInteger(worldSeason)?worldSeason:null);
+ const seasons=[...new Set([...known,...(defaultSeason===null?[]:[defaultSeason]),...(state.season===null?[]:[state.season])])].sort((a,b)=>b-a);
+ const value=state.season??defaultSeason;
+ return {choices:seasons.map(s=>[String(s),w.season+' '+s]),value:value===null?'':String(value),defaultSeason};
+}
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
  const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
@@ -116,7 +129,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const groups=node('div',{class:'app-progression-groups'});
  const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
  host.replaceChildren(controls,legend,frame,attributesPanel);
- let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[]};
+ let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[],worldSeason:null};
  let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null;
  const change=(state,kind)=>onStateChange(state,kind);
  function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
@@ -172,7 +185,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   return {sync(nextChoices,nextValue,aria,{reserved=false,disabled=false}={}){
    const key=JSON.stringify(nextChoices);
    if(signature!==key){const wasOpen=!menu.hidden;close(wasOpen&&!reserved&&!disabled);choices=nextChoices;signature=key;menu.replaceChildren(...choices.map(([v,t],i)=>node('div',{class:'language-option',role:'option',id:menu.id+'-option-'+i,'data-menu-value':v,tabindex:'-1'},t)));}
-   value=nextValue;label.textContent=choices.find(c=>c[0]===value)?.[1]??'';
+   value=nextValue;label.textContent=choices.find(c=>c[0]===value)?.[1]??'—';
    trigger.setAttribute('aria-label',aria);menu.setAttribute('aria-label',aria);
    entries().forEach(e=>e.setAttribute('aria-selected',String(e.dataset.menuValue===value)));
    trigger.disabled=reserved||disabled;control.classList.toggle('is-reserved',reserved);
@@ -180,7 +193,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   }};
  }
  const periodPicker=bindPicker(period,value=>change({...data.state,period:value,season:null},'period'));
- const seasonPicker=bindPicker(season,value=>change({...data.state,season:value===''?null:Number(value)},'period'));
+ const seasonPicker=bindPicker(season,value=>{const n=Number(value),{defaultSeason}=progressionSeasonChoices(data,progressionWords(locale()));change({...data.state,season:n===defaultSeason?null:n},'period');});
  plot.addEventListener('keydown',e=>{
   if(!markers.length)return;
   if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();move(e.key==='ArrowRight'?1:-1);}
@@ -195,8 +208,8 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  function swatch(key){const e=node('span',{class:'app-progression-swatch','aria-hidden':'true'});styleSeries(e,key);return e;}
  function fillControls(w,selected){
   periodPicker.sync(PROGRESSION_PERIODS.map(k=>[k,w[k]]),data.state.period,w.period);
-  const seasons=[...new Set([...(data.availableSeasons??[]),...(data.response?.availableSeasons??[]),...(data.state.season===null?[]:[data.state.season])])].filter(Number.isSafeInteger).sort((a,b)=>b-a);
-  seasonPicker.sync([['',w.defaultSeason],...seasons.map(s=>[String(s),w.season+' '+s])],data.state.season===null?'':String(data.state.season),w.season,{reserved:data.state.period!=='season',disabled:seasons.length===0});
+  const seasonOptions=progressionSeasonChoices(data,w);
+  seasonPicker.sync(seasonOptions.choices,seasonOptions.value,w.season,{reserved:data.state.period!=='season',disabled:seasonOptions.choices.length===0});
   heading.textContent=w.attributes;all.textContent=w.all;clear.textContent=w.clear;
   all.disabled=selected.length===PROGRESSION_KEYS.length;clear.disabled=selected.length===0;
   legend.replaceChildren(...selected.map(key=>{
@@ -222,7 +235,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const Y=v=>b-(v-y.min)/(y.max-y.min)*(b-t);
   const picture=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-hidden':'true',class:'app-progression-svg'});
   for(const v of y.ticks)picture.append(svg('line',{x1:l,x2:r,y1:Y(v),y2:Y(v),class:'app-progression-grid app-progression-grid-y'}),svg('text',{x:l-7,y:Y(v)+4,'text-anchor':'end',class:'app-progression-tick'},String(v)));
-  const ticks=progressionXTicks(d,data.response.interval.kind,locale(),width<430?4:7);
+  const ticks=progressionXTicks(d,data.response.interval.kind,locale(),width<430?4:7,data.response.interval.season);
   for(const [i,tick] of ticks.entries()){
    const x=X(tick.x);
    picture.append(svg('line',{x1:x,x2:x,y1:t,y2:b,class:'app-progression-grid app-progression-grid-x'}),svg('text',{x,y:b+19,'text-anchor':i===0?'start':i===ticks.length-1?'end':'middle',class:'app-progression-tick'},tick.label));

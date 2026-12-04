@@ -60,7 +60,7 @@ test('D12 shared absolute integer axis stays within 1–99 with minimum span',()
 });
 test('D12 linear model clips coverage and preserves distinct coincident events',()=>{
  const m=buildProgressionChart(chart(),['passing','vision']);
- assert.deepEqual(m.domain,{min:0,max:7,coverageMin:2,coverageMax:5,clock:'sporting'});
+ assert.deepEqual(m.domain,{min:2,max:5,coverageMin:2,coverageMax:5,clock:'sporting'});
  assert.deepEqual(m.series[0].points,[{x:2,y:60},{x:3,y:61},{x:3,y:63},{x:5,y:63}]);
  assert.deepEqual(m.series[1].points,[{x:2,y:60},{x:5,y:60}]);
  assert.deepEqual(m.markers.map(x=>[x.id,x.order,x.x,x.committedAt]),[['p1:passing',0,3,time],['p2:passing',1,3,time]]);
@@ -268,4 +268,21 @@ test('D12 local tooltip timestamps omit timezone and retain seconds for events a
   assert.equal(progressionMarkerDescription(marker,()=> 'Passing',locale).split('\n')[2],expected);
   assert.equal(progressionPointDescription({...marker,kind:'end',y:62},()=> 'Passing',locale)[2],expected);
  }
+});
+
+import {progressionSeasonChoices} from '../assets/player-progression-view.mjs';
+test('D12 clipped axis fills plot without renumbering sporting days',()=>{
+ const m=buildProgressionChart(chart(),['passing']);
+ const ticks=progressionXTicks(m.domain,'season','en',7,1);
+ assert.equal(ticks[0].label,'2');assert.equal(ticks.at(-1).label,'5');
+ const later=progressionXTicks({min:62,max:70,clock:'sporting'},'season','en',7,2);
+ assert.equal(later[0].label,'6');assert.equal(later.at(-1).label,'14');
+ assert.equal(progressionXTicks({min:112,max:112,clock:'sporting'},'season','en',7,2)[0].label,'56');
+});
+test('D12 season picker shows one numbered default and preserves explicit history',()=>{
+ const w=progressionWords('en'),state={period:'season',season:null,selection:null};
+ assert.deepEqual(progressionSeasonChoices({state,worldSeason:0},w),{choices:[['0','Season 0']],value:'0',defaultSeason:0});
+ assert.deepEqual(progressionSeasonChoices({state,worldSeason:3,availableSeasons:[1,2,3]},w),{choices:[['3','Season 3'],['2','Season 2'],['1','Season 1']],value:'3',defaultSeason:3});
+ assert.equal(progressionSeasonChoices({state,worldSeason:4,availableSeasons:[1,2]},w).value,'2');
+ assert.equal(progressionSeasonChoices({state:{...state,season:1},worldSeason:3,availableSeasons:[1,2,3]},w).value,'1');
 });

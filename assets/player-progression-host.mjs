@@ -38,7 +38,8 @@ export function mountProgressionHost({host,overviewHost,id,locale,attributeLabel
  function paint(){
   if(disposed||!visible)return;
   if(result&&!session.isCurrent(result)){response=null;result=null;status='loading';readKey=null;}
-  view.render({state:presentation,keyAttributes:keyAttributes(player),response,status,availableSeasons});
+  const s=getState();
+  view.render({state:presentation,keyAttributes:keyAttributes(player),response,status,availableSeasons,worldSeason:s?.source==='authoritative'&&s.worldStatus==='ready'?s.world.seasonNumber:null});
  }
  function clear(){ticket++;overviewTicket++;session.invalidate();readKey=null;response=null;result=null;status='loading';availableSeasons=[];overviewKey=null;overviewResult=null;arrows.clear();}
  function load(){
