@@ -7,7 +7,7 @@ import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_M
 // Research LAB only. No Rapier bodies, ball contact, official world or club data.
 import {advanceFreePlayerKinematics,advancePlayerOrientation,advanceGoalkeeperBallOrientation} from './individual-kinematics.mjs';
 import {runningLabIntent,referenceRunningLimits,ordinaryOffBallRunningIntensity,referenceRunningCapacity,historicalRunningCapacity,REFERENCE_RUNNING_PHYSICS} from './running-capacity.mjs';
-import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
+import {validateCarryMovementIntent,resolveDirectionalCarryRequest,advanceSoloCarryPhase,SOLO_CARRY_PHASES,planNativeOpenCarryMotion,nativeReferenceCarryKinematics,nativeCarryPursuitOffset,nearestNativeCarryOpponent,nativeLooseBallCarryIntent,nativeLooseCarryContinuation,planExplicitCarryLooseApproach,nativeCarryMotionHasPriority,selectNativeOpenCarryPhase,previousNativeCarryPhase} from './solo-carry-phases.mjs';
 import {nativeCarryActionWitnessTick} from './native-carry-contact-events.mjs';
 import {proposeNativeSoleBrakeEntry,advanceNativeSoleBrakeTrial} from './native-sole-brake-policy.mjs';
 import {validateSoloCarryAttributes}
@@ -2802,14 +2802,14 @@ export function createPlayerMovement(options={}){
   nativeSlides=Object.freeze(nextNativeSlides);nativeShoulders=Object.freeze(nextNativeShoulders);
   // Resolve carry only after higher-priority live movement decisions. Its
   // target, limits and emitted phase must all describe the same decision.
-  const openCarryMotion={},opposedCarryMotion={},explicitLooseRecovery={};
+  const openCarryMotion={},opposedCarryMotion={},explicitLooseRecovery={},looseCarryContinuation={};
   let soleBrakeTrial=null;
-  const planSharedCarryMotion=p=>{
+  const planSharedCarryMotion=(p,previousCycle=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null)=>{
    const activePlayers=players.filter(q=>smallActive.has(q.id));
    const opponent=nearestNativeCarryOpponent(p,ball,activePlayers);
    const motion=planNativeOpenCarryMotion({player:p,ball,velocity:realBallVelocity,opponent,attackPolarity,
     previousPhase:previousNativeCarryPhase(lastSmallSidedMovementDecisions,p.id,tick),
-    previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
+    previousCycle,
     witnessTick:collectiveControl?.playerId===p.id?collectiveControl.sourceTick:null,
     ...(requestedCarry&&p.id===explicitCarryActorId?{carryIntent:requestedCarry,
      pendingReversal:requestedCarry.stop&&pendingCarryReversal!==null,
@@ -2847,11 +2847,20 @@ export function createPlayerMovement(options={}){
      carryAllowed:defensiveMask.includes('carry'),shotAllowed:defensiveMask.includes('shot'),
      ...(request?{carryIntent:request}:{}),
      previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null};
+    const previousDecision=lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick);
+    const continuation=request&&!request.stop?nativeLooseCarryContinuation({...approach,previousDecision,tick,movementKind:kind}):null;
+    // A resumed loose approach starts fresh acquisition geometry, not
+    // the old strike state. The earlier witness is not a new contact.
+    if(continuation&&previousDecision.kind==='approach-ball')
+     approach.previousCycle=Object.freeze({phase:continuation.phase,stage:'acquire',witnessTick:continuation.witnessTick});
     const acquire=kind==='approach-ball'&&nativeLooseBallCarryIntent(approach);
     const priority={restartPlacement,recoveryLocked:isNativeRecoveryLocked(collectiveControl,p.id,tick+1),
      balance:nativeBalance[p.id],slide:nativeSlides[p.id],shoulder:nativeShoulders[p.id],deliveryPlan:nativeDeliveryPlans[p.id]};
     if(nativeCarryMotionHasPriority({movementKind:acquire?'carry-ball':kind,...priority})){
-     planSharedCarryMotion(p);
+     planSharedCarryMotion(p,approach.previousCycle);
+    }else if(continuation&&Math.hypot(realBallVelocity.x,realBallVelocity.y)>7.2&&
+       nativeCarryMotionHasPriority({movementKind:'carry-ball',...priority})){
+     looseCarryContinuation[p.id]=continuation;
     }else if(kind==='approach-ball'&&request?.stop&&
        nativeCarryMotionHasPriority({movementKind:'carry-ball',...priority})){
      const recovery=planExplicitCarryLooseApproach(approach);
@@ -3404,6 +3413,7 @@ export function createPlayerMovement(options={}){
      ...(openCarryMotion[p.id]?.cycle?{carryCycle:openCarryMotion[p.id].cycle}:{}),
      ...(openCarryMotion[p.id]?.carryIntent?{carryIntent:openCarryMotion[p.id].carryIntent}:{}),
      ...(explicitLooseRecovery[p.id]?{carryRecoveryApproach:true}:{}),
+     ...(kind==='approach-ball'&&looseCarryContinuation[p.id]?{carryLooseContinuation:looseCarryContinuation[p.id]}:{}),
      ...(p.id===explicitCarryActorId&&soleBrakeEntry!==null?{soleBrakeEntry}:{}),
      ...(p.id===priorSoleBrakeObservation?.actorId&&soleBrakeTrial!==null?{soleBrakeTrial}:{}),
      ...(goalMouthLimits.has(p.id)?{goalMouthBodyLimitM:goalMouthLimits.get(p.id)}:{}),

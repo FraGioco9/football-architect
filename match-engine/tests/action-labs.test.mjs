@@ -2406,6 +2406,7 @@ test('#893 native directional carry angle matrix records turn and reversal evide
         facingErrorDeg:episode.facingErrorDeg,
         movementKind:decision?.kind??null,accepted:o.accepted,brakeRequested:cycle?.brakeRequested===true,
         strikeReady:cycle?.strikeReady===true,witnessTick:cycle?.witnessTick??null,
+        looseContinuation:decision?.carryLooseContinuation??null,
         aheadM:cycle?.aheadM??null,relativeForwardMps:cycle?.relativeForwardMps??null,
         requestedSpeedMps:cycle?.requestedSpeedMps??null,target:cycle?.target??null,
         rearRecovery:cycle?.rearRecovery===true,fastOpposedRecovery:cycle?.fastOpposedRecovery===true,
@@ -2457,7 +2458,8 @@ test('#893 native directional carry angle matrix records turn and reversal evide
       firstJointAlignment15DegTick:firstJoint?.tick??null,firstJointRestTick:firstJointRest?.tick??null,
       firstOutsideRecoveryTick:firstOutside?.tick??null,outsideRecoveryTicks:samples.filter(s=>s.gap>1.35).length,
       peakGapM:episode.peakGapM,peakOldLineBallM:episode.peakOldLineBallM,peakOldLinePlayerM:episode.peakOldLinePlayerM,
-      appliedTicks:samples.filter(s=>s.applied).map(s=>s.tick),stages,final:last}));
+      appliedTicks:samples.filter(s=>s.applied).map(s=>s.tick),stages,
+      suspendedTicks:samples.filter(s=>s.looseContinuation!==null).map(s=>s.tick),final:last}));
      console.log('ME-893 TURN ANGLE CONTACT '+JSON.stringify({phase,angleDeg,shotSide,
       acceptedTicks:samples.filter(s=>s.accepted).length,brakeTicks:samples.filter(s=>s.brakeRequested).length,
       strikeReadyTicks:ready.length,readyWithoutExclusiveStartTicks:ready.filter(s=>!s.exclusiveStart).length,
@@ -2486,6 +2488,26 @@ test('#893 native directional carry angle matrix records turn and reversal evide
         console.log('ME-893 TURN ANGLE CONTACT SAMPLE '+JSON.stringify({phase,angleDeg,shotSide,...s}));
        }
       }
+     }
+     // A temporary overspeed remains ordinary pursuit. Recover the old
+     // witness only when live eligibility returns; no fabricated Carry.
+     if(phase==='sprint'&&angleDeg===135){
+      assert.ok(firstTightTouch&&firstJoint,'Sprint 135-degree turn must retain directional progress');
+      assert.equal(firstOutside,undefined,'Sprint 135-degree turn left recovery envelope');
+      for(const [j,s] of samples.entries()){
+       if(s.stage===null){
+        const p=samples[j-1];
+        assert.ok(p&&p.ballSpeed>7.2,'missing Carry after the ball returned within speed eligibility');
+        assert.equal(s.movementKind,'approach-ball');
+        assert.ok(s.looseContinuation?.witnessTick>0,'overspeed must retain old movement provenance');
+        assert.equal(s.applied,false);assert.equal(s.strikeReady,false);assert.equal(s.witnessTick,null);
+       }
+       if(j>0&&samples[j-1].looseContinuation&&s.stage!==null){
+        assert.equal(s.witnessTick,samples[j-1].looseContinuation.witnessTick);
+        assert.equal(s.looseContinuation,null);
+       }
+      }
+      assert.notEqual(last.stage,null,'Sprint 135-degree turn did not regain a Carry cycle');
      }
      // V42 native evidence: an actual stop-and-restart reversal at every
      // pace, with retained recovery and a subsequent authenticated touch.

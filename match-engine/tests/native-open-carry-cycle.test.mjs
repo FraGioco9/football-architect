@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
-import {shouldAnticipateReversalBrake,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {shouldAnticipateReversalBrake,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeLooseCarryContinuation,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1785,6 +1785,52 @@ test('#893 a separating pending reversal uses the existing receiving lane, not s
    assert.ok(dir*(result.target.x-player.x)>0);
    assert.ok(result.cycle.requestedSpeedMps<=result.configuration.maxSpeedMps);
    assert.deepEqual(planNativeOpenCarryMotion({...args,witnessTick:null,pendingReversal:true}),planNativeOpenCarryMotion({...args,witnessTick:null}));
+  }
+ }
+});
+
+test('U-12 explicit overspeed suspends only movement provenance until legal loose reacquisition',()=>{
+ for(const team of ['home','away'])for(const angle of [0,Math.PI*.75]){
+  const dir=team==='home'?1:-1,heading={x:dir*Math.cos(angle),y:dir*Math.sin(angle)};
+  const intent={phase:'sprint',heading,stop:false};
+  const player={id:team+'-10',team,role:'outfield',x:0,y:0,vx:heading.x*5.8,vy:heading.y*5.8};
+  const ball={x:heading.x*.34,y:heading.y*.34,z:.11};
+  const velocityAt=v=>({x:heading.x*v,y:heading.y*v,z:0});
+  const canonical={id:player.id,originalCanonicalMover:true,readOnly:true};
+  const previousDecision={...canonical,tick:523,kind:'carry-ball',carryIntent:intent,
+   carryCycle:{phase:'sprint',stage:'strike',strikeReady:true,witnessTick:311}};
+  const args={player,ball,velocity:velocityAt(7.52),control:{kind:'loose'},carryAllowed:true,
+   carryIntent:intent,previousDecision,tick:523,movementKind:'approach-ball'};
+  let record=nativeLooseCarryContinuation(args);
+  assert.deepEqual(record,{...intent,witnessTick:311});
+  assert.equal(record.stage,undefined);assert.equal(record.strikeReady,undefined);
+  assert.equal(nativeLooseBallCarryIntent({...args,previousCycle:previousDecision.carryCycle}),false);
+  assert.equal(nativeLooseCarryContinuation({...args,velocity:velocityAt(7.2)}),null);
+  assert.equal(nativeLooseCarryContinuation({...args,player:{...player,vx:heading.x*8,vy:heading.y*8}}),null);
+  assert.equal(nativeLooseCarryContinuation({...args,previousDecision:{...previousDecision,carryCycle:{...previousDecision.carryCycle,witnessTick:null}}}),null);
+  assert.equal(nativeLooseCarryContinuation({...args,previousDecision:{...previousDecision,carryCycle:{...previousDecision.carryCycle,strikeReady:false}}}),null);
+  for(const [i,speed] of [7.4,7.3,7.2,6.1].entries()){
+   const tick=524+i,prior={...canonical,tick,kind:'approach-ball',carryLooseContinuation:record};
+   const next={...args,tick,previousDecision:prior,velocity:velocityAt(speed)};
+   record=nativeLooseCarryContinuation(next);
+   assert.equal(record?.witnessTick,311);
+   const seed={phase:record.phase,stage:'acquire',witnessTick:record.witnessTick};
+   assert.equal(nativeLooseBallCarryIntent({...next,previousCycle:seed}),speed<=7.2);
+   assert.equal(nativeLooseBallCarryIntent({...next,previousCycle:null}),false);
+   if(speed<=7.2){
+    const motion=planNativeOpenCarryMotion({...next,previousCycle:seed});
+    assert.equal(motion.cycle.witnessTick,311);
+    assert.ok(motion.cycle.requestedSpeedMps<=motion.configuration.maxSpeedMps);
+   }
+   for(const change of [
+    {tick:tick+1},{movementKind:'carry-ball'},{carryAllowed:false},
+    {carryIntent:{...intent,stop:true}},{carryIntent:{...intent,phase:'moderate'}},
+    {carryIntent:{...intent,heading:{x:-heading.x,y:-heading.y}}},
+    {control:{kind:'loose',delivery:{}}},{control:{kind:'loose',keeperHold:{}}},
+    {control:{kind:'controlled'}},{ball:{...ball,z:.5}},
+    {ball:{...ball,x:heading.x*1.36,y:heading.y*1.36}},{opponent:{x:ball.x,y:ball.y}},
+    {previousDecision:{...prior,id:'different'}},{previousDecision:{...prior,readOnly:false}}
+   ])assert.equal(nativeLooseCarryContinuation({...next,...change}),null);
   }
  }
 });

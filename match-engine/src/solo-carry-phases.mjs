@@ -343,17 +343,50 @@ export function nearestNativeCarryOpponent(player,ball,activePlayers){
 // an already selected physical intervention, a delivery or a restart.
 // Share the loose-ground-ball safety and priority gates between actual
 // Carry acquisition and a movement-only recovery approach.
-function nativeGroundCarryApproachEligible({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false,continuing=false}){
+function nativeGroundCarryApproachGeometry({player,ball,velocity,opponent=null,control,attackPolarity=1,carryAllowed=false,shotAllowed=false}){
  if(!carryAllowed||control?.kind!=='loose'||control.delivery||control.keeperHold||
     player?.role==='goalkeeper'||!['home','away'].includes(player?.team)||
     ![player?.x,player?.y,ball?.x,ball?.y,ball?.z,velocity?.x,velocity?.y,velocity?.z].every(Number.isFinite)||
-    ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||Math.hypot(velocity.x,velocity.y)>(continuing?7.2:4.5)||
+    ball.z<.095||ball.z>.23||Math.abs(velocity.z)>.8||
     !hasNativeOpenCarrySpace(ball,opponent))return false;
  // Do not replace the ordinary loose-ball approach in the shared shot
  // envelope when shooting is permitted. Contact-time lane ranking still
  // decides whether a shot, pass or carry is actually appropriate.
  if(shotAllowed&&inNativeGroundShotRange(ball,player.team,attackPolarity))return false;
  return true;
+}
+function nativeGroundCarryApproachEligible(args){
+ return nativeGroundCarryApproachGeometry(args)&&Math.hypot(args.velocity.x,args.velocity.y)<=(args.continuing?7.2:4.5);
+}
+// Carry may temporarily be ineligible while a real separating ball
+// exceeds the existing witnessed speed limit. Keep only the earlier
+// movement witness across consecutive ordinary approaches; never emit
+// a Carry cycle, strike readiness, a fresh witness or possession here.
+// The caller must enforce ordinary movement priority on every step.
+export function nativeLooseCarryContinuation({player,ball,velocity,opponent=null,control,attackPolarity=1,
+ carryAllowed=false,shotAllowed=false,carryIntent=null,previousDecision=null,tick,movementKind}={}){
+ const request=validateCarryMovementIntent(carryIntent);
+ if(!request||request.stop||movementKind!=='approach-ball'||!Number.isSafeInteger(tick)||
+  previousDecision?.tick!==tick||previousDecision.id!==player?.id||
+  previousDecision.originalCanonicalMover!==true||previousDecision.readOnly!==true||
+  !nativeGroundCarryApproachGeometry({player,ball,velocity,opponent,control,attackPolarity,carryAllowed,shotAllowed})||
+  ![player.vx,player.vy].every(Number.isFinite))return null;
+ const speed=Math.hypot(velocity.x,velocity.y),dx=ball.x-player.x,dy=ball.y-player.y;
+ if(Math.hypot(dx,dy)>1.35||velocity.x*request.heading.x+velocity.y*request.heading.y<=0)return null;
+ const prior=previousDecision.kind==='carry-ball'?previousDecision.carryIntent:
+  previousDecision.kind==='approach-ball'?previousDecision.carryLooseContinuation:null;
+ if(prior?.stop!==false||prior.phase!==request.phase||
+  ![prior.heading?.x,prior.heading?.y].every(Number.isFinite)||
+  prior.heading.x*request.heading.x+prior.heading.y*request.heading.y<1-1e-6)return null;
+ const cycle=previousDecision.carryCycle;
+ const witnessTick=previousDecision.kind==='carry-ball'?cycle?.witnessTick:prior.witnessTick;
+ if(!Number.isSafeInteger(witnessTick)||witnessTick<=0||witnessTick>tick)return null;
+ if(previousDecision.kind==='carry-ball'&&
+  (cycle.phase!==request.phase||cycle.stage!=='strike'||cycle.strikeReady!==true||speed<=7.2||
+   dx*(velocity.x-player.vx)+dy*(velocity.y-player.vy)<=0))return null;
+ // Only overspeed may keep the suspended record. At a legal speed the
+ // caller may seed an ordinary fresh acquisition from this old witness.
+ return Object.freeze({phase:request.phase,heading:request.heading,stop:false,witnessTick});
 }
 // Deliberate acquisition of a reachable loose ground ball is a carry
 // movement intent, not an awarded possession or permission to kick.
