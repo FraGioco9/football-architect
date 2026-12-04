@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {shouldAnticipateReversalBrake,planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planOpposedCarryFollowThrough,opposedCarryFollowThroughBearing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1745,6 +1745,46 @@ test('#893 a displaced withdrawal shoe returns via the rear of the rolling spher
    const closeFeet={...actualFeet,[wrong]:centre(-.02,-sign*.05)};
    const close={...args,actualFeet:closeFeet};
    assert.deepEqual(planOpenCarryShoeTargets(close),planOpenCarryShoeTargets({...close,pushHeading:null}));
+  }
+ }
+});
+
+// V42: the measured reversal entries have a witnessed sphere already
+// separating along its rolling line. Ordinary explicit Brake is untouched.
+test('#893 a pending reversal anticipates a separating witnessed roll before reach is lost',()=>{
+ for(const phase of ['control','moderate','sprint']){
+  const entry={control:[2.169,2.749,.516],moderate:[3.306,4.218,.485],sprint:[4.239,4.776,.665]}[phase];
+  for(const dir of [-1,1]){
+   const [runner,speed,gap]=entry;
+   const player={team:dir===1?'home':'away',x:dir*5,y:0,vx:dir*runner,vy:0,facingRad:dir===1?0:Math.PI};
+   const ball={x:dir*(5+gap),y:0},velocity={x:dir*speed,y:0};
+   const args={player,ball,velocity,witnessTick:7,pendingReversal:true};
+   assert.equal(shouldAnticipateReversalBrake(args),true);
+   for(const changed of [{pendingReversal:false},{witnessTick:null},{witnessTick:0},
+    {ball:{x:dir*6,y:0}},{ball:{x:dir*4.5,y:0}},{ball:{x:dir*5,y:.6}},
+    {velocity:{x:dir*2.5,y:0}},{player:{...player,vx:0}},{player:{...player,vx:dir*speed}},
+    {player:{...player,facingRad:NaN}}])assert.equal(shouldAnticipateReversalBrake({...args,...changed}),false);
+  }
+ }
+});
+test('#893 a separating pending reversal uses the existing receiving lane, not stationary braking',()=>{
+ for(const phase of ['control','moderate','sprint']){
+  const [runner,speed,gap]={control:[2.169,2.749,.516],moderate:[3.306,4.218,.485],sprint:[4.239,4.776,.665]}[phase];
+  for(const dir of [-1,1]){
+   const player={team:dir===1?'home':'away',x:dir*5,y:0,vx:dir*runner,vy:0,facingRad:dir===1?0:Math.PI};
+   const ball={x:dir*(5+gap),y:0},velocity={x:dir*speed,y:0};
+   const carryIntent={phase,heading:{x:dir,y:0},stop:true};
+   const args={player,ball,velocity,carryIntent,witnessTick:7};
+   const ordinary=planNativeOpenCarryMotion(args);
+   assert.notEqual(ordinary.cycle.brakeAnticipation,true);
+   const result=planNativeOpenCarryMotion({...args,pendingReversal:true});
+   assert.equal(result.cycle.brakeAnticipation,true);
+   assert.equal(result.cycle.strikeReady,false);
+   assert.equal(result.cycle.witnessTick,7);
+   assert.ok(Math.abs(result.target.y)>=.47);
+   assert.ok(dir*(result.target.x-player.x)>0);
+   assert.ok(result.cycle.requestedSpeedMps<=result.configuration.maxSpeedMps);
+   assert.deepEqual(planNativeOpenCarryMotion({...args,witnessTick:null,pendingReversal:true}),planNativeOpenCarryMotion({...args,witnessTick:null}));
   }
  }
 });

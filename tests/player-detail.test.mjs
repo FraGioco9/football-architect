@@ -108,7 +108,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.equal((html.match(/class="app-panel app-player-detail-/g)||[]).length,3);
   assert.match(html,/data-detail-pitch-markers/);
   assert.match(html,/class="app-player-detail-silhouette"/);
-  for(const view of ['overview','info','stats','history','progression'])assert.match(html,new RegExp('data-detail-view="'+view+'"'));
+  assert.deepEqual([...html.matchAll(/data-detail-view="([^"]+)"/g)].map(match=>match[1]),mode==='public'?['overview','info','contract','stats','matches','progression','history']:['overview','info','stats','progression','history']);
   for(const view of (mode==='preview'?['stats','history','progression']:[]))assert.match(html,new RegExp('data-detail-view="'+view+'"[^>]* disabled aria-disabled="true"'));
   if(mode==='public'){
    assert.match(html,/data-detail-view="stats"[^>]*aria-controls="player-detail-stats-panel"/);
@@ -124,7 +124,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-positions aria-labelledby="player-detail-positions-title"/);
   assert.match(html,/<h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions<\/h2>/);
   assert.match(html,/data-detail-status role="status" aria-live="polite" hidden/);
-  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history','progression']:['overview','info']).sort());
+  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]),mode==='public'?['overview','info','contract','stats','matches','progression','history']:['overview','info']);
   assert.match(html,/data-detail-view="info"[^>]*aria-controls="player-detail-info-panel"/);
   for(const group of ['technical','mental','physical','goalkeeping'])assert.match(html,new RegExp('data-detail-attribute-group="'+group+'"'));
   assert.doesNotMatch(html,/data-players-filter-open|data-admin-players-confirmation/);
@@ -1012,16 +1012,37 @@ test('#822 mobile Signed on tooltip button cannot enlarge the row compared with 
 });
 
 
+test('Player tab labels follow semantic IDs after hydration in every locale, public and preview',()=>{
+ const js=read('assets/player-detail.js');
+ const extra=runInNewContext(js.slice(js.indexOf(' const extra={'),js.indexOf(' const language='))+'\nextra');
+ const renderTabs=js.slice(js.indexOf('  views.forEach(tab=>{'),js.indexOf('  syncViewEdges();',js.indexOf('  views.forEach(tab=>{')));
+ const expected={
+  en:['Overview','Info','Stats','Matches','Progression','History'],
+  it:['Panoramica','Info','Statistiche','Partite','Progressione','Storia'],
+  de:['Übersicht','Info','Statistik','Spiele','Entwicklung','Historie'],
+  es:['Resumen','Info','Estadísticas','Partidos','Progresión','Historial'],
+  fr:['Vue d’ensemble','Info','Statistiques','Matchs','Progression','Historique']
+ };
+ const ids=['overview','info','stats','matches','progression','history'];
+ for(const [locale,labels] of Object.entries(expected)){
+  for(const order of [['overview','info','contract','stats','matches','progression','history'],['overview','info','stats','progression','history']]){
+   const views=order.map(id=>({dataset:{detailView:id},classList:{toggle(){}},setAttribute(){}}));
+   runInNewContext(renderTabs,{views,view:'overview',e:extra[locale],contractWords:()=>['CONTRACT']});
+   assert.deepEqual(views.map(tab=>tab.textContent),order.map(id=>id==='contract'?'CONTRACT':labels[ids.indexOf(id)]),locale+' '+order.join(','));
+  }
+ }
+});
+
 test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
  for(const [file,allowed] of [
-  ['players/_shared/index.html',['overview','info','contract','stats','matches','history','progression']],
+  ['players/_shared/index.html',['overview','info','contract','stats','matches','progression','history']],
   ['admin/players/preview/player/index.html',['overview','info']]
  ]){
   const html=read(file);
   const head=html.match(/<script data-player-detail-first-paint>([^<]+)<\/script>/);
   const nav=html.match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/);
   assert.ok(head&&nav,file+' synchronous tab bootstrap must immediately follow the navigation');
-  const all=file.startsWith('admin')?['overview','info','stats','history','progression']:['overview','info','contract','stats','matches','history','progression'];
+  const all=[...html.matchAll(/data-detail-view="([^"]+)"/g)].map(match=>match[1]);
   for(const requested of [...all,'unknown','']){
    const tabs=all.map(name=>({
     dataset:{detailView:name},disabled:!allowed.includes(name),active:name==='overview',selected:name==='overview'?'true':'false',tabIndex:name==='overview'?0:-1,

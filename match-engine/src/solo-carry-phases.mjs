@@ -655,7 +655,18 @@ export function planOpposedCarryFollowThrough({player,ball,velocity,configuratio
   requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*braking*Math.hypot(target.x-player.x,target.y-player.y)))});
 }
 
-export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
+// Pending reversal is a stop-and-restart intent, not an instruction to
+// abandon a separating sphere. Start the already implemented receiving
+// lane before the ordinary stationary Brake target loses its reach.
+// This is movement-only eligibility for an existing witnessed roll.
+export function shouldAnticipateReversalBrake({pendingReversal=false,player,ball,velocity,witnessTick}={}){
+ if(pendingReversal!==true||!Number.isSafeInteger(witnessTick)||witnessTick<=0||
+  ![player?.x,player?.y,player?.vx,player?.vy,player?.facingRad,ball?.x,ball?.y,velocity?.x,velocity?.y].every(Number.isFinite))return false;
+ const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy),speed=Math.hypot(velocity.x,velocity.y);
+ const runnerAlong=player.vx*velocity.x+player.vy*velocity.y;
+ return speed>2.5&&gap<=.85&&dx*velocity.x+dy*velocity.y>.5*gap*speed&&runnerAlong>0&&runnerAlong<speed*speed;
+}
+export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false,pendingReversal=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
  if(!player||!hasNativeOpenCarrySpace(ball,opponent))return null;
@@ -722,7 +733,8 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
     Number.isSafeInteger(cycle.witnessTick)&&cycle.witnessTick>0&&
     dx*velocity.x+dy*velocity.y>.5*gap*speed&&
     player.vx*velocity.x+player.vy*velocity.y>=speed*speed;
-   const anticipateBrake=trailingRoll||previousCycle?.brakeAnticipation===true;
+   const reversalAnticipation=shouldAnticipateReversalBrake({pendingReversal,player,ball,velocity,witnessTick:cycle.witnessTick});
+   const anticipateBrake=trailingRoll||reversalAnticipation||previousCycle?.brakeAnticipation===true;
    // When the actual rolling ball has stopped, complete the body's
    // deceleration relative to it. A moving receiver still has inertia:
    // targeting its own position lets it coast away from the contact.
@@ -739,7 +751,7 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       rearRecovery:true,stage:'acquire',strikeReady:false,target,
       requestedSpeedMps:Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*distance))})});
    }
-   const recoveringStop=trailingRoll||overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
+   const recoveringStop=trailingRoll||reversalAnticipation||overrunRisk||priorBrakeApproach===true||previousCycle?.brakeRequested===true&&
     (recover||previousCycle.stage==='intercept'||previousCycle.brakeRecovery===true||
      gap+Math.max(0,separating)*.20>.85);
    // Stay in the witnessed loose-ball recovery envelope; outside it

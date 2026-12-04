@@ -2428,6 +2428,15 @@ test('#893 native directional carry angle matrix records turn and reversal evide
      const firstJoint=samples.find(s=>[s.bodyErrorDeg,s.ballErrorDeg,s.facingErrorDeg].every(e=>e!==null&&e<=15));
      const firstJointRest=samples.find(s=>s.runnerSpeed<=.12&&s.ballSpeed<=.12);
      const firstOutside=samples.find(s=>s.gap>1.35);
+     // V41 demonstrated the shallow Sprint turn on both rotations.
+     // Preserve authenticated directional progress and retained Carry;
+     // this is a measured regression sentinel, not a possession claim.
+     if(phase==='sprint'&&angleDeg===45){
+      assert.ok(firstTightTouch&&firstJoint,'Sprint 45-degree turn must recover authenticated direction and joint alignment');
+      assert.ok(samples.filter(s=>s.applied).length>=2,'Sprint 45-degree turn must regain a subsequent physical touch');
+      assert.equal(firstOutside,undefined,'Sprint 45-degree turn left the recovery envelope');
+      assert.ok(samples.every(s=>s.stage!==null),'Sprint 45-degree turn lost its Carry stage');
+     }
      // Whole-window projection includes lawful progress after a 45°
      // turn. Separate pre-redirection drift and actual contact failure.
      const firstCanonical=samples.find(s=>s.tick===episode.firstRedirectTick);

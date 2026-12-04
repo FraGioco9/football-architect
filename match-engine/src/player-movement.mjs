@@ -2812,6 +2812,7 @@ export function createPlayerMovement(options={}){
     previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===p.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
     witnessTick:collectiveControl?.playerId===p.id?collectiveControl.sourceTick:null,
     ...(requestedCarry&&p.id===explicitCarryActorId?{carryIntent:requestedCarry,
+     pendingReversal:requestedCarry.stop&&pendingCarryReversal!==null,
      priorBrakeApproach:requestedCarry.stop&&lastSmallSidedMovementDecisions.some(d=>d.id===p.id&&d.tick===tick&&d.kind==='approach-ball'&&d.carryRecoveryApproach===true)}:{}),
     ...(p.id===sprintPursuitRunner?.id&&options.researchSoloCarryLockedPhase!==undefined?{phase:options.researchSoloCarryLockedPhase,playerAttributes:researchCarryAttributes}:{})});
    if(motion)openCarryMotion[p.id]=motion;
@@ -2825,7 +2826,7 @@ export function createPlayerMovement(options={}){
    // can lock pace or vary lead; no ordinary LAB-specific movement.
    const motion=planNativeOpenCarryMotion({player:sprintPursuitRunner,ball,velocity:realBallVelocity,
     phase:currentSoloCarryPhase.phase,attackPolarity,
-    ...(requestedCarry?{carryIntent:requestedCarry}:{}),
+    ...(requestedCarry?{carryIntent:requestedCarry,pendingReversal:requestedCarry.stop&&pendingCarryReversal!==null}:{}),
     previousCycle:lastSmallSidedMovementDecisions.find(d=>d.id===sprintPursuitRunner.id&&d.tick===tick&&d.kind==='carry-ball')?.carryCycle??null,
     // The non-collective adapter has no collective control snapshot. Feed
     // its actual preceding shoe-authorized action to the same rolling cycle.
