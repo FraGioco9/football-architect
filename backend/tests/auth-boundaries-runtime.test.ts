@@ -13,7 +13,7 @@ const email='boundary-player@example.invalid';
 const adminReads=[
  '/api/admin/audit','/api/admin/matches','/api/admin/inspection/access','/api/admin/monitoring','/api/admin/reset/options','/api/admin/economy/summary','/api/admin/economy/reconciliation','/api/admin/economy/clubs','/api/admin/economy/ledger',
  '/api/admin/players','/api/admin/session','/api/admin/world','/api/admin/seasons/events','/api/admin/seasons/archives',
- '/api/admin/seasons/history','/api/admin/seasons/next-candidate'
+ '/api/admin/seasons/next-candidate'
 ];
 const adminWrites=[
  '/api/admin/reset/preview',
@@ -72,12 +72,12 @@ describe('BE-05 per-route negative access matrix (Worker with disposable D1)',()
    const response=await send(path,adminReads.includes(path)?'GET':'POST',cookie);
    expect([path,response.status]).toEqual([path,403]);
   }
-  for(const path of ['/api/player/admin/world','/api/account/admin/world'])expect((await send(path,'GET',cookie)).status).toBe(404);
+  for(const path of ['/api/player/admin/world','/api/account/admin/world','/api/admin/seasons/history','/api/admin/seasons/history?season=1'])expect((await send(path,'GET',cookie)).status).toBe(404);
   expect((await send('/api/world','GET',cookie)).status).toBe(200);
   expect((await send('/api/world','GET')).status).toBe(200);
  });
  it('preserves strict Origin, cookie and retired legacy Admin failures',async()=>{
-  for(const path of ['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start']){
+  for(const path of ['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/admin/seasons/history','/api/admin/seasons/history?season=1']){
    expect((await send(path,'POST')).status).toBe(404);
    expect((await send(path,'GET')).status).toBe(404);
   }

@@ -696,7 +696,7 @@ test('#675 Season 0 confirmations use the exact protected POST through the local
 
 // API-CLEANUP-01 A02: retired paths must not be forwarded, even with credentials.
 test('retired Admin routes and duplicate World read are not proxied',async()=>{
- const paths=['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/account/admin/world'];
+ const paths=['/api/admin/login','/api/admin/logout','/api/admin/seasons/calendar','/api/admin/seasons/start','/api/account/admin/world','/api/admin/seasons/history'];
  for(const path of paths)for(const method of ['GET','POST']){
   const res=response();
   await proxyAdminApi({...req(path,'127.0.0.1','app.localhost:2000'),method},res,{target:'http://127.0.0.1:8787'});
@@ -759,4 +759,11 @@ test('private Club Roles local routes forward only exact methods and same-origin
   }
   assert.deepEqual(seen,valid,'only exact protected requests reach Worker; upstream permission errors are preserved');
  }finally{upstream.closeAllConnections();await new Promise(resolve=>upstream.close(resolve))}
+});
+
+test('retired Admin archive history query cannot reach local DEV upstream',async()=>{
+ for(const method of ['GET','POST'])for(const query of ['?season=1','?season=0','?season=1&season=2']){
+  const r=response();await proxyAdminApi({...req('/api/admin/seasons/history'+query,'127.0.0.1','app.localhost:2000'),method},r,{target:'http://127.0.0.1:8787'});
+  assert.equal(r.status,403);
+ }
 });

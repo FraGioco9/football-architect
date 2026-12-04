@@ -260,3 +260,11 @@ test('Shared DEV Club Roles stays private with exact origin and command headers'
   let n=0;const res=await run(r,async()=>{n++;throw Error('must not send')});assert.ok([403,404].includes(res.status));assert.equal(n,0);
  }
 });
+
+test('retired Admin archive history never reaches shared Preview handshake or upstream',async()=>{
+ for(const method of ['GET','POST'])for(const path of ['/api/admin/seasons/history','/api/admin/seasons/history?season=1']){
+  let calls=0;const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token}}),async()=>{calls++;throw Error('must not send')});
+  assert.equal(res.status,path.includes('?')?403:404,path);
+  assert.equal(calls,0);
+ }
+});

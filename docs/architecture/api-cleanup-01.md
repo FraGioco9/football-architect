@@ -21,7 +21,7 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
   - [x] A05.3 — Share player match history query parser between Worker and proxy.
   - [x] A05.4 — Shared private Account Club Roles route identity and bounded DEV forwarding.
-  - [ ] A05.5 — Resolve Admin archive history policy (large frozen player-statistics summary; caller and response bound evidence needed).
+  - [x] A05.5 — Retire unused HTTP Admin archive history route; preserve internal receipt-checked reader and public history projections; full tracked guard execution pending.
   - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
 
@@ -113,6 +113,14 @@ Parent: `a21741d160b81444c1873eaf705befa488563fd9`. Parent Site/FULL running, Br
 - Only fixed-target loopback app.localhost, exact Origin for POST and supplied Origin, existing 4 KiB request / 64 KiB private response cap, no LAN or anonymous exposure. Preserve cookie translation and CSRF/idempotency header forwarding, Worker role authority and economic command authorization. Keep private no-store, Vary Cookie and noindex response headers in both DEV modes. Tests exercise exact methods, denied variants, LAN, wrong host/origin, oversize and propagated Worker permission failures; no actual economic commands or remote writes.
 - Admin /api/admin/seasons/history remains intentionally unavailable through DEV pending audit: archive summary can include frozen player statistics across an entire season; default 64 KiB cap is not validated for this payload and no caller was established by incomplete code search. Decide bounded canonical read versus retirement after reviewing callers, actual archive bytes and existing public history. No arbitrary expansion of protected response bounds.
 - Exact-head tests pending; contractSummary benchmark results and full tracked caller/open-PR reconciliation remain open. No merge/deploy/DB or rerun.
+
+## A05.5 — retire redundant archive history HTTP surface
+Parent: `a631006ba9d6b23816263811133fe72b36149d51`. Parent FULL running and Site/Browser/Admin queued at inspection; preceding A04.2a runs cancelled on superseding head. No CI PASS or benchmark evidence inferred.
+- Targeted exact-head caller audit: 35 files across Admin assets, public history/season providers, browser/runtime tests and operator tools. No application request to /api/admin/seasons/history identified. Auth-boundaries test was the only HTTP reference identified in this sample; season56 tests call readClosedSeasonHistory directly. GitHub code search incomplete; full tracked guard and active PR reconciliation remain gates.
+- Public World History exposes only championship identities; scoped club/competition histories expose their approved public projections. They do NOT reproduce the full raw Admin archive payload (qualification/holder evidence and frozen player-statistics summary). Preserve readClosedSeasonHistory, all stored archive/receipt facts, Admin /api/admin/seasons/archives metadata and all public projections. No schema or archive deletion.
+- Remove only the unused HTTP route and import from http-admin; do not enable a wide proxy response allowance or add an alias. Worker now returns 404 before authorization/DB dispatch for the retired route, while canonical active Admin endpoints retain their negative authorization matrix. Local/shared DEV denies the bare path and query variants without upstream calls. Extend existing tracked-source guard to prevent reintroduction of literal request path. Test execution pending exact-head CI.
+- This is a conservative removal of a currently unconsumed transport, not evidence that every external consumer or active branch has been audited. HOLD until full caller and PR reconciliation; if a legitimate raw archive consumer is found, design an explicit bounded protected projection before approval.
+- A05 implementation subitems complete; verification/remaining route inventory and A04.2b/A06 open. No merge/deploy/DB or rerun.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
