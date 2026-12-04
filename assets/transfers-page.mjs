@@ -38,7 +38,7 @@ export function mountTransfers(root){
  const l=()=>copies[currentLocale()];
  // The generated shell carries a legacy loading label; runtime owns status.
  status.removeAttribute('data-transfers-text');
- let state={name:'',position:'',valueMin:'',valueMax:'',sort:'',order:'',offset:0},requestId=0,controller=null,lastPage=null,notice='loading',disposed=false;
+ let state={name:'',position:'',valueMin:'',valueMax:'',sort:'',order:'',offset:0},requestId=0,controller=null,lastPage=null,lastPageKey='',notice='loading',disposed=false;
  // A cross-route history traversal changes location before the outgoing
  // controller is disposed; do not normalize the incoming route or title.
  const active=()=>!disposed&&location.pathname.replace(/\/+$/,'')==='/transfers';
@@ -96,9 +96,11 @@ export function mountTransfers(root){
    history[method](method==='replaceState'?history.state:null,'',nextUrl);
  };
  const syncForm=()=>{nameInput.value=state.name;positionInput.value=state.position;minInput.value=state.valueMin;maxInput.value=state.valueMax;};
- const setLoading=()=>{
-  notice='loading';lastPage=null;rows.replaceChildren();region.setAttribute('aria-busy','true');
-  count.textContent='';pageInfo.textContent='';prev.disabled=true;next.disabled=true;renderText();
+ const setLoading=key=>{
+  const retain=!!lastPage&&lastPageKey===key;
+  notice='loading';region.setAttribute('aria-busy','true');
+  if(!retain){lastPage=null;lastPageKey='';rows.replaceChildren();count.textContent='';pageInfo.textContent='';}
+  prev.disabled=true;next.disabled=true;renderText();
  };
  const makeCell=(value,className='')=>{const td=document.createElement('td');if(className)td.className=className;td.textContent=value;return td;};
  const drawRows=page=>{
@@ -128,9 +130,10 @@ export function mountTransfers(root){
  const load=async()=>{
   if(!active())return;
   const ticket=++requestId;
-  controller?.abort();controller=new AbortController();setLoading();
+  controller?.abort();controller=new AbortController();
   let url;
-  try{url=transfersDiscoveryRequest({...state,denomination:'cc2'});}catch{notice='error';region.setAttribute('aria-busy','false');renderText();return;}
+  try{url=transfersDiscoveryRequest({...state,denomination:'cc2'});}catch{setLoading('');notice='error';region.setAttribute('aria-busy','false');renderText();return;}
+  setLoading(url);
   try{
    const response=await fetch(url,{method:'GET',credentials:'omit',headers:{Accept:'application/json'},signal:controller.signal});
    if(!response.ok){if(response.status===409)throw Error('stale');throw Error('unavailable');}
@@ -138,13 +141,13 @@ export function mountTransfers(root){
    if(!active()||ticket!==requestId)return;
    const data=projectTransfersDiscovery(payload,{offset:state.offset,denomination:'cc2'});
    if(state.offset>0&&data.page>data.totalPages&&data.players.length===0){state={...state,offset:0};updateLocation('replaceState');void load();return;}
-   lastPage=data;drawRows(data);region.setAttribute('aria-busy','false');
+   lastPage=data;lastPageKey=url;drawRows(data);region.setAttribute('aria-busy','false');
    notice=data.players.length?'ready':'empty';
    prev.disabled=state.offset===0;next.disabled=data.page>=data.totalPages||state.offset+PAGE_SIZE>499900;
    renderText();
   }catch(error){
    if(!active()||ticket!==requestId||error?.name==='AbortError')return;
-   region.setAttribute('aria-busy','false');rows.replaceChildren();
+   region.setAttribute('aria-busy','false');lastPage=null;lastPageKey='';rows.replaceChildren();count.textContent='';pageInfo.textContent='';
    notice=error?.message==='stale'?'stale':'error';renderText();
   }
  };

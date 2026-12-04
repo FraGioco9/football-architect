@@ -380,47 +380,20 @@ test('#753: remove champions total and compact filters-to-archive layout',()=>{
  assert.match(css,/\.fc-world-history \[hidden\]\{display:none!important\}/);
 });
 
-test('#753: History skeleton and populated seasons keep the same geometry',()=>{
- const html=read('history/index.html');
- const rendered=renderWorldHistoryPage();
- const css=read('assets/world-history.css');
- assert.ok(html.includes(rendered),'generated and first-paint History skeletons stay identical');
- assert.doesNotMatch(html,/fc-world-history-skeleton-chevron/,'chevron is never a loading bar');
- assert.doesNotMatch(css,/fc-world-history-skeleton-chevron/,'no dead chevron skeleton styling');
- assert.match(rendered,/<svg class="fc-world-history-season-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/,
-  'show the same real 18px chevron geometry during loading');
- assert.equal((rendered.match(/class="fc-world-history-skeleton-row fc-world-history-row"/g)||[]).length,18);
+test('#983 World History first paint has only verified-independent controls; real rows keep their geometry',()=>{
+ const html=read('history/index.html'),rendered=renderWorldHistoryPage(),css=read('assets/world-history.css'),runtime=read('assets/world-history.js');
+ assert.ok(html.includes(rendered),'canonical renderer and generated page agree');
+ assert.match(rendered,/id="world-history-archive"[^>]*aria-busy="true">\s*<\/div>/);
+ assert.doesNotMatch(rendered,/fc-world-history-skeleton|fc-world-history-season-chevron/);
  assert.match(css,/\.fc-world-history\{[^}]*--fc-world-history-row-height:64px;--fc-world-history-header-height:60px/);
- assert.match(css,/\.fc-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fc-world-history-row-height\)/,
-  'both the live li and the skeleton div use the same fixed-height row class');
+ assert.match(css,/\.fc-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fc-world-history-row-height\)/);
  assert.match(css,/\.fc-world-history-season h2\{[^}]*height:var\(--fc-world-history-header-height\)/);
- assert.match(css,/\.fc-world-history-skeleton-header\{[^}]*height:var\(--fc-world-history-header-height\)/);
- assert.match(css,/@media\(max-width:500px\)\{\.fc-world-history\{--fc-world-history-row-height:108px;--fc-world-history-header-height:54px\}/,
-  'mobile skeleton and live rows use the same taller stacked geometry');
- assert.match(css,/\.fc-world-history-row a\{[^}]*-webkit-line-clamp:2/,
-  'long names cannot grow live rows beyond their reserved height');
-});
-
-test('#581: first paint and Debug transitions preserve accurately aligned skeletons',()=>{
- const html=read('history/index.html'),rendered=renderWorldHistoryPage();
- const css=read('assets/world-history.css'),runtime=read('assets/world-history.js');
- assert.ok(html.includes(rendered),'the renderer and checked-in HTML have identical skeleton DOM');
- assert.match(rendered,/fc-world-history-skeleton-header/,'same accordion header shape as the final view');
- const rows=[...rendered.matchAll(/class="fc-world-history-skeleton-row fc-world-history-row"/g)];
- assert.equal(rows.length,18,'authoritative archive has 18 competitions in one completed season');
- assert.equal((rendered.match(/fc-world-history-skeleton-logo/g)||[]).length,18);
- assert.equal((rendered.match(/app-world-club-crest-placeholder fc-crest-loading fc-world-history-club-crest/g)||[]).length,18);
- assert.match(rendered,/fc-world-history-skeleton fc-world-history-season"[^>]*aria-hidden="true"/);
- assert.match(css,/\.fc-world-history-skeleton-logo\{width:40px;height:40px\}/,'competition logo skeleton exactly matches 40px real logo');
- assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'History uses the shared club crest skeleton');
- assert.match(css,/\.fc-world-history-row \.fc-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,'shared crest skeleton and final image slot both reserve 29px');
- assert.match(css,/\.fc-world-history-skeleton-row\+\.fc-world-history-skeleton-row/,'same row dividers');
- assert.match(css,/\.fc-world-history-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/,'reuse two equal final columns');
- assert.match(css,/@media\(max-width:500px\)\{[\s\S]*?\.fc-world-history-row\{grid-template-columns:minmax\(0,1fr\)/,'skeleton and real rows use same mobile layout');
- assert.doesNotMatch(css,/\.fc-world-history \.fc-world-history-status\[hidden\]/,'hidden status does not reserve vertical space');
+ assert.match(css,/@media\(max-width:500px\)\{\.fc-world-history\{--fc-world-history-row-height:108px;--fc-world-history-header-height:54px/);
+ assert.match(css,/\.fc-world-history-row a\{[^}]*-webkit-line-clamp:2/);
+ assert.match(css,/\.fc-world-history-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/);
+ assert.match(css,/@media\(max-width:500px\)\{[\s\S]*?\.fc-world-history-row\{grid-template-columns:minmax\(0,1fr\)/);
  assert.match(runtime,/const showPendingArchive=\(\)=>\{[\s\S]*?archive\.setAttribute\('aria-busy','true'\);\s*archive\.replaceChildren\(\)/);
- assert.match(runtime,/function pendingDebug\(\)\{[\s\S]*?showPendingArchive\(\)/,'Debug transitions clear speculative rows');
- assert.ok(css.includes('#world-history-archive[aria-busy="true"]>.fc-world-history-skeleton{display:none!important}'),'legacy parser shell cannot paint an unverified season');
+ assert.match(runtime,/function pendingDebug\(\)\{[\s\S]*?showPendingArchive\(\)/);
 });
 
 
@@ -443,11 +416,11 @@ test("#753: club skeleton uses the site's neutral circular crest loading primiti
  const renderer=renderWorldHistoryPage();
  const css=read('assets/world-history.css');
  const shared=read('assets/app.css');
- assert.ok(html.includes(renderer),'the generated 18-row skeleton and first paint stay synchronized');
+ assert.ok(html.includes(renderer),'the generated empty archive and first paint stay synchronized');
  assert.doesNotMatch(html,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in HTML');
  assert.doesNotMatch(renderer,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in template');
  assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'no obsolete custom crest styling remains');
- assert.equal((renderer.match(/class="app-world-club-crest-placeholder fc-crest-loading fc-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
+ assert.equal((renderer.match(/class="app-world-club-crest-placeholder fc-crest-loading fc-world-history-club-crest" aria-hidden="true"/g)||[]).length,0);
  assert.match(shared,/\.app-world-club-crest-placeholder\.fc-crest-loading::before,/,
   'reuse existing loading style from Standings, Clubs, Fixtures and Stats');
  assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fc-crest-skeleton-fill\)/,
