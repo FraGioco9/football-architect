@@ -206,6 +206,13 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  const retiredAwardHeading='fa'+'-awards-title-';
  assert.equal(symbols.identifiers.some(value=>value.identifier.startsWith(retiredAwardHeading)),false,retiredAwardHeading+' must not remain in tracked sources');
 
+ // Awards presentation-only CSS selectors have no current generated/runtime producer.
+ for(const suffix of ['head','overline','subtitle','status','notice','card-pending']){
+  const retired='fa'+'-awards-'+suffix,canonical='fc-awards-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===retired||value.identifier.startsWith(retired+':')),false,retired+' must not remain in tracked sources');
+  assert.ok(read('assets/competition-awards.css').includes('.'+canonical),canonical+' CSS selector');
+ }
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');
