@@ -18,7 +18,7 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A04.2b — Measured local D1 benchmark reviewed; retain explicit contractSummary selector.
   - [x] A04.2c — Harden Admin Matches, Contracts and Economy proxy query boundaries; preserve Worker semantic checks.
   - [x] A04.2d — Align query-less World and Club Roles Worker contracts with DEV; preserve auth/CSRF precedence.
-  - [ ] A04 verification — Static protected query-less/encoding policy implemented and regression coverage complete; execute tracked caller guard and exact-head CI before marking PASS.
+  - [ ] A04 verification — Static protected query-less/encoding policy implemented; #954 Progression query contract reconciled after main sync; execute tracked caller guard and exact-head CI before marking PASS.
 - [ ] A05 — Shared route contract and DEV proxy parity.
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
@@ -174,6 +174,9 @@ Parent `79dbf0790692454d5a468c608c669cc9a8f70880`. All parent substantive CI lan
 - Added authenticated Worker matrix for generic Admin and every static Account route, malformed-query rejection, anonymous denial and CSRF precedence; world snapshot unchanged. Shared DEV inventory matrix rejects selectors on every query-less route before handshake. Existing tracked source guard extended to query-less static literal request paths. Documented intentionally stricter DEV lexical encoding policy while Worker retains semantic validation, without relaxing security.
 - Remaining A04 blocker is execution of the tracked caller scan and exact-head CI, not another implementation subtask. No new checklist item or expansion of scope. The global final regression, payload and concurrent PR gates remain unchanged. No merge/deploy/DB.
  
+## Main synchronization — #954 Progression
+Merged main `f79a026baf9f44d368ae080691091811760e9232` into branch parent `4d36fec6cfb36e3e2303399c7672aec906d3d6ed` without merging #982 to main. Main advanced by one commit; all 34 changed files integrated (27 non-overlapping blobs, seven overlaps reconciled). Explicitly retain canonical player detail URL without denomination while integrating Progression bootstrap fencing. Preserve both the new main public progression reader/proxy matcher and #982 shared match/query, protected route, response-limit and operator policies. Union test ownership and browser/source regression changes. Add progression GET to current inventory (92 templates, 22 public); existing Worker/DEV matrix automatically includes it. #954 overlap reconciliation implemented, pending exact-head execution; other concurrent PRs still require integration. Main synchronization invalidates old exact-head evidence. No new checklist item, no PASS inferred. Draft/HOLD remains; no merge to main, deployment or DB operation.
+
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

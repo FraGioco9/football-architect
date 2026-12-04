@@ -153,6 +153,13 @@ export const API_ROUTE_INVENTORY=Object.freeze([
     "query": "none"
   },
   {
+    "path": "/api/players/:id/progression",
+    "example": "/api/players/42/progression?view=chart&period=season&season=1",
+    "method": "GET",
+    "access": "public",
+    "query": "view, period, season (conditional)"
+  },
+  {
     "path": "/api/players/:id/matches",
     "example": "/api/players/42/matches?season=all&limit=20",
     "method": "GET",

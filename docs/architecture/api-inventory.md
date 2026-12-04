@@ -1,6 +1,6 @@
 # Canonical HTTP API inventory — API-CLEANUP-01
 
-Draft/HOLD. Source-derived inventory, not production publication or successful runtime evidence. 91 route templates (21 public, 27 Account, 40 Admin, 3 DEV exceptions). A GET|POST resource counts once. Machine-readable examples: `backend/src/api-route-inventory.mjs`. Static Admin and Account methods are shared with the DEV bridge; dynamic examples are checked by existing Site and Worker runtime suites.
+Draft/HOLD. Source-derived inventory, not production publication or successful runtime evidence. 92 route templates (22 public, 27 Account, 40 Admin, 3 DEV exceptions). A GET|POST resource counts once. Machine-readable examples: `backend/src/api-route-inventory.mjs`. Static Admin and Account methods are shared with the DEV bridge; dynamic examples are checked by existing Site and Worker runtime suites.
 
 Public GET: anonymous and optionally LAN, credential stripping, default DEV response bound 512 KiB. Account and Admin: protected fixed upstream, no LAN; Account app.localhost, shared Preview private app.localhost; Worker owns auth, origin, CSRF, authority and idempotency as applicable. Ordinary request bound 4 KiB, protected response 64 KiB; Admin players/preview/draft 2 MiB and club licenses 256 KiB. Do not treat query labels as proof of strict unknown-key rejection. Some Worker/DEV differences in malformed parameters or unsupported-method status are intentional fail-closed boundaries.
 
@@ -21,6 +21,7 @@ Public GET: anonymous and optionally LAN, credential stripping, default DEV resp
 | GET | `/api/players/:id` | none |
 | GET | `/api/players/:id/stats` | none |
 | GET | `/api/players/:id/contracts` | none |
+| GET | `/api/players/:id/progression` | view, period, season (conditional) |
 | GET | `/api/players/:id/matches` | season, competition, cursor, limit |
 | GET | `/api/clubs/:clubId/roster` | none |
 | GET | `/api/clubs/:clubId/roster/contracts` | none |

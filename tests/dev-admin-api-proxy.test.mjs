@@ -102,6 +102,35 @@ test('#578 local Player Stats proxy forwards canonical anonymous GET and blocks 
  }
 });
 
+test('#580 Progression bridge allows only canonical anonymous GETs and strips credentials',async()=>{
+ const seen=[];
+ const upstream=createServer((r,res)=>{
+  seen.push({path:r.url,cookie:r.headers.cookie,csrf:r.headers['x-csrf-token']});
+  res.writeHead(200,{'Content-Type':'application/json','Set-Cookie':'private=secret'});res.end('{"ok":true}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const target='http://127.0.0.1:'+upstream.address().port;
+ const bridge=createServer((r,res)=>proxyAdminApi(r,res,{target}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ const send=(path,method='GET')=>new Promise((resolve,reject)=>{
+  const req=request({hostname:'127.0.0.1',port:bridge.address().port,path,method,headers:{Host:'app.localhost:2000',Cookie:'private=secret','X-CSRF-Token':'secret'}},res=>{
+   res.resume();res.on('end',()=>resolve({status:res.statusCode,cookie:res.headers['set-cookie']}));
+  });req.on('error',reject);req.end();
+ });
+ try{
+  const path='/api/players/42/progression';
+  const allowed=[path,path+'?view=overview',path+'?period=season&season=0',path+'?view=chart&period=all_time',path+'?period=last_24h'];
+  for(const p of allowed)assert.deepEqual(await send(p),{status:200,cookie:undefined});
+  for(const suffix of ['?attribute=passing','?period=all_time&season=1','?view=overview&period=last_28','?period=season&period=season','?view=%63hart','?period=last_7&','?season=01','?cursor=secret'])assert.equal((await send(path+suffix)).status,403,suffix);
+  assert.equal((await send(path,'POST')).status,405);
+  assert.equal((await send('/api/players/0/progression')).status,404);
+  assert.deepEqual(seen,allowed.map(path=>({path,cookie:undefined,csrf:undefined})));
+ }finally{
+  bridge.closeAllConnections();upstream.closeAllConnections();
+  await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))]);
+ }
+});
+
 test('LAN opt-in serves only anonymous world and competition GETs on a verified local interface',async()=>{
  const upstream=createServer((request,res)=>{
   assert.ok(['/api/world','/api/competitions/int-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/clubs/IT-1/roster/stats','/api/clubs/IT-1/roster/stats?season=2','/api/players?offset=0','/api/matches/1/events','/api/matches/1/context?season=1&competition=IT-1'].includes(request.url));
