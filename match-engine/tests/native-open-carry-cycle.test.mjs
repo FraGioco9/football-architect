@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,limitFastOpposedRollingClosing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1650,5 +1650,27 @@ test('#893 a witnessed fast opposed acquisition tracks a moving receiving lane w
    assert.equal(planFastOpposedCarryRecovery({...args,...changed}),null);
   }
   assert.deepEqual(ball,transform(.50,.08));
+ }
+});
+
+test('#893 rolling-frame braking preserves radial safety and allows a cleared receiving-side bypass',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const angle of [0,.37,Math.PI/2,Math.PI])for(const reflection of [-1,1]){
+  const braking=nativeReferenceCarryKinematics(phase).brakingMps2;
+  const rot=(x,y)=>({x:x*Math.cos(angle)-reflection*y*Math.sin(angle),y:x*Math.sin(angle)+reflection*y*Math.cos(angle)});
+  const dot=(a,b)=>a.x*b.x+a.y*b.y,roll=rot(1,0),velocity=rot(4,0);
+  const run=(lead,lateral,closing,side)=>{
+   const d=rot(lead,lateral),relative=rot(closing,side);
+   const result=limitFastOpposedRollingClosing({relative,velocity,dx:d.x,dy:d.y,braking});
+   assert.ok(dot(result,d)<=dot(relative,d)+1e-9,'radial approach must not increase');
+   assert.ok(dot(result,roll)<=dot(relative,roll)+1e-9,'rolling closing must not increase');
+   return dot(result,roll);
+  };
+  assert.ok(Math.abs(run(.13,.45,1.05,0)-.55)<1e-9);
+  assert.ok(Math.abs(run(.13,.10,1.05,0))<1e-9);
+  assert.ok(Math.abs(run(.13,.275,1.05,0)-.275)<1e-9);
+  assert.ok(Math.abs(run(.13,.45,.25,.1)-.25)<1e-9);
+  assert.ok(Math.abs(run(.70,.10,10,0)-Math.sqrt(2*braking*.40))<1e-9);
+  assert.ok(run(-.30,.45,1.05,0)<1.05);
+  assert.ok(Math.abs(run(-.30,0,1.05,0)-1.05)<1e-9);
  }
 });

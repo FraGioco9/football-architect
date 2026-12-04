@@ -515,6 +515,26 @@ export function planExplicitCarryTurnRecovery({player,ball,velocity,unit,configu
 // A fast opposed roll is a moving receiving-lane problem, not a chase
 // toward the present ball centre. Only an already witnessed opposed
 // acquisition may request this movement. No new strike or witness.
+// Limit relative longitudinal closing independently from radial approach.
+// A receiving-side bypass may cross the rolling plane once there is
+// lateral clearance; use the existing separation speed for that crossing.
+// The radial-safe projection never increases an already bounded radial
+// approach. No new contact authority or player/ball velocity write.
+export function limitFastOpposedRollingClosing({relative,velocity,dx,dy,braking}){
+ const speed=Math.hypot(velocity.x,velocity.y),gap=Math.hypot(dx,dy);
+ if(speed<=1e-8||gap<=1e-8)return relative;
+ const ux=velocity.x/speed,uy=velocity.y/speed,nx=dx/gap,ny=dy/gap;
+ const lead=dx*ux+dy*uy,lateral=Math.abs(-dx*uy+dy*ux);
+ const clearance=Math.max(0,Math.min(1,(lateral-.20)/(.35-.20)));
+ const limit=Math.sqrt(2*braking*Math.max(0,lead-.30))+.55*clearance;
+ const excess=relative.x*ux+relative.y*uy-limit;
+ if(excess<=0)return relative;
+ // When the runner is already ahead, subtract only the tangential
+ // component of the rolling direction: radial closing cannot increase.
+ // Near collinearity this fades to zero rather than amplifying sideways.
+ const inward=Math.min(0,ux*nx+uy*ny);
+ return {x:relative.x-excess*(ux-inward*nx),y:relative.y-excess*(uy-inward*ny)};
+}
 export function planFastOpposedCarryRecovery({player,ball,velocity,unit,configuration,cycle,previousCycle,witnessTick}={}){
  const speed=Math.hypot(velocity.x,velocity.y),forward=velocity.x*unit.x+velocity.y*unit.y;
  const priorWitness=previousCycle?.witnessTick;
@@ -541,7 +561,8 @@ export function planFastOpposedCarryRecovery({player,ball,velocity,unit,configur
  const nx=dx/gap,ny=dy/gap,closing=vx*nx+vy*ny;
  const safeClosing=Math.sqrt(2*braking*Math.max(0,gap-.30));
  if(closing>safeClosing){vx-=nx*(closing-safeClosing);vy-=ny*(closing-safeClosing);}
- vx+=velocity.x;vy+=velocity.y;
+ const rollingLimited=limitFastOpposedRollingClosing({relative:{x:vx,y:vy},velocity,dx,dy,braking});
+ vx=rollingLimited.x+velocity.x;vy=rollingLimited.y+velocity.y;
  const desired=Math.hypot(vx,vy),bounded=Math.min(configuration.maxSpeedMps,desired);
  const distance=bounded**2/(2*braking);
  const moving={x:player.x+(desired>1e-8?vx/desired*distance:0),

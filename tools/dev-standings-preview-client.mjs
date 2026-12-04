@@ -473,18 +473,28 @@ if(historyPath){
  void refreshWorldHistory();
 }
 
-const sharedPath=/^\/(?:dashboard|settings|calendar|clubs|players)(?:\/index\.html|\/)?$/.test(location.pathname);
+const localProgressionDebug=window.fcDevPreviewMode===true&&window.fcDevPlayerProgression===true;
+const sharedPath=/^\/(?:dashboard|settings|calendar|clubs|players)(?:\/index\.html|\/)?$/.test(location.pathname)||(localProgressionDebug&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname));
 if(validPath||indexPath||clubPath||sharedPath){
  if(debugSeason===0){try{sessionStorage.removeItem(FLAG)}catch{}}
  if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fa:fictional-standings-change'))}
  syncCompetitionLinks();
- Promise.resolve().then(() => {
-
+ Promise.resolve().then(async () => {
+  // The local server emits this marker only within the existing fixture boundary.
+  // Hosted protected Debug retains its existing manifest.
+  const progressionDebug=typeof localProgressionDebug!=="undefined"&&localProgressionDebug?
+   await import("./progression-preview.mjs").then(m=>m.createProgressionDebug({readClock:()=>devWorldClock.read(),syncControls:()=>widgetRoot?.syncVisibility?.()})).catch(error=>{console.error("DEV Progression preview unavailable",error);return null}):null;
   registerDebugControls("general",[{
    type:'switch',id:'debug-enabled',label:'Debug',scope:'general',checked:debugEnabled,onChange:async enabled=>{
     if(!enabled&&validPath&&isPreviewEnabled()&&!await setPreviewEnabled(false))return false;
     try{sessionStorage.setItem('football-conductor:debug-enabled',enabled?'on':'off')}catch{return false}
     progressRevision++;window.fcDebugEnabled=enabled;
+    // A warm Player Detail entered while Debug was off does not execute
+    // fetched fixture bootstraps. Opt into the local fixture through a real
+    // document only when the user explicitly enables Debug on that page.
+    if(enabled&&!localProgressionDebug&&window.fcDevPreviewMode===true&&location.protocol==='http:'&&location.port==='2000'&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname)){
+     location.reload();return true;
+    }
     syncCompetitionLinks();
     const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
@@ -500,9 +510,11 @@ if(validPath||indexPath||clubPath||sharedPath){
    onChange:async n=>{if(debugSeason===0||!Number.isInteger(n)||n<1||n>56)return false;const target=matchdaysForWorldDay(n),previousMatchdays=matchdays;if(!await setMatchdays(target))return false;if(!devWorldClock.setDay(n)){if(target!==previousMatchdays)await setMatchdays(previousMatchdays);return false}syncDebugControls();return true}
   },{type:"button",id:"reset-global",label:"Reset all",scope:"general",onChange:async()=>{
    if(!await resetPreview())return false;
+   if(typeof progressionDebug!=="undefined")progressionDebug?.reset();
    widgetRoot?.resetWidgetState();syncDebugControls();return true;
-  }}]);
+  }},...(typeof progressionDebug!=="undefined"&&progressionDebug?progressionDebug.controls:[])]);
   widgetRoot=createDebugWidget({page:validPath?"standings":clubPath?"clubs":/^\/players(?:\/index\.html|\/)?$/.test(location.pathname)?"players":"competitions"});
+  progressionDebug?.start();
   // Keep the canonical placeholders invisible until DEV results are ready.
   // A failed preview must release the guard rather than leave an empty table.
   const reveal=()=>{delete document.documentElement.dataset.fcDevStandingsPending;window.fcDebugFirstPaintRelease?.()};
