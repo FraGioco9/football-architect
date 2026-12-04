@@ -17,7 +17,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A04.2a — Preserve optional contract projection (distinct SQL and payload); add paired 6,400-player local D1 measurement and shared match directory query contract.
   - [x] A04.2b — Measured local D1 benchmark reviewed; retain explicit contractSummary selector.
   - [x] A04.2c — Harden Admin Matches, Contracts and Economy proxy query boundaries; preserve Worker semantic checks.
-  - [ ] A04 verification — Complete non-directory caller scan and remaining query-less/encoding policy; exact-head regression.
+  - [x] A04.2d — Align query-less World and Club Roles Worker contracts with DEV; preserve auth/CSRF precedence.
+  - [ ] A04 verification — Complete non-directory caller scan and remaining static protected query-less/encoding policy; exact-head regression.
 - [ ] A05 — Shared route contract and DEV proxy parity.
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
@@ -29,7 +30,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A06.1 — Source-derived inventory, shared static protected route registry and executable Worker/shared DEV route matrix.
   - [x] A06.2a — Concurrent PR intersection and incompatible caller audit recorded.
   - [x] A06.2b — Explicit local/shared proxy response-bound regression tests for ordinary public/private, club licenses and Admin players.
-  - [ ] A06.2c — Execute current exact-head matrix, review actual non-directory response sizes, operator boundary, dynamic patterns and remaining query policies; reconcile active PRs and full callers; final approval.
+  - [x] A06.2c.1 — Share operator wire limit and test exact Worker body boundary plus isolated proxy rejection.
+  - [ ] A06.2c.2 — Execute exact-head matrix, review actual non-directory response sizes, operator successful response boundary, dynamic patterns and remaining query policies; reconcile active PRs and full callers; final approval.
 
 ## A01 — intervention log
 Base: `d8e2b7290e8df2d0691402d3b6f79222892fd9cf`.
@@ -152,6 +154,12 @@ Three alternating pairs per query; all projection equality assertions passed. Ap
 - Keep existing response caps; add exact-bound and +1 byte local/shared tests with synthetic JSON for 64 KiB, 256 KiB, 512 KiB, 2 MiB. Fail closed on incomplete/over-limit local upstream response. No new response cap, no new route exposure; operator exception and actual large endpoint payloads still require evidence. These new tests authored, execution pending.
 - Cross-PR audit (parent heads at prior inspection): #974 80edbab4, 10 overlaps (training legacy path and Account callers); #954 ebbf14a5, 7 overlaps (public progression route and obsolete namespace/denomination); #951 a73799cd, 21 overlaps (branding callers); #943 4c4b398f, 2 overlaps (economy selector runtime and ownership); #976 bbcb7560, 1 ownership overlap; #981 77ebb9af and #935 dce59835, no intersections at inspection. No concurrent branches modified. Recheck all heads after integration; Training and Progression inventory additions remain pending. See PR checklist and evidence comment 7416567254.
 - Explicit next implementation requested while parent CI running; new HEAD supersedes it and requires fresh exact-head checks. No rerun of green, merge, deploy or remote database changes.
+
+## A04.2d / A06.2c.1 — query-less boundaries and isolated operator wire contract
+Parent `a8d7290100035ecd672acbc2d54560aa3c15dbb6`. Site/Admin/FULL running, Browser queued at inspection. No current-head substantive PASS claimed.
+- Targeted source review of account/world/provider assets: World clock reads bare /api/world and world history uses its own canonical route. Club Roles Worker handlers ignored query strings while DEV rejected them; reject unexpected queries after authentication and (for POST) CSRF, before any role command; no change to valid body, method or financial command. Add public World invalid-selector and funded Coach exit/invitation tests, including no mutation snapshot and wrong CSRF precedence. Full caller scan remains open.
+- Shared local operator 8 MiB byte constant and 300 s proxy timeout, exact existing source/Host/target/LAN/Preview policy unchanged. Worker readJsonBody tests accept exactly 8 MiB of valid synthetic JSON and reject +1; ordinary 4 KiB limit unchanged. DEV test rejects 8 MiB + 1 in two chunks before fixed upstream connection, wrong method and query; tests do not bind or call port 8787 or execute commands. Successful exact-limit operator response remains unmeasured, not simulated as production evidence.
+- Static protected query-less handler policy and remaining real payload sizes still open. No schema, merge, deployment, remote DB or other PR mutations. New tests authored; fresh exact-head CI required.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

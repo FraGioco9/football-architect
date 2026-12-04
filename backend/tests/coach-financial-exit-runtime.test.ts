@@ -185,6 +185,10 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const beforeHttp=await snapshot();
  expect((await get(exitPath,president)).status).toBe(405);
  expect((await post(exitPath,president,body,exitKey,'invalid')).status).toBe(403);
+ expect((await post(exitPath+'?extra=1',president,body,exitKey,'invalid')).status).toBe(403);
+ const extraQuery=await post(exitPath+'?extra=1',president,body,exitKey);
+ expect(extraQuery.status).toBe(422);
+ expect(await extraQuery.json()).toEqual({error:{code:'invalid_club_role_request'}});
  expect((await post(exitPath,president,body,exitKey,president.csrfToken,'https://foreign.invalid')).status).toBe(403);
  expect((await post(exitPath,president,{...body,amountBase:0},exitKey)).status).toBe(422);
  expect((await post(exitPath,president,{...body,confirmed:false},exitKey)).status).toBe(422);
@@ -205,6 +209,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const acceptPath='invitations/'+newOffer.invitationId+'/accept',httpKey=crypto.randomUUID();
  const detail=await get('invitations/'+newOffer.invitationId,next);
  expect(detail.status).toBe(200);
+ expect((await get('invitations/'+newOffer.invitationId+'?extra=1',next)).status).toBe(422);
  expect((await detail.json() as {actions:string[]}).actions).toContain('accept');
  const pendingHttp=await snapshot();
  expect((await get(acceptPath,next)).status).toBe(405);

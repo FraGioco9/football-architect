@@ -79,3 +79,11 @@ test('canonical API inventory has real Worker dispatch and denies unsupported me
   assert.equal(response.status,405,route.path);
  }
 });
+
+test('public World rejects query selectors before database reads',async()=>{
+ const neverDb={DB:{prepare:()=>{throw Error('invalid world query must not read database')}}} as unknown as Env;
+ for(const path of ['/api/world?extra=1','/api/world?season=1','/api/world?denomination=cc2']){
+  const response=await fetch(path,undefined,neverDb);assert.equal(response.status,422,path);
+  assert.deepEqual(await response.json(),{error:{code:'invalid_public_request'}});
+ }
+});

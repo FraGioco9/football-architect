@@ -66,6 +66,12 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{signedOut:true},{'Set-Cookie':set('',true)});
   }
   const session=await playerAuthenticate(db,token,now);
+  // Club Roles has no query selectors. Preserve session and CSRF precedence
+  // for malformed requests; never dispatch a command with an ignored query.
+  if(accountClubRoleMethod(path)&&new URL(request.url).search){
+   if(request.method==='POST')await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
+   throw new ApiError(422,'invalid_club_role_request');
+  }
   if(path==='/api/account/club-roles')return json(200,await readClubRoleAccount(db,session,now));
   if(invitation){
    if(invitation.action==='detail')return json(200,await readCoachInvitation(db,session,invitation.id,now));

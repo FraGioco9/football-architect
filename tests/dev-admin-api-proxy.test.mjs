@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {createServer,request} from 'node:http';
 import {once} from 'node:events';
 import {proxyAdminApi} from '../tools/dev-admin-api-proxy.mjs';
+import {DEV_OPERATOR_MAX_BYTES,DEV_OPERATOR_TIMEOUT_MS} from '../backend/src/dev-operator-wire.mjs';
 import {upstreamTimeoutMs} from '../tools/shared-nonproduction-proxy.mjs';
 const response=()=>({status:0,body:'',writeHead(status,headers){this.status=status;this.headers=headers},end(body=''){this.body=body}});
 const req=(url='/api/world',remoteAddress='127.0.0.1',host='localhost:2000')=>({url,method:'GET',headers:{host},socket:{remoteAddress}});
@@ -792,4 +793,20 @@ test('local proxy accepts exact response caps and rejects a single excess byte w
    size=cap+1;const denied=await send(path,method);assert.equal(denied.status,503,path);assert.deepEqual(JSON.parse(denied.body),{error:{code:'admin_unavailable'}});
   }
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});
+
+test('isolated operator rejects oversized body, unexpected query and method before contacting fixed upstream',async()=>{
+ const source='a'.repeat(40),path='/api/dev/operator';
+ const options={target:'http://127.0.0.1:8787',pool:'',lanEnabled:false,operatorSource:source};
+ assert.equal(DEV_OPERATOR_MAX_BYTES,8388608);
+ assert.equal(DEV_OPERATOR_TIMEOUT_MS,300000);
+ const make=(url,method,chunks)=>({...req(url,'127.0.0.1','app.localhost:2000'),method,async *[Symbol.asyncIterator](){for(const chunk of chunks)yield chunk}});
+ const oversized=response();
+ await proxyAdminApi(make(path,'POST',[Buffer.alloc(DEV_OPERATOR_MAX_BYTES),Buffer.alloc(1)]),oversized,options);
+ assert.equal(oversized.status,413);assert.deepEqual(JSON.parse(oversized.body),{error:{code:'request_too_large'}});
+ const wrong=response();await proxyAdminApi(make(path,'DELETE',[]),wrong,options);assert.equal(wrong.status,405);
+ const query=response();await proxyAdminApi(make(path+'?extra=1','GET',[]),query,options);assert.equal(query.status,403);
+ const ordinary=response();
+ await proxyAdminApi(make('/api/account/profile','POST',[Buffer.alloc(4097)]),ordinary,options);
+ assert.equal(ordinary.status,413);
 });

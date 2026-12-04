@@ -2,6 +2,7 @@
 // Operator and Player endpoints always require loopback; never published.
 import {proxySharedNonproduction,protectedResponseLimit,upstreamTimeoutMs} from './shared-nonproduction-proxy.mjs';
 import {accountClubRoleMethod} from '../backend/src/account-club-role-routes.mjs';
+import {DEV_OPERATOR_MAX_BYTES,DEV_OPERATOR_TIMEOUT_MS} from '../backend/src/dev-operator-wire.mjs';
 import {ADMIN_ROUTE_METHODS,ACCOUNT_ROUTE_METHODS,staticRouteMethod} from '../backend/src/api-route-inventory.mjs';
 import {isAllowedPublicPlayersPath} from '../backend/src/public-players-filters.mjs';
 import {parseMatchDirectoryQuery,parseMatchContextQuery,parsePlayerMatchesQuery} from '../backend/src/public-match-query.mjs';
@@ -147,16 +148,16 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  if(method==='GET|POST'?!['GET','POST'].includes(req.method):req.method!==method)return reply(res,405,'method_not_allowed');
  if(clubRoleMethod&&(req.method==='POST'||req.headers.origin!==undefined)&&req.headers.origin!==`http://${req.headers.host}`)return reply(res,403,'forbidden');
  const chunks=[];let length=0;
- try{for await(const chunk of req){length+=chunk.length;if(length>(devOperator?8*1024*1024:4096))return reply(res,413,'request_too_large');chunks.push(chunk)}}catch{return reply(res,400,'invalid_request')}
+ try{for await(const chunk of req){length+=chunk.length;if(length>(devOperator?DEV_OPERATOR_MAX_BYTES:4096))return reply(res,413,'request_too_large');chunks.push(chunk)}}catch{return reply(res,400,'invalid_request')}
  const headers={};for(const key of anonymousRead?[]:['origin','content-type','cookie','x-csrf-token','idempotency-key','accept'])if(req.headers[key]!==undefined)headers[key]=req.headers[key];
  // Preserve the validated external loopback host for the Worker's exact-origin check.
  if(!publicRead)headers.host=req.headers.host;
  const body=Buffer.concat(chunks);if(anonymousRead&&body.length)return reply(res,400,'invalid_request');
  if(shared)return proxySharedNonproduction(req,res,{target,path:raw,body,publicRead:anonymousRead,send});
- const maxResponseBytes=devOperator?8*1024*1024:protectedResponseLimit(raw,anonymousRead);
+ const maxResponseBytes=devOperator?DEV_OPERATOR_MAX_BYTES:protectedResponseLimit(raw,anonymousRead);
  if(body.length)headers['content-length']=body.length;
  return new Promise(resolve=>{
-  const upstream=httpRequest({hostname:url.hostname.replace(/^\[|\]$/g,''),port:url.port,path:raw,method:req.method,headers,timeout:devOperator?300000:upstreamTimeoutMs(raw,req.method)},response=>{
+  const upstream=httpRequest({hostname:url.hostname.replace(/^\[|\]$/g,''),port:url.port,path:raw,method:req.method,headers,timeout:devOperator?DEV_OPERATOR_TIMEOUT_MS:upstreamTimeoutMs(raw,req.method)},response=>{
    const parts=[];let bytes=0;
    response.on('data',chunk=>{bytes+=chunk.length;if(bytes>maxResponseBytes)upstream.destroy(new Error('response too large'));else parts.push(chunk)});
    response.on('end',()=>{

@@ -1,5 +1,6 @@
 import {test,expect} from 'vitest';
 import {ApiError} from '../src/errors.ts';
+import {DEV_OPERATOR_MAX_BYTES} from '../src/dev-operator-wire.mjs';
 import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from '../src/http-contract.ts';
 
 test('public and authenticated responses keep distinct wire/cache contracts',async()=>{
@@ -50,4 +51,16 @@ test('known errors retain public codes and rate-limit headers; unexpected errors
  const unexpected=httpError('account',new Error('SQL password secret'),'player_unavailable');
  expect(unexpected.status).toBe(503);
  expect(JSON.stringify(await unexpected.json())).toBe('{"error":{"code":"player_unavailable"}}');
+});
+
+test('operator JSON wire bound is exact and ordinary requests retain 4 KiB limit',async()=>{
+ const cap=DEV_OPERATOR_MAX_BYTES;
+ expect(cap).toBe(8*1024*1024);
+ const data='{"data":"'+'x'.repeat(cap-11)+'"}';
+ const req=(body:string)=>new Request('https://example.invalid/',{method:'POST',headers:{'Content-Type':'application/json'},body});
+ expect(new TextEncoder().encode(data).length).toBe(cap);
+ await expect(readJsonBody(req(data))).rejects.toMatchObject({status:413,code:'request_too_large'});
+ const parsed=await readJsonBody(req(data),cap) as {data:string};
+ expect(parsed.data.length).toBe(cap-11);
+ await expect(readJsonBody(req(data+' '),cap)).rejects.toMatchObject({status:413,code:'request_too_large'});
 });

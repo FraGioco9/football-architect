@@ -71,6 +71,7 @@ export default {
     }
     if (url.pathname === '/api/world') {
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
+      if(url.search)return json(422,{error:{code:'invalid_public_request'}});
       try {
         return json(200, { world: projectWorld(await readWorld(env.DB)) });
       } catch (error) {
