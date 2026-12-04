@@ -21,17 +21,21 @@ const opSql=`SELECT COALESCE(json_group_array(json(row_json)),'[]') AS snapshot 
 const sealSql=`SELECT COALESCE(json_group_array(json(row_json)),'[]') AS snapshot FROM (
  SELECT json_array(tick,sealed_order,world_revision,sealed_at_ms,policy_version) AS row_json
  FROM player_contract_day_cutoffs WHERE generation=? AND tick>? ORDER BY tick LIMIT 113)`;
+const pendingSql=`SELECT 1 FROM pc_review_checkpoints c WHERE c.generation=w.generation
+  AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoint_completions p WHERE p.generation=c.generation AND p.sequence=c.sequence AND p.digest=c.digest)`;
 const scopeSql=`SELECT 1 FROM world_state w JOIN player_contract_clock_epochs e ON e.generation=w.generation
  WHERE w.id=1 AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?
  AND e.first_tick=? AND e.baseline_revision=? AND e.baseline_digest=? AND e.policy_version='contract-clock-v2'
- AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoints c WHERE c.generation=w.generation
-  AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoint_completions p WHERE p.generation=c.generation AND p.sequence=c.sequence AND p.digest=c.digest))
+ AND NOT EXISTS(${pendingSql})
  AND (SELECT COUNT(*) FROM player_contract_clock_operations WHERE generation=w.generation)=?
  AND (SELECT COALESCE(MAX(operation_order),0) FROM player_contract_clock_operations WHERE generation=w.generation)=?
  AND (SELECT COUNT(*) FROM player_contract_day_cutoffs WHERE generation=w.generation)=?
  AND NOT EXISTS(SELECT 1 FROM player_contract_day_cutoffs WHERE generation=w.generation AND (tick<e.first_tick OR tick>?))`;
 export async function prepareOrderedCheckpointReviewAdmission(db:Database,manifestInput:BaselineManifest,scopeInput:CheckpointScope){
  const manifest=structuredClone(manifestInput),scope=structuredClone(scopeInput);
+ // Fail closed before baseline readers open a transaction; retain the
+ // same predicate in the scope CAS to close the concurrent-write window.
+ if(await db.prepare(`SELECT 1 FROM world_state w WHERE w.id=1 AND EXISTS(${pendingSql})`).first())return invalid();
  const state=await prepareOrderedCheckpointState(db,manifest,scope),{baseline,roots}=state,g=baseline.source.generation;
  const epoch={generation:g,firstTick:baseline.firstTick,baselineRevision:baseline.source.revision,baselineDigest:baseline.digest};
  const head=await db.prepare(headSql).bind(g).first<{sequence:number;digest:string;checkpoint_json:string;population_high_id:number}>();
