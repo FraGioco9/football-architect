@@ -936,3 +936,43 @@ test('brand audit retains complete long camelCase identifiers without truncation
   assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[long,1,['data.json']]]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('semantic namespace review covers case, fragments, encoded separators and filenames',async()=>{
+ const {inventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-semantic-'));
+ const lower='f'+'a', mixed='F'+'a', upper='F'+'A', first='Football', second='Architect';
+ try{
+  git('init','-q');
+  for(const [name,body] of [
+   ['camel.js',[mixed+'Route',upper+'Route',lower+'3Nodes','f'+'A'+'9Probe'].join('\n')],
+   ['split.js',["'f' + 'a'","'F' + 'A-route'","'f'+'aRoute'"].join('\n')],
+   ['array.js',JSON.stringify([first,second])],
+   ['encoded.html',['&nbsp;','&#x20;','&#160;','%2D','\\u0020','\\x20'].map(separator=>first+separator+second).join('\n')],
+   [mixed+'Route.mjs','canonical'],
+   [upper+'-route.js','canonical'],
+   [first+'.'+second+'.md','canonical'],
+   ['favicon.js','favicon x'+mixed+'Route fcRoute'],
+   ['negative.js',"'f'+'c' "+JSON.stringify([first,'Conductor'])],
+   ['binary.js',Buffer.from([0,...Buffer.from(mixed+'Route')])]
+  ])writeFileSync(join(root,name),body);
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  const head=git('rev-parse','HEAD').trim();
+  writeFileSync(join(root,'camel.js'),'canonical');
+  writeFileSync(join(root,'untracked.js'),mixed+'Route');
+  const result=inventory(root,head);
+  const hits=rule=>result.groups.find(group=>group.rule===rule).matches.map(match=>match.path).sort();
+  assert.equal(result.head,head);
+  assert.equal(result.trackedPaths,10);
+  assert.deepEqual(hits('legacy-mixed-camel-review'),['camel.js']);
+  assert.deepEqual(hits('legacy-split-letter-prefix-review'),['split.js']);
+  assert.deepEqual(hits('legacy-brand-array-fragment-review'),['array.js']);
+  assert.deepEqual(hits('legacy-brand-encoded-separator-review'),['encoded.html']);
+  assert.deepEqual([...result.filenames].sort(),[upper+'-route.js',mixed+'Route.mjs',first+'.'+second+'.md'].sort());
+  assert.ok(result.groups.every(group=>group.count===group.matches.length));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});

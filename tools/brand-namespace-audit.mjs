@@ -4,6 +4,11 @@ import {pathToFileURL} from 'node:url';
 import {createHash} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const rules=[
+ // Heuristic semantic candidates, kept distinct from exact lexical symbols.
+ ["legacy-mixed-camel-review","(^|[^[:alnum:]_])([fF][aA][A-Z][[:alnum:]_]*|[fF][aA][0-9]+[A-Z][[:alnum:]_]*)([^[:alnum:]_]|$)",false],
+ ["legacy-split-letter-prefix-review","[\"'`]f[\"'`][[:space:]]*[+][[:space:]]*[\"'`]a([-_:][^\"'`]*|[A-Z][[:alnum:]_]*)?[\"'`]",true],
+ ["legacy-brand-array-fragment-review","[\"'`]football[\"'`][[:space:]]*,[[:space:]]*[\"'`]architect[\"'`]",true],
+ ["legacy-brand-encoded-separator-review","football(&nbsp;|&#(0*32|0*160);|&#x(0*20|0*a0);|%20|%2d|%5f|\\\\u00(20|a0|2d|5f)|\\\\x(20|a0|2d|5f))+architect",true],
  ["legacy-private-camel-prefix-review","(^|[^[:alnum:]_])__[fF][aA][A-Z0-9][[:alnum:]_]*([^[:alnum:]_]|$)",false],
  ["legacy-brand-separators-review","football[[:space:]_.:/-]*architect",true],
  ["legacy-brand-fragment-review","football[\"'`][[:space:]]*[+][[:space:]]*[\"'`]architect",true],
@@ -96,7 +101,7 @@ export function inventory(root,ref='HEAD'){
   });
   groups.push({rule,count:matches.length,matches});
  }
- const filenames=paths.filter(path=>/football[ _-]?architect|(^|[\/_-])fa[-_]|__fa_dev__/i.test(path));
+ const filenames=paths.filter(path=>/football[ ._:-]*architect|(^|[\/_-])[fF][aA][-_]|__fa_dev__/i.test(path)||/(^|[\/_.-])[fF][aA][A-Z][A-Za-z0-9_]*(?=[./_-]|$)/.test(path));
  return {head,trackedPaths:paths.length,groups,filenames,classification:'Review candidates only; no automatic renaming or historical/security exclusions.'};
 }
 // Exact lexical symbol inventory for coordinated producer/consumer changes.
@@ -209,8 +214,8 @@ export function verifyAuditLog(log,expectedHead,checkoutRoot){
  if(checkoutRoot!==undefined){
   const broad=inventory(checkoutRoot,expectedHead),code=identifierInventory(checkoutRoot,expectedHead),nonCode=nonCodeIdentifierInventory(checkoutRoot,expectedHead);
   if([broad,code,nonCode].some(result=>result.head!==expectedHead||result.trackedPaths!==begin.trackedPaths))fail('checkout metadata');
-  const expected=new Map(broad.groups.map(item=>['rule:'+item.rule,item.matches.map(match=>match.path)]));
-  expected.set('filenames',broad.filenames);
+  const expected=new Map(broad.groups.map(item=>['rule:'+item.rule,item.matches.map(match=>match.path).sort()]));
+  expected.set('filenames',[...broad.filenames].sort());
   for(const [prefix,result] of [['symbol:',code],['noncode-symbol:',nonCode]]){
    for(const item of result.identifiers)expected.set(prefix+item.identifier,item.matches.map(match=>[match.path,match.occurrences]));
   }
