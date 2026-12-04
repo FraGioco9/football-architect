@@ -50,3 +50,7 @@
 .app-admin-view .admin-matches-filters .admin-licenses-dropdown .language-trigger[aria-expanded="true"]>.language-chevron{transform:translateY(-50%) rotate(180deg)}
 .app-admin-view .admin-matches-filters .admin-licenses-dropdown .admin-licenses-dropdown-value{max-width:100%}
 .app-admin-view .admin-matches-season-navigation .app-fixtures-arrow{flex:none}
+
+/* #983: keep the filters and table headings, not guessed fixtures. */
+[data-admin-matches][aria-busy="true"] :is([data-matches-message],.inspection-skeleton){visibility:hidden}
+[data-admin-matches][aria-busy="true"] .inspection-skeleton{display:none!important}

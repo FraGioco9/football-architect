@@ -47,3 +47,6 @@
 .audit-id-dialog [data-audit-full-id]{margin:12px 0;overflow-wrap:anywhere;user-select:text}
 @media(max-width:1050px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* #983: initial unknown operations never paint artificial rows. */
+[data-admin-audit][aria-busy="true"] .inspection-skeleton{display:none!important}

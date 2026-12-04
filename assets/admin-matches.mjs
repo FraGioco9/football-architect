@@ -83,7 +83,7 @@ function mount(){
   if(snapshot)page.textContent=t('page')+' '+(position+1);
   else if(busy){if(!page.querySelector('.app-skeleton-bar'))page.replaceChildren(node('span',null,'app-skeleton-bar'));}
   else page.textContent='—';
-  message.textContent=messageKey?t(messageKey):'S'+snapshot.selectedSeason+' · '+t('day')+' '+(snapshot.selectedSeason<snapshot.world.seasonNumber?56:snapshot.world.day);
+  message.textContent=messageKey==='checking'?'':messageKey?t(messageKey):'S'+snapshot.selectedSeason+' · '+t('day')+' '+(snapshot.selectedSeason<snapshot.world.seasonNumber?56:snapshot.world.day);
  }
  function placeholder(loading){
   body.replaceChildren(...skeleton.map(row=>{const n=row.cloneNode(true);n.classList.toggle('inspection-skeleton',loading);if(!loading)n.querySelectorAll('span').forEach(bar=>bar.remove());return n}));
@@ -117,7 +117,7 @@ function mount(){
  const catalogName=id=>teams.get(id)?.primaryName??id;
  function updateFade(){scroll.dataset.canScrollLeft=String(scroll.scrollLeft>1);scroll.dataset.canScrollRight=String(scroll.scrollLeft+scroll.clientWidth<scroll.scrollWidth-1)}
  function render(){
-  if(busy){placeholder(true);}
+  if(busy){body.replaceChildren();}
   else if(!snapshot?.rows.length){
    const empty=node('tr',null,'admin-matches-empty'),cell=node('td',t(messageKey||'empty'));cell.colSpan=7;empty.append(cell);body.replaceChildren(empty);
   }else{
