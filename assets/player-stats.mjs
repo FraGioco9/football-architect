@@ -32,7 +32,7 @@ export function projectDebugPlayerStats(playerId,player,current,calendar=globalT
  const entry=player?.careerMilestones?.turnedPro?.season;
  const retired=player?.career_status==='retired';
  const last=retired?player?.careerMilestones?.retired?.season:season;
- if(!Number.isSafeInteger(entry)||entry<0||!Number.isSafeInteger(last)||last<Math.max(1,entry)||
+ if(!Number.isSafeInteger(entry)||entry<0||!Number.isSafeInteger(last)||retired&&last<Math.max(1,entry)||
     !['active','retired'].includes(player?.career_status))return {...base,status:'unavailable',reason:'career-boundary-unknown'};
  const first=Math.max(1,entry),end=Math.min(last,season);
  if(end<first)return {...base,status:'empty',reason:'outside-career'};
