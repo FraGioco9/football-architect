@@ -78,7 +78,7 @@ export function mountDashboard(root){
    return country+' · '+t('division')+' '+division;
   }
   function clubCrest(id){
-   const slot=document.createElement('span');slot.className='app-world-club-crest-placeholder fa-dash-club-crest';slot.setAttribute('aria-hidden','true');
+   const slot=document.createElement('span');slot.className='app-world-club-crest-placeholder fc-dash-club-crest';slot.setAttribute('aria-hidden','true');
    const path=clubCrests[id];if(!path)return slot;
    slot.dataset.clubCrestPending='true';
    const img=document.createElement('img');img.className='app-club-crest-image';img.alt='';img.decoding='async';img.draggable=false;
@@ -92,8 +92,8 @@ export function mountDashboard(root){
     if(!home||!away)return [];
     const li=document.createElement('li'),a=document.createElement('a');
     const href='/matches/'+f.matchId;a.href=window.faAppHref?.(href)??href;
-    const pair=document.createElement('span');pair.className='fa-dash-club-pair';pair.append(clubCrest(f.homeClubId),clubCrest(f.awayClubId));
-    const content=document.createElement('span');content.className='fa-dash-match-copy';
+    const pair=document.createElement('span');pair.className='fc-dash-club-pair';pair.append(clubCrest(f.homeClubId),clubCrest(f.awayClubId));
+    const content=document.createElement('span');content.className='fc-dash-match-copy';
     const names=document.createElement('span');names.className='fc-dashboard-names';
     names.textContent=home.compactName+' – '+away.compactName;
     const context=document.createElement('small');context.className='fc-dash-match-competition';
@@ -122,10 +122,10 @@ export function mountDashboard(root){
     const li=document.createElement('li'),a=document.createElement('a');
     const href='/calendar?season='+world.seasonNumber+'&calendarView=week&week='+Math.ceil(d.day/7);
     a.href=window.faAppHref?.(href)??href;
-    const date=document.createElement('span');date.className='fa-dash-agenda-date';
+    const date=document.createElement('span');date.className='fc-dash-agenda-date';
     const label=document.createElement('small');label.textContent=t('gameDay');
     const day=document.createElement('strong');day.textContent=String(d.day);date.append(label,day);
-    const copy=document.createElement('span');copy.className='fa-dash-agenda-copy';
+    const copy=document.createElement('span');copy.className='fc-dash-agenda-copy';
     const title=document.createElement('span');title.className='fc-dashboard-names';title.textContent=d.events.map(markerName).join(' · ');
     const status=document.createElement('small');status.textContent=t('plannedStatus');
     copy.append(title,status);a.append(date,copy);li.append(a);return li;
@@ -236,7 +236,7 @@ export function mountDashboard(root){
  }
 }
 if(typeof document!=='undefined'){
- const initialRoot=document.querySelector('.fa-dashboard-overview');
+ const initialRoot=document.querySelector('.fc-dashboard-overview');
  if(initialRoot){
   mountDashboard(initialRoot);
   void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});

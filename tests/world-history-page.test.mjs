@@ -21,7 +21,7 @@ test('#581: World History has canonical public route, assets and generated first
  const html=read('history/index.html');
  assert.match(html,/<title>World History — Football Conductor<\/title>/);
  assert.ok(html.includes(renderWorldHistoryPage()));
- assert.doesNotMatch(html,/id="world-history-intro"|class="fa-world-history-intro"/,'History subtitle is absent from the first paint');
+ assert.doesNotMatch(html,/id="world-history-intro"|class="fc-world-history-intro"/,'History subtitle is absent from the first paint');
  assert.doesNotMatch(read('assets/world-history.js'),/querySelector\('#world-history-intro'\)/,'runtime never addresses deleted subtitle');
  assert.match(html,/id="world-history-archive"[^>]*aria-busy="true"/);
  assert.match(html,/id="world-history-season"[^>]*disabled/);
@@ -85,8 +85,8 @@ test('#581: shared app view router hides Dashboard for /history and keeps its ow
  assert.match(source,/worldHistory\.hidden = current !== "history"/);
  assert.match(source,/historyTitles\[language\(\)\]/,'localized History title, never undefined');
  assert.match(html,/id="app-dashboard" class="app-view"[^>]*hidden/,'Dashboard hidden at first paint');
- assert.match(html,/id="world-history" class="app-view fa-world-history"/);
- assert.doesNotMatch(html,/id="world-history" class="app-view fa-world-history"[^>]*hidden/);
+ assert.match(html,/id="world-history" class="app-view fc-world-history"/);
+ assert.doesNotMatch(html,/id="world-history" class="app-view fc-world-history"[^>]*hidden/);
 });
 test('#581: local anonymous bridge accepts exact History API and backend supports Season 0',()=>{
  const proxy=read('tools/dev-admin-api-proxy.mjs');
@@ -218,7 +218,7 @@ test('#581: World History shows each competition official name and approved comp
  assert.match(runtime,/fc-world-history-competition-name/);
  assert.match(runtime,/neutralCupMark/,'international cups reuse the neutral, not a fictitious, emblem');
  assert.match(css,/\.fc-world-history-logo img,\.fc-world-history-logo svg\{[^}]*object-fit:contain/,'all SVG and cup marks preserve proportions');
- assert.match(css,/\.fa-world-history-row \.fc-world-history-competition\{display:flex/);
+ assert.match(css,/\.fc-world-history-row \.fc-world-history-competition\{display:flex/);
  assert.doesNotMatch(runtime,/club.*\.logo|Math\.random\(/,'club logos are not competition logos');
 });
 
@@ -357,8 +357,8 @@ test('#581: seasons default newest open; each header independently toggles and s
 test('#581: History season titles have no competitions count',()=>{
  const js=read('assets/world-history.js');
  const css=read('assets/world-history.css');
- assert.doesNotMatch(js,/competitionsCount|fa-world-history-season-count|fa-world-history-season-heading/);
- assert.doesNotMatch(css,/fa-world-history-season-count|fa-world-history-season-heading/);
+ assert.doesNotMatch(js,/competitionsCount|fc-world-history-season-count|fc-world-history-season-heading/);
+ assert.doesNotMatch(css,/fc-world-history-season-count|fc-world-history-season-heading/);
  assert.match(js,/toggle\.append\(make\('span','fc-world-history-season-name',w\.season\+' '\+season\.seasonNumber\)\)/);
 });
 
@@ -367,12 +367,12 @@ test('#753: remove champions total and compact filters-to-archive layout',()=>{
  const renderer=read('tools/render-world-history.mjs');
  const js=read('assets/world-history.js');
  const css=read('assets/world-history.css');
- for(const source of [html,renderer,js,css])assert.doesNotMatch(source,/world-history-count\b|fa-world-history-count\b/);
+ for(const source of [html,renderer,js,css])assert.doesNotMatch(source,/world-history-count\b|fc-world-history-count\b/);
  assert.doesNotMatch(js,/,count:'[^']*'|w\.count\b|total\+\+/);
- assert.match(css,/\.fa-world-history-archive\{[^}]*margin-top:12px/);
- assert.match(css,/\.fa-world-history-status\{margin:12px 0 0/);
- assert.doesNotMatch(css,/\.fa-world-history \.fa-world-history-status\[hidden\]/);
- assert.match(css,/\.fa-world-history \[hidden\]\{display:none!important\}/);
+ assert.match(css,/\.fc-world-history-archive\{[^}]*margin-top:12px/);
+ assert.match(css,/\.fc-world-history-status\{margin:12px 0 0/);
+ assert.doesNotMatch(css,/\.fc-world-history \.fc-world-history-status\[hidden\]/);
+ assert.match(css,/\.fc-world-history \[hidden\]\{display:none!important\}/);
 });
 
 test('#753: History skeleton and populated seasons keep the same geometry',()=>{
@@ -380,19 +380,19 @@ test('#753: History skeleton and populated seasons keep the same geometry',()=>{
  const rendered=renderWorldHistoryPage();
  const css=read('assets/world-history.css');
  assert.ok(html.includes(rendered),'generated and first-paint History skeletons stay identical');
- assert.doesNotMatch(html,/fa-world-history-skeleton-chevron/,'chevron is never a loading bar');
- assert.doesNotMatch(css,/fa-world-history-skeleton-chevron/,'no dead chevron skeleton styling');
- assert.match(rendered,/<svg class="fa-world-history-season-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/,
+ assert.doesNotMatch(html,/fc-world-history-skeleton-chevron/,'chevron is never a loading bar');
+ assert.doesNotMatch(css,/fc-world-history-skeleton-chevron/,'no dead chevron skeleton styling');
+ assert.match(rendered,/<svg class="fc-world-history-season-chevron" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5"/,
   'show the same real 18px chevron geometry during loading');
- assert.equal((rendered.match(/class="fa-world-history-skeleton-row fa-world-history-row"/g)||[]).length,18);
- assert.match(css,/\.fa-world-history\{[^}]*--fc-world-history-row-height:64px;--fc-world-history-header-height:60px/);
- assert.match(css,/\.fa-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fc-world-history-row-height\)/,
+ assert.equal((rendered.match(/class="fc-world-history-skeleton-row fc-world-history-row"/g)||[]).length,18);
+ assert.match(css,/\.fc-world-history\{[^}]*--fc-world-history-row-height:64px;--fc-world-history-header-height:60px/);
+ assert.match(css,/\.fc-world-history-row\{[^}]*box-sizing:border-box;height:var\(--fc-world-history-row-height\)/,
   'both the live li and the skeleton div use the same fixed-height row class');
- assert.match(css,/\.fa-world-history-season h2\{[^}]*height:var\(--fc-world-history-header-height\)/);
- assert.match(css,/\.fa-world-history-skeleton-header\{[^}]*height:var\(--fc-world-history-header-height\)/);
- assert.match(css,/@media\(max-width:500px\)\{\.fa-world-history\{--fc-world-history-row-height:108px;--fc-world-history-header-height:54px\}/,
+ assert.match(css,/\.fc-world-history-season h2\{[^}]*height:var\(--fc-world-history-header-height\)/);
+ assert.match(css,/\.fc-world-history-skeleton-header\{[^}]*height:var\(--fc-world-history-header-height\)/);
+ assert.match(css,/@media\(max-width:500px\)\{\.fc-world-history\{--fc-world-history-row-height:108px;--fc-world-history-header-height:54px\}/,
   'mobile skeleton and live rows use the same taller stacked geometry');
- assert.match(css,/\.fa-world-history-row a\{[^}]*-webkit-line-clamp:2/,
+ assert.match(css,/\.fc-world-history-row a\{[^}]*-webkit-line-clamp:2/,
   'long names cannot grow live rows beyond their reserved height');
 });
 
@@ -400,19 +400,19 @@ test('#581: first paint and Debug transitions preserve accurately aligned skelet
  const html=read('history/index.html'),rendered=renderWorldHistoryPage();
  const css=read('assets/world-history.css'),runtime=read('assets/world-history.js');
  assert.ok(html.includes(rendered),'the renderer and checked-in HTML have identical skeleton DOM');
- assert.match(rendered,/fa-world-history-skeleton-header/,'same accordion header shape as the final view');
- const rows=[...rendered.matchAll(/class="fa-world-history-skeleton-row fa-world-history-row"/g)];
+ assert.match(rendered,/fc-world-history-skeleton-header/,'same accordion header shape as the final view');
+ const rows=[...rendered.matchAll(/class="fc-world-history-skeleton-row fc-world-history-row"/g)];
  assert.equal(rows.length,18,'authoritative archive has 18 competitions in one completed season');
- assert.equal((rendered.match(/fa-world-history-skeleton-logo/g)||[]).length,18);
- assert.equal((rendered.match(/app-world-club-crest-placeholder fa-crest-loading fa-world-history-club-crest/g)||[]).length,18);
- assert.match(rendered,/fa-world-history-skeleton fa-world-history-season"[^>]*aria-hidden="true"/);
- assert.match(css,/\.fa-world-history-skeleton-logo\{width:40px;height:40px\}/,'competition logo skeleton exactly matches 40px real logo');
- assert.doesNotMatch(css,/fa-world-history-skeleton-crest/,'History uses the shared club crest skeleton');
- assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,'shared crest skeleton and final image slot both reserve 29px');
- assert.match(css,/\.fa-world-history-skeleton-row\+\.fa-world-history-skeleton-row/,'same row dividers');
- assert.match(css,/\.fa-world-history-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/,'reuse two equal final columns');
- assert.match(css,/@media\(max-width:500px\)\{[\s\S]*?\.fa-world-history-row\{grid-template-columns:minmax\(0,1fr\)/,'skeleton and real rows use same mobile layout');
- assert.doesNotMatch(css,/\.fa-world-history \.fa-world-history-status\[hidden\]/,'hidden status does not reserve vertical space');
+ assert.equal((rendered.match(/fc-world-history-skeleton-logo/g)||[]).length,18);
+ assert.equal((rendered.match(/app-world-club-crest-placeholder fa-crest-loading fc-world-history-club-crest/g)||[]).length,18);
+ assert.match(rendered,/fc-world-history-skeleton fc-world-history-season"[^>]*aria-hidden="true"/);
+ assert.match(css,/\.fc-world-history-skeleton-logo\{width:40px;height:40px\}/,'competition logo skeleton exactly matches 40px real logo');
+ assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'History uses the shared club crest skeleton');
+ assert.match(css,/\.fc-world-history-row \.fc-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,'shared crest skeleton and final image slot both reserve 29px');
+ assert.match(css,/\.fc-world-history-skeleton-row\+\.fc-world-history-skeleton-row/,'same row dividers');
+ assert.match(css,/\.fc-world-history-row\{display:grid;grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\)/,'reuse two equal final columns');
+ assert.match(css,/@media\(max-width:500px\)\{[\s\S]*?\.fc-world-history-row\{grid-template-columns:minmax\(0,1fr\)/,'skeleton and real rows use same mobile layout');
+ assert.doesNotMatch(css,/\.fc-world-history \.fc-world-history-status\[hidden\]/,'hidden status does not reserve vertical space');
  assert.match(runtime,/const skeletonMarkup=archive\.innerHTML/);
  assert.match(runtime,/const showSkeleton=\(\)=>/);
  assert.match(runtime,/\.slice\(16\)\)row\.remove\(\)/,'protected Debug skeleton reflects 16 domestic competitions');
@@ -431,7 +431,7 @@ test('#581: no loading text on first paint or protected/public source changes',(
  assert.doesNotMatch(js,/debugLoading:|loading:'Loading/,'no unused localized loading messages');
  assert.match(js,/if\(loading\)\{status\.textContent='';status\.hidden=true;return;\}/);
  assert.match(js,/status\.textContent='';status\.hidden=true;/);
- assert.match(css,/\.fa-world-history \[hidden\]\{display:none!important\}/);
+ assert.match(css,/\.fc-world-history \[hidden\]\{display:none!important\}/);
  assert.match(js,/debugError:|error:'Verified history/,'real error messages remain available');
 });
 
@@ -441,29 +441,29 @@ test("#753: club skeleton uses the site's neutral circular crest loading primiti
  const css=read('assets/world-history.css');
  const shared=read('assets/app.css');
  assert.ok(html.includes(renderer),'the generated 18-row skeleton and first paint stay synchronized');
- assert.doesNotMatch(html,/fa-world-history-skeleton-crest/,'no custom rectangle skeleton remains in HTML');
- assert.doesNotMatch(renderer,/fa-world-history-skeleton-crest/,'no custom rectangle skeleton remains in template');
- assert.doesNotMatch(css,/fa-world-history-skeleton-crest/,'no obsolete custom crest styling remains');
- assert.equal((renderer.match(/class="app-world-club-crest-placeholder fa-crest-loading fa-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
+ assert.doesNotMatch(html,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in HTML');
+ assert.doesNotMatch(renderer,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in template');
+ assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'no obsolete custom crest styling remains');
+ assert.equal((renderer.match(/class="app-world-club-crest-placeholder fa-crest-loading fc-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
  assert.match(shared,/\.app-world-club-crest-placeholder\.fa-crest-loading::before,/,
   'reuse existing loading style from Standings, Clubs, Fixtures and Stats');
  assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fc-crest-skeleton-fill\)/,
   'shared crest placeholder remains circular and neutral');
- assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,
+ assert.match(css,/\.fc-world-history-row \.fc-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/,
   'club loading geometry is the same 29px slot as hydrated crests');
- assert.match(css,/\.fa-world-history-skeleton-logo\{width:40px;height:40px\}/,
+ assert.match(css,/\.fc-world-history-skeleton-logo\{width:40px;height:40px\}/,
   'competition logo skeleton geometry remains unchanged');
 });
 
 test('#581: club crest shield reuses the shared site primitive at the final 29px geometry',()=>{
  const js=read('assets/world-history.js'),css=read('assets/world-history.css');
  const shared=read('assets/app.css');
- assert.match(js,/app-world-club-crest-placeholder fa-world-history-club-crest/);
+ assert.match(js,/app-world-club-crest-placeholder fc-world-history-club-crest/);
  assert.match(js,/crestSlot\.dataset\.clubCrestPending='true'/);
  assert.match(js,/crestSlot\.dataset\.clubCrestFallback='true'/);
  assert.match(js,/crestSlot\.dataset\.clubCrestLoaded='true'/);
  assert.match(js,/img\.addEventListener\('error'/);
- assert.match(css,/\.fa-world-history-row \.fa-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/);
+ assert.match(css,/\.fc-world-history-row \.fc-world-history-club-crest\.app-world-club-crest-placeholder\{[^}]*width:29px;height:29px;flex:0 0 29px/);
  assert.match(shared,/\.app-world-club-crest-placeholder::before\{[^}]*clip-path:var\(--fc-crest-shield-shape\)/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-pending="true"\]::before/);
  assert.match(shared,/\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]>.app-club-crest-image/);

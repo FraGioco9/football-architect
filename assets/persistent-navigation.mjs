@@ -94,10 +94,10 @@ export function createNavigationCoordinator({adapters, commit, fallback}) {
 // Browser pilot: preserve shell and main identity, never evaluate downloaded
 // scripts. Only explicitly supported page families are registered.
 const pilot = Object.freeze({
-  '/dashboard': Object.freeze({id:'app-dashboard',selector:'.fa-dashboard-overview',
+  '/dashboard': Object.freeze({id:'app-dashboard',selector:'.fc-dashboard-overview',
     css:'/assets/dashboard-overview.css',script:'/assets/dashboard-overview.mjs',
     ids:['app-dashboard','app-calendar','app-settings','app-divisions']}),
-  '/transfers': Object.freeze({id:'app-transfers',selector:'.fa-transfers',
+  '/transfers': Object.freeze({id:'app-transfers',selector:'.fc-transfers',
     css:'/assets/transfers-page.css',script:'/assets/transfers-page.mjs',
     ids:['app-dashboard','app-calendar','app-settings','app-transfers']}),
   '/clubs': Object.freeze({id:'app-divisions',selector:'#nav01-clubs',

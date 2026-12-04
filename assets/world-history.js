@@ -20,7 +20,7 @@
  const locale=()=>copy[document.documentElement.lang]||copy.en;
  const seasons=root.querySelector('#world-history-season'),countries=root.querySelector('#world-history-country'),comps=root.querySelector('#world-history-competition');
  const archive=root.querySelector('#world-history-archive'),status=root.querySelector('#world-history-status'),retry=root.querySelector('#world-history-retry');
- const filterGroup=root.querySelector('.fa-world-history-controls');
+ const filterGroup=root.querySelector('.fc-world-history-controls');
  let payload=null,clubNames=new Map(),clubCrests=new Map(),competitionNames=new Map(),competitionLogos=new Map(),loading=false,error=false,request=0;
  // User toggles survive filter, locale and identity refreshes; defaults are view-local.
  const expandedSeasons=new Map();
@@ -30,7 +30,7 @@
   filterGroup.hidden=false;
   archive.setAttribute('aria-busy','true');
   archive.innerHTML=skeletonMarkup;
-  if(debugActive())for(const row of [...archive.querySelectorAll('.fa-world-history-skeleton-row')].slice(16))row.remove();
+  if(debugActive())for(const row of [...archive.querySelectorAll('.fc-world-history-skeleton-row')].slice(16))row.remove();
  };
  const debugActive=()=>window.fcDevPreviewMode===true&&window.fcDebugEnabled===true;
  const text=(node,value)=>{node.textContent=value;return node};
@@ -146,7 +146,7 @@
   choose(filterControls[0],(payload?.seasons||[]).map(s=>[String(s.seasonNumber),w.season+' '+s.seasonNumber]),w.allSeasons);
   choose(filterControls[1],ids.map((code,i)=>[code,w.countries[i]]),w.allCountries);
   choose(filterControls[2],(debugActive()?competitionIds.slice(0,16):competitionIds).map(id=>[id,compLabel(id,w)]),w.allCompetitions);
-  root.querySelector('.fa-world-history-controls').setAttribute('aria-label',w.title+' — '+w.competition);
+  root.querySelector('.fc-world-history-controls').setAttribute('aria-label',w.title+' — '+w.competition);
  }
  function render(){
   if(!active())return;
@@ -166,7 +166,7 @@
   archive.replaceChildren();
   for(const [index,season] of wanted.entries()){
    const expanded=expandedSeasons.get(season.seasonNumber)??(index===0);
-   const section=make('section','fa-world-history-season');
+   const section=make('section','fc-world-history-season');
    section.classList.toggle('is-collapsed',!expanded);
    const heading=make('h2');
    const toggle=make('button','fc-world-history-season-toggle');
@@ -178,7 +178,7 @@
    toggle.setAttribute('aria-expanded',String(expanded));
    toggle.append(make('span','fc-world-history-season-name',w.season+' '+season.seasonNumber));
    const chevron=document.createElementNS('http://www.w3.org/2000/svg','svg');
-   chevron.setAttribute('class','fa-world-history-season-chevron');
+   chevron.setAttribute('class','fc-world-history-season-chevron');
    chevron.setAttribute('viewBox','0 0 20 20');
    chevron.setAttribute('aria-hidden','true');
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -195,7 +195,7 @@
     section.classList.toggle('is-collapsed',!open);
    });
    for(const champion of season.champions){
-    const row=make('li','fa-world-history-row');
+    const row=make('li','fc-world-history-row');
     // The logo is a separate, non-interactive sibling of the text-only link.
     const competition=make('span','fc-world-history-competition');
     const competitionLink=make('a','fc-world-history-competition-name',compLabel(champion.competitionId,w));
@@ -207,7 +207,7 @@
     const holder=make('span','fc-world-history-club');
     // Match the shared club crest lifecycle: blank while a known SVG loads,
     // the site's neutral shield only for a missing or failed approved SVG.
-    const crestSlot=make('span','app-world-club-crest-placeholder fa-world-history-club-crest');
+    const crestSlot=make('span','app-world-club-crest-placeholder fc-world-history-club-crest');
     crestSlot.setAttribute('aria-hidden','true');
     const crest=clubCrests.get(champion.championClubId);
     if(crest){

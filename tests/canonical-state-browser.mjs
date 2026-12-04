@@ -154,7 +154,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   // S0-17 — the three settled empty lists do not reserve match rows.
   for(const width of [390,1440]){
    await page.setViewportSize({width,height:844});
-   await page.waitForFunction(()=>document.querySelector('.fa-dashboard-overview')?.dataset.dashInauguralEmpty==='true');
+   await page.waitForFunction(()=>document.querySelector('.fc-dashboard-overview')?.dataset.dashInauguralEmpty==='true');
    for(const name of ['recent','next','events']){
     const list=page.locator('[data-dash-list="'+name+'"]');
     assert.equal(await list.evaluate(el=>el.getBoundingClientRect().height),0,'Season 0 '+name+' list has no empty height');
@@ -171,7 +171,7 @@ export async function verifyCanonicalStateBrowser(browser,engine){
   await page.evaluate(()=>window.dispatchEvent(new Event('fc:world-invalidated')));
   await page.waitForFunction(()=>window.fcWorldState?.get().world?.phase==='active'&&document.querySelector('[data-dash-value="phase"]')?.textContent==='In progress');
   assert.equal(await page.locator('[data-dash-note="world"]').textContent(),'');
-  assert.equal(await page.locator('.fa-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
+  assert.equal(await page.locator('.fc-dashboard-overview').getAttribute('data-dash-inaugural-empty'),null);
   assert.equal(await page.locator('[data-dash-list="recent"]').evaluate(el=>getComputedStyle(el).minHeight),'240px');
   await page.waitForLoadState('networkidle');checks++;
   // Empty public competition refresh must preserve loaded header/crest DOM and open menus.

@@ -119,7 +119,7 @@ export function mountTransfers(root){
      const label=document.createElement('span');label.textContent=l().free;wrap.append(mark,label);club.append(wrap);tr.append(club);
      image.src='/assets/players/free-agent.svg';
     }else tr.append(makeCell('—'));
-   tr.append(makeCell(valuation.formatCompactCc(player.market_value_cc,currentLocale()),'fa-transfers-value'));
+   tr.append(makeCell(valuation.formatCompactCc(player.market_value_cc,currentLocale()),'fc-transfers-value'));
    frag.append(tr);
   }
   rows.replaceChildren(frag);

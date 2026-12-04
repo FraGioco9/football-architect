@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {PUBLIC_CURRENCY} from '../assets/cc-amount-format.mjs';
 import {parseRoute,buildRoute} from '../assets/routes-registry.mjs';
 import {isAllowlistedPublicPath,publicRequestFile} from '../tools/publication-guard.mjs';
 
@@ -22,9 +23,9 @@ test('Transfers route, generator and public artifact are canonical',()=>{
  const players=read('players/index.html');
  const content=read('templates/transfers-content.html');
  assert.match(players, /href="\/transfers" data-shell-word="transfers"/);
- assert.doesNotMatch(players.split('<main')[1], /fa-transfers-from-players|href="\/transfers"/);
+ assert.doesNotMatch(players.split('<main')[1], /fc-transfers-from-players|href="\/transfers"/);
  assert.doesNotMatch(content, /href="\/players"|data-transfers-text="directory"/);
- assert.doesNotMatch(html, /fa-transfers-directory-link|data-transfers-text="directory"/);
+ assert.doesNotMatch(html, /fc-transfers-directory-link|data-transfers-text="directory"/);
  assert.doesNotMatch(html, /const onPlayers=path==='\/transfers'/);
  assert.doesNotMatch(html,/href="\/transfer-market"|\bBuy now\b|\bPlace bid\b/);
 });
@@ -46,7 +47,7 @@ test('Transfers market value is read-only, global and reserved before hydration'
  const html=read('transfers/index.html'),source=read('assets/transfers-page.mjs'),template=read('templates/transfers-content.html');
  for(const id of ['transfers-value-min','transfers-value-max','transfers-value-sort'])assert.ok(html.includes('id="'+id+'"'));
  assert.match(source,/import '\.\/market-value-format\.js'/);
- assert.equal((template.match(/fa-transfers-skeleton-value/g)||[]).length,(template.match(/class="fa-transfers-loading-row"/g)||[]).length);
+ assert.equal((template.match(/fc-transfers-skeleton-value/g)||[]).length,(template.match(/class="fc-transfers-loading-row"/g)||[]).length);
  assert.match(template,/Market value \(Min, \{\{PUBLIC_CURRENCY_SYMBOL\}\}\)/);
  assert.match(source,/valuation\.formatCompactCc\(player\.market_value_cc,currentLocale\(\)\)/);
  assert.match(source,/navigate\(\{\.\.\.state,sort:order\?'market_value_cc':'',order,offset:0\}\)/);
@@ -60,12 +61,12 @@ test('#763 all market value table tracks reserve seven-digit amounts without shr
  assert.deepEqual(widths,[196,172,172]);
  assert.match(transfers,/--fc-transfers-value-width:196px;min-width:824px/);
  assert.match(transfers,/--fc-transfers-value-width:172px;min-width:800px/);
- assert.match(transfers,/@media\(max-width:700px\)\{\.fa-transfers-table\{min-width:684px\}/);
- assert.match(transfers,/\.fa-transfers-table th,\.fa-transfers-table td\{box-sizing:border-box\}/);
- assert.match(transfers,/\.fa-transfers-table \.fa-transfers-value\{width:var\(--fc-transfers-value-width\);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle\}/);
- assert.match(transfers,/\.fa-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
- assert.match(transfers,/\.fa-transfers-value \.app-players-sort-chevron\{left:calc\(100% \+ 5px\);right:auto\}/);
- assert.equal((template.match(/class="fa-transfers-value"><span class="fa-transfers-skeleton fa-transfers-skeleton-value"/g)||[]).length,7);
+ assert.match(transfers,/@media\(max-width:700px\)\{\.fc-transfers-table\{min-width:684px\}/);
+ assert.match(transfers,/\.fc-transfers-table th,\.fc-transfers-table td\{box-sizing:border-box\}/);
+ assert.match(transfers,/\.fc-transfers-table \.fc-transfers-value\{width:var\(--fc-transfers-value-width\);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle\}/);
+ assert.match(transfers,/\.fc-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
+ assert.match(transfers,/\.fc-transfers-value \.app-players-sort-chevron\{left:calc\(100% \+ 5px\);right:auto\}/);
+ assert.equal((template.match(/class="fc-transfers-value"><span class="fc-transfers-skeleton fc-transfers-skeleton-value"/g)||[]).length,7);
  // Budget seven digits, separators, space, currency token, cell padding and
  // a separate localized header/sort-arrow allowance. This is a conservative
  // static budget, not a browser font measurement.
@@ -82,10 +83,10 @@ test('#763 market value headers, amounts, missing values and loading bars share 
  assert.ok(css.includes(shared+' th.app-market-value-col .app-players-sort-chevron{left:calc(100% + 5px);right:auto}'));
  assert.match(css,/\.app-players-sort-chevron\{position:absolute/);
  assert.doesNotMatch(css,/app-market-value-col\{[^}]*text-align:right/);
- assert.match(transfers,/\.fa-transfers-value\{width:var\(--fc-transfers-value-width\);text-align:center;[^}]*vertical-align:middle/);
- assert.match(transfers,/\.fa-transfers-value \.app-players-sort-button\{justify-content:center\}/);
- assert.match(transfers,/\.fa-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
- assert.doesNotMatch(transfers,/\.fa-transfers-value\{[^}]*text-align:right/);
+ assert.match(transfers,/\.fc-transfers-value\{width:var\(--fc-transfers-value-width\);text-align:center;[^}]*vertical-align:middle/);
+ assert.match(transfers,/\.fc-transfers-value \.app-players-sort-button\{justify-content:center\}/);
+ assert.match(transfers,/\.fc-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
+ assert.doesNotMatch(transfers,/\.fc-transfers-value\{[^}]*text-align:right/);
 });
 
 test('#920 Transfers only uses the explicitly allowlisted Free Agent asset for verified null affiliation',()=>{
@@ -93,8 +94,14 @@ test('#920 Transfers only uses the explicitly allowlisted Free Agent asset for v
  assert.match(source,/player\.affiliation==='free-agent'&&player\.clubKey===null/);
  assert.match(source,/image\.src='\/assets\/players\/free-agent\.svg'/);
  assert.match(source,/else tr\.append\(makeCell\('—'\)\)/);
- assert.match(css,/\.fa-transfers-table tbody td\{height:49px\}/);
+ assert.match(css,/\.fc-transfers-table tbody td\{height:49px\}/);
  assert.equal(isAllowlistedPublicPath('assets/players/free-agent.svg'),true);
  assert.equal(publicRequestFile('/assets/players/free-agent.svg'),'assets/players/free-agent.svg');
  assert.equal(isAllowlistedPublicPath('assets/players/other.svg'),false);
+});
+
+
+test('Transfers contains the canonical generated template',()=>{
+ const content=read('templates/transfers-content.html').replace(/\r\n/g,'\n').replaceAll('{{PUBLIC_CURRENCY_SYMBOL}}',PUBLIC_CURRENCY.symbol).trimEnd();
+ assert.ok(read('transfers/index.html').includes(content.split('\n').map(line=>'        '+line).join('\n')));
 });
