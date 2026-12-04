@@ -370,7 +370,8 @@ test('D12 bulk attribute actions use the same compact text style before and afte
  const css=readFileSync(new URL('../assets/player-progression.css',import.meta.url),'utf8');
  assert.match(html,/class="app-progression-text-action" data-progression-action="all" disabled>Select all<\/button>/);
  assert.match(html,/class="app-progression-text-action" data-progression-action="clear" hidden disabled>Clear<\/button>/);
- assert.match(html,/data-progression-action="key"/);assert.match(html,/data-progression-action="supporting"/);
+ assert.match(html,/data-progression-action="key" aria-pressed="false" disabled>Key<\/button>/);assert.match(html,/data-progression-action="supporting"/);
+ assert.equal(progressionWords('en').keyAttributes,'Key');assert.equal(progressionWords('it').keyAttributes,'Chiave');
  assert.match(css,/\.app-progression-text-action\{[^}]*border:0;[^}]*background:transparent/);
  assert.equal(progressionWords('en').all,'Select all');
 });
