@@ -280,7 +280,8 @@ test('Players approved hybrid widths retain exact flag/name columns and distribu
  const html=read('players/index.html'),css=read('assets/app.css');
  const fixed='100% - var(--app-players-flag-width) - var(--app-players-name-width)';
  assert.match(html,/<colgroup><col class="app-players-flag-column"><col class="app-players-name-column"><col class="app-players-view-third-column"><\/colgroup>/);
- assert.match(css,/--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px;width:100%;min-width:782px/);
+ assert.match(css,/\.app-players-table,\.training-individual-table\{--app-players-flag-width:54px;--app-players-name-width:248px;--app-players-positions-width:200px;--app-players-age-width:78px\}/);
+ assert.match(css,/\.app-players-table\{width:100%;min-width:782px/);
  assert.match(css,/col\.app-players-flag-column\{width:var\(--app-players-flag-width\)\}/);
  assert.match(css,/col\.app-players-name-column\{width:var\(--app-players-name-width\)\}/);
  const overview=[['Age',3,0.17],['Positions',4,0.42],['Height',5,0.21],['Foot',6,0.20]];
@@ -1189,7 +1190,9 @@ test('#763 public overview width tracks preserve the first three columns and res
  assert.deepEqual(headers,['nationality','name','positions','age','height','foot','market_value_cc','club','agent']);
  assert.match(js,/addHeader\(globalThis\.fcMarketValue\?\.label\(language\(\)\)\|\|'Market value','market_value_cc'\);[\s\S]*?club\.className='app-players-club-col'/);
  const block=css.slice(css.indexOf('/* #763: Public Overview'));
- const tracks=[...block.matchAll(/--app-players-age-width:(\d+)px;--app-players-height-width:(\d+)px;--app-players-foot-width:(\d+)px;--app-players-market-width:(\d+)px;--app-players-club-min:(\d+)px/g)].map(m=>m.slice(1).map(Number));
+ const ages=[...css.matchAll(/\.app-players-table,\.training-individual-table\{[^}]*--app-players-age-width:(\d+)px\}/g)].map(m=>Number(m[1]));
+ assert.deepEqual(ages,[78,62,60]);
+ const tracks=[...block.matchAll(/--app-players-height-width:(\d+)px;--app-players-foot-width:(\d+)px;--app-players-market-width:(\d+)px;--app-players-club-min:(\d+)px/g)].map((m,i)=>[ages[i],...m.slice(1).map(Number)]);
  assert.deepEqual(tracks,[[78,96,90,196,210],[62,76,74,172,176],[60,72,70,172,156]]);
  assert.deepEqual(tracks.map((t,i)=>t.reduce((a,b)=>a+b,[502,272,254][i])),[1172,832,784]);
  assert.match(block,/th\.app-market-value-col \.app-players-sort-chevron\{left:calc\(100% \+ 5px\);right:auto\}/);

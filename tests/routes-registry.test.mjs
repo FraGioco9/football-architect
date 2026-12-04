@@ -334,15 +334,20 @@ test('NAV-PERSIST-01 public Profile document rejects protected, malformed and po
 });
 
 import {createTrainingDraft,editGroupDraft,groupDraftDirty,trainingGroupRows,normalizeGroupName} from '../assets/training-group-model.mjs';
-test('D13 Group draft immutable edits, cap, read-only, empty custom transitions and preserved individual settings',()=>{
+test('D13 Group draft immutable edits, cap, read-only, occupied custom transitions and preserved individual settings',()=>{
  const snapshot={"authority":{"canRead":true,"canEdit":true},"configuration":{"status":"ready","groups":[{"id":"goalkeepers","name":"Goalkeepers","program":"Goalkeeping","permanent":true},{"id":"defenders","name":"Defenders","program":"Defending","permanent":true},{"id":"midfielders","name":"Midfielders","program":"Midfield Play","permanent":true},{"id":"forwards","name":"Forwards","program":"Attacking","permanent":true}],"assignments":[{"playerId":1,"groupId":"forwards","individual":{"mode":"Focus","attribute":"shooting"}},{"playerId":2,"groupId":"goalkeepers","individual":{"mode":"Position","position":"GK"}}]},"roster":[{"id":1,"primaryPosition":"ST","displayName":"A. Player"},{"id":2,"primaryPosition":"GK","displayName":"B. Player"}],"catalog":{"programs":[{"id":"General Training"},{"id":"Goalkeeping"},{"id":"Defending"},{"id":"Midfield Play"},{"id":"Attacking"},{"id":"Ball Control"},{"id":"Passing"},{"id":"Crossing"},{"id":"Finishing"},{"id":"Aerial Play"},{"id":"Defensive Duels"},{"id":"Tactical Awareness"},{"id":"Decision Making"},{"id":"Playing Under Pressure"},{"id":"Defensive Organisation"},{"id":"Speed Training"},{"id":"Strength Training"},{"id":"Endurance Training"},{"id":"Agility Training"},{"id":"Shot Stopping"},{"id":"Handling"},{"id":"Goalkeeping Positioning"},{"id":"Aerial Command"}]}};
  const base=createTrainingDraft(snapshot),programs=snapshot.catalog.programs,key='custom-00000000-0000-4000-8000-000000000001';
- const edit=(d,a)=>editGroupDraft(d,a,programs,true);
+ const edit=(d,a)=>editGroupDraft(d,a,programs,true,snapshot.roster);
  const added=edit(base,{type:'create',groupId:key,name:' Cafe\\u0301 '.replace('\\u0301','\u0301')});
  assert.equal(added.groups.at(-1).name,'Café');assert.equal(added.groups.at(-1).program,'General Training');assert.equal(base.groups.length,4);assert.ok(groupDraftDirty(base,added));
  const moved=edit(edit(added,{type:'program',groupId:key,program:'Passing'}),{type:'move',playerId:1,groupId:key});
  assert.equal(moved.assignments.length,2);assert.equal(moved.assignments[0].individual.attribute,'shooting');assert.equal(base.assignments[0].groupId,'forwards');
- assert.throws(()=>edit(moved,{type:'rename',groupId:key,name:'Other'}));assert.throws(()=>edit(moved,{type:'delete',groupId:key}));
+ const renamed=edit(moved,{type:'rename',groupId:key,name:'Other'});
+ assert.equal(renamed.groups.at(-1).name,'Other');assert.deepEqual(renamed.assignments,moved.assignments);
+ const deleted=edit(moved,{type:'delete',groupId:key});assert.equal(deleted.groups.length,4);
+ assert.equal(deleted.assignments[0].groupId,'forwards');assert.deepEqual(deleted.assignments[0].individual,moved.assignments[0].individual);
+ assert.equal(moved.groups.at(-1).name,'Café');assert.equal(moved.assignments[0].groupId,key);
+ assert.throws(()=>editGroupDraft(moved,{type:'delete',groupId:key},programs,true,[]));
  const emptied=edit(moved,{type:'move',playerId:1,groupId:'forwards'});assert.equal(edit(emptied,{type:'rename',groupId:key,name:'Other'}).groups.at(-1).name,'Other');assert.equal(edit(emptied,{type:'delete',groupId:key}).groups.length,4);
  assert.throws(()=>edit(base,{type:'delete',groupId:'defenders'}));assert.throws(()=>edit(base,{type:'create',groupId:key,name:'defenders'}));assert.throws(()=>edit(base,{type:'program',groupId:'forwards',program:'Passing'}));assert.throws(()=>edit(base,{type:'move',playerId:999,groupId:'forwards'}));assert.throws(()=>editGroupDraft(base,{type:'move',playerId:1,groupId:'defenders'},programs,false));
  assert.throws(()=>createTrainingDraft({...snapshot,authority:{canRead:false}}));assert.throws(()=>normalizeGroupName('a'.repeat(33)));assert.throws(()=>normalizeGroupName('bad\\nname'.replace('\\n','\n')));

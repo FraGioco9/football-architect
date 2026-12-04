@@ -209,7 +209,9 @@ test('#574 position tooltip opens and closes with site animation, respecting red
  assert.match(css,/\.fa-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
  assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
  assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fa-positions-popup,\.fa-positions-popup\.is-closing\{animation:none!important\}\}/);
- assert.match(code,/event\.animationName==='app-world-tooltip-out'&&!activeButton/);
+ assert.match(code,/event\.target===popup&&\['app-world-tooltip-out','training-touch-out'\]\.includes\(event\.animationName\)&&!activeButton/);
+ assert.match(code,/closeTimer=setTimeout\(finishClose,200\)/);
+ assert.match(code,/clearTimeout\(closeTimer\);closeTimer=null;popup\.classList\.remove\('is-closing'\)/);
  assert.match(code,/popup\.classList\.add\('is-closing'\)/);
  assert.match(code,/popup\.classList\.remove\('is-closing'\)/);
  assert.match(code,/\(prefers-reduced-motion: reduce\)/);

@@ -6,7 +6,7 @@
     let active=0,lastPointer=null,keyboardPaint=false,motion=null,motionTimer=null,closing=false;
     const trainingMotion=()=>scrollSafeHighlight&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&typeof menu.animate==='function';
     const isOpen=()=>!menu.hidden&&!closing;
-    function stopMotion(){clearTimeout(motionTimer);motionTimer=null;if(motion){motion.onfinish=null;motion.cancel();motion=null}}
+    function stopMotion(){if(motionTimer!==null){clearTimeout(motionTimer);motionTimer=null}if(motion){motion.onfinish=null;motion.cancel();motion=null}}
     function finishClose(){stopMotion();closing=false;menu.hidden=true;if(scrollSafeHighlight){menu.inert=false;menu.removeAttribute('aria-hidden');delete menu.dataset.trainingMenuClosing;delete menu.dataset.trainingMenuMotion;}}
     function animateMenu(from,to,duration,done){
       stopMotion();menu.dataset.trainingMenuMotion='';
