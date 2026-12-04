@@ -949,6 +949,30 @@ try{
   await page.locator('[data-training-debug-notice]').waitFor();await page.locator('[data-player-id]').first().waitFor();
   assert.equal(await page.locator('[data-player-id]').count(),25);
   assert.equal(await page.locator('[data-player-id] a').count(),0);
+  const tableGeometry=async kind=>page.evaluate(kind=>{
+   const tables=[...document.querySelectorAll(kind==='group'?'[data-training-grid] .training-table':'[data-training-individual] .training-table')];
+   return tables.map(table=>({width:table.getBoundingClientRect().width,headers:[...table.tHead.rows[0].cells].map(c=>c.getBoundingClientRect().width),
+    rows:[...table.tBodies[0].rows].filter(r=>r.hasAttribute('data-player-id')||r.hasAttribute('data-individual-player')).map(row=>{
+     const flag=row.querySelector('.app-players-nationality-flag'),cell=flag?.closest('td'),f=flag?.getBoundingClientRect(),c=cell?.getBoundingClientRect(),r=row.getBoundingClientRect(),name=row.querySelector('.training-player-name');
+     return {height:r.height,cols:[...row.cells].map(c=>c.getBoundingClientRect().width),flag:f?{w:f.width,h:f.height,dx:Math.abs(f.left+f.width/2-c.left-c.width/2),dy:Math.abs(f.top+f.height/2-r.top-r.height/2),loaded:flag.complete&&flag.naturalWidth>0}:null,nameWidth:name?.getBoundingClientRect().width};
+    }),overflow:table.scrollWidth>table.clientWidth+1}));
+  },kind);
+  for(const width of [320,390,768,1440]){
+   await page.setViewportSize({width,height:900});
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-player-id] img')].every(i=>i.complete&&i.naturalWidth>0));
+   const cards=await tableGeometry('group');assert.equal(cards.length,4);
+   for(const table of cards){assert.equal(table.overflow,false,'Group table overflow '+width);assert.ok(table.headers[2]>=58,'Group player column '+width+': '+table.headers[2]);for(const row of table.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded);assert.equal(row.flag.w,20);assert.equal(row.flag.h,15);assert.ok(row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-table.headers[i])<=1));}}
+   assert.ok(cards.every(t=>t.headers.every((v,i)=>Math.abs(v-cards[0].headers[i])<=1)),'Group columns consistent '+width);
+   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
+   await page.waitForFunction(()=>[...document.querySelectorAll('[data-individual-player] img')].every(i=>i.complete&&i.naturalWidth>0));
+   const [individual]=await tableGeometry('individual');assert.equal(individual.overflow,false,'Individual table overflow '+width);
+   assert.ok(individual.headers[1]>=48,'Individual player column '+width);
+   for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
+   await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
+  }
+  await page.setViewportSize({width:390,height:844});
+  const flag=page.locator('[data-player-country="GER"]').first();await flag.focus();await page.locator('#app-players-nationality-tooltip').waitFor();assert.equal(await page.locator('#app-players-nationality-tooltip').innerText(),'Germany');await flag.press('Escape');
+
   const program=page.locator('[data-training-program="forwards"]');
   await program.click();await page.locator('[id="'+await program.getAttribute('aria-controls')+'"]').locator('[data-menu-value="Finishing"]').click();
   await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});

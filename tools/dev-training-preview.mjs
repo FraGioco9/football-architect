@@ -27,7 +27,7 @@ export function createTrainingDebugTransport(clubKey,settings={}){
   const primaryPosition=roles[i%roles.length];
   const secondaryPositions=primaryPosition==='GK'?[]:primaryPosition==='ST'?['RW']:primaryPosition==='CB'?['DM']:['CM'].filter(p=>p!==primaryPosition);
   const a=Object.fromEntries(attributes.map((key,j)=>[key,i===0&&j===0?99:35+(i*7+j*3)%60]));
-  return {id:900000001+i,displayName:'Debug Player '+String(i+1).padStart(2,'0'),nationality:['ITA','ENG','ESP','DEU','FRA','PRT','NLD','BRA'][i%8],age:16+i%20,primaryPosition,secondaryPositions,attributes:a,affiliationToken:'synthetic-'+(i+1)};
+  return {id:900000001+i,displayName:'Debug Player '+String(i+1).padStart(2,'0'),nationality:['ITA','ENG','ESP','GER','FRA','POR','NED','BRA'][i%8],age:16+i%20,primaryPosition,secondaryPositions,attributes:a,affiliationToken:'synthetic-'+(i+1)};
  });
  const target=p=>p.primaryPosition==='GK'?'goalkeepers':['RB','CB','LB','RWB','LWB'].includes(p.primaryPosition)?'defenders':['DM','CM','AM','RM','LM'].includes(p.primaryPosition)?'midfielders':'forwards';
  let configuration={status:'ready',groups:groups.map(([id,name,program])=>({id,name,program,permanent:true})),assignments:roster.map(p=>({playerId:p.id,groupId:target(p),individual:{mode:'Position',position:p.primaryPosition}}))},version=1;
