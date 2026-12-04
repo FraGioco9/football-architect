@@ -75,7 +75,6 @@
 button.training-control{cursor:pointer;font-weight:650}
 button.training-control:disabled{opacity:.55;cursor:default}
 .training-toolbar>button,.training-name-editor>button,.training-save-actions>button{min-height:var(--fc-control-height-regular,44px)}
-.training-help .training-control{width:var(--fc-control-height-regular,44px);height:var(--fc-control-height-regular,44px);padding:0;font-size:16px}
 .training-help-popup{padding:10px;border-radius:var(--fc-radius-control,10px);box-shadow:var(--fc-dropdown-shadow)}
 .training-menu-control{width:100%;min-width:0;max-width:100%;z-index:auto}
 .training-menu-control:has(.language-trigger[aria-expanded=true]){z-index:45}
@@ -219,8 +218,8 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 
 /* Consistent vector icons; one pointer-based drag interaction for mouse,
    pen and touch. Drag ghost never intercepts the destination hit-test. */
-.training-help .training-info-button{display:grid;place-items:center;min-height:44px;background:var(--surface);color:var(--muted)}
-.training-info-button svg{display:block;flex:none}
+.training-help .training-info-button{display:grid;place-items:center;width:28px;height:28px;min-height:28px;padding:0;background:var(--surface);color:var(--muted)}
+.training-info-button svg{display:block;flex:none;width:16px;height:16px}
 .training-help .training-info-button:hover,.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
 .training-grip{border:0;background:transparent;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .training-grip svg{pointer-events:none;flex:none}
