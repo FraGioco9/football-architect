@@ -36,16 +36,47 @@ const sw=i=>saveWords[locale()][i];
 const programLabel=id=>trainingProgramLabel(id,locale());
 const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
-const button=(text,action)=>{const n=el('button','training-control',text);n.type='button';n.onclick=action;return n};
-const select=label=>{const n=el('select','training-control');n.setAttribute('aria-label',label);return n};
-const option=(value,text)=>{const n=el('option','',text);n.value=value;return n};
+const button=(text,action)=>{const n=el('button','app-link training-control',text);n.type='button';n.onclick=action;return n};
+function chevron(){
+ const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');
+ for(const [k,v] of Object.entries({class:'language-chevron site-chevron',viewBox:'0 0 20 20',width:'16',height:'16','aria-hidden':'true'}))svg.setAttribute(k,v);
+ for(const [k,v] of Object.entries({d:'m5 7 5 5 5-5',fill:'none',stroke:'currentColor','stroke-width':'1.75','stroke-linecap':'round','stroke-linejoin':'round'}))path.setAttribute(k,v);
+ svg.append(path);return svg;
+}
+// Same menu primitive and interaction as Roster/Settings. All values remain
+// in the local draft; no new API calls. The native fallback is only for a
+// missing shared script, not the normal rendered UI.
+function trainingMenu(id,label,value,sections,choose,{signal,compact=false,inline=false,placeholder='',align='end'}={}){
+ const entries=sections.flatMap(s=>s.options),selected=entries.find(o=>o.key===value);
+ const wrapper=el('div','language-control training-menu-control'+(compact?' training-menu-compact':'')+(inline?' training-menu-inline':'')+(align==='start'?' training-menu-start':''));
+ if(typeof window.fcBindCompetitionMenu!=='function'){
+  const trigger=el('select','training-control');trigger.setAttribute('aria-label',label);
+  if(placeholder){const empty=el('option','',placeholder);empty.value='';empty.disabled=true;trigger.append(empty)}
+  for(const section of sections){const parent=section.label?el('optgroup'):trigger;if(section.label){parent.label=section.label;trigger.append(parent)}for(const o of section.options){const n=el('option','',o.label);n.value=o.key;n.disabled=!!o.disabled;parent.append(n)}}
+  trigger.value=value;trigger.addEventListener('change',()=>choose(trigger.value),{signal});wrapper.append(trigger);return {wrapper,trigger};
+ }
+ const trigger=el('button','language-trigger training-menu-trigger'),menu=el('div','language-menu training-menu-list');
+ trigger.type='button';trigger.id='training-trigger-'+id;trigger.value=value;
+ trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',label);
+ menu.id='training-menu-'+id;menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',trigger.id);trigger.setAttribute('aria-controls',menu.id);
+ trigger.append(el('span','training-target-label',selected?.label??placeholder),chevron());
+ const enabled=[];
+ for(const section of sections){
+  const parent=section.label?el('div','training-choice-group'):menu;
+  if(section.label){parent.setAttribute('role','group');parent.setAttribute('aria-label',section.label);const heading=el('div','training-choice-heading',section.label);heading.setAttribute('aria-hidden','true');parent.append(heading);menu.append(parent)}
+  for(const o of section.options){const item=el('div','language-option',o.label);item.id=menu.id+'-'+enabled.length+'-'+parent.children.length;item.dataset.menuValue=o.key;item.setAttribute('role','option');item.setAttribute('aria-selected',String(o.key===value));if(o.disabled)item.setAttribute('aria-disabled','true');else enabled.push(item);parent.append(item)}
+ }
+ trigger.disabled=!enabled.length;wrapper.append(trigger,menu);
+ window.fcBindCompetitionMenu(trigger,menu,enabled,choose,wrapper,{signal,fitViewport:!inline,boundary:document.querySelector('.fc-shell-content-scroll')});
+ return {wrapper,trigger};
+}
 if(host)mount();
 function mount(){
  const route=window.faRoutesRegistry?.parseRoute(location.pathname);
  const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',editor=null,drag=null,suspended=false;
- let filter='all',sort=null,order='desc',individualLifetime=null;
+ let filter='all',sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
  // Clone only the generated neutral shell, never an authorized DOM.
@@ -53,7 +84,7 @@ function mount(){
  function showNeutral(){for(const [node,key] of [[grid,'grid'],[toolbar,'toolbar'],[individual,'individual']])node.replaceChildren(...neutral[key].map(n=>n.cloneNode(true)));sessionLabel.replaceChildren(el('span','training-placeholder'));sessionLabel.firstChild.setAttribute('aria-hidden','true')}
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;individualLifetime?.abort();individualLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -82,14 +113,14 @@ function mount(){
  }
  function apply(action){
   try{draft=editGroupDraft(draft,action,snapshot.catalog.programs,editable());editor=null;render();
-   if(action.type==='move')grid.querySelector('[data-player-id="'+action.playerId+'"] select')?.focus({preventScroll:true});
-   else if(action.type==='program')grid.querySelector('[data-training-group="'+CSS.escape(action.groupId)+'"] .training-program select')?.focus({preventScroll:true});
+   if(action.type==='move')queueMicrotask(()=>grid.querySelector('[data-player-id="'+action.playerId+'"] [data-training-move]')?.focus({preventScroll:true}));
+   else if(action.type==='program')queueMicrotask(()=>grid.querySelector('[data-training-group="'+CSS.escape(action.groupId)+'"] [data-training-program]')?.focus({preventScroll:true}));
   }catch{status.textContent=w('invalid')}
  }
  function render(){
   localized();const view=updateTabs();
   if(phase==='loading'){status.textContent=w('loading');draftStatus.hidden=true;return}
-  individualLifetime?.abort();individualLifetime=null;
+  viewLifetime?.abort();viewLifetime=new AbortController();
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
   if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load(resume?'restore':'discard')));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
@@ -102,11 +133,10 @@ function mount(){
   renderSaveBar();
  }
  function renderIndividual(){
-  individualLifetime=new AbortController();const signal=individualLifetime.signal;
-  const controls=el('div','training-individual-toolbar'),picker=select(iw(0));picker.dataset.trainingIndividualFilter='';
-  for(const [key,label] of [['all',iw(1)],['Position',iw(2)],['Focus',iw(3)]])picker.append(option(key,label));
-  picker.value=filter;picker.onchange=()=>{filter=picker.value;render();individual.querySelector('[data-training-individual-filter]')?.focus({preventScroll:true})};
-  controls.append(picker);individual.append(controls);
+  const signal=viewLifetime.signal;
+  const controls=el('div','training-individual-toolbar');
+  const picker=trainingMenu('filter',iw(0),filter,[{options:[['all',iw(1)],['Position',iw(2)],['Focus',iw(3)]].map(([key,label])=>({key,label}))}],key=>{filter=key;render();queueMicrotask(()=>individual.querySelector('[data-training-individual-filter]')?.focus({preventScroll:true}))},{signal,align:'start'});
+  picker.trigger.dataset.trainingIndividualFilter='';controls.append(picker.wrapper);individual.append(controls);
   const table=el('table','training-table training-individual-table');table.setAttribute('aria-label',iw(0));
   const head=el('thead'),header=el('tr');
   for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),''],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['individual',iw(0),'training-target-col']]){
@@ -126,11 +156,11 @@ function mount(){
    const playerCell=el('td'),link=el('a','',p.displayName);link.href='/players/'+p.id;playerCell.append(link);
    const targetCell=el('td','training-target-col');
    if(editable()&&typeof window.fcBindCompetitionMenu==='function'){
-    const wrapper=el('div','language-control training-individual-control'),trigger=el('button','language-trigger training-individual-trigger'),menu=el('div','language-menu training-individual-menu');
+    const wrapper=el('div','language-control training-menu-control training-menu-compact training-individual-control'),trigger=el('button','language-trigger training-menu-trigger training-individual-trigger'),menu=el('div','language-menu training-menu-list training-individual-menu');
     trigger.type='button';trigger.dataset.individualTrigger=String(p.id);trigger.id='training-individual-trigger-'+p.id;trigger.value=individualKey(target);
     trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',iw(0)+' · '+p.displayName);
     menu.id='training-individual-menu-'+p.id;menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',trigger.id);trigger.setAttribute('aria-controls',menu.id);
-    trigger.append(el('span','training-target-label',targetLabel(p,target)),el('span','training-target-chevron','⌄'));
+    trigger.append(el('span','training-target-label',targetLabel(p,target)),chevron());
     const enabled=[];
     for(const group of individualChoices(p)){
      const section=el('div','training-choice-group'),label=group.category==='position'?iw(2):group.category==='mental'?iw(4):w(group.category);
@@ -154,7 +184,7 @@ function mount(){
  }
  function nameEditor(info){
   const form=el('form','training-name-editor'),input=el('input','training-control');input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.setAttribute('aria-label',w('name'));
-  const submit=el('button','training-control',info.type==='create'?w('newGroup'):w('rename'));submit.type='submit';
+  const submit=el('button','app-link training-control',info.type==='create'?w('newGroup'):w('rename'));submit.type='submit';
   form.append(input,submit,button(w('cancel'),()=>{editor=null;render()}));form.onsubmit=e=>{e.preventDefault();apply({...info,name:input.value})};
   form.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();editor=null;render()}});return form;
  }
@@ -169,18 +199,14 @@ function mount(){
  function groupCard({group,players}){
   const card=el('section','training-group');card.dataset.trainingGroup=group.id;
   const head=el('div','training-group-head');head.append(el('h2','',groupName(group)),el('span','training-group-count',String(players.length)));
-  if(editable()&&!group.permanent&&!players.length)head.append(button(w('rename'),()=>{editor={type:'rename',groupId:group.id,name:group.name};render();host.querySelector('[data-training-name-input]')?.focus()}),button(w('delete'),()=>apply({type:'delete',groupId:group.id})));
+  if(editable()&&!group.permanent&&!players.length){const actions=el('div','training-group-actions');actions.append(button(w('rename'),()=>{editor={type:'rename',groupId:group.id,name:group.name};render();host.querySelector('[data-training-name-input]')?.focus()}),button(w('delete'),()=>apply({type:'delete',groupId:group.id})));head.append(actions)}
   card.append(head);
   if(editor?.type==='rename'&&editor.groupId===group.id&&editable())card.append(nameEditor(editor));
   const program=el('div','training-program'),selected=snapshot.catalog.programs.find(p=>p.id===group.program);
   if(editable()){
-   const control=select(w('program')+' · '+groupName(group));
-   for(const category of ['general','department','technical','mental_tactical','physical','goalkeeping']){
-    const opt=el('optgroup');opt.label=w(category);
-    for(const p of snapshot.catalog.programs.filter(p=>p.category===category))opt.append(option(p.id,programLabel(p.id)));
-    if(opt.children.length)control.append(opt);
-   }
-   control.value=group.program;control.onchange=()=>apply({type:'program',groupId:group.id,program:control.value});program.append(control);
+   const sections=['general','department','technical','mental_tactical','physical','goalkeeping'].map(category=>({label:w(category),options:snapshot.catalog.programs.filter(p=>p.category===category).map(p=>({key:p.id,label:programLabel(p.id)}))})).filter(s=>s.options.length);
+   const control=trainingMenu('program-'+group.id,w('program')+' · '+groupName(group),group.program,sections,key=>apply({type:'program',groupId:group.id,program:key}),{signal:viewLifetime.signal,align:'start'});
+   control.trigger.dataset.trainingProgram=group.id;program.append(control.wrapper);
   }else program.append(el('span','training-program-value',programLabel(group.program)));
   program.append(programHelp(selected,group));card.append(program);
   const table=el('table','training-table');table.setAttribute('aria-label',groupName(group));const tr=el('tr');
@@ -206,9 +232,8 @@ function mount(){
    row.append(gripCell,flagCell,playerCell,el('td','training-positions-col',[p.primaryPosition,...p.secondaryPositions].join(', ')),el('td','training-age-col',String(p.age)));
    const moveCell=el('td','training-move-col');
    if(editable()){
-    const move=select(w('move')+' '+p.displayName);move.append(option('',w('move')));
-    for(const g of draft.groups)if(g.id!==group.id)move.append(option(g.id,groupName(g)));
-    move.onchange=()=>{if(move.value)apply({type:'move',playerId:p.id,groupId:move.value})};moveCell.append(move);
+    const move=trainingMenu('move-'+p.id,w('move')+' '+p.displayName,'',[{options:draft.groups.filter(g=>g.id!==group.id).map(g=>({key:g.id,label:groupName(g)}))}],key=>apply({type:'move',playerId:p.id,groupId:key}),{signal:viewLifetime.signal,compact:true,placeholder:w('move')});
+    move.trigger.dataset.trainingMove=String(p.id);moveCell.append(move.wrapper);
    }row.append(moveCell);tbody.append(row);
   }
   if(!players.length){const row=el('tr'),td=el('td','training-empty',w('empty'));td.colSpan=cols.length;row.append(td);tbody.append(row)}
@@ -252,7 +277,7 @@ function mount(){
   draft=next;
  }
  function renderSaveBar(){
-  draftStatus.replaceChildren();
+  reviewLifetime?.abort();reviewLifetime=new AbortController();draftStatus.replaceChildren();
   const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
   draftStatus.hidden=!visible;if(!visible)return;
   const label=el('span','training-save-label',saving?sw(2):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
@@ -273,9 +298,8 @@ function mount(){
    for(const notice of result.notices)panel.append(el('p','training-review-notice',kindText[notice.kind]+' · '+notice.entity));
    for(const issue of result.conflicts){
     const row=el('div','training-review-item');row.append(el('strong','',kindText[issue.kind]+' · '+groupLabel(issue.entity)));
-    const choices=select(kindText[issue.kind]+' · '+issue.entity);choices.dataset.trainingConflict=issue.id;choices.append(option('',sw(24)));
-    for(const o of issue.options)choices.append(option(o.key,(o.key==='local'?sw(7)+' — ':o.key==='server'?sw(8)+' — ':'')+describe(o.value)));
-    choices.onchange=()=>{if(choices.value){review.choices[issue.id]=choices.value;renderSaveBar()}};row.append(choices);panel.append(row);
+    const choices=trainingMenu('conflict-'+issue.id,kindText[issue.kind]+' · '+issue.entity,'',[{options:issue.options.map(o=>({key:o.key,label:(o.key==='local'?sw(7)+' — ':o.key==='server'?sw(8)+' — ':'')+describe(o.value)}))}],key=>{review.choices[issue.id]=key;renderSaveBar();queueMicrotask(()=>{const next=draftStatus.querySelector('[data-training-conflict]')??draftStatus.querySelector('[data-training-review-done]');next?.focus({preventScroll:true})})},{signal:reviewLifetime.signal,inline:true,placeholder:sw(24)});
+    choices.trigger.dataset.trainingConflict=issue.id;row.append(choices.wrapper);panel.append(row);
    }
    const done=button(sw(9),()=>{const result=reconcileTrainingDraft(review.original,review.local,review.latest,review.choices);if(result.conflicts.length)return;draft=result.draft;review=null;reviewOpen=false;saveError='';render()});
    done.dataset.trainingReviewDone='';done.disabled=!!result.conflicts.length;if(Object.keys(review.choices).length)panel.append(button(w('cancel'),()=>{review.choices={};renderSaveBar()}));panel.append(done);draftStatus.append(panel);

@@ -880,7 +880,27 @@ try{
   await nav.click();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(reads,1);
   assert.equal(await page.locator('[data-training-group]').count(),4);
-  await page.locator('[data-player-id="42"] select').selectOption('defenders');
+  const chooseTraining=async(selector,key)=>{const trigger=page.locator(selector);await trigger.click();const id=await trigger.getAttribute('aria-controls');assert.ok(id);const menu=page.locator('[id="'+id+'"]');await menu.waitFor();await menu.locator('[data-menu-value="'+key+'"]').click()};
+  const groupProgram=page.locator('[data-training-program="forwards"]');
+  assert.equal(await groupProgram.getAttribute('role'),'combobox');
+  await groupProgram.focus();await groupProgram.press('Enter');assert.equal(await groupProgram.getAttribute('aria-expanded'),'true');await groupProgram.press('Escape');assert.equal(await groupProgram.getAttribute('aria-expanded'),'false');
+  await groupProgram.click();const programMenu=page.locator('[id="'+await groupProgram.getAttribute('aria-controls')+'"]');
+  const programBounds=await programMenu.boundingBox(),triggerBounds=await groupProgram.boundingBox();
+  assert.ok(programBounds&&triggerBounds&&Math.abs(programBounds.width-triggerBounds.width)<=1,'Program dropdown matches trigger width');
+  await groupProgram.press('Escape');
+  await chooseTraining('[data-training-program="forwards"]','Finishing');assert.match(await groupProgram.innerText(),/Finishing/);
+  assert.equal(await page.locator('#training-page select').count(),0);
+  // Same control geometry in the narrow shell; popup stays inside content
+  // and opening it does not change the row height.
+  await page.setViewportSize({width:390,height:844});
+  const mobileMove=page.locator('[data-training-move="42"]'),mobileRow=page.locator('[data-player-id="42"]');
+  const mobileHeight=await mobileRow.evaluate(el=>el.getBoundingClientRect().height);
+  await mobileMove.click();const moveMenu=page.locator('[id="'+await mobileMove.getAttribute('aria-controls')+'"]');
+  const bounds=await moveMenu.boundingBox(),pane=await page.locator('.fc-shell-content-scroll').boundingBox();
+  assert.ok(bounds&&pane&&bounds.x>=pane.x-1&&bounds.x+bounds.width<=pane.x+pane.width+1,'Move menu fits narrow content');
+  assert.equal(await mobileRow.evaluate(el=>el.getBoundingClientRect().height),mobileHeight);
+  await mobileMove.press('Escape');await page.setViewportSize({width:1440,height:900});
+  await chooseTraining('[data-training-move="42"]','defenders');
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
@@ -889,8 +909,8 @@ try{
   await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
   await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
-  await page.locator('[data-training-individual-filter]').selectOption('Position');assert.equal(await row.count(),0);
-  await page.locator('[data-training-individual-filter]').selectOption('Focus');await row.waitFor();assert.equal(reads,1);
+  await chooseTraining('[data-training-individual-filter]','Position');assert.equal(await row.count(),0);
+  await chooseTraining('[data-training-individual-filter]','Focus');await row.waitFor();assert.equal(reads,1);
   const sort=page.locator('[data-individual-sort="age"]');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'descending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'none');
   await target.focus();await target.press('Enter');assert.equal(await target.getAttribute('aria-expanded'),'true');await target.press('Escape');assert.equal(await target.getAttribute('aria-expanded'),'false');
   await page.locator('[data-training-view="group"]').click();
@@ -901,11 +921,11 @@ try{
   page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-player-id="42"] a').click();assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
   page.on('dialog',dialog=>dialog.accept());
   postMode='network';await page.locator('[data-training-save]').click();await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);
-  await page.locator('[data-player-id="42"] select').selectOption('goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await page.locator('[data-training-conflict="member:42"]').selectOption('local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,3);
+  await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,3);
   configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
   mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
-  assert.equal(await page.locator('[data-training-grid] select').count(),0);
+  assert.equal(await page.locator('[data-training-grid] select,[data-training-grid] .language-trigger').count(),0);
   assert.equal(await page.locator('.training-grip').count(),0);
   await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
