@@ -323,8 +323,7 @@
     else if(game.kickoff===null)status=word("fixturesTimingUnknown","To be confirmed","app-fixture-status");
     else{
       status=element("time","app-fixture-status");status.dateTime=game.kickoff;
-      status.textContent=new Intl.DateTimeFormat(document.documentElement.lang||"en",
-        {dateStyle:"medium",timeStyle:"short"}).format(new Date(game.kickoff));
+      status.textContent=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(new Date(game.kickoff))+', '+new Intl.DateTimeFormat(document.documentElement.lang||"en",{timeStyle:'short'}).format(new Date(game.kickoff));
     }
     const score=element("strong","app-fixture-score");
     if(played)score.append(

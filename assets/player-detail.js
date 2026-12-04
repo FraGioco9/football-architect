@@ -448,12 +448,12 @@
  }
  function contractSignedDate(signedAt,locale,compact){
   const timestamp=new Date(signedAt);
-  if(!compact)return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp);
+  if(!compact)return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
   const trigger=document.createElement('button');trigger.type='button';
   trigger.className='app-player-stats-header-trigger app-player-contract-date-trigger';
-  trigger.textContent=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(timestamp);
+  trigger.textContent=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp);
   trigger.dataset.contractTime=new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
-  trigger.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp));
+  trigger.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp));
   trigger.addEventListener('click',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('focus',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('blur',hideContractTimeTooltip);
@@ -548,8 +548,36 @@
    historyHost.setAttribute('aria-busy','false');
   }).finally(()=>{historyControllerPromise=null});
  }
+ function formatCareerMilestone(value,locale,seasonLabel){
+  const valid=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+  if(!value||typeof value!=='object')return {summary:'—',timestamp:null};
+  const season=valid(value.season,value.dateSource==='creation'?0:1,1000000000)?seasonLabel+' '+value.season:'—';
+  const age=valid(value.age,16,40)?' ('+value.age+')':'';
+  const timestamp=valid(value.occurredAt,1,8640000000000)?new Date(value.occurredAt*1000):null;
+  return {summary:season+age,timestamp:timestamp?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(timestamp):null};
+ }
+ function renderCareer(){
+  if(preview)return;
+  const words={en:['Turned pro','Retired','Season'],it:['Professionista dal','Ritirato','Stagione'],de:['Profi seit','Karriereende','Saison'],es:['Profesional desde','Retirado','Temporada'],fr:['Passé pro','Retraité','Saison']}[language()]||['Turned pro','Retired','Season'];
+  for(const [i,key] of ['turnedPro','retired'].entries()){
+   const row=panel.querySelector('[data-career-row="'+key+'"]'),label=panel.querySelector('[data-career-label="'+key+'"]'),node=panel.querySelector('[data-career-value="'+key+'"]');
+   if(!row||!label||!node)continue;
+   label.textContent=words[i];
+   row.hidden=key==='retired'&&!(state==='ready'&&player?.career_status==='retired');
+   if(state==='loading'){
+    if(node.querySelector('.app-skeleton-bar'))continue;
+    node.replaceChildren(...[0,1].map(()=>{const span=document.createElement('span');span.className='app-skeleton-bar';span.setAttribute('aria-hidden','true');return span;}));
+    continue;
+   }
+   const value=player?.careerMilestones?.[key],display=formatCareerMilestone(value,language(),words[2]);
+   const summary=document.createElement('span');summary.textContent=display.summary;
+   node.replaceChildren(summary);
+   if(display.timestamp){const time=document.createElement('time');time.className='app-player-detail-career-time';time.dateTime=new Date(value.occurredAt*1000).toISOString();time.textContent=display.timestamp;if(value.dateSource==='creation'){const source={en:'Creation date',it:'Data di creazione',de:'Erstellungsdatum',es:'Fecha de creación',fr:'Date de création'}[language()]||'Creation date';time.title=source;time.setAttribute('aria-label',source+': '+display.timestamp);}node.append(time);}
+  }
+ }
  function render(){
   if(!active())return;
+  renderCareer();
   if(marketLabel){marketLabel.textContent=globalThis.fcMarketValue?.label(language())||'Market value';marketLabel.title=globalThis.fcMarketValue?.help(language())||'Estimated remaining agent commissions (DRAFT benchmark)';}
   if(marketValue&&state!=='loading')setContent(marketValue,globalThis.fcMarketValue?.formatCompactCc(player?.market_value_cc,language())||'—');
   const copy=tr(),e=ex(),labels=(attrLabels[language()]||attrLabels.en).split('|');
