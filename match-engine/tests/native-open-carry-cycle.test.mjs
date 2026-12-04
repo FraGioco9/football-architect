@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,limitFastOpposedRollingClosing,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planFastOpposedCarryRecovery,limitFastOpposedRollingClosing,prepareFastOpposedCarryHandoff,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1672,5 +1672,27 @@ test('#893 rolling-frame braking preserves radial safety and allows a cleared re
   assert.ok(Math.abs(run(.70,.10,10,0)-Math.sqrt(2*braking*.40))<1e-9);
   assert.ok(run(-.30,.45,1.05,0)<1.05);
   assert.ok(Math.abs(run(-.30,0,1.05,0)-1.05)<1e-9);
+ }
+});
+
+test('#893 receiving-quarter handoff anticipates incompatible running momentum without new strike readiness',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const angle of [0,.37,Math.PI/2,Math.PI])for(const reflection of [-1,1]){
+  const braking=nativeReferenceCarryKinematics(phase).brakingMps2;
+  const rot=(x,y)=>({x:x*Math.cos(angle)-reflection*y*Math.sin(angle),y:x*Math.sin(angle)+reflection*y*Math.cos(angle)});
+  const unit=rot(1,0),desired=rot(-2,3.4),wrong=rot(-2,3.4);
+  const player={vx:wrong.x,vy:wrong.y};
+  const run=(ahead,lateral,p=player)=>prepareFastOpposedCarryHandoff({desired,player:p,unit,ahead,lateral,braking});
+  assert.deepEqual(run(-.50,.10),desired);
+  assert.deepEqual(run(.42,.50),desired);
+  const aligned=rot(2,0);
+  const noWrong=run(.42,.18,{vx:aligned.x,vy:aligned.y});
+  assert.ok(Math.hypot(noWrong.x-desired.x,noWrong.y-desired.y)<1e-9);
+  const near=run(.42,.18),expected=rot(Math.sqrt(2*braking*.12),0);
+  assert.ok(Math.hypot(near.x-expected.x,near.y-expected.y)<1e-9);
+  const side=run(.42,.36),mid={x:(expected.x+desired.x)/2,y:(expected.y+desired.y)/2};
+  assert.ok(Math.hypot(side.x-mid.x,side.y-mid.y)<1e-9);
+  const close=run(.30,.18);
+  assert.ok(Math.hypot(close.x,close.y)<1e-9);
+  assert.deepEqual(desired,rot(-2,3.4));
  }
 });
