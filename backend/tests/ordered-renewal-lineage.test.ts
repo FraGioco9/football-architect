@@ -31,3 +31,21 @@ test('generation/player mismatch, duplicate term and unordered events rejected',
 test('missing renewal edge cannot create overlapping visible term',()=>{assert.throws(()=>r(11,1,[old,renewed],[]))});
 test('day 56 boundary renewal canceled before next season retains original expiry',()=>{const t=term(2,56,1,112),e:LineageEvent={...renewal,tick:55},c:LineageEvent={...cancel,tick:55};assert.deepEqual(ids(r(56,1,[old,t],[e,c])),[2,null,1]);assert.deepEqual(ids(r(56,2,[old,t],[e,c])),[null,null,null])});
 test('reads never mutate the original term or event facts',()=>{const terms=JSON.stringify([old,renewed]),events=JSON.stringify([renewal,cancel]);r(11,2);assert.equal(JSON.stringify([old,renewed]),terms);assert.equal(JSON.stringify([renewal,cancel]),events)});
+
+test('one certified boundary closes current and future terms atomically',()=>{
+ const current=term(1,0,0,112),future=term(2,112,1,168);
+ const retirement:LineageEvent={kind:'close',termId:1,reason:'retirement',tick:56,order:2};
+ const futureRetirement:LineageEvent={kind:'close',termId:2,reason:'future_retirement',tick:56,order:2};
+ const terms=[current,future],events=[retirement,futureRetirement];
+ assert.deepEqual(ids(r(56,1,terms,events)),[1,2,1]);
+ assert.deepEqual(ids(r(56,2,terms,events)),[null,null,null]);
+ assert.deepEqual(r(56,2,terms,events),r(56,2,terms,[futureRetirement,retirement]));
+});
+test('same-order group rejects duplicate term, mixed tick and ordinary event',()=>{
+ const terms=[term(1,0,0,112),term(2,112,1,168)];
+ const e:LineageEvent={kind:'close',termId:1,reason:'retirement',tick:56,order:2};
+ const f:LineageEvent={kind:'close',termId:2,reason:'future_retirement',tick:56,order:2};
+ for(const events of [[e,e],[e,{...f,tick:57}],[e,{...f,reason:'future_dissolution'}],[{...e,reason:'release'},f]] as LineageEvent[][])
+  assert.throws(()=>r(56,2,terms,events),/invalid_ordered_renewal_lineage/);
+ assert.throws(()=>r(11,1,[old,renewed],[renewal,{...cancel,order:1}]));
+});

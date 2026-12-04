@@ -27,10 +27,20 @@ export function resolveRenewalLineage(s:Scope,terms:readonly LineageTerm[],event
  const visible=(w:number)=>terms.filter(t=>t.signedOrder<=w&&cmp(t.start,end(t).at)<0).sort((a,b)=>cmp(a.start,b.start));
  const checkAt=(w:number,p:Point)=>{const a=visible(w);for(let i=1;i<a.length;i++)if(cmp(end(a[i-1]).at,a[i].start)>0)return bad();if(a.filter(t=>cmp(t.start,p)>0).length>1)return bad();return a};
  const active=(t:LineageTerm,p:Point,w:number)=>t.signedOrder<=w&&cmp(t.start,p)<=0&&cmp(p,end(t).at)<0;
- let last=0,lastTick=s.firstTick;
- for(const e of events){
-  if(!whole(e.order,1)||e.order<=last||!whole(e.tick)||e.tick<lastTick)return bad();
-  last=e.order;lastTick=e.tick;
+ // A single certified season-boundary operation may close several terms.
+ // Ordinary operations remain single-event; never expose intermediate state
+ // inside a boundary receipt. Completeness of each group is a caller proof.
+ const boundaryClose=(e:LineageEvent):e is Extract<LineageEvent,{kind:'close'}>=>e.kind==='close'&&['expiry','retirement','future_retirement'].includes(e.reason);
+ let last=0,lastTick=s.firstTick,previous:LineageEvent|undefined;
+ const groupTerms=new Set<number>();
+ for(let i=0;i<events.length;i++){
+  const e=events[i];
+  if(!whole(e.order,1)||e.order<last||!whole(e.tick)||e.tick<lastTick)return bad();
+  if(e.order===last){
+   if(!previous||!boundaryClose(previous)||!boundaryClose(e)||e.tick!==lastTick||groupTerms.has(e.termId))return bad();
+  }else groupTerms.clear();
+  if(boundaryClose(e))groupTerms.add(e.termId);
+  last=e.order;lastTick=e.tick;previous=e;
   if(e.order>s.watermark)continue;
   const p=at(e.tick,e.order),prior=at(e.tick,e.order-1);
   if(e.kind==='renewal'){
@@ -49,7 +59,7 @@ export function resolveRenewalLineage(s:Scope,terms:readonly LineageTerm[],event
    const previous=end(t);if(!['release','transfer','retirement','expiry','future_dissolution','future_retirement'].includes(e.reason)||(future?cmp(c,t.start)>0:cmp(c,t.start)<0)||cmp(c,previous.at)>0||(e.reason==='expiry'&&e.tick!==t.scheduledEndTick)||(ends.has(t.id)&&previous.reason!=='renewal')||(e.reason==='future_dissolution'&&(cmp(c,t.start)===0||renewalSuccessors.has(t.id))))return bad();
    ends.set(t.id,{at:c,reason:e.reason,order:e.order});edges.delete(t.id);
   }else return bad();
-  checkAt(e.order,p);
+  if(events[i+1]?.order!==e.order)checkAt(e.order,p);
  }
  const rows=checkAt(s.watermark,s.point),current=rows.find(t=>cmp(t.start,s.point)<=0&&cmp(s.point,end(t).at)<0),future=rows.find(t=>cmp(t.start,s.point)>0);
  const project=(t:LineageTerm|undefined)=>t?{id:t.id,clubKey:t.clubKey,start:{...t.start},end:{...end(t).at}}:null;

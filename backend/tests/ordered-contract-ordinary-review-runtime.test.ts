@@ -8,6 +8,7 @@ import {canonicalHash} from '../src/catalogue-snapshot.ts';
 import {abortUnless} from '../src/atomic-guard.ts';
 import {readOrderedContractEvidence as read} from '../src/ordered-contract-evidence.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareWrite,type StructuralRequest} from '../src/ordered-contract-fact-plan.ts';
+import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
 
@@ -118,6 +119,20 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  expect(await count('pc_clock_fact_obligations')).toBe(9);
  expect(await count('pc_clock_fact_completions')).toBe(9);
  expect(renewed.result.operationOrder).toBe(5);
+ // Reconstruct each v2 request from the actual receipt-owned facts, even
+ // after later closures. Normalization preserves original history, not live affiliation.
+ const evidence=await Promise.all(Array.from({length:9},(_,i)=>normalize(db,gen,i+1)));
+ const persisted=await facts();
+ for(const e of evidence){expect(e.version).toBe('v2');await db.batch(e.guards)}
+ expect(await facts()).toEqual(persisted);
+ expect(evidence.map(e=>e.playerId)).toEqual([1,1,1,1,2,2,3,3,3]);
+ expect(evidence.map(e=>e.event?.kind??null)).toEqual([null,'close','close',null,'renewal','close','close',null,null]);
+ expect(evidence[4].event).toEqual({kind:'renewal',oldId:renewed.result.oldContractId,newId:evidence[4].successorContractId,order:5,tick:32});
+ expect(evidence[5].event).toEqual({kind:'close',termId:override.result.oldContractId,reason:'release',order:6,tick:32});
+ expect(evidence[4].successorContractId).not.toBeNull();
+ await expect(normalize(db,gen,10)).rejects.toThrow();
+ await expect(normalize(db,'00000000-0000-4000-8000-000000000002',1)).rejects.toThrow();
+
  // Actual 0061 admission: an immutable Pending destination header blocks
  // both the planner/CAS and the raw receipt-owned structural writer.
  const orderPin=await pin(db,{generation:gen,revision:34,seasonNumber:1,day:33,phase:'active'});

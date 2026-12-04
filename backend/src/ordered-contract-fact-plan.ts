@@ -175,3 +175,46 @@ export async function prepareOrderedStructuralWriteCandidate(db:Database,input:S
  const receiptGuard=abortUnless(db,'SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND operation_key=? AND request_hash=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND kind=? AND result_json=? AND result_digest=?',[request.generation,a.operationOrder,request.operationKey,requestHash,a.observedTick,a.world.revision,recordedAtMs,request.action.kind,resultJson,resultDigest]);
  return {kind:'fresh' as const,result,requestHash,resultDigest,statements:[...a.guards,...extra,insert,receiptGuard,...factGuards(db,result,recordedAtMs)]};
 }
+
+/** REVIEW ONLY: reconstruct the immutable ordinary v2 request and verify
+ * exact receipt/fact binding without requiring the original HTTP command.
+ * Caller must execute all guards together with the consuming snapshot.
+ * This is not authorization, full epoch-prefix certification, or a writer.
+ */
+export async function prepareOrderedV2ReceiptEvidence(db:Database,generation:string,operationOrder:number){
+ if(!text(generation,36)||generation.length!==36||!int(operationOrder,1))return invalid('historical_scope');
+ const sql='SELECT * FROM player_contract_clock_operations WHERE generation=? AND operation_order=?';
+ const row=await db.prepare(sql).bind(generation,operationOrder).first<{generation:string;operation_order:number;operation_key:string;request_hash:string;observed_tick:number;world_revision:number;recorded_at_ms:number;kind:string;result_json:string;result_digest:string}>();
+ if(!row||row.generation!==generation||row.operation_order!==operationOrder||!int(row.observed_tick)||!int(row.world_revision)||!int(row.recorded_at_ms,1)||!hex.test(row.request_hash)||!hex.test(row.result_digest)||typeof row.result_json!=='string')return invalid('historical_operation');
+ let r:Receipt;
+ try{r=JSON.parse(row.result_json)}catch{return invalid('historical_json')}
+ if(!r||r.schema!=='contract-facts-v2'||r.generation!==generation||r.operationOrder!==operationOrder||r.kind!==row.kind||r.observedTick!==row.observed_tick||r.worldRevision!==row.world_revision||!int(r.playerId,1)||!hex.test(r.consentDigest)||await canonicalHash(r)!==row.result_digest)return invalid('historical_binding');
+ let action:Action;
+ switch(r.kind){
+  case 'free_agent_sign':case 'renewal':case 'transfer':case 'precontract_sign':{
+   const t=r.newTerm;
+   if(!Array.isArray(t)||t.length!==13)return invalid('historical_signing');
+   action={kind:r.kind,terms:{clubKey:t[1],durationSeasons:t[4],annualSalaryCc:t[6],minimumCc:t[7],referenceCc:t[8],maximumCc:t[9],policyVersion:t[10],aiDemandCc:t[12]}};break;
+  }
+  case 'mutual_release':case 'precontract_dissolve':action={kind:r.kind};break;
+  case 'mandate_acquire':case 'mandate_transfer':{
+   if(!Array.isArray(r.newMandate)||r.newMandate.length!==3)return invalid('historical_mandate');
+   action={kind:r.kind,accountId:r.newMandate[1]};break;
+  }
+  default:return invalid('historical_kind');
+ }
+ const request=normalized({generation,playerId:r.playerId,operationKey:row.operation_key,consentDigest:r.consentDigest,action});
+ if(await canonicalHash(['contract-structural-request-v2',request])!==row.request_hash)return invalid('historical_request');
+ validateReceipt(r,request);
+ const guards=[abortUnless(db,'SELECT 1 FROM ('+sql+') WHERE operation_key=? AND request_hash=? AND kind=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND result_json=? AND result_digest=?',[generation,operationOrder,row.operation_key,row.request_hash,row.kind,row.observed_tick,row.world_revision,row.recorded_at_ms,row.result_json,row.result_digest]),
+  ...factGuards(db,r,row.recorded_at_ms),
+  abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM pc_contract_term_events WHERE generation=? AND operation_order=?)',[generation,operationOrder])];
+ let successorContractId:number|null=null;
+ if(r.newTerm){
+  const found=await db.prepare('SELECT id FROM player_signed_contracts WHERE world_generation=? AND clock_signed_order=? AND player_id=? AND signing_key=?').bind(generation,operationOrder,r.playerId,r.signingKey).first<{id:number}>();
+  if(!found||!int(found.id,1))return invalid('historical_successor');
+  successorContractId=found.id;
+  guards.push(abortUnless(db,'SELECT 1 FROM player_signed_contracts WHERE id=? AND world_generation=? AND clock_signed_order=? AND player_id=? AND signing_key=?',[found.id,generation,operationOrder,r.playerId,r.signingKey]));
+ }
+ return {receipt:r,successorContractId,guards};
+}

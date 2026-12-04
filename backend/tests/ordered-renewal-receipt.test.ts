@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import type {Database,Statement,SqlResult} from '../src/database.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../src/ordered-renewal-receipt.ts';
+import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../src/ordered-renewal-normalization.ts';
 const generation='00000000-0000-4000-8000-000000000001';
 const terms={durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:1};
 const base={generation,playerId:1,clubKey:'IT-1',consentDigest:'a'.repeat(64),oldContractId:1};
@@ -43,3 +44,19 @@ run('receipt guards reject missing completion, extra or altered event and mutate
 run('cancellation proof rejects stale origin and intervening event in same batch',async f=>{await f.install(renewal());const a=await f.install(cancel(3));await f.db.batch(a.guards);f.ins("INSERT INTO pc_contract_term_events VALUES(?,2,1,'release',7,2,NULL,NULL)",generation);await assert.rejects(f.db.batch(a.guards));f.ins('DELETE FROM pc_contract_term_events WHERE operation_order=2');f.ins('UPDATE player_signed_contracts SET clock_end_event_order=2 WHERE id=2');await assert.rejects(f.db.batch(a.guards));f.ins('UPDATE player_signed_contracts SET clock_end_event_order=NULL WHERE id=2');f.ins('INSERT INTO player_contract_clock_renewal_overrides VALUES(?,2,1)',generation);await assert.rejects(f.db.batch(a.guards));f.ins('DELETE FROM player_contract_clock_renewal_overrides');f.ins('UPDATE player_signed_contracts SET signed_mandate_id=2 WHERE id=2');await assert.rejects(f.db.batch(a.guards))});
 run('unknown or legacy receipt schema and malformed request are never accepted as v3',async f=>{const p=renewal();for(const bad of [{...p,schema:'contract-facts-v2'},{...p,extra:true},{...p,request:{...p.request,consentDigest:null}},{...p,request:{...p.request,terms:{...terms,signedMandateId:null}}},{...p,request:{...p.request,terms:{...terms,durationSeasons:4}}}])await assert.rejects(prepare(f.db,bad));await f.install(p);f.ins('UPDATE player_contract_clock_operations SET result_json=? WHERE operation_order=1',JSON.stringify({...p,schema:'contract-facts-v2'}));await assert.rejects(read(f.db,generation,1))});
 run('no duplicate legacy closure, override or mandate facts at v3 operation order',async f=>{const a=await f.install(renewal());for(const [sql,clear] of [["UPDATE player_signed_contracts SET clock_end_event_order=1 WHERE id=1","UPDATE player_signed_contracts SET clock_end_event_order=NULL WHERE id=1"],["INSERT INTO player_contract_clock_renewal_overrides VALUES('"+generation+"',1,1)","DELETE FROM player_contract_clock_renewal_overrides"],["INSERT INTO player_agent_mandates VALUES('"+generation+"',1,NULL)","DELETE FROM player_agent_mandates"]]){f.ins(sql);await assert.rejects(f.db.batch(a.guards));f.ins(clear)}await f.db.batch(a.guards)});
+
+run('v3 normalization preserves exact original renewal and cancellation identities',async f=>{
+ await f.install(renewal());await f.install(cancel());await f.install(renewal(3,3));await f.install(cancel(4,3,3));
+ const proofs=await Promise.all([1,2,3,4].map(o=>normalize(f.db,generation,o)));
+ for(const p of proofs){assert.equal(p.version,'v3');assert.equal(p.playerId,1);await f.db.batch(p.guards)}
+ assert.deepEqual(proofs.map(p=>p.successorContractId),[2,null,3,null]);
+ assert.deepEqual(proofs.map(p=>p.event),[
+  {kind:'renewal',oldId:1,newId:2,order:1,tick:7},
+  {kind:'cancel_renewal',oldId:1,newId:2,renewalOrder:1,order:2,tick:7},
+  {kind:'renewal',oldId:1,newId:3,order:3,tick:7},
+  {kind:'cancel_renewal',oldId:1,newId:3,renewalOrder:3,order:4,tick:7}
+ ]);
+ f.ins('UPDATE pc_contract_term_events SET effective_tick=9 WHERE operation_order=3');
+ await assert.rejects(f.db.batch(proofs[2].guards));await assert.rejects(normalize(f.db,generation,3));
+ await assert.rejects(normalize(f.db,generation,5));
+});
