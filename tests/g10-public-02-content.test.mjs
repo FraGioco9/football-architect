@@ -23,7 +23,7 @@ const DEBUG_PATHS=[
 const fields=(object,expected)=>assert.deepEqual(Object.keys(object).sort(),[...expected].sort());
 
 test("G10-PUBLIC-02: staged Debug adds precisely nine protected-only paths",{timeout:20000},()=>{
- const root=mkdtempSync(join(tmpdir(),"fa-g10-content-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-g10-content-"));
  try{
   const pubDir=join(root,"public"),debugDir=join(root,"debug");
   const pub=stagePublicArtifact(repositoryRoot,pubDir);

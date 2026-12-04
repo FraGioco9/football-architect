@@ -91,18 +91,20 @@ export function mountCompetitionRewards(competition=document.querySelector('[dat
    const tr=make('tr'),th=make('th');th.scope='row';tr.dataset.rewardClub=row.id;
    const identity=make('span',undefined,'app-world-club-identity'),crest=make('span',undefined,'app-world-club-crest-placeholder');
    crest.dataset.clubCrest=row.id;crest.setAttribute('aria-hidden','true');
-   if(Object.hasOwn(window.faClubCrests||{},row.id))crest.dataset.clubCrestPending='true';
+   if(Object.hasOwn(window.fcClubCrests||{},row.id))crest.dataset.clubCrestPending='true';
    const name=make('a',row.club.primaryName,'app-world-club-name app-world-standing-club-link');
-   name.href=window.faRoutesRegistry?.buildRoute({kind:'club',country:row.club.countryId.toLowerCase(),id:row.club.clubId,view:'overview'})||'/clubs/'+row.club.countryId.toLowerCase()+'/'+row.club.clubId+'/overview';
+   name.href=window.fcRoutesRegistry?.buildRoute({kind:'club',country:row.club.countryId.toLowerCase(),id:row.club.clubId,view:'overview'})||'/clubs/'+row.club.countryId.toLowerCase()+'/'+row.club.clubId+'/overview';
    identity.append(crest,name);th.append(identity);
-   const td=make('td',undefined,'fa-reward-value-cell');
-   td.append(make('span',row.amount===null?'—':formatRewardBaseAmount(row.amount,locale),'fa-reward-value'));
+   const td=make('td',undefined,'fc-reward-value-cell');
+   td.append(make('span',row.amount===null?'—':formatRewardBaseAmount(row.amount,locale),'fc-reward-value'));
    tr.append(th,td);return tr;
   });
   if(window.fcCompetitionRenderDOM)window.fcCompetitionRenderDOM.keyed(tbody,rows,row=>row.dataset.rewardClub);
   else tbody.replaceChildren(...rows);
  }
- for(const event of ['fc:competition-context-change','fc:competition-route-change','fc:source-change','fc:competition-season-read-state','fa:world-state-change']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}
+ for(const event of ['fc:competition-context-change','fc:competition-route-change','fc:source-change','fc:competition-season-read-state']){window.addEventListener(event,update);cleanups.push(()=>window.removeEventListener(event,update));}
+ const unsubscribeWorld=window.fcWorldState?.subscribe?.(update);
+ if(typeof unsubscribeWorld==='function')cleanups.push(unsubscribeWorld);
  const observer=new MutationObserver(update);observer.observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const dispose=()=>{if(disposed)return;disposed=true;observer.disconnect();while(cleanups.length)cleanups.pop()();competitionScopes.delete(competition);};
  competitionScopes.set(competition,dispose);update();return dispose;

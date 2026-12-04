@@ -70,13 +70,13 @@ test('public rewards exposes only pool and season club table; admin retains sche
   assert.doesNotMatch(html,/rewardSeasonEstimateNote/);
   assert.match(html,/rewardSeasonEstimate/);
   assert.match(html,/aria-busy="true"/);
-  assert.match(html,/fa-reward-name-slot/);
+  assert.match(html,/fc-reward-name-slot/);
   assert.match(html,/app-view-skeleton-crest-slot/);
   assert.doesNotMatch(html,/rewardLegendTiming/);
   assert.match(html,/rewardCalculatedNote/);
   assert.match(html,/rewardPerClub/);
   assert.match(html,/data-season-reward-heading/);
-  assert.match(html,/fa-reward-milestone-row/);
+  assert.match(html,/fc-reward-milestone-row/);
   assert.match(html,/rewardPaymentAtDay">Payment at day<\/span> 28/);
   assert.match(html,/rewardPaymentAtDay">Payment at day<\/span> 56/);
   const legend=html.slice(html.indexOf('data-season-reward-legend'),html.indexOf('data-season-reward-table'));
@@ -87,7 +87,7 @@ test('public rewards exposes only pool and season club table; admin retains sche
    assert.ok(button);
    const ids=button[1].split(' ');
    assert.equal(ids.length,group==='points'?1:placementReference(competitionRewards(id)).length+2);
-   for(const detailId of ids)assert.ok(legend.includes('id="'+detailId+'" class="fa-reward-detail-row" data-reward-detail="'+group+'" hidden'));
+   for(const detailId of ids)assert.ok(legend.includes('id="'+detailId+'" class="fc-reward-detail-row" data-reward-detail="'+group+'" hidden'));
    assert.ok(legend.indexOf('data-reward-disclosure="'+group+'"')<legend.indexOf('id="'+ids[0]+'"'));
   }
   assert.match(html,/class="language-chevron"/);
@@ -97,27 +97,27 @@ test('public rewards exposes only pool and season club table; admin retains sche
   assert.ok(html.indexOf('data-season-reward-legend')<html.indexOf('data-season-reward-table'));
   assert.match(html,/rewardParticipation/);
   assert.match(html,/rewardPoints/);
-  assert.match(html,/fa-reward-value-cell/);
+  assert.match(html,/fc-reward-value-cell/);
   assert.match(html,/data-season-reward-rows/);
   assert.equal((html.match(/data-reward-placeholder/g)||[]).length,competitionRewards(id).capacity);
   assert.doesNotMatch(html,/rewardCreditSchedule|rewardHamilton|rewardPointsFormula|data-reward-(?:earned|paid|credited|payable)=/);
-  assert.match(renderRewardCard(id),/fa-reward-card-pool/);
+  assert.match(renderRewardCard(id),/fc-reward-card-pool/);
  }
  const admin=renderAdminRewards([],String);
  assert.match(admin,/data-admin-rewards-content hidden/);
  assert.match(admin,/class="app-panel admin-rewards-summary"/);
  assert.match(admin,/class="language-trigger" data-admin-rewards-trigger role="combobox"/);
  assert.match(admin,/aria-controls="admin-reward-season-options"/);
- assert.match(admin,/class="fa-reward-table admin-rewards-distribution"/);
+ assert.match(admin,/class="fc-reward-table admin-rewards-distribution"/);
  assert.equal((admin.match(/role="region" tabindex="0"/g)||[]).length,2);
  assert.match(admin,/<tfoot><tr>/);
  assert.match(admin,/<h2 class="sr-only" id="admin-rewards-payments-heading"/);
  assert.match(admin,/<h2 class="sr-only" id="admin-rewards-distribution-heading"/);
  assert.match(admin,/<th scope="col"><span data-app-i18n="rewardCreditSchedule">Planned payments<\/span><\/th>/);
  assert.equal((admin.match(/data-reward-state=/g)||[]).length,3);
- assert.doesNotMatch(admin,/rewardDraftNote|rewardCertifiedBeforePayment|fa-reward-footnote|fa-reward-note/);
+ assert.doesNotMatch(admin,/rewardDraftNote|rewardCertifiedBeforePayment|(?:fa|fc)-reward-(?:footnote|note)/);
  assert.match(admin,/rewardEvidenceConfigOnly" hidden>Planned amounts, not confirmed payments\./);
- assert.doesNotMatch(admin,/class="fa-rewards"/);
+ assert.doesNotMatch(admin,/class="(?:fa|fc)-rewards"/);
  assert.match(admin,/rewardDay">Day<\/span> 28/);
  assert.match(admin,/rewardDay">Day<\/span> 56/);
 });
@@ -197,8 +197,8 @@ test('season read lifecycle is shared with Rewards and independent of world read
  assert.match(ui,/read\?\.season===context\?\.selectedSeason/);
  assert.doesNotMatch(ui,/worldStatus!==/);
  assert.match(ui,/table.setAttribute\('aria-busy',String\(loading\)\)/);
- assert.match(css,/\.fa-reward-name-slot>\.app-skeleton-bar\{[^}]*margin:0/);
- assert.match(css,/\.fa-reward-value>\.app-skeleton-bar\{[^}]*margin:0/);
+ assert.match(css,/\.fc-reward-name-slot>\.app-skeleton-bar\{[^}]*margin:0/);
+ assert.match(css,/\.fc-reward-value>\.app-skeleton-bar\{[^}]*margin:0/);
 });
 
 test('Rewards orders legend and table by the selected season, including archives and DEV',()=>{
@@ -643,4 +643,65 @@ test('S0-01: per-club Rewards visibility follows canonical kickoff, not amounts 
  assert.equal(rewardClubTableVisible({source:'dev',current:{season:1,day:1}},true),true);
  assert.equal(rewardClubTableVisible({source:'dev',current:{season:1,day:1}},false),false,'source switch cannot use stale DEV clock');
  assert.equal(rewardClubTableVisible(authoritative(1,'active',1),true),false,'source switch cannot use stale public clock');
+});
+
+test('mounted Rewards follows the canonical world publisher and disposes with the page',async()=>{
+ const {runInNewContext}=await import('node:vm');
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const listeners=new Map();
+ const window={
+  addEventListener(name,fn){if(!listeners.has(name))listeners.set(name,new Set());listeners.get(name).add(fn)},
+  removeEventListener(name,fn){listeners.get(name)?.delete(fn)}
+ };
+ const emit=name=>{for(const fn of listeners.get(name)||[])fn()};
+ const node=()=>({dataset:{},hidden:false,textContent:'',setAttribute(k,v){this[k]=v},append(){},querySelectorAll(){return []}});
+ const panel=node(),status=node(),heading=node(),legend=node(),table=node(),tbody=node();
+ const note={textContent:'reference'};
+ const map={'[data-season-reward-rows]':tbody,'[data-season-reward-status]':status,'[data-season-reward-legend]':legend,'[data-season-reward-table]':panel,'#reward-calculation-note':note};
+ const competition={dataset:{competitionRewards:'IT-1'},isConnected:true,querySelector:key=>map[key],insertBefore(a,b){a.nextElementSibling=b;b.nextElementSibling=null}};
+ table.querySelector=()=>heading;
+ tbody.closest=()=>table;tbody.innerHTML='<tr data-reward-placeholder></tr>';tbody.querySelector=()=>tbody.innerHTML.includes('data-reward-placeholder')?{}:null;
+ let renders=0;
+ tbody.replaceChildren=()=>{renders++;tbody.innerHTML='rows'};
+ legend.nextElementSibling=panel;
+ const document={documentElement:{lang:'en'},querySelector:()=>null,querySelectorAll:()=>[],createElement:node};
+ window.document=document;
+ let disconnected=0,model=null;
+ const sandbox={window,document,location:{pathname:'/'},MutationObserver:class{observe(){}disconnect(){disconnected++}},
+  rewardClubTableVisible,rewardSeasonFinished,seasonRewardReference:()=>model,formatRewardBaseAmount:String};
+ runInNewContext(read('assets/world-clock-adapter.js'),sandbox);
+ const code=read('assets/rewards-ui.mjs').replace(/^import .*;\r?\n/gm,'').replace(/\bexport function /g,'function ');
+ runInNewContext(code,sandbox);
+ const state=window.fcWorldState;
+ const world=(revision,seasonNumber,day,phase)=>({schemaVersion:1,generation:'11111111-1111-4111-8111-111111111111',revision,seasonNumber,day,phase});
+ const accept=(...args)=>assert.equal(state.acceptWorld(world(...args),state.beginRead()),true);
+ window.fcCompetitionContext={selectedSeason:1,definition:{id:'IT-1'}};
+ window.fcCompetitionSeasonReadState={id:'IT-1',season:1,state:'available'};
+ const dispose=window.fcMountCompetitionRewards(competition);
+ assert.equal(window.fcMountCompetitionRewards(competition),dispose,'mount is idempotent');
+ assert.equal(panel.hidden,true,'cold world');
+ accept(1,0,0,'unstarted');assert.equal(panel.hidden,true,'Season 0');
+ accept(2,1,0,'preparing');assert.equal(panel.hidden,true,'preparing Season 1');
+ model={rows:[{id:'IT-1',club:{primaryName:'Fixture',countryId:'IT',clubId:1},amount:100}],pending:false};
+ accept(3,1,1,'active');assert.equal(panel.hidden,false);assert.equal(renders,1);assert.equal(heading.textContent,'Estimated rewards');
+ accept(4,1,2,'active');emit('fc:source-change');assert.equal(renders,1,'unchanged model is not rebuilt');
+ accept(5,1,56,'closed');assert.equal(heading.textContent,'Rewards');assert.equal(panel.nextElementSibling,legend);assert.equal(renders,1);
+ model=null;assert.equal(state.unavailable(state.beginRead()),true);assert.equal(panel.hidden,false);assert.equal(status.hidden,false);assert.equal(table['aria-busy'],'false');
+ window.fcDebugEnabled=true;state.setSource({kind:'dev',current:{season:0,day:0}});assert.equal(panel.hidden,true);
+ state.setSource({kind:'dev',current:{season:1,day:1}});assert.equal(panel.hidden,false);
+ dispose();dispose();assert.equal(disconnected,1);
+ assert.ok([...listeners.values()].every(group=>group.size===0),'all scoped DOM event listeners removed');
+ state.setSource({kind:'dev',current:{season:0,day:0}});assert.equal(panel.hidden,false,'disposed scope never updates');
+ const second=window.fcMountCompetitionRewards(competition);assert.notEqual(second,dispose);assert.equal(panel.hidden,true,'remount sees latest world');second();
+ assert.equal(disconnected,2);
+});
+
+
+test('Rewards presentation selectors use only the canonical FC namespace',()=>{
+ const css=readFileSync('assets/competition-rewards.css','utf8');
+ const suffixes=["calculation","footnote","legend-split","list","note","per-club","schedule","season"];
+ for(const suffix of suffixes){
+  assert.match(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
+  assert.doesNotMatch(css,new RegExp('\\.fa-reward-'+suffix+'(?![\\w-])'));
+ }
 });

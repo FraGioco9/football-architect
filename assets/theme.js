@@ -41,7 +41,7 @@
     try{
       const url=new URL(raw,location.origin);
       const path=url.pathname.replace(/\/+$/,'')||'/';
-      if(url.origin!==location.origin||(path!=='/account'&&!window.faRoutesRegistry?.parseRoute(path)))return '/account';
+      if(url.origin!==location.origin||(path!=='/account'&&!window.fcRoutesRegistry?.parseRoute(path)))return '/account';
       return path+url.search+url.hash;
     }catch{return '/account';}
   }

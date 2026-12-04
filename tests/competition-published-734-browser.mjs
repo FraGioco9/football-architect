@@ -80,17 +80,17 @@ export async function verifyCompetitionPublishedNetwork(browser,{engine='chromiu
    if(spec.view==='stats'){
     phase='switch';
     const switching=waitFor(matchRoute);
-    await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures'}));
+    await page.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures'}));
     await switching;
     onView=count('switch',matchRoute);
     assert.equal(onView,1,'one index GET after Stats→Fixtures');
    }
    // One verified same-world index remains available across client-side tab switches.
    phase='warm';
-   await page.evaluate(()=>window.faCompetitionRoute.set({view:'stats'}));
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get?.().view==='stats');
-   await page.evaluate(()=>window.faCompetitionRoute.set({view:'fixtures'}));
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get?.().view==='fixtures');
+   await page.evaluate(()=>window.fcCompetitionRoute.set({view:'stats'}));
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get?.().view==='stats');
+   await page.evaluate(()=>window.fcCompetitionRoute.set({view:'fixtures'}));
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get?.().view==='fixtures');
    await page.waitForTimeout(350);
    warm=count('warm',matchRoute);
    assert.equal(warm,0,'same-world Fixtures tab return reuses index '+spec.name);

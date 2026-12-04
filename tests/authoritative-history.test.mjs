@@ -113,8 +113,8 @@ test('QA-12: History fetches previous closed season from the canonical world eve
  globalThis.window={
   fcWorldState:{get:()=>({source:'authoritative',sourceRevision:0,world:clock}),
    subscribe(fn){listener=fn;return ()=>{listener=null}}},
-  faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
-  faStandingsLoading:{beginView:()=>()=>{}},
+  fcCompetitionRoute:{get:()=>({view:'history',season:'2'})},
+  fcStandingsLoading:{beginView:()=>()=>{}},
   fcHistorySetReady(value){readiness.push(value)}
  };
  try{
@@ -137,7 +137,7 @@ test('QA-12: History settles a missing public world without claiming zero comple
  const before=globalThis.window,readiness=[];
  globalThis.window={
   fcWorldState:{get:()=>({source:'authoritative',world:null}),subscribe:()=>()=>{}},
-  faCompetitionRoute:{get:()=>({view:'history'})},
+  fcCompetitionRoute:{get:()=>({view:'history'})},
   fcHistorySetReady(value){readiness.push(value)}
  };
  try{
@@ -157,7 +157,7 @@ test('QA-12: canonical world unavailability releases History only on a confirmed
  let worldStatus='pending',subscriber;
  globalThis.window={
   fcWorldState:{get:()=>({source:'authoritative',world:null,worldStatus}),subscribe(fn){subscriber=fn;return()=>{subscriber=null}}},
-  faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
+  fcCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   fcHistorySetReady:ready=>readiness.push(ready)
  };
  try{
@@ -178,9 +178,9 @@ test('QA-12: a changed current-world revision restarts the prior-season record r
  let listener;
  globalThis.window={
   fcWorldState:{get:()=>({source:'authoritative',world}),subscribe(fn){listener=fn;return()=>{listener=null}}},
-  faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
+  fcCompetitionRoute:{get:()=>({view:'history',season:'2'})},
   fcHistorySetReady(){},
-  faStandingsLoading:{beginView:()=>()=>{}}
+  fcStandingsLoading:{beginView:()=>()=>{}}
  };
  try{
   const mounted=mountAuthoritativeHistory({querySelectorAll:()=>[],querySelector:()=>null,dataset:{}},{
@@ -241,8 +241,8 @@ test('PERF-API-02: History avoids a duplicate HTTP season GET only for a verifie
  const snapshot=()=>({source:'authoritative',sourceRevision:0,worldStatus:'ready',world:currentWorld});
  globalThis.window={
   fcWorldState:{get:snapshot,subscribe(fn){revisionListener=fn;return ()=>{revisionListener=null}}},
-  faCompetitionRoute:{get:()=>({view:'history',season:'2'})},
-  faStandingsLoading:{beginView:()=>()=>{}},
+  fcCompetitionRoute:{get:()=>({view:'history',season:'2'})},
+  fcStandingsLoading:{beginView:()=>()=>{}},
   fcHistorySetReady(ready){readiness.push(ready)}
  };
  const mount=(findCached)=>mountAuthoritativeHistory(

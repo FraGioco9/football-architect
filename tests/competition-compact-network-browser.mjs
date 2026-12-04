@@ -177,7 +177,7 @@ export async function verifyCompetitionCompactNetwork(browser,{engine='chromium'
     const switched=await page.evaluate(()=>({
      selectedSeason:window.fcCompetitionContext?.selectedSeason,
      retainedPriorData:window.fcCompetitionContext?.seasonData!==null,
-     retainedKnownIdentity:document.documentElement.dataset.faStandingsKnownIdentity==='true'
+     retainedKnownIdentity:document.documentElement.dataset.fcStandingsKnownIdentity==='true'
     }));
     assert.deepEqual(switched,{selectedSeason:2,retainedPriorData:false,retainedKnownIdentity:false});
     const requests=summary(collected.season);

@@ -31,10 +31,11 @@ test('A03-04D: classic and CommonJS route cores expose the same immutable pure A
  assert.ok(existsSync(file),'Shared classic route core must exist');
  const source=readFileSync(file,'utf8'),window={};
  runInNewContext(source,{window});
+ assert.equal(Object.hasOwn(window,'fa'+'RoutesRegistry'),false,'retired browser global must not be published');
  const common={module:{exports:{}}};runInNewContext(source,common);
  const plain=value=>JSON.parse(JSON.stringify(value));
  const paths=['/competitions/it-1','/competitions/it-1/fixtures/','/competitions/int-1/fixtures','/competitions/int-2/history','/clubs/br/40/history','/clubs/it/01/overview','/clubs/it/%31/overview','/competitions/int-1','/dashboard','bad//path'];
- for(const api of [window.faRoutesRegistry,common.module.exports]){
+ for(const api of [window.fcRoutesRegistry,common.module.exports]){
   assert.ok(Object.isFrozen(api));
   for(const key of ['countries','competitionViews','cupViews','clubViews','pages']){
    assert.ok(Object.isFrozen(api[key]));assert.deepEqual(plain(api[key]),esm[key]);

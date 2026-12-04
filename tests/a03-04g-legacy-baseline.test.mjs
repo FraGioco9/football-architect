@@ -25,7 +25,7 @@ test("A03-04G baseline: cup synchronous first-paint preserves exact root, view, 
 });
 test("A03-04G baseline: search links remain domestic roots and shared registry can construct matching identities",()=>{
  const source=read("assets/app-search.js");
- assert.match(source,/faRoutesRegistry\?\.buildRoute\(/);
+ assert.match(source,/fcRoutesRegistry\?\.buildRoute\(/);
  for(const country of ["it","eng","es","de","fr","pt","nl","br"])for(const tier of [1,2]){
   const id=country+"-"+tier;
   assert.equal(buildRoute({kind:"competition",id,view:"standings"}).replace(/\/standings$/,""),"/competitions/"+id);

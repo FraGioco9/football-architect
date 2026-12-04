@@ -145,8 +145,8 @@
      img.dataset.playerCountry=p.nationality;img.alt=win.fcPlayersNationality?.name(p.nationality)||p.nationality;img.tabIndex=0;img.width=20;img.height=15;flagTd.append(img)}
     else flagTd.textContent=p.nationality||'';tr.append(flagTd);
     const name=doc.createElement('td');name.className='admin-contracts-player-name';name.dataset.mobileName=compactPlayerName(p.name);name.setAttribute('aria-label',p.name);
-    const full=doc.createElement('span');full.className='fa-player-full-name';full.textContent=p.name;name.append(full);
-    const short=doc.createElement('span');short.className='fa-player-short-name';short.textContent=compactPlayerName(p.name);short.setAttribute('aria-hidden','true');name.append(short);tr.append(name);
+    const full=doc.createElement('span');full.className='fc-player-full-name';full.textContent=p.name;name.append(full);
+    const short=doc.createElement('span');short.className='fc-player-short-name';short.textContent=compactPlayerName(p.name);short.setAttribute('aria-hidden','true');name.append(short);tr.append(name);
     const c=p.contract,locale=doc.documentElement.lang||'en';
     const date=c&&typeof c.signedAt==='string'&&Number.isFinite(Date.parse(c.signedAt))?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(c.signedAt)):'—';
     const values=[p.clubKey===null?l('unassigned'):(clubNames.get(p.clubKey)||p.clubKey),

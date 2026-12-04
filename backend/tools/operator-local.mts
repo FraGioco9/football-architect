@@ -39,7 +39,7 @@ function localRuntime(persistTo:string){
 let expectedLayout:Promise<string>|undefined;
 function expectedLocalDatabasePath():Promise<string>{
  if(!expectedLayout)expectedLayout=(async()=>{
-  const probe=await mkdtemp(join(tmpdir(),'fa-d1-layout-'));let mf:Miniflare|undefined;
+  const probe=await mkdtemp(join(tmpdir(),'fc-d1-layout-'));let mf:Miniflare|undefined;
   try{
    mf=localRuntime(probe);
    const db=await mf.getD1Database('DB');await db.prepare('SELECT 1').first();

@@ -31,6 +31,44 @@ test('PAGE-LOAD-03C: all 18 routes publish canonical Rules and view-specific res
  }
 });
 
+test('PAGE-LOAD-03C: neutral fallback and all competition routes restore canonical tab scroll before hydration',()=>{
+ const script=html=>html.match(/<script data-fc-competition-tabs-scroll-first-paint>([\s\S]*?)<\/script>/)?.[1];
+ const neutral=script(read('competitions/_shared/index.html'));
+ assert.ok(neutral);
+ for(const definition of manifest.competitions)
+  assert.equal(script(read('competitions/'+definition.slug+'/index.html')),neutral,definition.slug+' identical scroll bootstrap');
+ const key='football-conductor:competition-tabs-scroll:/competitions/it-1',legacyKey=key.replace('football-conductor:','football-architect:');
+ const run=({saved,legacy,denyRead=false,denyWrite=false,pathname='/competitions/it-1/rewards'}={})=>{
+  const stored=new Map(),writes=[],tabs={scrollLeft:0,scrollWidth:300,clientWidth:100,dataset:{}};
+  if(saved!==undefined)stored.set(key,saved);
+  if(legacy!==undefined)stored.set(legacyKey,legacy);
+  const sessionStorage={
+   getItem(name){if(denyRead)throw Error('storage denied');return stored.get(name)??null;},
+   setItem(name,value){if(denyWrite)throw Error('storage denied');writes.push(name);stored.set(name,value);},
+   removeItem(name){stored.delete(name);}
+  };
+  runInNewContext(neutral,{document:{querySelector:selector=>selector==='.app-competition-tabs'?tabs:null},location:{pathname},sessionStorage});
+  assert.ok(writes.every(name=>name===key));
+  return {tabs,stored,writes};
+ };
+ const canonical=run({saved:'40',legacy:'70'});
+ assert.equal(canonical.tabs.scrollLeft,40);
+ assert.deepEqual(canonical.tabs.dataset,{canScrollLeft:'true',canScrollRight:'true'});
+ assert.deepEqual(canonical.writes,[]);
+ const migrated=run({saved:' ',legacy:'300'});
+ assert.equal(migrated.tabs.scrollLeft,200);
+ assert.equal(migrated.tabs.dataset.canScrollRight,'false');
+ assert.equal(migrated.stored.get(key),'300');
+ assert.equal(migrated.stored.has(legacyKey),false);
+ assert.equal(run({saved:'-1',legacy:'NaN'}).tabs.scrollLeft,0);
+ assert.equal(run({saved:'0',legacy:'70'}).tabs.scrollLeft,0);
+ const denied=run({legacy:'70',denyWrite:true});
+ assert.equal(denied.tabs.scrollLeft,70);
+ assert.equal(denied.stored.get(legacyKey),'70');
+ assert.equal(run({denyRead:true}).tabs.scrollLeft,0);
+ assert.equal(run({saved:'35',pathname:'/competitions/it-1/standings'}).tabs.scrollLeft,35);
+});
+
 test('QA-11: all generated competition templates expose accessible loading Stats controls',()=>{
  for(const definition of manifest.competitions){
   const html=read('competitions/'+definition.slug+'/index.html');
@@ -96,7 +134,7 @@ function inspectHistoryPrepaint({debugEnabled,devSeason,progress}){
  const empty={removeAttribute:()=>{emptyShown++}};
  const panel={hidden:true,querySelector:sel=>sel==='[data-competition-skeleton-root]'?skeleton:sel==='[data-history-empty]'?empty:null};
  const document={documentElement:{dataset:{fcDevSeasons:'1,2,3,4',fcDevCurrentSeason:String(devSeason),competitionView:'history'},removeAttribute:()=>{}},getElementById:()=>panel,querySelector:()=>({content:{cloneNode:()=>({})}})};
- const window={fcDebugEnabled:debugEnabled,...(progress?{faFixturesInitialProgress:progress}:{})};
+ const window={fcDebugEnabled:debugEnabled,...(progress?{fcFixturesInitialProgress:progress}:{})};
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("history")',{document,window});
  return {removed,emptyShown,rows:rows.map(row=>row.hidden)};
 }

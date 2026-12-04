@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { once } from 'node:events';
 import { request } from 'node:http';
+import { runInNewContext } from 'node:vm';
 import { createPreviewServer } from '../tools/dev-standings-preview.mjs';
 const read = p => readFileSync(new URL('../'+p, import.meta.url),'utf8');
 test('canonical navigation has no /app prefix and all app routes load with assets', async () => {
@@ -71,6 +72,46 @@ test('canonical pages and public artifacts have no physical app directory or leg
   assert.doesNotMatch(read('vercel.json'),/\/app(?:\/|["'])/);
 });
 
+test('404 first paint prefers canonical language and migrates legacy storage without writing old keys',()=>{
+ const page=read('404.html');
+ const script=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]).find(source=>source.includes('dataset.fc404Lang'));
+ assert.ok(script);
+ const key='football-conductor:language',legacyKey='football-architect:language';
+ const run=({saved,legacy,search='',denyRead=false,denyWrite=false}={})=>{
+  const stored=new Map(),writes=[],document={documentElement:{dataset:{}},title:''};
+  if(saved!==undefined)stored.set(key,saved);
+  if(legacy!==undefined)stored.set(legacyKey,legacy);
+  const localStorage={
+   getItem(name){if(denyRead)throw Error('storage denied');return stored.get(name)??null;},
+   setItem(name,value){if(denyWrite)throw Error('storage denied');writes.push(name);stored.set(name,value);},
+   removeItem(name){stored.delete(name);}
+  };
+  runInNewContext(script,{document,localStorage,location:{search},URLSearchParams});
+  assert.equal(document.documentElement.dataset.fc404Lang,document.documentElement.lang);
+  assert.ok(writes.every(name=>name===key));
+  return {document,stored,writes};
+ };
+ const canonical=run({saved:'de',legacy:'it'});
+ assert.equal(canonical.document.documentElement.lang,'de');
+ assert.equal(canonical.document.title,'404 · Seite nicht gefunden — Football Conductor');
+ assert.deepEqual(canonical.writes,[]);
+ const migrated=run({saved:'invalid',legacy:'fr'});
+ assert.equal(migrated.document.documentElement.lang,'fr');
+ assert.equal(migrated.stored.get(key),'fr');
+ assert.equal(migrated.stored.has(legacyKey),false);
+ const carried=run({saved:'de',legacy:'fr',search:'?lang=it'});
+ assert.equal(carried.document.documentElement.lang,'it');
+ assert.equal(carried.stored.get(key),'it');
+ assert.equal(carried.stored.has(legacyKey),false);
+ assert.equal(run({saved:'es',search:'?lang=invalid'}).document.documentElement.lang,'es');
+ assert.equal(run({}).document.documentElement.lang,'en');
+ assert.equal(run({denyRead:true}).document.documentElement.lang,'en');
+ const denied=run({legacy:'fr',denyWrite:true});
+ assert.equal(denied.document.documentElement.lang,'fr');
+ assert.equal(denied.stored.get(legacyKey),'fr');
+ assert.equal(run({search:'?lang=it',denyRead:true,denyWrite:true}).document.documentElement.lang,'it');
+});
+
 test('404: localized error is a real HTTP error, with one Dashboard link and no asset masking',async()=>{
  const page=read('404.html');
  const {isAllowlistedPublicPath,planPublicFiles}=await import('../tools/publication-guard.mjs');
@@ -79,9 +120,11 @@ test('404: localized error is a real HTTP error, with one Dashboard link and no 
  assert.match(page,/<aside class="fc-shell-sidebar"/);
  assert.match(page,/<header class="fc-shell-topbar"/);
  assert.deepEqual([...page.matchAll(/<main\b[\s\S]*?<\/main>/g)].flatMap(m=>[...m[0].matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(a=>a[1])),['/dashboard']);
- for(const lang of ['en','de','es','fr','it'])assert.ok(page.includes('data-fa404-locale="'+lang+'"'));
+ for(const lang of ['en','de','es','fr','it'])assert.ok(page.includes('data-fc404-locale="'+lang+'"'));
+ assert.ok(page.includes('football-conductor:language'));
  assert.ok(page.includes('football-architect:language'));
- assert.doesNotMatch(page.match(/<main\b[\s\S]*?<\/main>/)?.[0]??'',/<select\b|<button\b|data-theme-choice=|fa404-hint|Check the address/i);
+ assert.doesNotMatch(page,new RegExp('f'+'a404(?:[-_:]|[A-Z])'));
+ assert.doesNotMatch(page.match(/<main\b[\s\S]*?<\/main>/)?.[0]??'',/<select\b|<button\b|data-theme-choice=|fc404-hint|Check the address/i);
  const server=createPreviewServer({devPreview:false});
  server.listen(0,'127.0.0.1');await once(server,'listening');
  const get=(path,method='GET',accept='text/html')=>new Promise((resolve,reject)=>{

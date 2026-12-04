@@ -50,7 +50,7 @@ function setup(catalog=expected){
   const image={events:{},addEventListener(name,fn){this.events[name]=fn},remove(){this.parent.children=this.parent.children.filter(node=>node!==this)},
    set src(value){this.url=value;requests.push(value)},get src(){return this.url}};return image;
  }};
- runInNewContext(read('assets/club-crests.js'),{document,window:{faClubCrests:catalog},
+ runInNewContext(read('assets/club-crests.js'),{document,window:{fcClubCrests:catalog},
   MutationObserver:class{constructor(fn){observe=fn}observe(){}}});
  return {hosts,requests,insert(node){hosts.push(node);observe([{type:'childList',addedNodes:[node]}])},
   repeat(node){observe([{type:'childList',addedNodes:[node]}])},
@@ -59,7 +59,7 @@ function setup(catalog=expected){
 
 test('#733 Match Detail publishes crest IDs, never redundant path strings',()=>{
  const html=read('matches/_shared/index.html');
- const inline=html.match(/window\.faClubCrests=(\[[^;\n]*\]);<\/script>/);
+ const inline=html.match(/window\.fcClubCrests=(\[[^;\n]*\]);<\/script>/);
  assert.ok(inline,'Match Detail must embed one ID-only crest publication list');
  const ids=JSON.parse(inline[1]);
  assert.deepEqual(ids,Object.keys(clubCrestAssets().catalog).sort());
@@ -95,7 +95,7 @@ test('CLUB-01: cached prepaint crest is settled after passive renderer initializ
   createElement(){throw Error('Cached prepaint crest must not trigger another image')}
  };
  runInNewContext(read('assets/club-crests.js'),{
-  document,window:{faClubCrests:{'IT-1':'assets/clubs/IT/1/crest.svg'}},
+  document,window:{fcClubCrests:{'IT-1':'assets/clubs/IT/1/crest.svg'}},
   MutationObserver:class{observe(){}}
  });
  assert.equal(crest.dataset.clubCrestLoaded,'true','renderer acknowledges already decoded image');
@@ -158,7 +158,7 @@ test('club pages show one accessible, loadable crest per view and locale with a 
   for(const view of clubModel.views){
    for(const lang of ['en','de','es','fr','it']){
     const html=clubModel.render(base,route(view),lang);
-    const hosts=[...html.matchAll(/<span class="app-world-club-crest-placeholder club-crest fa-crest-loading"[^>]*>(?:<img[^>]*>)?<\/span>/g)].map(match=>match[0]);
+    const hosts=[...html.matchAll(/<span class="app-world-club-crest-placeholder club-crest fc-crest-loading"[^>]*>(?:<img[^>]*>)?<\/span>/g)].map(match=>match[0]);
     assert.equal(hosts.length,1,id+' / '+view+' / '+lang+' has one crest host');
     const host=hosts[0];
     assert.ok(host.includes('data-club-crest="'+id+'"'),id+' points to the right asset');
@@ -186,7 +186,7 @@ test('QA-15: known directory crests have a skeleton and missing or failed crests
  assert.match(app,/\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]::before\{display:none\}/);
  assert.match(app,/\.app-world-club-crest-placeholder\[data-club-crest-pending="true"\]::before,\s*\.app-world-club-crest-placeholder\[data-club-crest-loaded="true"\]::before\{display:none\}/);
  assert.match(detail,/\.club-first-paint-header \.club-crest\{visibility:visible\}/);
- assert.match(app,/\.app-world-club-crest-placeholder\.fa-crest-loading::before/,'shared anonymous crest loads as a circle');
+ assert.match(app,/\.app-world-club-crest-placeholder\.fc-crest-loading::before/,'shared anonymous crest loads as a circle');
  assert.match(directory,/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before\{display:block;left:50%;top:50%;transform:translate\(-50%,-50%\);clip-path:none\}/);
  assert.match(directory,/\.nav01-crest:has\(>\.nav01-crest-image\):not\(\[data-club-crest-loaded="true"\]\)::before,\s*\.nav01-skeleton-crest-disc\{[^}]*background:var\(--fc-crest-skeleton-fill\)/);
  assert.match(directory,/\.nav01-crest\[data-club-crest-fallback="true"\]::before\{display:block;/,'only missing/failed crests may show a shield');
@@ -219,17 +219,17 @@ test('QA-15: Clubs scales the Standings circular crest skeleton to its own logo 
 test('QA-15 PAGE-LOAD-04: shared country flag sprites are static, club flags are hydrated from manifest',()=>{
  const html=read('clubs/index.html'),generator=read('tools/generate-app-pages.mjs'),client=read('assets/clubs-directory.js');
  const countries=['it','gb-eng','es','de','fr','pt','nl','br'];
- const symbols=[...html.matchAll(/<symbol id="fa-directory-flag-([a-z-]+)" viewBox="0 0 5 4">/g)].map(m=>m[1]);
+ const symbols=[...html.matchAll(/<symbol id="fc-directory-flag-([a-z-]+)" viewBox="0 0 5 4">/g)].map(m=>m[1]);
  assert.deepEqual(symbols,countries,'all eight reusable vectors are ready at first paint');
  for(const country of countries){
-  assert.ok(html.includes('id="fa-competition-flag-'+country+'"'),'same vector artwork as Competitions: '+country);
-  assert.ok(!html.includes('<use href="#fa-directory-flag-'+country+'"></use>'),'no per-club country flags before catalog: '+country);
+  assert.ok(html.includes('id="fc-competition-flag-'+country+'"'),'same vector artwork as Competitions: '+country);
+  assert.ok(!html.includes('<use href="#fc-directory-flag-'+country+'"></use>'),'no per-club country flags before catalog: '+country);
  }
  assert.equal((html.match(/<svg class="nav01-country-flag"/g)||[]).length,0);
  assert.equal((html.match(/nav01-skeleton-card"/g)||[]).length,16,'sixteen anonymous cards');
  assert.ok(html.indexOf('class="nav01-flag-sprite"')<html.indexOf('class="nav01-card nav01-skeleton-card'),'sprite precedes cards');
  assert.match(generator,/const directoryFlagSprite=/);
- assert.match(client,/<use href="#fa-directory-flag-/,'hydrated club cards reuse the same vectors');
+ assert.match(client,/<use href="#fc-directory-flag-/,'hydrated club cards reuse the same vectors');
  assert.doesNotMatch(client,/<img class="nav01-country-flag"/);
 });
 test('UI-409: directory image state is idempotent and failed requests retain the shield',()=>{
@@ -268,3 +268,10 @@ test('every published crest has accessible canonical vector metadata and no embe
  }
 });
 
+
+
+test('canonical crest and country-flag namespaces retire active legacy markers',()=>{
+ for(const path of ['assets/club-crests.js','assets/club-page.js','assets/competition-page.js','assets/club-records.js','assets/club-model.js','assets/club-fixtures.js','assets/competition-fixtures.js','assets/persistent-navigation.mjs','assets/rewards-ui.mjs','assets/app.css','assets/clubs-directory.js','tools/generate-app-pages.mjs','tools/generate-club-pages.mjs','tools/render-player-detail.mjs','tools/render-world-history.mjs','clubs/index.html','clubs/_shared/index.html','clubs/_shared/identity.json','clubs/_shared/manifest.json','history/index.html','matches/_shared/index.html','players/_shared/index.html','competitions/index.html','competitions/_shared/index.html']){
+  assert.doesNotMatch(read(path),/faClubCrests|fa-crest-loading|fa-dev-stats-player-portrait|fa-(?:competition|directory)-flag-|fa-(?:it|gb-eng|es|de|fr|pt|nl|br)-(?:fc-flag-rounded-|fa-flag-rounded-|pt-[a-f])/,'retired presentation namespace in '+path);
+ }
+});

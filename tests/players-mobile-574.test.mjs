@@ -81,7 +81,7 @@ test('#574 mobile names abbreviate without losing original text or accessibility
  assert.match(read('assets/app.js'),/mobileTablePath==='\/players'/);
  assert.match(read('assets/app.js'),/import\('\/assets\/players-mobile\.js'\)/);
  assert.match(read('tools/publication-guard.mjs'),/"players-directory.js","market-value-format.js","players-mobile.js"/);
- assert.match(css,/\.app-players-table \.fa-player-full-name,\s*\.app-admin-view \.admin-contracts-table \.fa-player-full-name\{display:none\}/,'mobile hides full names via real spans');
+ assert.match(css,/\.app-players-table \.fc-player-full-name,\s*\.app-admin-view \.admin-contracts-table \.fc-player-full-name\{display:none\}/,'mobile hides full names via real spans');
  assert.match(css,/\.app-admin-view \.admin-contracts-table td\.admin-contracts-player-name\[data-mobile-name\]::before/);
 });
 
@@ -180,12 +180,12 @@ test('#574 positions reveal the maximum whole codes and use a +N disclosure',asy
  assert.match(code,/win\.addEventListener\('resize',\(\)=>\{closePopup\(\);schedule\(\)\}/);
  assert.match(code,/win\.addEventListener\('scroll',\(\)=>closePopup\(\),\{capture:true,passive:true\}\)/);
  assert.match(code,/doc\.body\.append\(popup\)/,'tooltip must escape scrolling/masked table');
- assert.match(code,/mutation\.target\.closest\?\.\('\.fa-positions-layout'\)/,'internal text changes must not retrigger observers');
+ assert.match(code,/mutation\.target\.closest\?\.\('\.fc-positions-layout'\)/,'internal text changes must not retrigger observers');
  assert.match(code,/const listener=\(\)=>updateFade\(region,false\)/,'horizontal scrolling must not remeasure every player row');
- assert.match(css,/\.fa-positions-visible\{display:block;flex:0 1 auto/,'+N sits right beside the visible positions');
- assert.match(css,/\.fa-positions-cell\[data-fc-compact="true"\] \.fa-positions-more\{display:inline-flex\}/);
- assert.match(css,/\.fa-positions-more:focus-visible\{outline:2px solid var\(--focus\)/);
- assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
+ assert.match(css,/\.fc-positions-visible\{display:block;flex:0 1 auto/,'+N sits right beside the visible positions');
+ assert.match(css,/\.fc-positions-cell\[data-fc-compact="true"\] \.fc-positions-more\{display:inline-flex\}/);
+ assert.match(css,/\.fc-positions-more:focus-visible\{outline:2px solid var\(--focus\)/);
+ assert.match(css,/\.fc-positions-popup\[hidden\]\{display:none\}/);
 });
 
 test('#574 position tooltip centers on its +N trigger and prefers above',async()=>{
@@ -205,10 +205,10 @@ test('#574 position tooltip centers on its +N trigger and prefers above',async()
 
 test('#574 position tooltip opens and closes with site animation, respecting reduced motion',()=>{
  const code=read('assets/players-mobile.js');
- assert.match(css,/\.fa-positions-popup\{[^}]*animation:app-world-tooltip-in 170ms ease-out both\}/);
- assert.match(css,/\.fa-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
- assert.match(css,/\.fa-positions-popup\[hidden\]\{display:none\}/);
- assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fa-positions-popup,\.fa-positions-popup\.is-closing\{animation:none!important\}\}/);
+ assert.match(css,/\.fc-positions-popup\{[^}]*animation:app-world-tooltip-in 170ms ease-out both\}/);
+ assert.match(css,/\.fc-positions-popup\.is-closing\{animation:app-world-tooltip-out 130ms ease-in both\}/);
+ assert.match(css,/\.fc-positions-popup\[hidden\]\{display:none\}/);
+ assert.match(css,/@media\(prefers-reduced-motion:reduce\)\{\.fc-positions-popup,\.fc-positions-popup\.is-closing\{animation:none!important\}\}/);
  assert.match(code,/event\.animationName==='app-world-tooltip-out'&&!activeButton/);
  assert.match(code,/popup\.classList\.add\('is-closing'\)/);
  assert.match(code,/popup\.classList\.remove\('is-closing'\)/);
@@ -266,19 +266,19 @@ test('#574 Player names follow the same inline baseline as Admin Contracts',()=>
  assert.match(css,/\.app-players-table :is\(\.app-player-name-link,\.club-roster-player-link\)\{display:inline;color:inherit;font:inherit;line-height:inherit;text-decoration:none;white-space:nowrap\}/);
  assert.match(contracts,/\.app-admin-view \.admin-contracts-table :is\(th,td\)\{[^}]*vertical-align:middle/);
  for(const source of [directory,preview]) {
-  assert.match(source,/full\.className='fa-player-full-name'/);
-  assert.match(source,/short\.className='fa-player-short-name'/);
+  assert.match(source,/full\.className='fc-player-full-name'/);
+  assert.match(source,/short\.className='fc-player-short-name'/);
   assert.match(source,/link\.append\(full,short\)/);
  }
- assert.match(roster,/class="fa-player-full-name"/);
- assert.match(roster,/class="fa-player-short-name"/);
+ assert.match(roster,/class="fc-player-full-name"/);
+ assert.match(roster,/class="fc-player-short-name"/);
  assert.match(css,/\.app-players-table :is\(\.app-player-name-link,\.club-roster-player-link,\.app-player-club-link\):is\(:hover,:focus-visible\)\{text-decoration-line:underline;text-underline-offset:3px;text-decoration-thickness:1px;text-decoration-skip-ink:auto\}/);
  assert.doesNotMatch(css,/\.app-players-table :is\(\.app-player-name-link,\.club-roster-player-link,\.app-player-club-link\)::after/,'no absolute underline pseudo-element');
  assert.match(css,/\.app-players-table tbody td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\]::before\{content:attr\(data-mobile-name\);font-size:14px;line-height:18px/,'mobile generated text matches Admin Contracts only');
  assert.doesNotMatch(css,/\.app-players-table :is\(\.app-player-name-link,\.club-roster-player-link\)\{[^}]*transform:/);
- assert.match(css,/\.fa-player-short-name\{display:none\}/);
- assert.match(css,/\.app-players-table \.fa-player-full-name,\s*\.app-admin-view \.admin-contracts-table \.fa-player-full-name\{display:none\}/);
- assert.match(css,/\.app-players-table \.fa-player-short-name,\s*\.app-admin-view \.admin-contracts-table \.fa-player-short-name\{display:inline\}/);
+ assert.match(css,/\.fc-player-short-name\{display:none\}/);
+ assert.match(css,/\.app-players-table \.fc-player-full-name,\s*\.app-admin-view \.admin-contracts-table \.fc-player-full-name\{display:none\}/);
+ assert.match(css,/\.app-players-table \.fc-player-short-name,\s*\.app-admin-view \.admin-contracts-table \.fc-player-short-name\{display:inline\}/);
 });
 
 
@@ -290,7 +290,7 @@ test('#574 mobile Player text uses the Admin Contracts inline baseline; desktop 
  assert.ok(scoped.indexOf('/* Mobile Player names use the same inline typography as Admin Contracts.')<scoped.indexOf('@media(max-width:420px)'),'mobile only');
  assert.match(mobile,/td:nth-child\(2\):has\(> :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\]\)\{font-size:0\}/,'zero-sized parent strut matches Contracts');
  assert.match(mobile,/td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\]\{display:inline;[^}]*font-size:14px;line-height:18px/,'inline link provides a real 19px focusable text box');
- assert.match(mobile,/td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\] > :is\(\.fa-player-full-name,\.fa-player-short-name\)\{display:none\}/);
+ assert.match(mobile,/td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\] > :is\(\.fc-player-full-name,\.fc-player-short-name\)\{display:none\}/);
  assert.match(mobile,/td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\]::before\{content:attr\(data-mobile-name\);font-size:14px;line-height:18px;white-space:nowrap\}/);
  assert.doesNotMatch(mobile,/td:nth-child\(2\) > :is\(\.app-player-name-link,\.club-roster-player-link\)\[data-mobile-name\]\{[^}]*height:28px/,'no artificial 28px Player-name link box');
  assert.match(src,/\.app-players-table tbody td:nth-child\(2\)\{text-align:left;font-weight:650;vertical-align:middle;line-height:18px\}/);

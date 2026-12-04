@@ -32,7 +32,7 @@ function boot(value,blocked=false,{canonical,writeBlocked=false,returnEntries=[]
   const sessionStorage={getItem:key=>returns.get(key)??null,setItem:(key,value)=>returns.set(key,value),removeItem:key=>returns.delete(key)};
   const location=new URL("https://app.example.test/calendar?season=2");
   const window={
-    faRoutesRegistry:{parseRoute:path=>["/calendar","/dashboard"].includes(path)},
+    fcRoutesRegistry:{parseRoute:path=>["/calendar","/dashboard"].includes(path)},
     localStorage:{
       getItem:key=>{if(blocked)throw Error("Storage blocked");return storage.get(key)??null;},
       setItem:(key,value)=>{if(blocked||writeBlocked)throw Error("Storage blocked");storage.set(key,value);},

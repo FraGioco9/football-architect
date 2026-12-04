@@ -96,7 +96,7 @@ test('A04-E6: actual public artifact manifest excludes all protected DEV files',
  assert.equal(files.filter(path=>path.startsWith('tests/')).length,0);
  assert.ok(files.includes('data/divisions.json'));
  assert.ok(!files.includes('data/international-competitions.json'),'protected international source must not be published');
- const root=mkdtempSync(join(tmpdir(),'fa-a04-artifact-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-a04-artifact-'));
  try{
   const staged=join(root,'public');
   assert.deepEqual(stagePublicArtifact(repositoryRoot,staged),files);
@@ -145,7 +145,7 @@ test('A04-E4-History: pending manifest renders only the latest route and never a
   const route={view:'history',season:'1'},errors=[];
   const context={enabled:true,debugSeason:1,matchdays:15,validPath:['','it-1'],competitionModel:model,createPreviewHistory,
    isPreviewEnabled:()=>context.enabled,
-   window:{faCompetitionRoute:{get:()=>({...route})},fcAppRenderLanguage(){}},
+   window:{fcCompetitionRoute:{get:()=>({...route})},fcAppRenderLanguage(){}},
    document:{documentElement:{dataset:{}},getElementById:()=>panel,createElement(tag){created++;return element(tag)},createTextNode(text){return {...element('#text'),textContent:text}}},
    fetch:()=>new Promise(resolve=>release=resolve),console:{error(...args){errors.push(args.map(String).join(' '))}}};
   const api=runInNewContext(client.slice(start,end)+';({renderHistoryPreview,clearHistoryPreview})',context);
@@ -223,7 +223,7 @@ function chromeBinary(){
 // Exercise the shipped consumers through their public context API. Only network
 // responses and publication timing are controlled; DOM/renderers remain real.
 test('A04 browser baseline: public routes, provider states, delayed publications and locales',{timeout:240000},async t=>{
- const binary=chromeBinary(),dir=mkdtempSync(join(tmpdir(),'fa-a04-browser-'));
+ const binary=chromeBinary(),dir=mkdtempSync(join(tmpdir(),'fc-a04-browser-'));
  const staged=join(dir,'public'),allowed=new Set(stagePublicArtifact(repositoryRoot,staged));
  const delayedSources=new Map();
  const requests=[],mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
@@ -266,8 +266,8 @@ test('A04 browser baseline: public routes, provider states, delayed publications
     await visit(origin,entry.id);
     assert.deepEqual(await snapshot(),{id:entry.id,season:1,data:null,stats:[],fixtures:[],qualified:entry.category==='domestic'?'false':null,history:[]});
     for(const view of ['fixtures','history']){
-     await run('window.faCompetitionRoute.set({view:'+JSON.stringify(view)+'})');
-     assert.equal(await run('window.faCompetitionRoute.get().view'),view);
+     await run('window.fcCompetitionRoute.set({view:'+JSON.stringify(view)+'})');
+     assert.equal(await run('window.fcCompetitionRoute.get().view'),view);
      const observed=await snapshot();assert.equal(observed.data,null);assert.deepEqual(observed.fixtures,[]);assert.deepEqual(observed.history,[]);
     }
    }
@@ -319,7 +319,7 @@ test('A04 browser baseline: public routes, provider states, delayed publications
    assert.equal((await snapshot()).qualified,'true','completed prior season actually populated Postseason');
    const bracket=()=>run("document.getElementById('app-postseason-bracket').innerHTML");
    assert.ok(await run("document.querySelectorAll('#app-postseason-bracket [data-club-crest]').length>0"));
-   await run(`window.__a04Publications=0;addEventListener('fc:competition-context-change',e=>{if(e.detail.seasonData)window.__a04Publications++});window.__a04Lease=window.fcCompetitionContext.revision;window.__a04Pending=new Promise(resolve=>window.__a04Release=resolve).then(data=>window.fcCompetitionContextApi.replaceSeasonData(data,window.__a04Lease));window.faCompetitionRoute.set({season:'2'});`);
+   await run(`window.__a04Publications=0;addEventListener('fc:competition-context-change',e=>{if(e.detail.seasonData)window.__a04Publications++});window.__a04Lease=window.fcCompetitionContext.revision;window.__a04Pending=new Promise(resolve=>window.__a04Release=resolve).then(data=>window.fcCompetitionContextApi.replaceSeasonData(data,window.__a04Lease));window.fcCompetitionRoute.set({season:'2'});`);
    await wait('window.fcCompetitionContext.seasonData?.season===2&&window.fcCompetitionContext.seasonData?.statistics?.overview?.matchesPlayed===120');
    const before=await snapshot(),beforeBracket=await bracket(),publications=await run('window.__a04Publications'),b=before.data;
    assert.equal(before.fixtures.length,8);assert.equal(before.stats[0],'120');assert.equal(before.qualified,'false');
@@ -358,12 +358,12 @@ test('A04 browser baseline: public routes, provider states, delayed publications
     assert.deepEqual(await records(),approved,'world time cannot rewrite canonical History');
     assert.equal(await run('location.href'),historicalUrl);assert.equal(await run('window.fcCompetitionContext.revision'),revision);
     // Same-document browser history plus an actual provider revision change creates an ABA lease.
-    await run("window.faCompetitionRoute.set({view:'stats'});window.fcCompetitionContextApi.clearSeasonData()");
+    await run("window.fcCompetitionRoute.set({view:'stats'});window.fcCompetitionContextApi.clearSeasonData()");
     assert.equal(await put(seasonData(1,30)),true);
-    await run('history.back()');await wait("window.faCompetitionRoute.get().view==='fixtures'");
+    await run('history.back()');await wait("window.fcCompetitionRoute.get().view==='fixtures'");
     assert.equal(await run('location.href'),historicalUrl);
-    await run('history.forward()');await wait("window.faCompetitionRoute.get().view==='stats'");
-    await run('history.back()');await wait("window.faCompetitionRoute.get().view==='fixtures'");
+    await run('history.forward()');await wait("window.fcCompetitionRoute.get().view==='stats'");
+    await run('history.back()');await wait("window.fcCompetitionRoute.get().view==='fixtures'");
     assert.ok(await run('window.fcCompetitionContext.revision>window.__a06Lease'));
     const current=await snapshot(),currentRecords=await records(),publications=await run('window.__a06Publications');
     assert.equal(current.data.statistics.overview.matchesPlayed,240,'newer provider data actually committed');

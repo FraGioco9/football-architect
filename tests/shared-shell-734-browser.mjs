@@ -13,7 +13,7 @@ const grants={permissions:['admin.access','admin.world.read']};
 const denial={error:{code:'unauthorized'}};
 const bytes=value=>Buffer.byteLength(JSON.stringify(value));
 
-export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
+export async function verifySharedShellNetwork(browser,{engine='chromium',expectNavigationPreview=true}={}){
  const observations=[];
  for(const authorized of [false,true]){
   const context=await browser.newContext({viewport:{width:390,height:844},
@@ -37,8 +37,8 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
   });
   await context.addInitScript(()=>{
    sessionStorage.setItem('football-conductor:debug-enabled','off');
-   window.__faShellPageshow=[];
-   window.addEventListener('pageshow',event=>window.__faShellPageshow.push(event.persisted));
+   window.__fcShellPageshow=[];
+   window.addEventListener('pageshow',event=>window.__fcShellPageshow.push(event.persisted));
   });
   await page.route('**/api/**',route=>{
    const url=new URL(route.request().url()),path=url.pathname;
@@ -146,12 +146,25 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    stage='persistent-pilot';
    if(authorized)await page.setViewportSize({width:1280,height:800});
    await page.waitForFunction(()=>document.documentElement.dataset.persistentNavigation==='ready');
-   const localClub=await page.evaluate(()=>{
-    const controls=window.faNavigationPreview?.controls;
-    if(!controls)return false;
-    controls.find(control=>control.id==='navigation-preview')?.onChange('President');
-    return !!window.faNavigationPreview.current()?.club;
-   });
+   // The loopback DEV lane must exercise the managed-club branch, not
+   // silently skip it when the navigation preview global is missing.
+   const previewContract=await page.evaluate(()=>({canonical:typeof window.fcNavigationPreview!=='undefined',retired:typeof window.faNavigationPreview!=='undefined'}));
+   assert.deepEqual(previewContract,{canonical:expectNavigationPreview,retired:false},'navigation preview matches the expected DEV/public mode');
+   const managedPath=expectNavigationPreview?await page.evaluate(()=>{
+    const preview=window.fcNavigationPreview;
+    preview.controls.find(control=>control.id==='navigation-preview').onChange('President');
+    preview.controls.find(control=>control.id==='navigation-team').onChange('IT-1');
+    return preview.current()?.club?.path??null;
+   }):null;
+   const localClub=managedPath!==null;
+   let managedRosterVisited=false;
+   if(expectNavigationPreview){
+    assert.equal(managedPath,'/clubs/it/1','explicitly choose a managed club visited below');
+    await page.waitForFunction(path=>document.querySelector('[data-shell-context] a')?.getAttribute('href')===path+'/overview'&&
+     document.querySelector('[data-shell-item="roster"]')?.getAttribute('href')===path+'/roster',managedPath);
+   }else{
+    assert.equal(await page.locator('[data-shell-context] a,[data-shell-item="roster"]').count(),0,'public shell has no DEV managed-club fixture');
+   }
    await page.evaluate(()=>{
     const selectors=['#shell-sidebar','.fc-shell-topbar','.app-brand-symbol',
      '#app-search-trigger','#app-nav-calendar','#app-nav-profile','#main-content'];
@@ -167,7 +180,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    const assertPersistent=async path=>{
     await page.waitForFunction(path=>location.pathname===path&&
       document.documentElement.dataset.persistentRoute===path&&
-      !!document.querySelector(path.startsWith('/profile/')?'[data-user-profile]:not([hidden])':path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fa-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
+      !!document.querySelector(path.startsWith('/profile/')?'[data-user-profile]:not([hidden])':path.startsWith('/competitions/')?'#app-divisions:not([hidden]) > .app-competition-tabs':({ '/dashboard':'.fc-dashboard-overview','/transfers':'#app-transfers:not([hidden])','/clubs':'#app-divisions:not([hidden]) #nav01-clubs','/clubs/it/1/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/1/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/overview':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/roster':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/fixtures':'#app-divisions:not([hidden]) #club-page','/clubs/it/2/history':'#app-divisions:not([hidden]) #club-page','/competitions':'#app-divisions.app-world-view:not([hidden])','/players':'#app-divisions:not([hidden]) .app-players-table','/players/42':'[data-player-detail-mode="public"]:not([hidden])','/players/43':'[data-player-detail-mode="public"]:not([hidden])','/matches':'.matches-directory:not([hidden])','/matches/42':'[data-match-detail]:not([hidden])','/matches/43':'[data-match-detail]:not([hidden])','/history':'#world-history:not([hidden])','/settings':'#app-settings:not([hidden])','/calendar':'#app-calendar:not([hidden]) #world-calendar' })[path]),path);
     const identity=await page.evaluate(()=>window.__persistentNodes?.every(([selector,node])=>
       !!node&&node.isConnected&&document.querySelector(selector)===node));
     assert.equal(identity,true,'same shell, logo, controls and main '+path+
@@ -179,13 +192,18 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
       assert.equal(await page.locator('#shell-sidebar .fc-shell-link[aria-current="page"]').count(),0,'public Profile is not Account or Dashboard');
     }else if(path.startsWith('/clubs/')){
       const selection=await page.evaluate(path=>{
-        const managed=window.faNavigationPreview?.current?.()?.club?.path;
+        const managed=window.fcNavigationPreview?.current?.()?.club?.path??null;
         const expected=managed&&path===managed+'/roster'?['roster']:[];
         const actual=[...document.querySelectorAll('#shell-sidebar .fc-shell-link[aria-current="page"]')].map(el=>el.dataset.shellItem||el.id||'directory');
         const clubs=document.querySelector('[data-nav01-clubs]');
-        return {expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
+        return {managed,expected,actual,clubsActive:clubs.classList.contains('is-active')||clubs.hasAttribute('aria-current')};
       },path);
+      assert.equal(selection.managed,managedPath,'managed club survives navigation '+path);
       assert.deepEqual(selection.actual,selection.expected,'exact managed Roster selection '+path);
+      if(managedPath&&path===managedPath+'/roster'){
+       assert.deepEqual(selection.actual,['roster'],'managed-club Roster must actually be selected');
+       managedRosterVisited=true;
+      }
       assert.equal(selection.clubsActive,false,'Club detail does not select Clubs directory '+path);
     }else{
       assert.equal(await page.locator(active).getAttribute('aria-current'),'page','correct selected route '+path);
@@ -336,27 +354,27 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await assertDivisionLogos();
    await page.locator('#app-divisions a[href*="/competitions/it-1/standings"]').first().click();
    await assertPersistent('/competitions/it-1/standings');
-   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1'&&!!window.faCompetitionRoute);
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1'&&!!window.fcCompetitionRoute);
    const compRoot=await page.locator('#app-divisions').elementHandle();
    assert.equal(await page.locator('#app-competition-badge').evaluate(node=>!!node.shadowRoot?.querySelector('svg path')),true);
    for(const view of ['fixtures','stats','history','rewards']){
     await page.locator('#competition-tab-'+view).click();
     await assertPersistent('/competitions/it-1/'+view);
-    await page.waitForFunction(view=>window.faCompetitionRoute?.get().view===view,view);
+    await page.waitForFunction(view=>window.fcCompetitionRoute?.get().view===view,view);
     assert.equal(await compRoot.evaluate(node=>node===document.getElementById('app-divisions')),true,'same competition root '+view);
    }
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/history');
    await page.goForward({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
    await page.evaluate(()=>{const a=document.createElement('a');a.id='qa-comp-link';a.href='/competitions/int-1/fixtures?season=1&matchday=quarterfinals';a.textContent='Cup';document.querySelector('#competition-panel-rewards').prepend(a);});
    await page.locator('#qa-comp-link').click();await assertPersistent('/competitions/int-1/fixtures');
-   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='int-1'&&window.faCompetitionRoute?.get().view==='fixtures');
+   await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='int-1'&&window.fcCompetitionRoute?.get().view==='fixtures');
    assert.equal(await compRoot.evaluate(node=>node.isConnected),false,'cross-competition disposes old root');
    assert.equal(await page.locator('[data-standings-subview="last5"]').evaluate(node=>node.hidden),true);
    await page.goBack({waitUntil:'commit',timeout:30000});await assertPersistent('/competitions/it-1/rewards');
    await page.waitForFunction(()=>window.fcCompetitionContext?.definition.id==='IT-1');
    if(!authorized)await page.locator('#shell-menu').click();
    await page.locator('#app-nav-dashboard').click();await assertPersistent('/dashboard');
-   assert.equal(await page.evaluate(()=>!window.faCompetitionRoute&&!window.fcCompetitionContextApi&&!window.faStandingsLoading&&!document.querySelector('base[href^="/competitions/"]')),true,'competition globals and metadata retired');
+   assert.equal(await page.evaluate(()=>!window.fcCompetitionRoute&&!window.fcCompetitionContextApi&&!window.fcStandingsLoading&&!document.querySelector('base[href^="/competitions/"]')),true,'competition globals and metadata retired');
    // The directory mount reproduces URL-dependent view/group skeleton and
    // closes its own popover when departing, without changing shared nodes.
    if(!authorized)await page.locator('#shell-menu').click();
@@ -508,7 +526,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await page.locator('#app-search-input').press('Enter');
    await assertPersistent('/competitions/it-1/standings');
    assert.equal(await page.locator('#app-search-dialog').evaluate(node=>node.open),false);
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get().view==='standings');
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get().view==='standings');
    const searchCompetitionRoot=await page.locator('#app-divisions').elementHandle();
    await page.locator('#competition-tab-fixtures').click();await assertPersistent('/competitions/it-1/fixtures');
    await page.locator('#app-search-trigger').click();
@@ -545,8 +563,13 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    }finally{releaseSlow();await page.unroute('**/transfers',holdTransfer)}
    assert.equal(count(stage,'/api/world'),0,'persistent navigation does not remount world clock');
    assert.equal(count(stage,'/api/account/permissions'),0,'persistent navigation does not remount account/admin shell');
-   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub});
-   if(localClub)await page.evaluate(()=>window.faNavigationPreview.reset());
+   assert.equal(managedRosterVisited,expectNavigationPreview,'managed-club Roster branch exercised in DEV only');
+   observations.push({case:'persistent-pilot',viewport:authorized?'desktop':'mobile',sameShellNodes:true,history:true,localClub,managedRosterVisited});
+   if(localClub){
+     await page.evaluate(()=>window.fcNavigationPreview.reset());
+     await page.waitForFunction(()=>window.fcNavigationPreview.current()===null&&
+      !document.querySelector('[data-shell-context] a,[data-shell-item="roster"]'));
+    }
    // A deliberately failed public document GET must fall back exactly once
    // to the native document, not leave a half-mounted shell or stale page.
    stage='persistent-fallback';
@@ -556,7 +579,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
     const nativeRead=page.waitForRequest(request=>request.isNavigationRequest()&&request.frame()===page.mainFrame()&&new URL(request.url()).pathname==='/transfers',{timeout:15000});
     await page.evaluate(()=>{const a=document.createElement('a');a.id='qa-fallback-route';a.href='/transfers';a.textContent='Transfers';document.querySelector('#app-dashboard').prepend(a)});
     await page.locator('#qa-fallback-route').click();await nativeRead;
-    await page.waitForFunction(()=>location.pathname==='/transfers'&&!!document.querySelector('.fa-transfers')&&!window.__persistentNodes);
+    await page.waitForFunction(()=>location.pathname==='/transfers'&&!!document.querySelector('.fc-transfers')&&!window.__persistentNodes);
     assert.equal(fallbackEvidence.length,1,'one bounded native fallback');
     assert.match(fallbackEvidence[0],/\/dashboard \/transfers push prepare:document/);
     await ready();
@@ -617,7 +640,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium'}={}){
    await worldBack;await ready();
    await page.waitForTimeout(200);
    const bfcache=await page.evaluate(()=>
-    (window.__faShellPageshow||[]).includes(true));
+    (window.__fcShellPageshow||[]).includes(true));
    assert.equal(count(stage,'/api/world'),1,'Back revalidates canonical world');
    assert.equal(count(stage,'/api/account/permissions'),0,'Back reuses validated UI hint');
    assert.equal(apiCount(stage),1,'Back API count');

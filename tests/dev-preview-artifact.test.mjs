@@ -12,7 +12,7 @@ import {ARTIFACT_CONTRACTS,DEBUG_SEASONS,assertArtifactContract,planProtectedDeb
  assertProtectedDebugArtifact,stageProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 function sandbox() {
- const root=mkdtempSync(join(tmpdir(),"fa-protected-debug-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-protected-debug-"));
  const debugRoot=join(root,"fixtures");
  mkdirSync(join(debugRoot,"tools"),{recursive:true});
  for(const [name,content] of [
@@ -247,7 +247,7 @@ test("DEBUG-SEASONS-02: standings route resolver preserves Seasons 1–4 for the
   const url=new URL("https://example.test/competitions/it-1?season="+season);
   return runInNewContext("let routeSeasonOverride="+JSON.stringify(override)+";\n"+script+"\nselectedSeason()",{
    URL,URLSearchParams,debugSeason:1,document:{documentElement:{dataset:{fcDevSeasons:data}}},
-   window:{location:{href:url.href},faCompetitionRoute:{get:()=>({season:routed})}},
+   window:{location:{href:url.href},fcCompetitionRoute:{get:()=>({season:routed})}},
    location:{href:url.href,search:url.search}
   });
  };
@@ -315,8 +315,8 @@ test('FIXTURES prepaint progress is injected only for enabled local/protected De
   const values={'football-conductor:standings-dev-season':'3','football-conductor:standings-dev-matchdays':'16','football-conductor:calendar-dev-world-day':'28','football-conductor:debug-enabled':disabled?'off':'on'};
   runInNewContext(script,{window,document:{documentElement:{dataset}},sessionStorage:{getItem:key=>values[key]??null}});
   assert.equal(dataset.fcDevCurrentSeason,'3');
-  if(disabled)assert.equal(window.faFixturesInitialProgress,undefined);
-  else assert.deepEqual(JSON.parse(JSON.stringify(window.faFixturesInitialProgress)),{currentSeason:3,matchdays:16,day:28});
+  if(disabled)assert.equal(window.fcFixturesInitialProgress,undefined);
+  else assert.deepEqual(JSON.parse(JSON.stringify(window.fcFixturesInitialProgress)),{currentSeason:3,matchdays:16,day:28});
  }
 });
 
@@ -331,14 +331,14 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
   runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,document:{documentElement:{dataset}},sessionStorage});
   assert.equal(window.fcDebugEnabled,expected,'stored='+stored);
   assert.equal(dataset.fcHistoryStatic,'false');
-  assert.equal(window.faFixturesInitialProgress===undefined,!expected);
+  assert.equal(window.fcFixturesInitialProgress===undefined,!expected);
  }
  const window={};
  runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{getItem(){throw Error('blocked')}}});
  assert.equal(window.fcDebugEnabled,false,'blocked session storage must not enable Debug');
  const noStorage={},dataset={};
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window:noStorage,document:{documentElement:{dataset}},sessionStorage:{getItem(){throw Error('blocked')}}});
- assert.equal(noStorage.faFixturesInitialProgress,undefined);
+ assert.equal(noStorage.fcFixturesInitialProgress,undefined);
  assert.equal(dataset.fcHistoryStatic,'false');
 });
 
@@ -351,7 +351,7 @@ test('protected Debug bootstrap migrates validated legacy state, without overrid
  const sessionStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const window={},dataset={};runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,sessionStorage,document:{documentElement:{dataset}}});
- assert.equal(window.fcDebugEnabled,true);assert.equal(dataset.fcDevCurrentSeason,'3');assert.equal(window.faFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
+ assert.equal(window.fcDebugEnabled,true);assert.equal(dataset.fcDevCurrentSeason,'3');assert.equal(window.fcFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
  values.set(key+'debug-enabled','off');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});assert.equal(window.fcDebugEnabled,false);
  values.delete(key+'debug-enabled');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{...sessionStorage,setItem(){throw Error('blocked')}}});assert.equal(window.fcDebugEnabled,false);assert.equal(values.get(old+'debug-enabled'),'on');
 });
