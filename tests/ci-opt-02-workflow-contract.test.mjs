@@ -68,12 +68,12 @@ test('explicit final verification on a Draft PR opts Site and Browser into full 
 test('CI browser provisioning limits OS mirror stalls but still runs real pinned engines',()=>{
  const admin=workflow;
  const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
- assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fa-player-browser\/node_modules\/\.bin\/playwright" install --with-deps "\$ENGINE"/);
- assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fa-lifecycle-browser\/node_modules\/\.bin\/playwright" install --with-deps chromium/);
+ assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-player-browser\/node_modules\/\.bin\/playwright" install --with-deps "\$ENGINE"/);
+ assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-lifecycle-browser\/node_modules\/\.bin\/playwright" install --with-deps chromium/);
  assert.match(browser,/timeout 120s npx playwright install --with-deps chromium webkit/);
  assert.match(browser,/npx playwright install chromium webkit/);
- assert.match(admin,/"\$RUNNER_TEMP\/fa-player-browser\/node_modules\/\.bin\/playwright" install "\$ENGINE"/);
- assert.match(admin,/"\$RUNNER_TEMP\/fa-lifecycle-browser\/node_modules\/\.bin\/playwright" install chromium/);
+ assert.match(admin,/"\$RUNNER_TEMP\/fc-player-browser\/node_modules\/\.bin\/playwright" install "\$ENGINE"/);
+ assert.match(admin,/"\$RUNNER_TEMP\/fc-lifecycle-browser\/node_modules\/\.bin\/playwright" install chromium/);
  assert.doesNotMatch(admin+browser,/PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|continue-on-error:\s*true/);
 });
 
@@ -121,13 +121,13 @@ test('CI-ARCH-01 separates the exceptional full opening from ordinary operator t
  assert.match(standard,/committed prepare and idempotency outcome survive/);
  assert.match(standard,/opening world local plan and receipts survive/);
  assert.doesNotMatch(standard,/opening world end-to-end:|rehearsePublishedLifecycle|opening-world-full-rehearsal/);
- assert.match(manual,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
+ assert.match(manual,/FC_RUN_OPENING_WORLD_FULL_REHEARSAL!==\x27[1]\x27/);
  assert.match(manual,/opening world end-to-end: audited 150 \+ 6250/);
  assert.match(manual,/await rehearsePublishedLifecycle\(/);
  assert.equal(inventory['backend/tests/opening-world-full-rehearsal.mts'],'manual');
  assert.doesNotMatch(packageScripts['test:operator'],/opening-world-full-rehearsal/);
  assert.match(archive,/backend\/tests\/opening-world-full-rehearsal\.mts/);
- assert.match(archive,/FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
+ assert.match(archive,/FC_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'/);
  // The historical tool is available only through explicit manual invocation.
  assert.doesNotMatch(workflow,/Execute isolated economic rehearsal|ci-economic-inputs\.cjs/);
  assert.match(workflow,/Verify ongoing-world lifecycle without bootstrap/);
@@ -170,4 +170,75 @@ test('isolated lifecycle uses an independent runner and keeps exactly one lifecy
  assert.doesNotMatch(foundation,/Verify ongoing-world lifecycle without bootstrap/);
  assert.match(foundation,/--exclude tests\/lineup-season56-e2e-runtime\.test\.ts/);
  assert.match(workflow,/Ongoing-world runs in isolated job/);
+});
+
+test('C03b canonical diagnostic opt-ins preserve isolated boundaries and reject retired settings',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const consumers=[
+  ['tests/club-pages-browser.test.mjs','FC_CLUB_QA_DIR'],
+  ['backend/tests/daily-progression-full-rehearsal.mts','FC_RUN_DAILY_PROGRESSION_SCALE','FC_DAILY_SCALE_CLUBS','FC_RUN_PUBLIC_PROGRESSION_READ_SCALE'],
+  ['backend/tests/opening-world-full-rehearsal.mts','FC_RUN_OPENING_WORLD_FULL_REHEARSAL'],
+  ['tests/admin-world-lifecycle-runner.mts','FC_LOCAL_API_AUDIT'],
+  ['match-engine/tests/small-sided-lab.test.mjs','FC_MATCH_ENGINE_DEEP_RESEARCH']
+ ];
+ for(const [path,...flags] of consumers){
+  const source=read(path);
+  for(const flag of flags){
+   const retired=flag.replace(/^FC_/,'FA_');
+   assert.ok(source.includes('process.env.'+flag),path+' canonical '+flag);
+   assert.ok(source.includes('process.env.'+retired+'!==undefined'),path+' rejects retired '+retired);
+   assert.equal(source.split('process.env.'+retired).length,2,path+' no retired activation/alias');
+  }
+ }
+ const scale=read('.github/workflows/d12-f4-progression-scale.yml');
+ assert.match(scale,/branches:\s*\n\s*- feat\/d12-f4-lifecycle-event-integration/);
+ assert.match(scale,/github\.ref == 'refs\/heads\/feat\/d12-f4-lifecycle-event-integration'/);
+ assert.match(scale,/FC_RUN_DAILY_PROGRESSION_SCALE: '1'/);
+ assert.match(scale,/FC_DAILY_SCALE_CLUBS: '256'/);
+ assert.doesNotMatch(scale,/workflow_dispatch|pull_request|FC_RUN_PUBLIC_PROGRESSION_READ_SCALE|--remote/);
+ const runner=read('tools/ci-opt-01-node-runner.mjs');
+ for(const list of ['forbiddenHeavyEnv','forbidden']){
+  const declaration=runner.split('const '+list+'=[')[1]?.split('];')[0];
+  assert.ok(declaration,list);
+  for(const flag of ['FC_CLUB_QA_DIR','FC_CLUB_QA_DIR'.replace(/^FC_/,'FA_'),'CLUB_FIXTURES_QA_DIR'])assert.ok(declaration.includes("'"+flag+"'"),list+' '+flag);
+ }
+});
+
+test('C03c separates private runner paths from retained evidence protocols',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const legacy='f'+'a-',legacyUpper='F'+'A_';
+ for(const [path,pairs] of [
+  ['landing-checks.yml',[['impact-plan',3],['public-inventory',3],['historical-player',2]]],
+  ['admin-world-checks.yml',[['impact-plan',3],['player-browser',7],['lifecycle-browser',4]]],
+  ['ci-periodic-full.yml',[['player-browser',7],['lifecycle-browser',4]]],
+  ['int24-browser-qa.yml',[['impact-plan',3]]],
+  ['manual-debug-manifest-hash.yml',[['debug-manifest-',1]]]
+ ]){
+  const source=read('.github/workflows/'+path);
+  for(const [suffix,count] of pairs){
+   assert.equal(source.split('fc-'+suffix).length-1,count,path+' paired scratch path '+suffix);
+   assert.ok(!source.includes(legacy+suffix),path+' retired scratch path '+suffix);
+  }
+ }
+ const directory=legacy+'ci-artifacts';
+ for(const [path,n] of [
+  ['.github/workflows/landing-checks.yml',8],
+  ['.github/workflows/admin-world-checks.yml',4],
+  ['.github/workflows/ci-periodic-full.yml',7],
+  ['.github/workflows/ci-diagnostics.yml',19],
+  ['.github/workflows/int24-browser-qa.yml',1],
+  ['tools/ci-run.mjs',1],
+  ['tests/generator-windows.test.mjs',1],
+  ['tests/admin-world-lifecycle-runner.mts',1]
+ ])assert.equal(read(path).split(directory).length-1,n,path+' retained diagnostic directory');
+ assert.equal(read('.github/workflows/ci-diagnostics.yml').split(legacy+'official-trial-01').length-1,8,'retained deterministic trial seed');
+ assert.ok(read('tools/ci-run.mjs').includes('process.env.FC_CI_REPORT_DIR||'));
+ const perf=read('tools/benchmark-standings-first-paint.mjs');
+ for(const marker of ['PERF ','PERF_SUMMARY '])assert.ok(perf.includes(legacyUpper+marker));
+ assert.ok(read('tests/theme-browser.test.mjs').includes(legacyUpper+'VISUAL_FRAME|'));
+ const browser=read('.github/workflows/int24-browser-qa.yml');
+ assert.ok(browser.includes('int24-browser-artifacts/'));
+ assert.ok(browser.includes('/tmp/int24-preview.log'));
+ assert.ok(read('.github/workflows/landing-checks.yml').includes('path: '+legacy+'trusted-public'));
+ assert.ok(read('.github/workflows/admin-world-checks.yml').includes('path: '+legacy+'trusted-base'));
 });

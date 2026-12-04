@@ -20,7 +20,7 @@ async function run(){
   symlinkSync(resolve('backend/node_modules'),join(tree,'backend/node_modules'),'dir');
   const child=spawn(process.execPath,['--experimental-strip-types','--test','--test-reporter=tap',
    '--test-name-pattern=^opening world end-to-end:', 'tests/opening-world-full-rehearsal.mts'],
-   {cwd:join(tree,'backend'),env:{...process.env,FA_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'},stdio:['ignore','pipe','inherit']});
+   {cwd:join(tree,'backend'),env:{...process.env,FC_RUN_OPENING_WORLD_FULL_REHEARSAL:'1'},stdio:['ignore','pipe','inherit']});
   const closed=once(child,'close');let executed=false;
   for await(const line of createInterface({input:child.stdout})){
    console.log(line);

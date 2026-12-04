@@ -79,9 +79,10 @@ test("saved Light applies before document-ready, persists, and follows other tab
   s.buttons[0].handlers.click();
   assert.equal(s.storage.get("football-conductor:theme"),"dark");
   assert.equal(s.img.src,"../../assets/brand/symbol-dark.svg");
+  s.storage.set("football-conductor:theme","light");
   s.events.storage({key:"football-conductor:theme",newValue:"light"});
   assert.equal(s.attrs["data-theme"],"light");
-  assert.equal(s.storage.get("football-conductor:theme"),"dark");
+  assert.equal(s.storage.get("football-conductor:theme"),"light");
   assert.equal(s.buttons[1].attrs["aria-pressed"],"true");
   assert.equal(typeof s.window.fcThemeRebind,"function");
   assert.doesNotThrow(()=>s.window.fcThemeRebind());
@@ -156,4 +157,30 @@ test("legacy login return is validated, migrated and consumed once",()=>{
   assert.equal(both.returns.size,0);
   both.window.fcLoginReturn.remember();assert.equal(both.returns.get(key),"/calendar?season=2");
   both.returns.set(old,"/dashboard");both.window.fcLoginReturn.clear();assert.equal(both.returns.size,0);
+});
+
+test("C02 mixed-version theme events follow validated current storage and preserve canonical priority",()=>{
+  const key="football-conductor:theme",old="football-architect:theme";
+  const s=boot(undefined,false,{canonical:"dark"});
+  s.storage.set(old,"light");s.events.storage({key:old,newValue:"light"});
+  assert.equal(s.attrs["data-theme"],"dark");
+  assert.equal(s.storage.get(key),"dark");
+  s.storage.delete(key);s.events.storage({key,newValue:null});
+  assert.equal(s.attrs["data-theme"],"light");
+  assert.equal(s.storage.get(key),"light");
+  assert.equal(s.storage.has(old),false);
+  // A queued stale event must not override the current canonical value.
+  s.events.storage({key,newValue:"dark"});assert.equal(s.attrs["data-theme"],"light");
+  s.storage.clear();s.events.storage({key:null});assert.equal(s.attrs["data-theme"],"dark");
+  s.storage.set(old,"light");s.events.storage({key:old,newValue:"light",storageArea:{}});
+  assert.equal(s.attrs["data-theme"],"dark");
+  s.events.storage({key:old,newValue:"light"});assert.equal(s.attrs["data-theme"],"light");
+  const denied=boot(undefined,false,{writeBlocked:true});
+  denied.storage.set(old,"light");denied.events.storage({key:old,newValue:"light"});
+  assert.equal(denied.attrs["data-theme"],"light");
+  assert.equal(denied.storage.has(key),false);
+  assert.equal(denied.storage.get(old),"light");
+  const blocked=boot(undefined,true);blocked.buttons[1].handlers.click?.();
+  blocked.events.DOMContentLoaded();blocked.buttons[1].handlers.click();
+  blocked.events.storage({key,newValue:"dark"});assert.equal(blocked.attrs["data-theme"],"light");
 });

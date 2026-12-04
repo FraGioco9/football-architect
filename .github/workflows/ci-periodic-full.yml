@@ -242,20 +242,20 @@ jobs:
         env:
           ENGINE: ${{ matrix.engine }}
         run: |
-          npm install --prefix "$RUNNER_TEMP/fa-player-browser" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          npm install --prefix "$RUNNER_TEMP/fc-player-browser" --no-package-lock --no-audit --no-fund playwright@1.58.2
           if [ "$PLAYWRIGHT_BROWSERS_PATH" = /ms-playwright ]; then
             # Official Playwright image has native libraries and binaries preinstalled.
-            "$RUNNER_TEMP/fa-player-browser/node_modules/.bin/playwright" install "$ENGINE"
-          elif ! timeout 120s "$RUNNER_TEMP/fa-player-browser/node_modules/.bin/playwright" install --with-deps "$ENGINE"; then
+            "$RUNNER_TEMP/fc-player-browser/node_modules/.bin/playwright" install "$ENGINE"
+          elif ! timeout 120s "$RUNNER_TEMP/fc-player-browser/node_modules/.bin/playwright" install --with-deps "$ENGINE"; then
             echo "::warning::Ubuntu APT bootstrap unavailable; installing pinned browser without retrying OS packages"
-            "$RUNNER_TEMP/fa-player-browser/node_modules/.bin/playwright" install "$ENGINE"
+            "$RUNNER_TEMP/fc-player-browser/node_modules/.bin/playwright" install "$ENGINE"
           fi
       - name: Verify account matrix
         if: matrix.suite == 'account'
         env:
           FC_AUTH_BROWSER: ${{ matrix.engine }}
-          FC_ACCOUNT_PLAYWRIGHT: ${{ runner.temp }}/fa-player-browser/node_modules/playwright/index.mjs
-          FC_PLAYER_PLAYWRIGHT: ${{ runner.temp }}/fa-player-browser/node_modules/playwright/index.mjs
+          FC_ACCOUNT_PLAYWRIGHT: ${{ runner.temp }}/fc-player-browser/node_modules/playwright/index.mjs
+          FC_PLAYER_PLAYWRIGHT: ${{ runner.temp }}/fc-player-browser/node_modules/playwright/index.mjs
         run: |
           for suite in tests/player-safe-return-browser.mjs tests/account-pages-browser.mjs tests/account-feedback-browser.mjs tests/account-usability-browser.mjs tests/control-focus-browser.mjs tests/profile-navigation-browser.mjs tests/account-interaction-browser.mjs tests/account-layout-browser.mjs tests/competition-season-zero-club-links-browser.mjs; do
             node tools/ci-run.mjs "account-${{ matrix.engine }}-${suite##*/}" -- node "$suite"
@@ -263,7 +263,7 @@ jobs:
       - name: Verify dedicated Admin access and Settings isolation
         if: matrix.suite == 'admin'
         timeout-minutes: 20
-        run: FC_ADMIN_ENGINE="${{ matrix.engine }}" FC_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fa-player-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs admin-settings -- node --experimental-strip-types tests/admin-settings-browser.mjs
+        run: FC_ADMIN_ENGINE="${{ matrix.engine }}" FC_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fc-player-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs admin-settings -- node --experimental-strip-types tests/admin-settings-browser.mjs
       - name: Upload account diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
@@ -311,14 +311,14 @@ jobs:
           key: ${{ runner.os }}-playwright-chromium-1.58.2
       - name: Install isolated lifecycle browser tooling
         run: |
-          npm install --prefix "$RUNNER_TEMP/fa-lifecycle-browser" --no-package-lock --no-audit --no-fund playwright@1.58.2
-          if ! timeout 120s "$RUNNER_TEMP/fa-lifecycle-browser/node_modules/.bin/playwright" install --with-deps chromium; then
+          npm install --prefix "$RUNNER_TEMP/fc-lifecycle-browser" --no-package-lock --no-audit --no-fund playwright@1.58.2
+          if ! timeout 120s "$RUNNER_TEMP/fc-lifecycle-browser/node_modules/.bin/playwright" install --with-deps chromium; then
             echo "::warning::Ubuntu APT bootstrap unavailable; installing pinned Chromium without retrying OS packages"
-            "$RUNNER_TEMP/fa-lifecycle-browser/node_modules/.bin/playwright" install chromium
+            "$RUNNER_TEMP/fc-lifecycle-browser/node_modules/.bin/playwright" install chromium
           fi
       - name: Verify unified Admin two-season lifecycle with real local Worker and D1
         timeout-minutes: 10
-        run: FC_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fa-lifecycle-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs 19-admin-world-checks -- node --experimental-strip-types tests/admin-world-lifecycle-runner.mts
+        run: FC_ADMIN_PLAYWRIGHT="$RUNNER_TEMP/fc-lifecycle-browser/node_modules/playwright/index.mjs" node tools/ci-run.mjs 19-admin-world-checks -- node --experimental-strip-types tests/admin-world-lifecycle-runner.mts
       - name: Upload CI diagnostic evidence
         if: always()
         uses: actions/upload-artifact@v4
