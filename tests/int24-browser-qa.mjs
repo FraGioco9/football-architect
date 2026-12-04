@@ -573,6 +573,7 @@ try {
       panel:visible(panel),season:!!season,context:!!window.fcCompetitionContext,
       rules:!!rules&&rules.querySelectorAll('.app-rules-section').length>0,
       skeleton:!!shell&&visible(shell)&&shell.querySelectorAll('.app-skeleton-bar').length>0,
+      speculativeCards:!!shell&&[...shell.querySelectorAll('.app-competition-stat-card,.fc-awards-card')].some(visible),
       route:document.documentElement.dataset.competitionView===view};
    },view);
    assert.ok(initial.title,'known competition title before manifest '+path);
@@ -584,7 +585,10 @@ try {
    assert.equal(initial.context,false,'manifest truly intercepted '+path);
    assert.equal(initial.route,true,'route view set before provider '+path);
    if(view==='rules')assert.equal(initial.rules,true,'full static Rules before manifest '+path);
-   else assert.equal(initial.skeleton,true,'reserved layout instead of blank view '+path);
+   else {
+    assert.equal(initial.skeleton,true,'reserved shell instead of blank view '+path);
+    assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
+   }
    release();
    await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.fcCompetitionRoute?.get,slug);
    const hydrated=await page.evaluate(view=>({

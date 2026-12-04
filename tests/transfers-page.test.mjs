@@ -105,3 +105,11 @@ test('Transfers contains the canonical generated template',()=>{
  const content=read('templates/transfers-content.html').replace(/\r\n/g,'\n').replaceAll('{{PUBLIC_CURRENCY_SYMBOL}}',PUBLIC_CURRENCY.symbol).trimEnd();
  assert.ok(read('transfers/index.html').includes(content.split('\n').map(line=>'        '+line).join('\n')));
 });
+
+ test('#983 Transfers pending state is silent while errors and verified empty stay available',()=>{
+ const source=read('assets/transfers-page.mjs'),css=read('assets/transfers-page.css');
+ assert.ok(source.includes("status.removeAttribute('data-transfers-text')"));
+ assert.ok(source.includes("notice='loading';lastPage=null;rows.replaceChildren();region.setAttribute('aria-busy','true')"));
+ assert.ok(source.includes("status.textContent=notice==='error'?c.error:notice==='stale'?c.stale:notice==='empty'?"));
+ assert.ok(css.includes('#transfers-status[data-transfers-text="loading"],#transfers-status:empty,.fc-transfers-table-region[aria-busy="true"] .fc-transfers-loading-row{display:none!important}'));
+ });

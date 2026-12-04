@@ -36,7 +36,8 @@ export function mountTransfers(root){
  };
  const currentLocale=()=>Object.hasOwn(copies,document.documentElement.lang)?document.documentElement.lang:'en';
  const l=()=>copies[currentLocale()];
- const initialSkeleton=rows.innerHTML;
+ // The generated shell carries a legacy loading label; runtime owns status.
+ status.removeAttribute('data-transfers-text');
  let state={name:'',position:'',valueMin:'',valueMax:'',sort:'',order:'',offset:0},requestId=0,controller=null,lastPage=null,notice='loading',disposed=false;
  // A cross-route history traversal changes location before the outgoing
  // controller is disposed; do not normalize the incoming route or title.
@@ -59,7 +60,7 @@ export function mountTransfers(root){
   sortButton.querySelector('[data-transfers-value-label]').textContent=label;
   sortHead.setAttribute('aria-sort',state.sort?(state.order==='desc'?'descending':'ascending'):'none');
   document.title=c.title+' — Football Conductor';
-  status.textContent=notice==='loading'?c.loading:notice==='error'?c.error:notice==='stale'?c.stale:notice==='empty'?(state.name||state.position||state.valueMin||state.valueMax?c.empty:c.none):'';
+  status.textContent=notice==='error'?c.error:notice==='stale'?c.stale:notice==='empty'?(state.name||state.position||state.valueMin||state.valueMax?c.empty:c.none):'';
   if(lastPage){count.textContent=c.count.replace('{n}',new Intl.NumberFormat(currentLocale()).format(lastPage.count));pageInfo.textContent=c.page.replace('{page}',lastPage.page).replace('{total}',lastPage.totalPages);}
  };
  const readLocation=()=>{
@@ -96,7 +97,7 @@ export function mountTransfers(root){
  };
  const syncForm=()=>{nameInput.value=state.name;positionInput.value=state.position;minInput.value=state.valueMin;maxInput.value=state.valueMax;};
  const setLoading=()=>{
-  notice='loading';lastPage=null;rows.innerHTML=initialSkeleton;region.setAttribute('aria-busy','true');
+  notice='loading';lastPage=null;rows.replaceChildren();region.setAttribute('aria-busy','true');
   count.textContent='';pageInfo.textContent='';prev.disabled=true;next.disabled=true;renderText();
  };
  const makeCell=(value,className='')=>{const td=document.createElement('td');if(className)td.className=className;td.textContent=value;return td;};

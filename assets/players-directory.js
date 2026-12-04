@@ -569,7 +569,7 @@
    pager.hidden=current.players.length===0||loadedThrough>=current.totalPages;
    if(pager.hidden)return;
    if(appendPending){
-    loadMore.hidden=false;loadMore.disabled=true;loadMore.textContent=t.loadingMore;return;
+    loadMore.hidden=false;loadMore.disabled=true;loadMore.textContent=t.loadMore;return;
    }
    loadMore.hidden=false;loadMore.disabled=false;
    loadMore.textContent=appendError==='stale'?t.restart:appendError?t.retry:t.loadMore;
