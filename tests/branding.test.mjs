@@ -287,7 +287,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // Uppercase tilde tokens denote the historical uppercase namespace.
  const reviewedCiTestRecords=[
   ["tests/ci-opt-01-node-runner.test.mjs","rejected legacy scheduler overrides",[["~U_ADMIN_API_TARGET",1],["~U_CI_SERIAL_CHROME",1],["~U_CLUB_QA_DIR",1]]],
-  ["tests/ci-opt-02-workflow-contract.test.mjs","Phase 3 workflow paths and manual rehearsal flag",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",2],["~-lifecycle-browser",2],["~-player-browser",2]]],
+  ["tests/ci-opt-02-workflow-contract.test.mjs","Phase 3 workflow contracts",[]],
   ["tests/publication-gate.test.mjs","negative publication assertions",[["__~FixtureHooks",1],["__~_dev__",3]]],
   ["tests/ci-opt-04-05.test.mjs","legacy route transition and trusted checkout negative assertion",[["__~_match_engine__",2],["~-candidate",1]]],
   ["tests/ci-opt-01-workflow-events.test.mjs","synthetic workflow harness",[]],
@@ -304,8 +304,8 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // B17: ephemeral fixture directories have no public or operator identity.
  // Retain negative assertions and real Phase 3 protocols verbatim.
  const reviewedFixtureTestRecords=[
-  ["tests/club-pages-browser.test.mjs","negative browser hooks and Phase 3 QA directory",[["~U_CLUB_QA_DIR",6],["~-dev-widget",1],["~SidebarAlignFragment",1],["~SidebarPaint",1]]],
-  ["tests/admin-world-lifecycle-runner.mts","Phase 3 operator opt-in and artifact directory",[["~U_LOCAL_API_AUDIT",1],["~-ci-artifacts",1]]],
+  ["tests/club-pages-browser.test.mjs","negative browser hooks and retired QA directory rejection",[["~U_CLUB_QA_DIR",1],["~-dev-widget",1],["~SidebarAlignFragment",1],["~SidebarPaint",1]]],
+  ["tests/admin-world-lifecycle-runner.mts","retired operator opt-in rejection and artifact directory",[["~U_LOCAL_API_AUDIT",1],["~-ci-artifacts",1]]],
   ["tests/theme-browser.test.mjs","Phase 3 visual log protocol",[["~U_VISUAL_FRAME",1]]],
   ["tests/a04-provider-baseline-evidence.test.mjs","negative DEV import/request assertions",[["__~_dev__",2]]],
   ["tests/dev-preview-artifact.test.mjs","negative DEV artifact and browser assertions",[["__~_dev__",4],["~DebugFirstPaintRelease",1],["~DevCalendarClockSnapshot",1]]],
@@ -425,7 +425,6 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  const reviewedToolRecords=[
   ["tools/benchmark-standings-first-paint.mjs","Phase 3 performance log protocol",[["~U_PERF",1],["~U_PERF_SUMMARY",1]]],
   ["tools/brand-namespace-audit.mjs","audit patterns intentionally match retired contracts",[["~U-MAIN-PROTECTION",1],["X-~U-ARC",1],["__~L_dev__",2],["~L-nav01-expanded",1],["~L-preview-source-",1],["~L:roster-contracts:v",1],["~L_player",1]]],
-  ["tools/ci-economic-inputs.cjs","Phase 3 manual rehearsal environment",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
   ["tools/ci-opt-01-node-runner.mjs","negative CI environment overrides",[["~U_ADMIN_API_POOL",2],["~U_ADMIN_API_TARGET",2],["~U_CI_SERIAL_CHROME",1],["~U_CLUB_QA_DIR",2],["~U_DEV_LAN",2],["~U_DEV_LAN_HOST",2],["~U_DEV_OPERATOR_SOURCE",2]]],
   ["tools/ci-run.mjs","Phase 3 CI artifact path",[["~L-ci-artifacts",1]]],
   ["tools/dev-admin-api-proxy.mjs","currency header transport #891/#894",[["X-~U-CC-Denomination",1],["x-~L-cc-denomination",1]]],
@@ -459,7 +458,6 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["docs/architecture/a05-04-competition-progress-projections.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendarModel",1],["~LWorldClockAdapter",1]]],
   ["docs/architecture/a05-05-event-verification-boundary.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendarModel",2],["~LWorldClockAdapter",1]]],
   ["docs/architecture/a06-02-consumer-dependency-map.md","Phase 5 historical design or behavioral evidence review",[["~L:world-clock-snapshot",1],["~LWorldCalendarModel",1],["~LWorldClockAdapter",1]]],
-  ["docs/architecture/d12-f4-lifecycle-event-integration.md","Phase 3 CI or diagnostic documentation",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",1]]],
   ["docs/architecture/fe-01-design-system.md","Phase 5 historical design or behavioral evidence review",[["~L-shell-",1]]],
   ["docs/architecture/nav-persist-01.md","Phase 5 historical design or behavioral evidence review",[["~LClubCrests",1]]],
   ["docs/brand-cleanup-895.md","historical audit and future-phase ownership",[["--~L-space-2",1],["__~L_dev__",1],["~L-admin-csrf-v1:",1],["~L-b",1],["~L-player-csrf-v1:",1],["~LDebug",1],["~LDev",1],["~LShell",1],["~L_player",1],["~L_player_local",1]]],
@@ -472,7 +470,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["docs/brand/conductor/vertical-mono-graphite.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
   ["docs/brand/conductor/vertical-mono-white.svg","Phase 5 wordmark glyph identity review",[["~L-b-A",2],["~L-b-B",2],["~L-b-F",2],["~L-b-L",3],["~L-b-O",3],["~L-b-T",2],["~L-r-C",3],["~L-r-D",2],["~L-r-N",2],["~L-r-O",3],["~L-r-R",2],["~L-r-T",2],["~L-r-U",2]]],
   ["docs/calendar/world-calendar.en.md","Phase 5 historical design or behavioral evidence review",[["~LWorldCalendar",1],["~LWorldCalendarModel",1]]],
-  ["docs/ci/README.md","Phase 3 CI or diagnostic documentation",[["~U_CI_SERIAL_CHROME",1]]],
+  ["docs/ci/README.md","Phase 3 diagnostic documentation and retained report protocols",[["~U_CI_SERIAL_CHROME",1],["~U_PERF",1],["~U_PERF_SUMMARY",1],["~U_VISUAL_FRAME",1],["~L-ci-arti~Lcts",1]]],
   ["docs/ci/ci-opt-04-05.md","Phase 3 CI or diagnostic documentation",[["~U-MAIN-PROTECTION",1]]],
   ["docs/ci/test-suite-508-baseline.md","Phase 3 CI or diagnostic documentation",[["~LCompetitionRoute",1]]],
   ["docs/clubs/club-fixtures-qa.md","Phase 5 historical design or behavioral evidence review",[["data-~L-standings-loading",1]]],
@@ -485,7 +483,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["docs/g10-access-05-protected-architecture.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",1]]],
   ["docs/g10-access-07-authorization-matrix.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",6]]],
   ["docs/g10-public-02-exposure-audit.md","Phase 3 protected route and exposure documentation",[["__~L_dev__",9]]],
-  ["docs/perf-api-01-baseline.md","Phase 5 historical design or behavioral evidence review",[["~U_LOCAL_API_AUDIT",1],["~L:admin:permissions:v1",1],["~L:roster-affiliations:v1",1],["~L:world-invalidated",1]]],
+  ["docs/perf-api-01-baseline.md","Phase 5 historical design or behavioral evidence review",[["~L:admin:permissions:v1",1],["~L:roster-affiliations:v1",1],["~L:world-invalidated",1]]],
   ["docs/player-contract-view-822.md","#891/#894 currency contract documentation",[["X-~U-CC-Denomination",1]]],
   ["docs/player-numeric-ids-local-migration.md","#804/Phase 3 historical environment documentation",[["~L-admin-world-local",5],["~L-local-d1-before-player-ids-",1]]],
   ["docs/superpowers/plans/2026-10-19-postseason-debug-results.md","Phase 5 historical design or behavioral evidence review",[["~LPostseason",1]]],
@@ -496,7 +494,6 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["docs/superpowers/specs/2026-10-23-configurable-competition-pages-design.md","Phase 5 historical design or behavioral evidence review",[["~L-division",1],["~LCompetitionContext",1],["~LCompetitionDivision",1]]],
   ["docs/superpowers/specs/2026-10-31-shared-nonproduction-backend-design.md","Phase 3/4 security and operator documentation",[["~L_player",1],["~L_player_local",1]]],
   ["docs/world-history-581.md","Phase 5 historical design or behavioral evidence review",[["__~L_dev__",1],["~LBindCompetitionMenu",1]]],
-  ["match-engine/research/ME-628-PLAUSIBILITY-QA-GATE.md","Phase 3 CI or diagnostic documentation",[["~U_MATCH_ENGINE_DEEP_RESEARCH",1]]],
   ["match-engine/research/ME-CLEAN-ACTION-LABS-MIGRATION.md","Phase 5 historical design or behavioral evidence review",[["__~L_match_engine__",1]]]
  ];
  const decodeReview=name=>name.replace(/~[LUMN]/g,token=>({'~L':'f'+'a','~U':'F'+'A','~M':'F'+'a','~N':'f'+'A'})[token]);
@@ -514,13 +511,11 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // Remaining code outside frontend, top-level tests and tooling: explicit path/count
  // ownership routing from the reconciled native inventory, not migration approval.
  const reviewedOtherCodeRecords=[
-  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-impact-plan",3],["~L-lifecycle-browser",4],["~L-player-browser",7],["~L-trusted-base",2]]],
+  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-trusted-base",2]]],
   [".github/workflows/ci-opt-03-full-gate.yml","Phase 3 CI artifact, environment or seed contract",[["~L-candidate",2],["~L-trusted-base",2]]],
-  [".github/workflows/d12-f4-progression-scale.yml","Phase 3 CI artifact, environment or seed contract",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",1]]],
-  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-impact-plan",3],["~L-trusted-public",2]]],
-  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-historical-player",2],["~L-impact-plan",3],["~L-public-inventory",3],["~L-site-",2],["~L-trusted-public",2]]],
+  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-trusted-public",2]]],
+  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-site-",2],["~L-trusted-public",2]]],
   [".github/workflows/manual-cloudflare-dev-preview.yml","Phase 3 CI artifact, environment or seed contract",[["~L-cloudflare-preview-package",2],["~L-response",5],["~L-wrangler",2]]],
-  [".github/workflows/manual-debug-manifest-hash.yml","Phase 3 CI artifact, environment or seed contract",[["~L-debug-manifest-",1]]],
   [".github/workflows/players-generation-trial.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",19],["~L-official-trial-01",8]]],
   ["backend/src/auth.ts","Phase 4 security or preview transport",[["~L-admin-csrf-v1:",1]]],
   ["backend/src/cc-read-projection.d.mts","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],
@@ -555,20 +550,19 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["backend/tests/auth-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",3],["~L_player_local",1]]],
   ["backend/tests/club-licenses-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",4]]],
   ["backend/tests/coach-financial-exit-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",3]]],
-  ["backend/tests/daily-progression-full-rehearsal.mts","Phase 3 operator or deterministic seed review; opt-in public progression read scale",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",2],["~U_RUN_PUBLIC_PROGRESSION_READ_SCALE",1]]],
+  ["backend/tests/daily-progression-full-rehearsal.mts","retired scale opt-in rejection",[["~U_DAILY_SCALE_CLUBS",1],["~U_RUN_DAILY_PROGRESSION_SCALE",1],["~U_RUN_PUBLIC_PROGRESSION_READ_SCALE",1]]],
   ["backend/tests/fixtures/unified-admin-http.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
   ["backend/tests/fixtures/unified-operator.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
-  ["backend/tests/hosted-preview-runtime.test.ts","Phase 3 protected route or storage compatibility",[["__~L_dev__",1]]],
+  ["backend/tests/hosted-preview-runtime.test.ts","Phase 3 protected route denial fixtures",[["__~L_dev__",1],["__~L_match_engine__",1]]],
   ["backend/tests/http-public-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",1],["~L_player_local",1]]],
   ["backend/tests/natural-development.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
-  ["backend/tests/opening-world-full-rehearsal.mts","Phase 3 operator or deterministic seed review",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
-  ["backend/tests/operator-local.test.mts","Phase 3 operator or deterministic seed review",[["~U_TEST_OPERATOR_SCRIPT",2]]],
+  ["backend/tests/opening-world-full-rehearsal.mts","retired rehearsal opt-in rejection",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
   ["backend/tests/origin-policy.test.ts","Phase 4 security or preview transport",[["~L_admin",1],["~L_admin_local",1]]],
   ["backend/tests/player-auth-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",7]]],
   ["backend/tests/player-club-contracts-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
   ["backend/tests/player-portrait-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
   ["backend/tests/players-generation-runtime.test.ts","Phase 3 operator or deterministic seed review; Phase 4 security or preview transport",[["~L-auto-",2],["~L_player_local",1]]],
-  ["backend/tests/preview-package.test.mts","Phase 3 protected route or storage compatibility; Phase 4 security or preview transport",[["__~L_dev__",2],["x-~L-source-sha",1]]],
+  ["backend/tests/preview-package.test.mts","Phase 3 protected route denial fixtures; Phase 4 security or preview transport",[["__~L_dev__",1],["__~L_match_engine__",1],["x-~L-source-sha",1]]],
   ["backend/tests/private-progression-runtime.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
   ["backend/tests/public-player-detail-runtime.test.ts","currency transport #891/#894",[["X-~U-CC-Denomination",1]]],
   ["backend/tests/public-players-directory-runtime.test.ts","currency transport #891/#894",[["X-~U-ARC-Denomination",1],["X-~U-CC-Denomination",1]]],
@@ -579,7 +573,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["match-engine/src/universal-ball-readiness.mjs","Phase 3 operator or deterministic seed review",[["~L-universal-ball-research",1]]],
   ["match-engine/tests/core.test.mjs","Phase 3 operator or deterministic seed review",[["~L-replay-01",1]]],
   ["match-engine/tests/lab-route.test.mjs","Phase 3 protected route or storage compatibility",[["__~L_match_engine__",4],["~L-nav01-expanded",1]]],
-  ["match-engine/tests/small-sided-lab.test.mjs","Phase 3 operator or deterministic seed review",[["~U_MATCH_ENGINE_DEEP_RESEARCH",2]]]
+  ["match-engine/tests/small-sided-lab.test.mjs","retired research opt-in rejection",[["~U_MATCH_ENGINE_DEEP_RESEARCH",1]]]
  ];
  const phase2bFrontend=path=>path.startsWith('assets/')||path.startsWith('templates/')||(!path.startsWith('tests/')&&!path.startsWith('docs/')&&path.endsWith('.html'));
  assertReviewedScope(symbols,reviewedOtherCodeRecords,path=>!phase2bFrontend(path)&&!path.startsWith('tests/')&&!path.startsWith('tools/'),'remaining code');

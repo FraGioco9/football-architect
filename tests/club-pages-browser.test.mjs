@@ -13,6 +13,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import {repositoryRoot,stagePublicArtifact,publicRequestFile} from '../tools/publication-guard.mjs';
 import {createPreviewServer} from '../tools/dev-standings-preview.mjs';
 import {createPreviewStandings} from '../tools/dev-standings-preview-data.mjs';
+if(process.env.FA_CLUB_QA_DIR!==undefined)throw Error('Retired screenshot setting; use FC_CLUB_QA_DIR');
 const mime={'.html':'text/html','.css':'text/css','.js':'text/javascript','.mjs':'text/javascript','.json':'application/json','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 const chrome=()=>{
   const windows=process.platform==="win32"?[
@@ -359,7 +360,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       }
       const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});
       const bytes=Buffer.from(shot.data,'base64');assert.equal(bytes.readUInt32BE(16),width);
-      if(process.env.FA_CLUB_QA_DIR){mkdirSync(process.env.FA_CLUB_QA_DIR,{recursive:true});writeFileSync(join(process.env.FA_CLUB_QA_DIR,`club-${width}-${theme}.png`),bytes)}
+      if(process.env.FC_CLUB_QA_DIR){mkdirSync(process.env.FC_CLUB_QA_DIR,{recursive:true});writeFileSync(join(process.env.FC_CLUB_QA_DIR,`club-${width}-${theme}.png`),bytes)}
      }
     }
     // NAV-01C: directory browser smoke matrix on staged public bytes.
@@ -400,7 +401,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       await cmd('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',windowsVirtualKeyCode:27});await cmd('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',windowsVirtualKeyCode:27});
       assert.equal(await run(`document.getElementById('nav01-${name}-menu').hidden&&document.activeElement.id==='nav01-${name}-trigger'`),true);
      }
-     if(lang==='en'){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});const bytes=Buffer.from(shot.data,'base64');assert.equal(bytes.readUInt32BE(16),width);if(process.env.FA_CLUB_QA_DIR){mkdirSync(process.env.FA_CLUB_QA_DIR,{recursive:true});writeFileSync(join(process.env.FA_CLUB_QA_DIR,`nav01-${width}-${theme}.png`),bytes)}}
+     if(lang==='en'){const shot=await cmd('Page.captureScreenshot',{format:'png',captureBeyondViewport:false});const bytes=Buffer.from(shot.data,'base64');assert.equal(bytes.readUInt32BE(16),width);if(process.env.FC_CLUB_QA_DIR){mkdirSync(process.env.FC_CLUB_QA_DIR,{recursive:true});writeFileSync(join(process.env.FC_CLUB_QA_DIR,`nav01-${width}-${theme}.png`),bytes)}}
     }
     await cmd('Page.navigate',{url:origin+'/clubs'});
     await wait("document.querySelectorAll('.nav01-card').length===320&&document.querySelector('.nav01-grid')?.getAttribute('aria-busy')==='false'");

@@ -24,6 +24,8 @@ import {createNativeFundamentalMask,nativeObservedActionAllowed,nativeLabFundame
 import {SOLO_CARRY_PHASES,advanceSoloCarryPhase,planNativeCarryPhaseImpulse,nativeLooseBallCarryIntent} from '../src/solo-carry-phases.mjs';
 import {LAB_SHOT_PROFILES} from '../src/lab-shot-calibration.mjs';
 
+if(process.env.FA_MATCH_ENGINE_DEEP_RESEARCH!==undefined)throw Error('Retired research setting; use FC_MATCH_ENGINE_DEEP_RESEARCH');
+
 test('COL-01 both teams pursue the real ball without a shirt-number runner or inferred possession',()=>{
  for(const side of ['home','away']){
   const dir=side==='home'?1:-1,other=side==='home'?'away':'home';
@@ -1814,7 +1816,7 @@ test('#628 historical 60 native solo Carry variants preserve real speed, contact
 
 test('#628 paired real Rapier worlds: combined toe-length and recovery controls', 
  {timeout:240000,
-  skip:process.env.FA_MATCH_ENGINE_DEEP_RESEARCH!=='1'},async()=>{
+  skip:process.env.FC_MATCH_ENGINE_DEEP_RESEARCH!=='1'},async()=>{
  const R=await initializeRapier(rapier);
  // The original and the known one-weak long-toe experiment are anchors.
  // Each combined trial modifies TWO genuine physical sources at once;
@@ -1973,7 +1975,7 @@ test('#628 paired real Rapier worlds: combined toe-length and recovery controls'
 
 test('#628 genuine Sprint cadence/lateral-track 6s counterfactuals preserve default LAB',
  {timeout:300000,
-  skip:process.env.FA_MATCH_ENGINE_DEEP_RESEARCH!=='1'},async()=>{
+  skip:process.env.FC_MATCH_ENGINE_DEEP_RESEARCH!=='1'},async()=>{
  const R=await initializeRapier(rapier);
  // 7 independent Rapier worlds from the exact same canonical player/ball
  // source, per selected HOME/AWAY V01-V30. Only the Sprint-phase physical

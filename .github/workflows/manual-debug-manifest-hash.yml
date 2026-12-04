@@ -51,7 +51,7 @@ jobs:
           import {tmpdir} from "node:os";
           import {join} from "node:path";
 
-          const directory=mkdtempSync(join(tmpdir(),"fa-debug-manifest-"));
+          const directory=mkdtempSync(join(tmpdir(),"fc-debug-manifest-"));
           const destination=join(directory,"artifact");
           try {
             stageProtectedDebugArtifact(process.cwd(),destination);

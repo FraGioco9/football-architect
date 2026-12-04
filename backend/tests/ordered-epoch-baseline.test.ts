@@ -464,3 +464,60 @@ scenario('checkpoint fences preserve a real V3 renewal and admit a complete new 
  const later=await admit(f.db,a.manifest,{...checkpointScope,day:2,revision:6502,watermark:1});await f.db.batch(later.statements);
  assert.equal(later.checkpoint.previousDigest,next.digest);assert.notEqual(later.checkpoint.roots.population,next.checkpoint.roots.population);assert.equal(later.checkpoint.roots.terms,next.checkpoint.roots.terms);
 });
+
+import {prepareOrderedV3WriteCandidate as v3Candidate} from '../src/ordered-v3-write-candidate.ts';
+scenario('bounded V3 candidate atomically renews and retracts through a disposable writer, pins F4 and preserves replay',async f=>{
+ f.add(1);f.term(1,1);
+ f.run("INSERT INTO player_agent_mandates VALUES(1,1,?,'agent',0,NULL,1000,'mandate-1',0,NULL)",generation);
+ f.run('UPDATE player_signed_contracts SET signed_mandate_id=1,ai_demand_cc=NULL WHERE id=1');
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
+ f.s.exec("CREATE TABLE player_accounts(id TEXT PRIMARY KEY,status TEXT,email_verified_at INTEGER); INSERT INTO player_accounts VALUES('agent','active',1); CREATE TABLE progression_daily_events(generation TEXT,phase TEXT,season INTEGER,day INTEGER)");
+ const q={generation,playerId:1,clubKey:'IT-1',operationKey:'v3-renew-1',consentDigest:hash,oldContractId:1,kind:'renewal' as const,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:1}};
+ const p={schema:'contract-renewal-facts-v3' as const,request:q,operationOrder:1,observedTick:56,worldRevision:6501,recordedAtMs:2000001,successorContractId:2};
+ const make=(input:unknown=p,scope=reviewScope)=>v3Candidate(f.db,a.manifest,scope,input);
+ const count=()=>Number(f.s.prepare('SELECT COUNT(*) n FROM player_contract_clock_operations').get()!.n);
+ for(const bad of [{...p,operationOrder:2},{...p,worldRevision:6502},{...p,successorContractId:1},{...p,request:{...q,terms:{...q.terms,signedMandateId:2}}},{...p,request:{...q,terms:{...q.terms,maximumCc:201}}}])await assert.rejects(make(bad));
+ const first=await make(),race=await make();assert.equal(first.kind,'fresh');
+ // No trigger: the receipt alone cannot satisfy postconditions; roll back.
+ await assert.rejects(f.db.batch(first.statements));assert.equal(count(),0);
+ f.run("INSERT INTO progression_daily_events VALUES(?,'Pending',2,2)",generation);
+ await assert.rejects(make());await assert.rejects(f.db.batch(first.statements));assert.equal(count(),0);
+ f.run('DELETE FROM progression_daily_events');
+ f.run("UPDATE player_accounts SET status='disabled'");await assert.rejects(make());await assert.rejects(f.db.batch(first.statements));assert.equal(count(),0);
+ f.run("UPDATE player_accounts SET status='active'");
+ // TEST ONLY, deliberately reduced schema and synthetic writer. Actual
+ // activation SQL, independent authority and financial guards remain HOLD.
+ const j=(key:string)=>"json_extract(NEW.result_json,'$."+key+"')";
+ const field=(key:string)=>j('request.'+key),term=(key:string)=>field('terms.'+key);
+ f.s.exec(`CREATE TRIGGER review_v3_writer AFTER INSERT ON player_contract_clock_operations BEGIN
+ INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,closed_tick,close_reason,clock_start_order,clock_signed_order,clock_end_event_order)
+ SELECT ${j('successorContractId')},${field('playerId')},NEW.generation,${field('clubKey')},NEW.recorded_at_ms,NEW.observed_tick+1,${term('durationSeasons')},((NEW.observed_tick+1)/56+${term('durationSeasons')})*56,${term('annualSalaryCc')},${term('minimumCc')},${term('referenceCc')},${term('maximumCc')},${term('policyVersion')},${term('signedMandateId')},NULL,'pc-clock:'||NEW.generation||':'||NEW.operation_order||':term',NULL,NULL,0,NEW.operation_order,NULL WHERE NEW.kind='renewal';
+ INSERT INTO pc_contract_term_events VALUES(NEW.generation,NEW.operation_order,${field('oldContractId')},NEW.kind,CASE WHEN NEW.kind='renewal' THEN NEW.observed_tick+1 ELSE NEW.observed_tick END,CASE WHEN NEW.kind='renewal' THEN 0 ELSE NEW.operation_order END,${j('successorContractId')},${field('renewalOrder')});
+ INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+ INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+ END`);
+ await f.db.batch(first.statements);assert.equal(count(),1);
+ await assert.rejects(f.db.batch(race.statements));assert.equal(count(),1);
+ const scope1={...reviewScope,watermark:1};
+ const replay=await make(p,scope1);assert.equal(replay.kind,'replay');await f.db.batch(replay.statements);assert.equal(count(),1);
+ await assert.rejects(make({...p,request:{...q,consentDigest:'c'.repeat(64)}},scope1));
+ await assert.rejects(make({...p,operationOrder:2,successorContractId:3,request:{...q,operationKey:'double-renew'}},scope1));
+ const {terms:_,...old}=q;
+ const cancel={...p,operationOrder:2,recordedAtMs:2000002,request:{...old,kind:'renewal_cancel' as const,operationKey:'v3-cancel-2',renewalOrder:1,successorContractId:2}};
+ const c=await make(cancel,scope1);assert.equal(c.kind,'fresh');
+ // Corrupt completion in a competing trigger must abort every new fact.
+ f.s.exec("CREATE TRIGGER review_v3_fault AFTER INSERT ON pc_clock_fact_obligations WHEN NEW.operation_order=2 BEGIN DELETE FROM pc_clock_fact_completions WHERE operation_order=2; END");
+ await assert.rejects(f.db.batch(c.statements));assert.equal(count(),1);
+ f.s.exec('DROP TRIGGER review_v3_fault');
+ await f.db.batch(c.statements);assert.equal(count(),2);
+ const scope2={...reviewScope,watermark:2};
+ const latest=await review(f.db,a.manifest,scope2,[1]);assert.equal(latest.players[0].future,null);assert.equal(latest.players[0].current?.end.tick,112);
+ const sealed=await review(f.db,a.manifest,scope2,[1],{kind:'sealed',tick:56});assert.equal(sealed.players[0].current?.end.tick,112);assert.equal(sealed.players[0].watermark,0);
+ assert.equal(Number(f.s.prepare('SELECT COUNT(*) n FROM player_signed_contracts').get()!.n),2);
+ const replayCancel=await make(cancel,scope2);assert.equal(replayCancel.kind,'replay');await f.db.batch(replayCancel.statements);
+ await assert.rejects(make({...cancel,operationOrder:3,request:{...cancel.request,operationKey:'repeat-cancel'}},scope2));
+ assert.equal(count(),2);
+ const next=await make({...p,operationOrder:3,successorContractId:3,recordedAtMs:2000003,request:{...q,operationKey:'v3-renew-3'}},scope2);
+ await f.db.batch(next.statements);assert.equal(count(),3);
+ assert.equal((await review(f.db,a.manifest,{...scope2,watermark:3},[1])).players[0].future?.id,3);
+});
