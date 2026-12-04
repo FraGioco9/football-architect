@@ -912,7 +912,7 @@ try{
   await page.locator('[data-training-new-group]').click();
   await page.locator('[data-training-name-input]').fill('Custom session');
   await page.locator('[data-training-name-submit]').click();
-  assert.equal(await page.locator('.training-save-label').innerText(),'1 unsaved change');
+  assert.equal(await page.locator('.training-save-count').innerText(),'1 unsaved change');
   const bar=page.locator('[data-training-draft-status]');
   const barGeometry=()=>bar.evaluate(node=>[node.offsetWidth,node.offsetHeight,node.querySelector('.training-save-actions').offsetLeft]);
   const singleChangeGeometry=await barGeometry();
@@ -953,7 +953,7 @@ try{
   await chooseTraining('[data-training-move="42"]','defenders');
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
   assert.equal(await forwardCard.locator('.training-group-count').innerText(),'(0)');
-  assert.equal(await page.locator('.training-save-label').innerText(),'2 unsaved changes');
+  assert.equal(await page.locator('.training-save-count').innerText(),'2 unsaved changes');
   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Counter singular/plural keeps the floating menu and actions fixed');
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
@@ -968,7 +968,7 @@ try{
   await individualMenu.evaluate(n=>{n.scrollTop=0;n.dispatchEvent(new Event('scroll'))});
   await page.locator('[data-menu-value="Focus:passing"]').dispatchEvent('click');assert.match(await target.innerText(),/Position - ST/);
   await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
-  assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 unsaved changes');
   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Shared Group/Individual counter keeps the same menu size');
   assert.equal(await page.locator('[data-training-individual-filter],.training-individual-toolbar').count(),0);
   assert.equal(await row.count(),1,'Changing target keeps the player visible without a filter');assert.equal(reads,1);
@@ -986,7 +986,7 @@ try{
   await page.evaluate(()=>{setTimeout(()=>location.reload(),0)});
   const cancelledReload=await reloadWarning;
   try{assert.equal(cancelledReload.type(),'beforeunload')}finally{await cancelledReload.dismiss()}
-  assert.equal(await page.locator('.training-save-label').innerText(),'3 unsaved changes');
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 unsaved changes');
   assert.equal(reads,1);assert.equal(writes,0);
   assert.deepEqual(await barGeometry(),singleChangeGeometry);
   const unexpectedDialogs=[];
@@ -1012,6 +1012,8 @@ try{
   await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();
   const savedAction=page.locator('[data-training-saved]');await savedAction.waitFor();assert.equal(await savedAction.innerText(),'Saved');assert.equal(await savedAction.locator('svg').count(),1);assert.equal(await savedAction.isDisabled(),true);
   assert.deepEqual(await barGeometry(),singleChangeGeometry,'Saved retains Saving menu geometry');
+  assert.equal(await page.locator('.training-save-count').innerText(),'3 changes saved');
+  assert.deepEqual(await savedAction.evaluate(dimensions),idleSize);
   await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);assert.equal(await editedRow.evaluate(node=>node.isConnected),true);
   await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();assert.equal(await page.locator('[data-training-dialog]').count(),0);await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,2);
   configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};

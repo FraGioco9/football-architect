@@ -24,7 +24,6 @@
 .training-empty{color:var(--muted);text-align:center!important}
 .training-help{position:relative;flex:none}
 .training-help-popup{position:absolute;left:calc(50% + var(--training-tooltip-shift,0px));right:auto;top:calc(100% + 4px);z-index:10;width:min(220px,70vw);padding:8px;border:1px solid var(--border);border-radius:6px;background:var(--surface-raised);color:var(--text);font-size:.8rem;overflow-wrap:anywhere;box-shadow:0 6px 14px #0002}
-.training-draft-status{margin:12px 0;color:var(--muted)}
 @media(max-width:800px){.training-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.training-group{padding:8px}.training-control{padding:4px}}
 
@@ -74,8 +73,8 @@
 button.training-control{cursor:pointer;font-weight:650}
 button.training-control:disabled{opacity:.55;cursor:default}
 .training-toolbar>button,.training-name-editor>button,.training-save-actions>button{min-height:var(--fc-control-height-regular,44px)}
-.training-help-popup{pointer-events:none;opacity:0;visibility:hidden;transform:translate(-50%,-4px);transition:opacity 160ms ease,transform 160ms ease,visibility 0s linear 160ms;padding:10px;border-radius:var(--fc-radius-control,10px);box-shadow:var(--fc-dropdown-shadow)}
-.training-info-button[aria-expanded=true]+.training-help-popup{pointer-events:auto;visibility:visible;opacity:1;transform:translate(-50%,0);transition-delay:0s}
+.training-help-popup{pointer-events:none;opacity:0;visibility:hidden;transform:translateX(-50%);padding:10px;border-radius:var(--fc-radius-control,10px);box-shadow:var(--fc-dropdown-shadow)}
+.training-info-button[aria-expanded=true]+.training-help-popup{visibility:visible;opacity:1}
 .training-menu-control{width:100%;min-width:0;max-width:100%;z-index:auto}
 .training-menu-control:has(.language-trigger[aria-expanded=true]){z-index:45}
 .training-menu-control .language-trigger,.training-menu-control>select{box-sizing:border-box;width:100%;min-width:0;min-height:var(--fc-control-height-regular,44px);height:var(--fc-control-height-regular,44px);padding:8px 10px;gap:8px;font-size:var(--fc-text-control,13px);line-height:1.3}
@@ -107,18 +106,24 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 /* Size the normal counter by a fixed localized plural sample, not the current
    number. The same grid cell reserves both width and wrapped height. */
 .training-save-label-count{display:grid;grid-template-columns:minmax(0,1fr);width:max-content;font-variant-numeric:tabular-nums}
-.training-save-label-count>span{grid-area:1 / 1;min-width:0}
-.training-save-count-reserve{visibility:hidden;pointer-events:none}
-.training-save-actions[data-saving-label]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:max-content;max-width:100%}
-.training-save-actions[data-saving-label]::after{content:attr(data-saving-label);visibility:hidden;grid-area:1 / 2;align-self:center;pointer-events:none;padding-inline:8px 26px;font-size:12px;font-weight:700}
+.training-save-label-count>span,.training-save-label-count::before,.training-save-label-count::after{grid-area:1 / 1;min-width:0}
+.training-save-label-count::before,.training-save-label-count::after{visibility:hidden;pointer-events:none}
+.training-save-label-count::before{content:attr(data-unsaved-reserve)}
+.training-save-label-count::after{content:attr(data-saved-reserve)}
+/* Both states reserve the exact button padding, border and icon gap plus
+   two pixels of rounding tolerance. The sample never enters the DOM text. */
+.training-save-actions[data-saving-label]{--training-action-pad:8px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:max-content;max-width:100%}
+.training-save-actions[data-saving-label]::after,.training-save-actions[data-saved-label]::before{visibility:hidden;grid-area:1 / 2;align-self:center;pointer-events:none;box-sizing:border-box;border:1px solid transparent;padding-inline:var(--training-action-pad) calc(var(--training-action-pad) + 22px);font-size:12px;font-weight:700;line-height:1.2;white-space:nowrap}
+.training-save-actions[data-saving-label]::after{content:attr(data-saving-label)}
+.training-save-actions[data-saved-label]::before{content:attr(data-saved-label)}
 .training-save-actions :is([data-training-discard],[data-training-stay],[data-training-dialog-cancel]){grid-area:1 / 1}
 .training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]){grid-area:1 / 2}
-.training-save-actions[data-saving-label]>button{width:100%;height:var(--fc-control-height-compact,32px);min-height:var(--fc-control-height-compact,32px);padding:4px 8px;box-sizing:border-box;line-height:1.2}
+.training-save-actions[data-saving-label]>button{width:100%;height:var(--fc-control-height-compact,32px);min-height:var(--fc-control-height-compact,32px);padding:4px var(--training-action-pad);box-sizing:border-box;line-height:1.2}
 .training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]){background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;gap:6px}
 .training-save-actions :is([data-training-discard],[data-training-stay],[data-training-dialog-cancel]):enabled:hover{background:var(--fc-field-hover-bg,var(--surface-raised));border-color:var(--fc-field-hover-border,var(--focus))}
 .training-save-actions :is([data-training-save],[data-training-leave],[data-training-dialog-confirm]):enabled:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
 .training-save-actions [data-training-save][aria-busy=true]{opacity:1;cursor:progress}
-.training-save-actions [data-training-save][aria-busy=true]::before{content:"";width:12px;height:12px;box-sizing:border-box;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:training-save-spin .8s linear infinite}
+ .training-save-actions [data-training-save][aria-busy=true]::before{content:"";width:12px;height:12px;flex:0 0 12px;box-sizing:border-box;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:training-save-spin .8s linear infinite}
 @keyframes training-save-spin{to{transform:rotate(1turn)}}
 .training-review-item{gap:6px}
 @media(max-width:620px){
@@ -296,7 +301,7 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 
 /* Selected target, keyboard focus and real pointer movement are distinct.
    Do not paint a hover on a capped attribute or under a stationary pointer
-   while the menu scrolls. Scope to Individual; shared menus are unchanged. */
+   while the menu scrolls. Scoped to Training; other shared menus are unchanged. */
 .training-menu-list .language-option[aria-disabled=true],
 .training-menu-list .language-option[aria-disabled=true]:hover,
 html[data-theme="light"] .training-menu-list .language-option[aria-disabled=true]:hover,
@@ -352,12 +357,10 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-group-actions .training-icon-action{width:32px;height:32px;min-height:32px}
  .training-draft-status{font-size:12px;gap:6px;max-width:min(var(--training-popup-width,92vw),calc(100vw - 16px),640px)}
  .training-draft-status>.training-save-label{flex:0 1 auto;min-width:0}
- .training-draft-status>.training-save-label-count{width:max-content}
+ .training-draft-status>.training-save-label-count{width:max-content;flex:1 1 112px}
  .training-draft-status>.training-save-actions{gap:4px;flex-shrink:0}
- .training-draft-status>.training-save-actions[data-saving-label]>button{padding-inline:6px}
- .training-draft-status>.training-save-actions[data-saving-label]::after{padding-inline:6px 22px}
+ .training-draft-status>.training-save-actions[data-saving-label]{--training-action-pad:6px}
 }
-@media(max-width:360px){.training-draft-status>.training-save-label-count{flex:1 1 112px}}
 
 /* Group program generator and information button share one height. */
 .training-program .training-program-menu :is(.language-trigger,select){box-sizing:border-box;height:var(--training-program-control-height);min-height:var(--training-program-control-height);padding-block:2px}
@@ -375,12 +378,9 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-dialog button,.training-dialog input{touch-action:manipulation}
 .training-dialog .app-search-close svg,#training-page button:not(.training-grip) svg{pointer-events:none}
 .training-draft-status[inert]{pointer-events:none}
-.training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{pointer-events:none}
 @media (hover:none) and (pointer:coarse){
  .training-menu-list:not([hidden]),.training-review-panel,.training-dialog-panel.app-search-panel{animation:training-touch-in 160ms ease-out both}
  .training-dialog.is-closing .training-dialog-panel{animation:training-touch-out 140ms ease-in both}
- .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transform:translateX(-50%);transition:opacity 160ms ease,visibility 0s linear 160ms}
- .training-info-button[aria-expanded=true]+.training-help-popup{transition-delay:0s}
  #training-page .training-grip{touch-action:none}
  #training-page .training-menu-list{touch-action:pan-y;-webkit-overflow-scrolling:touch}
  #training-page .training-menu-list .language-option{touch-action:pan-y}
@@ -400,26 +400,11 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-individual-menu .training-choice-group+.training-choice-group{margin-top:4px;padding-top:4px}
  .training-topline .training-toolbar>button,.training-draft-status .training-save-actions>button{min-height:40px}
 }
-@media(prefers-reduced-motion:reduce){
- .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,.training-menu-list:not([hidden]),.training-review-panel{animation:none!important}
- .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
-}
 
-/* On touch, menu exit remains visible only for the fade, never for hit testing.
-   The opening/closing controller retains the last rendered opacity when reversed. */
+/* Mobile Positions tooltip uses the same motion timing as Info. */
 @media(hover:none) and (pointer:coarse){
- .training-menu-list[data-training-menu-motion]{animation:none!important}
- .training-menu-list[data-training-menu-closing]{pointer-events:none}
- .training-menu-control:has(.training-menu-list[data-training-menu-closing]){z-index:45}
- .training-group:has(.training-menu-list[data-training-menu-closing]),.training-group:has(.training-help-popup[data-training-tooltip-closing]){position:relative;z-index:5}
- .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
- .training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
  .fa-positions-popup[data-training-tooltip]{animation:training-touch-in 160ms ease-out both}
  .fa-positions-popup[data-training-tooltip].is-closing{animation:training-touch-out 140ms ease-in both}
-}
-@media(prefers-reduced-motion:reduce){
- .training-help-popup,.training-info-button[aria-expanded=true]+.training-help-popup{transition:none!important}
- .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }
 
 .training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}
@@ -445,12 +430,8 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-menu-control:has(.training-menu-list[data-training-menu-closing]){z-index:45}
 .training-group:has(.training-menu-list[data-training-menu-closing]),
 .training-group:has(.training-help-popup[data-training-tooltip-closing]){position:relative;z-index:5}
-.training-help-popup{transition:opacity 140ms ease-in,transform 140ms ease-in,visibility 0s linear 140ms}
-.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,transform 160ms ease-out,visibility 0s}
-@media(hover:none) and (pointer:coarse){
- .training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
- .training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
-}
+.training-help-popup{transition:opacity 140ms ease-in,visibility 0s linear 140ms}
+.training-info-button[aria-expanded=true]+.training-help-popup{transition:opacity 160ms ease-out,visibility 0s}
 @media(prefers-reduced-motion:reduce){
  #training-page :is(button,.app-link,.language-option,select),
  .training-dialog :is(button,input,.app-link),.training-help-popup,
@@ -473,4 +454,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 }
 @media(prefers-reduced-motion:reduce){
  .training-help .training-info-button,.training-help-popup[data-training-tooltip-motion]{transition:none!important}
+ .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,
+ .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }

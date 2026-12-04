@@ -158,7 +158,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   else window.removeEventListener('beforeunload',guardUnload);
  }
  const editable=()=>!suspended&&!saving&&!attempt&&!review&&phase==='ready'&&snapshot?.authority?.canEdit===true&&!!csrf;
- function clearPrivate(){cancelSaved();clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;syncUnloadGuard();grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){cancelSaved();cancelTrainingInfoAnimations();clearDrag();dismissDialog(true);csrf='';attempt=null;review=null;reviewOpen=false;saveError='';saving=false;resume=null;viewLifetime?.abort();viewLifetime=null;reviewLifetime?.abort();reviewLifetime=null;snapshot=null;base=null;draft=null;syncUnloadGuard();grid.replaceChildren();toolbar.replaceChildren();setSaveBarVisible(false,true);individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';if(!simulated)window.fcClubTrainingNavigation?.clear()}
  function localized(){
   host.querySelector('[data-training-tabs]').setAttribute('aria-label',w('title'));
   document.title=w('title')+' — Football Conductor';
@@ -231,7 +231,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   host.querySelector('.training-topline').hidden=failed;
   status.classList.toggle('training-failure',failed);
   if(phase==='loading'){status.textContent=w('loading');setSaveBarVisible(false,true);return}
-  clearDrag();window.fcPlayersNationality?.hide();viewLifetime?.abort();viewLifetime=new AbortController();
+  cancelTrainingInfoAnimations();clearDrag();window.fcPlayersNationality?.hide();viewLifetime?.abort();viewLifetime=new AbortController();
   grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
   if(failed){
@@ -312,10 +312,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const state=dialogState;if(!state)return;
   if(state.closing&&!immediate)return;
   state.closing=true;clearTimeout(state.timer);state.panel.removeEventListener('animationend',state.finish);
+  if(state.animation){state.animation.onfinish=null;state.animation.cancel();state.animation=null}
   state.finish=(event)=>{
    if(event&&event.target!==state.panel)return;
    if(dialogState!==state)return;
    clearTimeout(state.timer);state.panel.removeEventListener('animationend',state.finish);
+   if(state.animation){state.animation.onfinish=null;state.animation.cancel();state.animation=null}
    dialogState=null;if(state.dialog.open)state.dialog.close();state.dialog.remove();
    if(!immediate){after?.();queueMicrotask(()=>{const target=typeof state.returnSelector==='string'?host.querySelector(state.returnSelector):state.returnSelector;if(target?.isConnected)target.focus({preventScroll:true})})}
   };
@@ -326,7 +328,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    state.dialog.dataset.trainingDialogMotion='';state.dialog.classList.add('is-closing');
    const frames=touch?[{opacity:Number.isFinite(opacity)?opacity:1},{opacity:0}]:[{opacity:Number.isFinite(opacity)?opacity:1,transform},{opacity:0,transform:'translateY(4px) scale(.985)'}];
    const animation=state.panel.animate(frames,{duration:140,easing:'ease-in',fill:'both'});
-   animation.onfinish=()=>state.finish();state.timer=setTimeout(state.finish,220);return;
+   state.animation=animation;animation.onfinish=()=>state.finish();state.timer=setTimeout(state.finish,220);return;
   }
   state.dialog.classList.add('is-closing');
   state.panel.addEventListener('animationend',state.finish);state.timer=setTimeout(state.finish,220);
@@ -408,6 +410,12 @@ export function mountTrainingPage({transport,simulated=false}={}){
  // Explicit per-tooltip animation: no dependence on Safari's delayed
  // visibility transition or sticky touch hover. Reversal uses actual opacity.
  const infoMotions=new WeakMap(),infoScrollPositions=new WeakMap();
+ function cancelTrainingInfoAnimations(){
+  for(const popup of host.querySelectorAll('.training-help-popup')){
+   const motion=infoMotions.get(popup);if(!motion)continue;
+   clearTimeout(motion.timer);motion.animation.onfinish=null;motion.animation.cancel();infoMotions.delete(popup);
+  }
+ }
  function setTrainingInfo(control,expanded){
   const popup=control.nextElementSibling;if(!popup)return;
   if(control.getAttribute('aria-expanded')===String(expanded))return;
@@ -590,7 +598,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const wasVisible=!draftStatus.hidden&&!draftStatus.inert;
   draftStatus.inert=!visible;
   draftStatus.style.pointerEvents=visible?'':'none';
-  if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){
+  if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches||typeof draftStatus.animate!=='function'){
    barAnimation?.cancel();barAnimation=null;
    draftStatus.hidden=!visible;
    if(!visible)draftStatus.replaceChildren();
@@ -642,10 +650,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
   if(posting||(!verifying&&!review&&!attempt&&!saveError)){
    // Reserve the plural label at the supported world's maximum digit count.
    // The hidden sample affects layout only, never the accessible status text.
-   const reserve=el('span','training-save-count-reserve','88888 '+forms[locale()][1]);
-   reserve.setAttribute('aria-hidden','true');
+   label.dataset.unsavedReserve='88888 '+forms[locale()][1];
+   label.dataset.savedReserve='88888 '+savedForms[locale()][1];
    label.classList.add('training-save-label-count');
-   label.replaceChildren(el('span','training-save-count',changes),reserve);
+   label.replaceChildren(el('span','training-save-count',changes));
   }
   const actions=el('div','training-save-actions');
   const discard=button(w('discard'),discardDraft);discard.disabled=saving||saved;discard.dataset.trainingDiscard='';
@@ -655,7 +663,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    save.classList.add('app-link-primary');save.dataset.trainingSave='';
    save.setAttribute('aria-busy',String(posting));save.disabled=saving||saved||!csrf;
    if(saved){save.dataset.trainingSaved='';save.prepend(trainingIcon('saved'));}
-   actions.dataset.savingLabel=sw(2);actions.append(discard,save);
+   actions.dataset.savingLabel=sw(2);actions.dataset.savedLabel=savedWord;actions.append(discard,save);
   }else{actions.append(button(w('cancel'),()=>{saveError='';renderSaveBar()}))}
   draftStatus.append(label,actions);
   if(review&&reviewOpen){

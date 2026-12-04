@@ -377,7 +377,7 @@ it('D13 lifecycle recovery removes departures, preserves frozen input and is ide
  const f=await fixture(),world=await readWorld(db);
  await reconcileTrainingLifecycleClubs(db,world,[f.club]);
  const initial=await readClubTrainingConfiguration(db,f.session,f.club,now);
- const focus={...initial.configuration,assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
+ const focus={...initial.configuration,groups:[...initial.configuration.groups,{id:'custom-finishing',name:'Extra',program:'Finishing' as const}],assignments:initial.configuration.assignments.map(a=>({...a,groupId:'custom-finishing',individual:{mode:'Focus' as const,attribute:'shooting'}}))};
  await saveClubTrainingConfiguration(db,f.session,f.club,now,initial,focus);
  const frozen=await freezeIsolatedClubTraining(db,f.club,f.boundary);
  await db.prepare("UPDATE generated_players SET payload_json=json_set(payload_json,'$.attributes.shooting',99) WHERE id=?").bind(f.id).run();
