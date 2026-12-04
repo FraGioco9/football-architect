@@ -529,3 +529,25 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
    contain interactive controls or expose private data. */
 .training-table :is(th,td).training-grip-reserve{width:var(--training-grip-col-width);padding-inline:0}
 .training-table :is(th,td).training-move-reserve{width:var(--training-move-col-width);padding-inline:3px}
+
+/* Compact Player heading may borrow the otherwise empty flag header, not
+   the flag or player body cells. Keep a separate nationality sort hitbox in
+   Individual and reserve identical space before hydration. */
+@container(max-width:720px){
+ .training-individual-table{--training-player-header-borrow:max(0px,calc(var(--training-flag-col-width) - 16px))}
+ .training-individual-table thead th.training-flag-col .training-sort{
+  width:12px;min-width:12px;max-width:12px;
+ }
+ .training-individual-table thead th.training-name-col .training-sort,
+ .training-individual-table[aria-hidden=true] thead th.training-name-col .training-heading-text{
+  position:relative;inset-inline-start:calc(-1 * var(--training-player-header-borrow));
+  width:calc(100% + var(--training-player-header-borrow));max-width:none;
+ }
+}
+@container(max-width:440px){
+ .training-group .training-table{--training-player-header-borrow:var(--training-flag-col-width)}
+ .training-group thead th.training-name-col .training-heading-text{
+  position:relative;inset-inline-start:calc(-1 * var(--training-player-header-borrow));
+  width:calc(100% + var(--training-player-header-borrow));max-width:none;
+ }
+}
