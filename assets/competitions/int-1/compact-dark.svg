@@ -21,11 +21,11 @@
       "primaryWeight": 900,
       "secondaryWeight": 800,
       "outlined": true,
-      "provenanceStatus": "not-verified",
-      "fontVersion": null,
-      "fontSource": null,
-      "fontLicense": null,
-      "fontSha256": null
+      "provenanceStatus": "verified",
+      "fontVersion": "Version 2.000",
+      "fontSource": "User-supplied Cinzel variable TTF",
+      "fontLicense": "SIL Open Font License 1.1",
+      "fontSha256": "3192c4e40421bf2824f40f5b0eba1047eacfa7b08d6e8ba6941b803e701a29bf"
     },
     "provenance": {
       "sourceType": "user-supplied-svg",
