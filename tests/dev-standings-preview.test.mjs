@@ -317,6 +317,8 @@ test("DEV-ROUTES: canonical slashless pages, assets and season links load direct
       for(const season of [2,3,4]){
         const response=await get(path+"?season="+season);
         assert.ok(response.body.includes('data-fc-dev-preview'),path+" season "+season);
+        assert.equal((response.body.match(/<script data-fc-competition-season-first-paint>/g)||[]).length,1,path+' DEV season hint');
+        assert.ok(!response.body.includes('data-'+'fa-'+'competition-season-first-paint'),path+' retired DEV season hint');
         assert.ok(response.body.includes('id="app-competition-season-value">'+season+'</span>'),path+" season "+season);
       }
       assert.equal((await get(path,{method:"HEAD"})).body,"");
@@ -340,6 +342,7 @@ test("PUBLIC-FIRST-PAINT: server embeds verified Season 2 before the body paints
    assert.equal(response.status,200);
    assert.ok(response.body.includes('id="app-competition-season-value">'+want+'</span>'),path);
    assert.match(response.body,/window\.fcCompetitionInitialSeason=2/);
+   assert.ok(!response.body.includes('data-fc-competition-season-first-paint'),path+' public response must not expose DEV season hint');
    assert.match(response.body,/data-fc-competition-season-verified="true"/);
    assert.match(response.body,/document\.documentElement\.dataset\.fcCompetitionSeasonVerified="true"/);
    assert.doesNotMatch(response.body,/data-fa-competition-season-verified|dataset\.faCompetitionSeasonVerified/);

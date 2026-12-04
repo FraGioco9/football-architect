@@ -146,6 +146,15 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ],identifier+' must only occur in historical CSS parity allowlists');
  }
 
+
+
+ // DEV-only season parser hint is transient; no persisted state is renamed.
+ const retiredSeasonHint='data-'+'fa-'+'competition-season-first-paint';
+ assert.equal(symbols.identifiers.some(value=>value.identifier===retiredSeasonHint),false,retiredSeasonHint+' must not remain in tracked sources');
+ for(const path of ['assets/persistent-navigation.mjs','tools/dev-standings-preview.mjs']){
+  assert.equal(read(path).split('data-fc-competition-season-first-paint').length-1,1,path+' canonical DEV season hint');
+ }
+
  // The classic route registry is a transient global, not a persisted key.
  const retiredRouteRegistry='fa'+'RoutesRegistry';
  assert.equal(symbols.identifiers.some(value=>value.identifier===retiredRouteRegistry),false,retiredRouteRegistry+' must not remain in tracked sources');

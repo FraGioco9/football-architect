@@ -454,7 +454,7 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
         // Debug's isolated season comes from its own client-side session. The
         // parser-time script runs directly after the value and before paint.
         if(devPreview){
-          const script='<script data-fa-competition-season-first-paint>(function(){'+
+          const script='<script data-fc-competition-season-first-paint>(function(){'+
             'if(window.fcDebugEnabled!==true||!document.documentElement.dataset.fcDevSeasons)return;'+
             'const v=document.getElementById("app-competition-season-value");if(!v)return;'+
             'const s=new URLSearchParams(location.search).get("season"),'+
