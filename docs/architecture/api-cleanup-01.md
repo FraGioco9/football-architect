@@ -16,7 +16,7 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A04.1 — Review directory projection selector and pagination; retain existing contracts pending measured evidence for changing the projection.
   - [ ] A04.2 — Measure default/summary payload and SQL cost, audit non-directory consumers and decide whether to eliminate `contractSummary`; review remaining protected query semantics.
 - [ ] A05 — Shared route contract and DEV proxy parity.
-  - [ ] A05.1 — Remove ghost club overview after full caller scan.
+  - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
   - [x] A05.3 — Share player match history query parser between Worker and proxy.
   - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
@@ -90,6 +90,12 @@ Parent: `8eb4af4b5a892b9fb548b00fcc25b76ac533ffe0`. R03 CI still pending at insp
 - Extend loopback, LAN, shared Preview and pure parser regression tests; reject malformed IDs, duplicate/unknown parameters, invalid limits and context, and non-GET before upstream forwarding. Test execution pending exact-head CI. Ghost Club Overview remains open pending full caller scan; A04/A05 and cross-PR reconciliation remain incomplete.
 - No merge, deployment, database mutation or CI rerun.
 
+## A05.1/R04 — ghost route removal and CI discovery repair
+Parent: `fa075f86a33483afe3262ac790e82c6e7d054f69`. R03 runs cancelled after superseding head; no baseline PASS. Parent Site (47363951454), Browser (47363951433), Admin World (47363951436) and FULL (47363989392) failed. Discovery logs for jobs 145148581579, 145149496353 and 145148579997 all identify unclassified tests/public-match-query.test.mjs, before expensive suites. Assign site-node in the canonical ownership manifest; do not bypass discovery or rerun a superseded head.
+- Worker has no /api/clubs/:clubId/seasons/:season/overview route; remove proxy-only matcher. Club Overview UI and internal projection stay intact. Targeted review of 16 source files including club season/history/fixtures providers, club page, cache, model, tools and Worker confirms current UI uses /history, /fixtures and /roster. GitHub code search returned no matches but is not exhaustive.
+- Convert positive local/LAN mock fixtures to negative coverage; assert exact ghost path denied in local/shared/LAN, unknown path 404 on Worker without DB access, retain canonical neighboring routes and anonymous credential stripping. Extend tracked production source lexical guard for literal/concatenated/template ghost API patterns. Full tracked scan is implemented as a CI test, not yet executed; dynamic constructions and active PR overlaps still need review.
+- A05.1 implementation complete; A05 verification and A04.2/A06 remain open. No schema, deploy, merge, DB or rerun.
+ 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.
 - Preserve monetary equivalence (including zero/null, range rounding, signed ledger and quotes), public/private cache headers and permission boundaries.

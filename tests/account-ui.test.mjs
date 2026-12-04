@@ -166,6 +166,7 @@ test('A03 account API namespace is canonical across tracked request producers an
   const source=readFileSync(new URL('../'+path,import.meta.url),'utf8').replaceAll('\\/','/');
   assert.doesNotMatch(source,/\/api\/player(?:\/|['"\x60])/,'retired account namespace: '+path);
   assert.doesNotMatch(source,/\/api\/account\/account\//,'duplicate account segment: '+path);
+  assert.doesNotMatch(source,/\/api\/clubs\/[^\r\n]{0,180}\/seasons\/[^\r\n]{0,120}\/overview(?:[/?'"\x60]|$)/,'retired club season overview API: '+path);
   assert.doesNotMatch(source,/\/api\/(?:environment|local-dev\/inbox|admin\/dev-operator)(?:[/?'"\x60]|$)/,'retired DEV namespace: '+path);
  }
  const router=readFileSync(new URL('../backend/src/index.ts',import.meta.url),'utf8');

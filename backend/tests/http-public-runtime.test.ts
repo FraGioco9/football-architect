@@ -60,3 +60,12 @@ test('#858 public Profile projects only a valid current username and rejects oth
  assert.equal((await fetch('/api/profiles/ab',undefined,testEnv)).status,404);
  assert.equal((await fetch('/api/profiles/Agent01',undefined,{})).status,503);
 });
+
+test('retired club season overview is not a Worker route and never touches the database',async()=>{
+ const neverDb={DB:{prepare:()=>{throw Error('retired route must not query D1')}}} as unknown as Env;
+ for(const method of ['GET','POST'])for(const path of ['/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/seasons/1/overview?season=2']){
+  const response=await fetch(path,{method},neverDb);
+  assert.equal(response.status,404);
+  assert.deepEqual(await response.json(),{error:{code:'not_found'}});
+ }
+});

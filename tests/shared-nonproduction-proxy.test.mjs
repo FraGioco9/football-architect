@@ -70,7 +70,7 @@ test('public world, seasons, fixtures/results and calendar reads never forward c
  }
 });
 test('shared DEV blocks noncanonical Club Fixtures variants before network and accepts only anonymous GET',async()=>{
- for(const path of ['/api/clubs/IT-1/seasons/0/fixtures','/api/clubs/IT-01/seasons/1/fixtures',
+ for(const path of ['/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/seasons/1/overview?season=2','/api/clubs/IT-1/seasons/0/fixtures','/api/clubs/IT-01/seasons/1/fixtures',
   '/api/clubs/IT-1/seasons/1/fixtures?season=2','/api/clubs/IT-1/seasons/1/fixtures/other',
   '/api/clubs/IT-1/seasons/9007199254740992/fixtures']){
   let requests=0;const result=await run(req({path}),async()=>{requests++;throw Error('unexpected upstream call')});
