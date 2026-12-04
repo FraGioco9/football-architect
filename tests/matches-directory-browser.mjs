@@ -333,9 +333,9 @@ export async function verifyMatchesDirectory(browser){
   ];
   for(const target of navigationCases){
    await page.locator('#md-list h2 a').nth(target.index).click();
-   await page.waitForFunction(()=>window.faCompetitionRoute?.get?.()?.view==='fixtures');
+   await page.waitForFunction(()=>window.fcCompetitionRoute?.get?.()?.view==='fixtures');
    const selected=await page.evaluate(()=>({
-    route:window.faCompetitionRoute.get(),
+    route:window.fcCompetitionRoute.get(),
     path:location.pathname,
     picker:document.getElementById('app-fixtures-round')?.value
    }));
@@ -424,8 +424,8 @@ export async function verifyMatchesDirectory(browser){
   assert.equal(url.searchParams.get('matchday'),'playout','domestic playout deep link');
   assert.equal(retries,2,'retry recovers with one fresh request');
   await corrupt.locator('#md-list h2 a').first().click();
-  await corrupt.waitForFunction(()=>window.faCompetitionRoute?.get?.()?.view==='fixtures');
-  const playoutState=await corrupt.evaluate(()=>window.faCompetitionRoute.get());
+  await corrupt.waitForFunction(()=>window.fcCompetitionRoute?.get?.()?.view==='fixtures');
+  const playoutState=await corrupt.evaluate(()=>window.fcCompetitionRoute.get());
   assert.equal(playoutState.matchday,'playout','the opened domestic Fixtures page selects the playout');
   assert.equal(String(playoutState.season),'1','playout deep link retains the season');
   // S0-19 — authoritative Season 0 is compact, but preparation restores browsing.

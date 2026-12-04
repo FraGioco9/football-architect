@@ -88,7 +88,7 @@ test('SH-02: shared consumer boundary changes neither API authority nor phase po
  assert.match(read('assets/competition-stats.js'),/previousPresentation===presentation/);
  assert.match(read('assets/competition-history.js'),/previousPresentation/);
  assert.match(read('assets/competition-tabs.js'),/fc:source-change/);
- assert.ok(read('assets/competition-awards.js').includes(':scope > .fa-awards'),'Awards may reconcile only a mounted direct-child panel; never nested first-paint skeletons');
+ assert.ok(read('assets/competition-awards.js').includes(':scope > .fc-awards'),'Awards may reconcile only a mounted direct-child panel; never nested first-paint skeletons');
  assert.match(read('assets/competition-awards.js'),/presentation===lastPresentation/,'unchanged recipients do not recreate detached icons');
  assert.match(read('assets/competition-history.js'),/previousCards\?\.length===cards\.length/,'a replaced History tree must be hydrated even with unchanged data');
  assert.match(page,/restoreFocus/,'reordered standings preserve active element focus');

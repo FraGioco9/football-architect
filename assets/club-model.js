@@ -1,6 +1,6 @@
 /* CLUB-01: pure presentation shared by generation tests and the browser. */
 ((root,factory)=>{
- const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.faRoutesRegistry;
+ const routes=typeof module!=='undefined'&&module.exports&&typeof require==='function'?require('./routes-registry.js'):root.fcRoutesRegistry;
  const model=factory(routes);root.fcClubModel=model;
  if(typeof module!=='undefined'&&module.exports)module.exports=model;
 })(typeof window!=='undefined'?window:globalThis,(routes)=>{
@@ -330,7 +330,7 @@
     const cells=mode==='contracts'?'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+escape(contractWords[3]+' '+formatNumber.format(player.contract.expiresSeason))+'</td><td><a class="club-roster-salary-link" href="/players/'+id+'?view=contract">'+escape(marketUI?.formatCompactCc(player.contract.currentSeasonalSalaryCc,lang)||'—')+'</a></td><td class="club-roster-agent-cell">'+agentCell+'</td>':mode==='stats'?'<td>'+escape(positions||'—')+'</td>'+statKeys.map(key=>statCell(player.stats,key)).join(''):mode==='attributes'
      ?'<td>'+escape(positions||'—')+'</td>'+attributeKeys.map(key=>'<td>'+value(player.attributes?.[key])+'</td>').join('')
      :'<td>'+escape(positions||'—')+'</td><td>'+value(player.age)+'</td><td>'+(Number.isSafeInteger(player.height_cm)?player.height_cm+' cm':'—')+'</td><td>'+escape(player.preferred_foot==='left'?w.left:player.preferred_foot==='right'?w.right:'—')+'</td><td class="app-market-value-col">'+escape(marketUI?.formatCompactCc(player.market_value_cc,lang)||'—')+'</td><td class="club-roster-agent-cell">'+agentCell+'</td>';
-    return '<tr><td>'+flag+'</td><td><a class="club-roster-player-link" href="/players/'+id+'" data-mobile-name="'+escape(compactPlayerName(player.display_name))+'" aria-label="'+escape(player.display_name)+'"><span class="fa-player-full-name">'+escape(player.display_name)+'</span><span class="fa-player-short-name">'+escape(compactPlayerName(player.display_name))+'</span></a></td>'+cells+'</tr>';
+    return '<tr><td>'+flag+'</td><td><a class="club-roster-player-link" href="/players/'+id+'" data-mobile-name="'+escape(compactPlayerName(player.display_name))+'" aria-label="'+escape(player.display_name)+'"><span class="fc-player-full-name">'+escape(player.display_name)+'</span><span class="fc-player-short-name">'+escape(compactPlayerName(player.display_name))+'</span></a></td>'+cells+'</tr>';
    }).join('');
   }
   const count=ready?formatNumber.format(snapshot.count)+' '+(snapshot.count===1?w.one:w.many)
@@ -384,7 +384,7 @@
   const crestSource=crestMatch&&Object.hasOwn(manifest.clubCrests||{},crestId)&&
    manifest.clubCrests[crestId]==='assets/clubs/'+crestMatch[1]+'/'+crestMatch[2]+'/crest.svg'
    ?'/assets/clubs/'+crestMatch[1]+'/'+crestMatch[2]+'/crest.svg':null;
-  const crest=()=>'<span class="app-world-club-crest-placeholder club-crest fa-crest-loading" data-club-crest="'+escape(crestId)+'"'+(crestSource?' data-club-crest-pending="true"':'')+' role="img" aria-label="'+escape(t.crest+' — '+c.primaryName)+'">'+(crestSource?'<img class="app-club-crest-image" src="'+escape(crestSource)+'" alt="" decoding="sync">':'')+'</span>';
+  const crest=()=>'<span class="app-world-club-crest-placeholder club-crest fc-crest-loading" data-club-crest="'+escape(crestId)+'"'+(crestSource?' data-club-crest-pending="true"':'')+' role="img" aria-label="'+escape(t.crest+' — '+c.primaryName)+'">'+(crestSource?'<img class="app-club-crest-image" src="'+escape(crestSource)+'" alt="" decoding="sync">':'')+'</span>';
   const divisionLogo=division?domesticLogoUrl(division.id):null;
   const summary=division&&snapshot?.source==='dev'&&snapshot.divisionId===division.id&&snapshot.clubId===c.clubId&&
    Number.isInteger(snapshot.season)&&snapshot.season>=1&&snapshot.season<=4&&
@@ -592,7 +592,7 @@
       // already used in Club Overview. International cups currently have no
       // published logo assets, so retain the existing neutral cup mark.
       const logo=domestic&&def?domesticLogoUrl(def.id):null;
-      const badge='<span class="fa-competition-mark" aria-hidden="true">'+
+      const badge='<span class="fc-competition-mark" aria-hidden="true">'+
        (logo?'<img src="'+escape(logo)+'" width="24" height="24" alt="" loading="lazy" decoding="async">':
         !domestic?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>':'')+'</span>';
       const stats=m.stats;

@@ -18,7 +18,7 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
  assert.match(code,/GITHUB_SHA/);
  assert.match(code,/landing-checks\.yml/);
  assert.match(code,/int24-browser-qa\.yml/);
- const root=mkdtempSync(join(tmpdir(),"fa-cloudflare-source-gate-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-cloudflare-source-gate-"));
  try{
   writeFileSync(join(root,"gh"),'#!/usr/bin/env node\n'+
    'const u=process.argv[3]||"";const sha="a".repeat(40),other="c".repeat(40);\n'+

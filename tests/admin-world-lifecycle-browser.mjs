@@ -192,11 +192,11 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   await verifySeasonTwoNavigation(publicPage,publicOrigin);console.log('Unified Admin browser: anonymous Season 2 and historical navigation PASS');assert.equal(adminCalls,0,'Public consumers must not request Admin data');
   await publicPage.goto(publicOrigin+'/competitions/it-1/standings');
   await publicPage.waitForFunction(()=>window.fcCompetitionContext?.selectedSeason===2&&window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative');
-  assert.equal(await publicPage.evaluate(()=>window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined),false,'Public browser must not be in DEV mode');
+  assert.equal(await publicPage.evaluate(()=>window.fcDevPreviewMode!==undefined||document.documentElement.dataset.fcDevCurrentSeason!==undefined||window.faDevPreviewMode===true||document.documentElement.dataset.faDevCurrentSeason!==undefined),false,'Public browser must not be in DEV mode');
   // Record actual authoritative commits in the next document, including transient commits.
   await publicPage.addInitScript(()=>{
-   window.__faAuthoritativeCommits=[];
-   window.addEventListener('fc:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__faAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
+   window.__fcAuthoritativeCommits=[];
+   window.addEventListener('fc:competition-context-change',event=>{if(event.detail?.seasonData?.provenance?.kind==='authoritative')window.__fcAuthoritativeCommits.push(event.detail.seasonData.provenance.sourceRef)});
   });
   // Hold an actual old-world projection across reset: the second world read must reject it.
   let release,intercepted,interceptFailed;const held=new Promise(r=>{release=r}),seen=new Promise((resolve,reject)=>{intercepted=resolve;interceptFailed=reject});
@@ -225,10 +225,10 @@ export async function verifyAdminWorldLifecycle(browser,{origin,publicOrigin=ori
   world=(await resetResult.json()).world;release();
   assert.notEqual(world.generation,previous.generation);assert.equal(world.seasonNumber,0);
   await reread;
-  await publicPage.waitForFunction(()=>window.fcCompetitionContext&&document.documentElement.dataset.faStandingsLoading==='false');
+  await publicPage.waitForFunction(()=>window.fcCompetitionContext&&document.documentElement.dataset.fcStandingsLoading==='false');
   assert.ok(!(await publicPage.locator('body').innerText()).includes('Season data is unavailable.'));
   assert.equal(await publicPage.evaluate(()=>window.fcCompetitionContext?.seasonData),null);
-  assert.deepEqual(await publicPage.evaluate(()=>window.__faAuthoritativeCommits),[],'An old projection must never commit, even transiently');
+  assert.deepEqual(await publicPage.evaluate(()=>window.__fcAuthoritativeCommits),[],'An old projection must never commit, even transiently');
   const deleted=await publicPage.evaluate(()=>fetch('/api/competitions/IT-1/seasons/1').then(r=>r.json()));
   assert.equal(deleted.status,'empty');assert.equal(deleted.data,null);assert.equal(deleted.world.generation,world.generation);
   assert.equal(await admin.evaluate(()=>fetch('/api/admin/session').then(r=>r.status)),200,'Reset preserves operator access');

@@ -157,9 +157,9 @@
    const identityNode=create('span',undefined,'app-world-club-identity'),crest=create('span',undefined,'app-world-club-crest-placeholder');
    crest.dataset.clubCrest=record.clubKey;crest.setAttribute('aria-hidden','true');
    const match=record.clubKey.match(identity),club=context.seasonData.participants.find(c=>c.countryId+'-'+c.clubId===record.clubKey);
-   const clubRoute=window.faRoutesRegistry.buildRoute({kind:'club',country:match[1].toLowerCase(),id:match[2],view:'overview'});
+   const clubRoute=window.fcRoutesRegistry.buildRoute({kind:'club',country:match[1].toLowerCase(),id:match[2],view:'overview'});
    const name=create('a',player?(record.name??'#'+record.playerId):record.clubName,'fc-dev-stats-team-name app-world-standing-club-link');
-   name.href=player?window.faRoutesRegistry.buildRoute({kind:'player',id:record.playerId}):clubRoute;
+   name.href=player?window.fcRoutesRegistry.buildRoute({kind:'player',id:record.playerId}):clubRoute;
    if(player){
     const portrait=create('span',undefined,'fc-dev-stats-player-portrait');
     // Only the player name is interactive.

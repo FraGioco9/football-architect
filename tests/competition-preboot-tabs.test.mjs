@@ -83,11 +83,11 @@ test('COMPETITIONS #516: keyboard, saved matchday and handoff are coherent', () 
   s.click('fixtures');
   assert.equal(s.location.search, '?calendarReturn=%2Fcalendar%3Fseason%3D1&season=1&matchday=quarterfinals');
   s.click('rules');
-  const snapshot = s.window.faCompetitionPrebootTabs.snapshot();
+  const snapshot = s.window.fcCompetitionPrebootTabs.snapshot();
   assert.equal(snapshot.fixtureRound, 'quarterfinals');
   assert.equal(snapshot.calendarReturn, '/calendar?season=1');
-  s.window.faCompetitionPrebootTabs.dispose();
-  assert.equal(s.window.faCompetitionPrebootTabs, undefined);
+  s.window.fcCompetitionPrebootTabs.dispose();
+  assert.equal(s.window.fcCompetitionPrebootTabs, undefined);
   assert.equal(s.handlers.document.click, undefined);
   assert.equal(s.handlers.window.popstate, undefined);
 });
@@ -145,7 +145,7 @@ test('NAV-PERSIST-01 strict competition family, same-ID ownership and document i
  for(const path of ['/competitions/it-1','/competitions/it-1/overview','/competitions/int-3/history','/competitions/IT-1/standings','/competitions/it-1/admin'])assert.equal(competitionRouteBase(path),null);
  assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/it-1/history',adapters),null);
  assert.equal(resolvePersistentTarget(origin+'/competitions/it-1/standings',origin+'/competitions/int-2/fixtures',adapters).pathname,'/competitions/int-2/fixtures');
- const incoming=(id,legacy,base)=>({querySelectorAll:s=>s==='meta[name="fa-competition"]'?[{content:id}]:s==='meta[name="fa-division"]'?(legacy?[{content:legacy}]:[]):[{getAttribute:()=>base}]});
+ const incoming=(id,legacy,base)=>({querySelectorAll:s=>s==='meta[name="fc-competition"]'?[{content:id}]:s==='meta[name="fc-division"]'?(legacy?[{content:legacy}]:[]):[{getAttribute:()=>base}]});
  assert.equal(competitionDocumentIdentity(incoming('IT-1','IT-1','/competitions/it-1/'),'/competitions/it-1/history'),'IT-1');
  assert.equal(competitionDocumentIdentity(incoming('int-2',null,'/competitions/int-2/'),'/competitions/int-2/fixtures'),'int-2');
  const local='http://app.localhost:2000';

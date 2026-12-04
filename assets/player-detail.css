@@ -290,11 +290,11 @@ html:not([data-player-detail-view="stats"]) .app-player-detail-stats{display:non
  display:inline-flex;align-items:center;gap:7px;min-width:0;max-width:100%;min-height:24px;
  vertical-align:middle;
 }
-.app-player-stats-table .app-player-stats-competition-identity .fa-competition-mark{
+.app-player-stats-table .app-player-stats-competition-identity .fc-competition-mark{
  display:inline-flex;align-items:center;justify-content:center;flex:0 0 24px;
  width:24px;height:24px;overflow:hidden;color:var(--muted);
 }
-.app-player-stats-table .app-player-stats-competition-identity .fa-competition-mark :is(img,svg){
+.app-player-stats-table .app-player-stats-competition-identity .fc-competition-mark :is(img,svg){
  display:block;width:100%;height:100%;object-fit:contain;
 }
 .app-player-stats-table .app-player-stats-competition-identity .app-player-stats-competition-link{flex:0 1 auto;min-width:0}

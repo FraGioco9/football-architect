@@ -19,7 +19,7 @@ import {preflightAnonymousLocalApi,collectAnonymousBrowser} from '../tools/perf-
 
 const require=createRequire(new URL('../backend/package.json',import.meta.url));
 const playwright=await import(process.env.FC_ADMIN_PLAYWRIGHT||require.resolve('playwright'));
-const state=await mkdtemp(join(tmpdir(),'fa-admin-browser-'));
+const state=await mkdtemp(join(tmpdir(),'fc-admin-browser-'));
 const origin='http://app.localhost:2000';
 const password='browser-player-synthetic-password-2026',legacyPassword='browser-legacy-different-password-2026';
 const email='operator@example.invalid';

@@ -26,7 +26,7 @@ export function augmentRewardsShell(path,html,definitions,encode){
   return replaceOnce(html,'</head>',assets+'</head>');
  }
  if(path==='competitions/index.html'){
-  if(html.includes('fa-reward-card-pool'))return refreshRewardAmounts(html);
+  if(html.includes('fc-reward-card-pool'))return refreshRewardAmounts(html);
   let count=0;
   html=html.replace(/<a class="app-division-card" href="\/competitions\/((?:it|eng|es|de|fr|pt|nl|br|int)-[12])\/standings(?:\?season=1)?">[\s\S]*?<\/a>/g,(card,id)=>{
    count++;return replaceOnce(card,'</span></a>',renderRewardCard(id)+'</span></a>');

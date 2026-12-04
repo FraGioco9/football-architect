@@ -33,7 +33,7 @@ function node(tag,text,className){
  if(className)element.className=className;
  return element;
 }
-function link(href,text){const a=node('a',text);a.href=window.faAppHref?.(href)??href;return a}
+function link(href,text){const a=node('a',text);a.href=window.fcAppHref?.(href)??href;return a}
 // Match the established neutral cup used by Player Stats. This is a fallback,
 // not newly approved international artwork.
 const neutralCupMark='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>';
@@ -76,7 +76,7 @@ function options(id,items,value){
   });
   menu.replaceChildren(...choices);
   if(picker)picker.binding.update(choices);
-  else picker={binding:window.fcBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fa-shell-content-scroll'),signal})};
+  else picker={binding:window.fcBindCompetitionMenu(trigger,menu,choices,choice=>chooseFilter(id,choice),trigger.parentElement,{fitViewport:true,boundary:root.closest('.fc-shell-content-scroll'),signal})};
   picker.key=key;
   menus.set(id,picker);
  }

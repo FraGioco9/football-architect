@@ -66,7 +66,7 @@
       </nav>
       <script data-nav01-bootstrap>/* NAV-01: initialize static navigation before first paint; no career writes. */
 (()=>{'use strict';const nav=document.querySelector('.fc-shell-nav[data-nav01-static]');if(!nav)return;
-if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
+if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};
 const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],de:['Start','Dashboard','Kalender','Einstellungen','Karriereseiten'],es:['Inicio','Panel','Calendario','Ajustes','Páginas de carrera'],fr:['Accueil','Tableau de bord','Calendrier','Paramètres','Pages de carrière'],it:['Inizio','Dashboard','Calendario','Impostazioni','Pagine della carriera']};
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
@@ -216,7 +216,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
- window.addEventListener('fa:club-route-change',paint);
+ window.addEventListener('fc:club-route-change',paint);
  // The local Debug panel is a separate overlay outside the drawer.
  window.addEventListener('fc:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.

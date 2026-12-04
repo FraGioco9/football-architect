@@ -344,7 +344,7 @@ test("PAGE-DASH-01 serves a compact verified world overview",()=>{
  const generator=read("tools/generate-app-pages.mjs"),source=read("templates/dashboard-overview.html"),client=read("assets/dashboard-overview.mjs");
  assert.match(generator,/templates\/dashboard-overview\.html/);
  assert.match(generator,/page\.name==="dashboard"/);
- assert.match(pages.dashboard,/id="app-dashboard" class="app-view fa-dashboard-overview"/);
+ assert.match(pages.dashboard,/id="app-dashboard" class="app-view fc-dashboard-overview"/);
  for(const key of ["recent","next","events"])assert.match(source,new RegExp('data-dash-list="'+key+'"'));
  for(const key of ["season","day","phase"])assert.match(source,new RegExp('data-dash-value="'+key+'"'));
  assert.match(source,/href="\/matches"/);
@@ -380,19 +380,19 @@ test("PAGE-DASH-01 official day window and receipt-gated matches",async()=>{
 test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar",()=>{
  const source=read("templates/dashboard-overview.html"),client=read("assets/dashboard-overview.mjs"),styles=read("assets/dashboard-overview.css");
  for(const id of ["world-heading","dashboard-events-heading","dashboard-match-centre-heading","dashboard-recent-heading","dashboard-next-heading"])assert.match(source,new RegExp('id="'+id+'"'));
- for(const name of ["fa-dash-statusbar","fa-dash-match-centre","fa-dash-scoreboards","fa-dash-agenda"])assert.match(source,new RegExp(name));
- assert.ok(source.indexOf("fa-dash-match-centre")<source.indexOf("fa-dash-agenda"));
+ for(const name of ["fc-dash-statusbar","fc-dash-match-centre","fc-dash-scoreboards","fc-dash-agenda"])assert.match(source,new RegExp(name));
+ assert.ok(source.indexOf("fc-dash-match-centre")<source.indexOf("fc-dash-agenda"));
  assert.ok(source.indexOf('data-dash-list="recent"')<source.indexOf('data-dash-list="next"'),"Recent results before upcoming fixtures");
- assert.match(styles,/\.fa-dash-scoreboards\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
- assert.match(source,/fa-dash-club-pair fa-dash-pair-skeleton/);
- assert.match(source,/fa-dash-agenda-placeholder/);
+ assert.match(styles,/\.fc-dash-scoreboards\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(source,/fc-dash-club-pair fc-dash-pair-skeleton/);
+ assert.match(source,/fc-dash-agenda-placeholder/);
  assert.match(client,/const \{clubs,clubCrests\}=publicClubIdentityCatalog\(\)/);
  assert.match(client,/pair\.append\(clubCrest\(f.homeClubId\),clubCrest\(f.awayClubId\)\)/);
  assert.match(client,/clock\(null\);\s*if\(snapshot\?\.worldStatus==='unavailable'\)/);
- assert.equal((source.match(/class="fa-dashboard-placeholder" aria-hidden="true"/g)||[]).length,8,"4 recent + 4 upcoming match skeletons");
- assert.equal((source.match(/class="fa-dashboard-placeholder fa-dash-agenda-placeholder" aria-hidden="true"/g)||[]).length,3,"3 calendar skeletons");
+ assert.equal((source.match(/class="fc-dashboard-placeholder" aria-hidden="true"/g)||[]).length,8,"4 recent + 4 upcoming match skeletons");
+ assert.equal((source.match(/class="fc-dashboard-placeholder fc-dash-agenda-placeholder" aria-hidden="true"/g)||[]).length,3,"3 calendar skeletons");
  assert.match(source,/data-dash-note="world" role="status"/);
- for(const old of ["fa-dash-focus","fa-dash-featured","fa-dash-competitions","fa-dash-progress","fa-dashboard-bottom","data-dash-region="])assert.ok(!source.includes(old),old);
+ for(const old of ["fc-dash-focus","fc-dash-featured","fc-dash-competitions","fc-dash-progress","fc-dashboard-bottom","data-dash-region="])assert.ok(!source.includes(old),old);
  assert.doesNotMatch(client,/showFeatured|data-dash-featured|data-dash-progress|data-dash-highlight/);
  assert.match(client,/competitionName\(f.competitionId\)/);
  assert.match(styles,/@media\(max-width:680px\)/);
@@ -528,4 +528,11 @@ test('SHELL-CLOCK-SEARCH-NAMESPACE: first-paint and hydrated controls agree on F
  assert.ok(app.includes('.fc-shell-time'));
  assert.ok(sidebar.includes('.fc-shell-time'));
  for(const source of [template,app,role,css,sidebar])assert.doesNotMatch(source,/\bfa-shell-(?:date-full|date-short|time|search)\b/);
+});
+
+
+test('Dashboard, Transfers and World History use only the canonical presentation namespace',()=>{
+ for(const path of ["assets/world-history.css","history/index.html","tools/render-world-history.mjs","assets/world-history.js","dashboard/index.html","templates/dashboard-overview.html","assets/dashboard-overview.css","assets/dashboard-overview.mjs","assets/persistent-navigation.mjs","assets/transfers-page.css","templates/transfers-content.html","transfers/index.html","assets/transfers-page.mjs"])
+  assert.doesNotMatch(read(path),/\bfa-(?:world-history|dashboard|dash|transfers)(?=-|\b)/,path);
+ assert.ok(pages.dashboard.includes(read('templates/dashboard-overview.html').replace(/\r\n/g,'\n').trimEnd()),'Dashboard contains the canonical generated template');
 });

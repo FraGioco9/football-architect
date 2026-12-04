@@ -19,9 +19,9 @@ try{
    });
    const page=await context.newPage();
    await page.goto('http://127.0.0.1:2000/competitions/'+id+'/standings');
-   await page.waitForFunction(()=>window.faCompetitionRoute&&window.fcFixtures&&
+   await page.waitForFunction(()=>window.fcCompetitionRoute&&window.fcFixtures&&
     document.documentElement.dataset.fcDevCurrentSeason==='0'&&
-    document.documentElement.dataset.faStandingsLoading==='false'&&
+    document.documentElement.dataset.fcStandingsLoading==='false'&&
     !!document.querySelector('#app-standings-body .app-competition-empty-row')&&
     !!document.querySelector('#app-standings-compact-list .app-world-mobile-empty'));
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.fcDevCurrentSeason),'0');
