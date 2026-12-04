@@ -1393,7 +1393,12 @@ try{
   };
   await assertPassiveFlags();await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player]').first().waitFor();
   await assertPassiveFlags();
-  assert.equal(await page.locator('.training-individual-table th.training-target-col').innerText(),'Individual');
+  // WebKit can append a layout-generated newline to a table header.
+  // Compare the exact visible copy, ignoring only outer whitespace.
+  const individualHeading=page.locator('.training-individual-table th.training-target-col');
+  assert.equal((await individualHeading.innerText()).trim(),'Individual');
+  assert.equal(await individualHeading.locator('.training-mobile-label').isVisible(),true);
+  assert.equal(await individualHeading.locator('.training-full-label').isHidden(),true);
   assert.ok(await page.locator('[data-individual-player] .training-player-name .training-mobile-label').first().isVisible());
   assert.ok(await page.locator('[data-individual-player] .training-player-name .training-full-label').first().isHidden());
   const mobileTarget=page.locator('[data-individual-trigger]').first();assert.doesNotMatch(await mobileTarget.innerText(),/Position - /);
