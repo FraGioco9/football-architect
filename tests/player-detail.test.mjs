@@ -108,7 +108,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.equal((html.match(/class="app-panel app-player-detail-/g)||[]).length,3);
   assert.match(html,/data-detail-pitch-markers/);
   assert.match(html,/class="app-player-detail-silhouette"/);
-  for(const view of ['overview','info','stats','history','progression'])assert.match(html,new RegExp('data-detail-view="'+view+'"'));
+  assert.deepEqual([...html.matchAll(/data-detail-view="([^"]+)"/g)].map(match=>match[1]),mode==='public'?['overview','info','contract','stats','matches','progression','history']:['overview','info','stats','progression','history']);
   for(const view of (mode==='preview'?['stats','history','progression']:[]))assert.match(html,new RegExp('data-detail-view="'+view+'"[^>]* disabled aria-disabled="true"'));
   if(mode==='public'){
    assert.match(html,/data-detail-view="stats"[^>]*aria-controls="player-detail-stats-panel"/);
@@ -124,7 +124,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.match(html,/data-detail-positions aria-labelledby="player-detail-positions-title"/);
   assert.match(html,/<h2 id="player-detail-positions-title" data-detail-section-title="positions">Positions<\/h2>/);
   assert.match(html,/data-detail-status role="status" aria-live="polite" hidden/);
-  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]).sort(),(mode==='public'?['overview','info','contract','stats','matches','history','progression']:['overview','info']).sort());
+  assert.deepEqual([...html.matchAll(/data-detail-panel="([^"]+)"/g)].map(match=>match[1]),mode==='public'?['overview','info','contract','stats','matches','progression','history']:['overview','info']);
   assert.match(html,/data-detail-view="info"[^>]*aria-controls="player-detail-info-panel"/);
   for(const group of ['technical','mental','physical','goalkeeping'])assert.match(html,new RegExp('data-detail-attribute-group="'+group+'"'));
   assert.doesNotMatch(html,/data-players-filter-open|data-admin-players-confirmation/);
@@ -1014,14 +1014,14 @@ test('#822 mobile Signed on tooltip button cannot enlarge the row compared with 
 
 test('Player detail first paint selects only the URL tab before deferred scripts',()=>{
  for(const [file,allowed] of [
-  ['players/_shared/index.html',['overview','info','contract','stats','matches','history','progression']],
+  ['players/_shared/index.html',['overview','info','contract','stats','matches','progression','history']],
   ['admin/players/preview/player/index.html',['overview','info']]
  ]){
   const html=read(file);
   const head=html.match(/<script data-player-detail-first-paint>([^<]+)<\/script>/);
   const nav=html.match(/<\/nav><script data-player-detail-tabs-first-paint>([^<]+)<\/script>/);
   assert.ok(head&&nav,file+' synchronous tab bootstrap must immediately follow the navigation');
-  const all=file.startsWith('admin')?['overview','info','stats','history','progression']:['overview','info','contract','stats','matches','history','progression'];
+  const all=[...html.matchAll(/data-detail-view="([^"]+)"/g)].map(match=>match[1]);
   for(const requested of [...all,'unknown','']){
    const tabs=all.map(name=>({
     dataset:{detailView:name},disabled:!allowed.includes(name),active:name==='overview',selected:name==='overview'?'true':'false',tabIndex:name==='overview'?0:-1,
