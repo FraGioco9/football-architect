@@ -556,7 +556,6 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["backend/tests/http-public-runtime.test.ts","Phase 4 security or preview transport",[["~L_admin_local",1],["~L_player_local",1]]],
   ["backend/tests/natural-development.test.ts","Phase 4 versioned progression domain",[["~L-progression-baseline-v1",1]]],
   ["backend/tests/opening-world-full-rehearsal.mts","Phase 3 operator or deterministic seed review",[["~U_RUN_OPENING_WORLD_FULL_REHEARSAL",1]]],
-  ["backend/tests/operator-local.test.mts","Phase 3 operator or deterministic seed review",[["~U_TEST_OPERATOR_SCRIPT",2]]],
   ["backend/tests/origin-policy.test.ts","Phase 4 security or preview transport",[["~L_admin",1],["~L_admin_local",1]]],
   ["backend/tests/player-auth-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",7]]],
   ["backend/tests/player-club-contracts-runtime.test.ts","Phase 4 security or preview transport",[["~L_player_local",1]]],
