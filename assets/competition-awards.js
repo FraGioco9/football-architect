@@ -89,29 +89,29 @@ function render(context){
  panel.dataset.fcContentRevision=String(context.revision??'');
  const preseason=inauguralPreseason(context);
  const presentation=JSON.stringify([ids,awardState.recipients.map(list=>list??null),preseason]);
- const current=panel.querySelector?.(":scope > .fa-awards");
+ const current=panel.querySelector?.(":scope > .fc-awards");
  if(current&&presentation===lastPresentation){
   // A first-paint shell may coexist with already-hydrated cards on route changes.
   panel.querySelector?.('[data-competition-skeleton-root]')?.remove();
   window.fcAppRenderLanguage?.();return;
  }
- const wrap=el("div","fa-awards");
+ const wrap=el("div","fc-awards");
  const sectionNames={honours:[null,null],excellence:["Individual Excellence","awardsExcellence"],performance:["Performance & Position Awards","awardsPerformance"],xi:["Team of the Season","awardsXi"]};
  let lastSection=null,grid;
  for(const [index,award] of visible.entries()){
   const id=award.section;
   if(id!==lastSection){
-   const section=el("section","fa-awards-section fa-awards-"+id);
+   const section=el("section","fc-awards-section fc-awards-"+id);
    const [name,key]=sectionNames[id];
-   if(name){const titleId="fc-awards-title-"+id+"-"+index;const label=el("h3","fa-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
-   grid=el("div","fa-awards-grid");section.append(grid);wrap.append(section);lastSection=id;
+   if(name){const titleId="fc-awards-title-"+id+"-"+index;const label=el("h3","fc-awards-section-title",name,key);label.id=titleId;section.setAttribute("aria-labelledby",titleId);section.append(label);}
+   grid=el("div","fc-awards-grid");section.append(grid);wrap.append(section);lastSection=id;
   }
-  const card=el("article","fa-awards-card fa-awards-card-"+award.id);card.dataset.awardId=award.id;
-  const medallion=el("span","fa-awards-medallion");medallion.setAttribute("aria-hidden","true");medallion.append(createIcon(award.id));
-  const title=el("h4","fa-awards-card-title",award.title,award.key);
+  const card=el("article","fc-awards-card fc-awards-card-"+award.id);card.dataset.awardId=award.id;
+  const medallion=el("span","fc-awards-medallion");medallion.setAttribute("aria-hidden","true");medallion.append(createIcon(award.id));
+  const title=el("h4","fc-awards-card-title",award.title,award.key);
   const supplied=awardState.recipients[index];
   const recipients=Array.isArray(supplied)&&supplied.length&&supplied.every(item=>item&&typeof item.name==="string"&&item.name.trim())?supplied:null;
-  const chip=recipients?el("span","fa-awards-chip",recipients.map(item=>item.name).join(" · ")):el("span","fa-awards-chip","PENDING","awardsPending");
+  const chip=recipients?el("span","fc-awards-chip",recipients.map(item=>item.name).join(" · ")):el("span","fc-awards-chip","PENDING","awardsPending");
   if(preseason&&!recipients){
    chip.dataset.awardPreseasonPlaceholder='true';
    chip.setAttribute('aria-hidden','true');

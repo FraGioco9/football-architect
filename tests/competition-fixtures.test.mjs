@@ -1024,7 +1024,7 @@ test('#605 published Postseason bracket gives each leg its own official match li
  }
  const bracket=node();
  const cards=phases.flatMap(phase=>phase.ties.map(tie=>{
-  const card=node();card.className='fa-bracket-card';card.dataset.bracketTie=tie.id;
+  const card=node();card.className='fc-bracket-card';card.dataset.bracketTie=tie.id;
   card.querySelectorAll=selector=>selector==='.fc-bracket-match-link'
    ?card.children.filter(child=>child.className==='fc-bracket-match-link'):[];
   return {phase,tie,card};
@@ -1133,15 +1133,15 @@ test('#605 published Postseason bracket gives each leg its own official match li
  const css=read('assets/app.css');
  assert.match(read('assets/competition-fixtures.js'),/attributeFilter:\['lang','data-fc-standings-loading'\]/);
  assert.match(css,/html\[data-fc-standings-loading="true"\] :is\(\.app-fixture-score-link,\.app-fixture-native-link,\.fc-bracket-match-link\)\{pointer-events:none\}/);
- assert.match(css,/\.fa-bracket-tie\{--fc-bracket-score-inset:18px;min-width:0;height:138px;/,
+ assert.match(css,/\.fc-bracket-tie\{--fc-bracket-score-inset:18px;min-width:0;height:138px;/,
   'outer tie size remains fixed');
- assert.match(css,/\.fa-bracket-card\{--fc-bracket-score-width:26px;box-sizing:border-box;height:120px;/,
+ assert.match(css,/\.fc-bracket-card\{--fc-bracket-score-width:26px;box-sizing:border-box;height:120px;/,
   'large cards retain their original 120px height');
- assert.match(css,/\.fa-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fc-bracket-score-width\);block-size:28px;border:1px solid/,
+ assert.match(css,/\.fc-bracket-score\{box-sizing:border-box;display:grid;place-items:center;inline-size:var\(--fc-bracket-score-width\);block-size:28px;border:1px solid/,
   'fixed result boxes exist before score hydration');
  assert.match(css,/\.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) \+ var\(--fc-bracket-score-width\) \+ 3px\);width:var\(--fc-bracket-score-width\)\}/,
   'first-leg hit area aligns with the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
+ assert.match(css,/\.fc-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline-end:calc\(var\(--fc-bracket-score-inset\) - 1px\);width:var\(--fc-bracket-score-width\)\}/,
   'single-leg hit area aligns with the rightmost score column');
  assert.match(css,/\.fc-bracket-match-link\{position:absolute;z-index:2;display:block;block-size:28px;cursor:pointer;pointer-events:auto\}/,
   'real anchors own score-box hit areas, not Safari-fragile pseudo elements');
@@ -1149,15 +1149,15 @@ test('#605 published Postseason bracket gives each leg its own official match li
  assert.match(css,/\.fc-bracket-match-link\[data-fc-match-row="2"\]\{inset-block-start:calc\(75% - 14px\)\}/);
  assert.doesNotMatch(css,/\.fc-bracket-match-link::(?:before|after)/,
   'no pseudo-element-only click targets remain');
- assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline:0;width:auto\}/,
+ assert.doesNotMatch(css,/\.fc-bracket-card\[data-fc-match-legs="1"\] \.fc-bracket-match-link\[data-fc-match-leg="1"\]\{inset-inline:0;width:auto\}/,
   'single-leg links cannot cover the whole card');
- assert.doesNotMatch(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]\{cursor:pointer\}/,
+ assert.doesNotMatch(css,/\.fc-bracket-card\[data-fc-match-legs="1"\]\{cursor:pointer\}/,
   'single-leg cards are not whole-card click targets');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="1"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fc-bracket-card\[data-fc-match-legs="1"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fc-bracket-row \.fc-bracket-score:nth-child\(2\)/,
   'single-leg hover highlights only the result boxes');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(2\)/,
+ assert.match(css,/\.fc-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="1"\]:hover\) \.fc-bracket-row \.fc-bracket-score:nth-child\(2\)/,
   'first-leg hover highlights the first score column');
- assert.match(css,/\.fa-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="2"\]:hover\) \.fa-bracket-row \.fa-bracket-score:nth-child\(3\)/,
+ assert.match(css,/\.fc-bracket-card\[data-fc-match-legs="2"\]:has\(\.fc-bracket-match-link\[data-fc-match-leg="2"\]:hover\) \.fc-bracket-row \.fc-bracket-score:nth-child\(3\)/,
   'return-leg hover highlights the second score column');
  assert.doesNotMatch(css,/\.fc-bracket-match-link\[data-fc-match-leg="[12]"\]\{[^}]*width:50%/,
   'half-card hit areas cannot open the wrong score');

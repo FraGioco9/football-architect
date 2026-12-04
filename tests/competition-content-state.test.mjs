@@ -126,7 +126,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
   insertBefore(item,before){const index=this.children.indexOf(before);this.children.splice(index<0?this.children.length:index,0,item)},
   replaceChildren(...children){this.children=children},
   querySelector(selector){
-   if(selector===':scope > .fa-awards')return this.children.find(x=>x.className==='fa-awards')??null;
+   if(selector===':scope > .fc-awards')return this.children.find(x=>x.className==='fc-awards')??null;
    if(selector==='[data-competition-skeleton-root]')return this.children.find(x=>x.dataset?.competitionSkeletonRoot)??null;
    return null;
   }
@@ -149,7 +149,7 @@ test('03C2 real Awards presenter removes stale winners on season and source refr
  runInNewContext(read('assets/competition-awards.js'),{window,document});
  const chips=()=>{
   const result=[];
-  const walk=entry=>{if(entry.className==='fa-awards-chip')result.push(entry.textContent);for(const item of entry.children)walk(item)};
+  const walk=entry=>{if(entry.className==='fc-awards-chip')result.push(entry.textContent);for(const item of entry.children)walk(item)};
   for(const entry of panel.children)walk(entry);
   return result;
  };

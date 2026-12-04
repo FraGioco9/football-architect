@@ -21,8 +21,8 @@ test("AWARDS-02-UI-QA-01: rendered labels and accessible pitch use shared i18n",
 test("AWARDS-02-UI-QA-01: mobile layout and light theme are scoped",()=>{
  assert.match(css,/@media\(max-width:760px\)/);
  assert.match(css,/grid-template-columns:1fr/);
- assert.match(css,/html\[data-theme="light"\] #competition-panel-awards \.fa-awards/);
- assert.match(css,/html\[data-theme="light"\] #competition-panel-awards \.fa-awards-card-title/);
+ assert.match(css,/html\[data-theme="light"\] #competition-panel-awards \.fc-awards/);
+ assert.match(css,/html\[data-theme="light"\] #competition-panel-awards \.fc-awards-card-title/);
 });
 
 test("AWARDS-02-UI-QA-02: no legacy ceremony labels or unverified recipient placeholders",()=>{
@@ -33,7 +33,7 @@ test("AWARDS-02-UI-QA-02: all award identities are SVG and medallions center con
  for(const id of ["champion","promotion","playoff","manager","player","young","boot","assists","glove","defender","midfielder","forward","xi"])assert.match(awards,new RegExp("\\b"+id+":\\["));
  assert.match(awards,/createElementNS\(svgNS,"svg"\)/);
  assert.match(awards,/medallion\.append\(createIcon\(award\.id\)\)/);
- assert.match(css,/\.fa-awards-medallion\{[^}]*align-self:center/);
+ assert.match(css,/\.fc-awards-medallion\{[^}]*align-self:center/);
  assert.match(css,/\.fc-awards-symbol\{[^}]*width:100%;height:100%/);
  assert.ok(awards.includes('id==="assists"?"0 0.85 32 32":"0 0 32 32"'),"Top Assists bounding box optically centered; Golden Boot remains geometrically centered");
 });
@@ -55,7 +55,7 @@ test("AWARDS-02-UI-QA-03: initial Awards panels never flash obsolete fallback",(
 test("AWARDS-02-UI-QA-04: no global pending notice or award-card hover animation",()=>{
  assert.doesNotMatch(awards,/AWARDS PENDING|Winners and candidates will appear/);
  assert.ok(!app.includes('awardsStatus:')&&!app.includes('awardsNotice:'));
- assert.ok(!css.includes('.fa-awards-card:hover')&&!css.includes('transition:border-color'));
+ assert.ok(!css.includes('.fa-awards-card:hover')&&!css.includes('.fc-awards-card:hover')&&!css.includes('transition:border-color'));
  assert.ok(!css.includes('text-transform:uppercase'));
  assert.ok(awards.includes('Individual Excellence'));
 });
@@ -78,14 +78,14 @@ test("AWARDS-02-UI-QA-05: playoff bracket replaces trophy; seven original emblem
  assert.deepEqual(get("midfielder"),["M44 72 L38 78 L36 83 L37 93 L39 97 L43 101 L50 104 L83 104 L84 105 L25 274 L23 277 L5 277 L3 278 L0 282 L0 293 L5 313 L11 325 L18 335 L31 348 L41 355 L53 361 L72 367 L77 367 L78 368 L96 369 L97 368 L107 368 L120 365 L134 360 L152 349 L162 340 L174 324 L181 309 L184 297 L184 288 L185 287 L184 281 L180 277 L162 277 L159 273 L153 253 L151 250 L145 230 L143 227 L137 207 L135 204 L128 181 L126 178 L101 104 L102 103 L236 103 L237 104 L227 425 L226 426 L160 426 L141 464 L112 464 L90 501 L422 501 L400 464 L371 464 L369 462 L351 426 L286 426 L285 425 L284 421 L284 392 L283 391 L283 361 L282 360 L282 330 L281 329 L281 299 L280 298 L280 268 L279 267 L279 237 L278 236 L278 206 L277 205 L277 175 L276 174 L276 144 L275 143 L275 113 L274 112 L274 104 L275 103 L409 103 L410 104 L350 276 L349 277 L330 277 L326 281 L326 296 L331 314 L339 329 L346 338 L362 352 L376 360 L393 366 L397 366 L403 368 L413 368 L414 369 L432 368 L433 367 L438 367 L457 361 L472 353 L480 347 L492 335 L499 325 L505 313 L510 294 L510 282 L507 278 L505 277 L487 277 L485 274 L472 234 L470 231 L464 211 L462 208 L456 188 L454 185 L447 162 L445 159 L439 139 L437 136 L431 116 L426 104 L427 103 L461 103 L468 100 L472 96 L475 89 L475 82 L473 77 L467 71 L462 69 L275 69 L273 67 L273 45 L272 44 L272 24 L271 20 L265 13 L257 10 L250 11 L246 13 L240 20 L239 24 L239 45 L238 46 L238 68 L236 70 L48 70Z M92 127 L94 129 L121 208 L123 211 L127 225 L129 228 L133 242 L135 245 L139 259 L141 262 L145 274 L144 277 L40 277 L39 276Z M419 127 L424 139 L428 153 L430 156 L434 170 L436 173 L440 187 L442 190 L446 204 L448 207 L452 221 L454 224 L458 238 L460 241 L464 255 L466 258 L470 272 L472 275 L471 277 L367 277 L366 276 L370 262 L372 259 L376 245 L378 242 L382 228 L384 225 L412 143 L414 140 L417 129Z"],"Midfielder reference-based scales");
  for(const id of ["manager","young","xi"])assert.ok(get(id).length>=2,id);
  assert.equal(get("player").length,1,"approved star is one closed path");
- assert.ok(css.includes(".fa-awards-card-assists .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
- assert.ok(css.includes(".fa-awards-card-boot .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
- assert.ok(css.includes(".fa-awards-card-glove .fc-awards-symbol{fill:currentColor;stroke:none}"));
- assert.ok(css.includes(".fa-awards-card-defender .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
- assert.ok(css.includes(".fa-awards-card-forward .fc-awards-symbol{fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}"));
+ assert.ok(css.includes(".fc-awards-card-assists .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
+ assert.ok(css.includes(".fc-awards-card-boot .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
+ assert.ok(css.includes(".fc-awards-card-glove .fc-awards-symbol{fill:currentColor;stroke:none}"));
+ assert.ok(css.includes(".fc-awards-card-defender .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
+ assert.ok(css.includes(".fc-awards-card-forward .fc-awards-symbol{fill:none;stroke:currentColor;stroke-width:6.5;stroke-linecap:round;stroke-linejoin:round}"));
  assert.ok(awards.includes('id==="midfielder"?"0 0 512 512"'));
  assert.ok(awards.includes('id==="forward"?"-5.2 3.2 64 64"'));
- assert.ok(css.includes(".fa-awards-card-midfielder .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
+ assert.ok(css.includes(".fc-awards-card-midfielder .fc-awards-symbol{fill:currentColor;fill-rule:evenodd;stroke:none}"));
  assert.ok(awards.includes('id==="glove"||id==="defender"?"0 0 512 512"'),"Glove and Defender retain approved 512 viewBox");
 });
 
@@ -93,7 +93,7 @@ test("AWARDS-02-UI-QA-06: team eleven uses approved optical offset at unchanged 
  const match=awards.match(/ xi:(\[[^\n]+\])/);
  assert.ok(match);
  assert.deepEqual(JSON.parse(match[1]),["M6.5 12l5-4v16","M17.5 12l5-4v16"]);
- assert.match(css,/\.fa-awards-card-xi \.fc-awards-symbol\{stroke-width:3\.5\}/);
+ assert.match(css,/\.fc-awards-card-xi \.fc-awards-symbol\{stroke-width:3\.5\}/);
 });
 
 test("AWARDS-02-UI-QA-07: manager frozen, player star filled and young U21 outlined",()=>{
@@ -102,8 +102,8 @@ test("AWARDS-02-UI-QA-07: manager frozen, player star filled and young U21 outli
  assert.deepEqual(get("manager"),["M16 2.8a5.4 5.4 0 1 0 0 10.8 5.4 5.4 0 0 0 0-10.8Z","M9.3 15.4c-4.6.5-6.8 3.4-6.8 7.7v5.7c0 1.2 1 2.2 2.2 2.2h22.6c1.2 0 2.2-1 2.2-2.2v-5.7c0-4.3-2.2-7.2-6.8-7.7l-5.1 13.1c-.6 1.4-2.6 1.4-3.2 0Z","M14.4 15.5h3.2l1 1.9-2.1 2.7.8 4.3-1.3 3.3-1.3-3.3.8-4.3-2.1-2.7Z"]);
  assert.deepEqual(get("player"),["M16 2.7 20.1 11l9.2 1.3-6.7 6.5 1.6 9.2L16 23.7 7.9 28l1.6-9.2-6.7-6.5L12 11Z"]);
  assert.deepEqual(get("young"),["M4 8v10c0 3.8 1.8 6 4.6 6s4.6-2.2 4.6-6V8","M16 12c0-2.7 1.5-4.3 3.9-4.3s3.9 1.6 3.9 4c0 2-1.2 3.5-3.3 5.6L16 24h8","M26 10l2-2v16"]);
- assert.match(css,/fa-awards-card-manager \.fc-awards-symbol,.fa-awards-card-player \.fc-awards-symbol\{fill:currentColor;stroke:none\}/);
- assert.match(css,/fa-awards-card-young \.fc-awards-symbol\{fill:none;stroke:currentColor;stroke-width:2\.35\}/);
+ assert.match(css,/fc-awards-card-manager \.fc-awards-symbol,.fc-awards-card-player \.fc-awards-symbol\{fill:currentColor;stroke:none\}/);
+ assert.match(css,/fc-awards-card-young \.fc-awards-symbol\{fill:none;stroke:currentColor;stroke-width:2\.35\}/);
 });
 
 test("AWARDS-02-UI-QA-09: playoff bracket optically centered with symmetric 7x7 squares and circle, distinct from the frozen player star",()=>{
@@ -114,7 +114,7 @@ test("AWARDS-02-UI-QA-09: playoff bracket optically centered with symmetric 7x7 
 });
 
 test("AWARDS-02-UI-QA-10: section headings are 16px and champion uses approved crown A",()=>{
- assert.match(css,/\.fa-awards-section-title\{font-size:16px;margin:0 0 14px\}/);
+ assert.match(css,/\.fc-awards-section-title\{font-size:16px;margin:0 0 14px\}/);
  const line=awards.split("\n").find(s=>s.startsWith(" champion:"));
  assert.ok(line);
  assert.deepEqual(JSON.parse(line.slice(line.indexOf("["),line.lastIndexOf("]")+1)),["M4 10l6.5 6L16 6l5.5 10L28 10l-2.5 14h-19Z","M7 27h18","M5.3 9a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z","M17.3 5a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z","M29.3 9a1.3 1.3 0 1 0-2.6 0 1.3 1.3 0 1 0 2.6 0Z"]);
@@ -124,4 +124,10 @@ test("AWARDS: runtime section heading uses canonical ID and matching accessible 
  assert.ok(awards.includes('const titleId="fc-awards-title-"+id+"-"+index;'));
  assert.match(awards,/label\.id=titleId;section\.setAttribute\("aria-labelledby",titleId\);section\.append\(label\)/);
  assert.ok(!awards.includes("fa"+"-awards-title-"));
+});
+
+
+test('canonical Awards, Brackets and Rewards presentation namespaces',()=>{
+ const paths=['assets/app.css','assets/competition-awards.css','assets/competition-awards.js','assets/competition-rewards.css','assets/competition-rules-view.js','assets/rewards-ui.mjs','tools/competition-view-skeletons.mjs','tools/render-competition-rewards.mjs','tools/render-rewards-shell.mjs','competitions/index.html','competitions/_shared/index.html','admin/rewards/index.html',...['it','eng','es','de','fr','pt','nl','br','int'].flatMap(id=>[1,2].map(n=>'competitions/'+id+'-'+n+'/index.html'))];
+ for(const path of paths)assert.doesNotMatch(read(path),/fa-(?:awards|bracket|rewards?)(?:-|[^a-zA-Z0-9_-]|$)|fa-season-reward-table/,'retired presentation namespace in '+path);
 });

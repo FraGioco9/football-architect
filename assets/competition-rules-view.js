@@ -162,7 +162,7 @@
     }
     if(paths.length){
      const height=heading+maxTies*pitch-8;
-     result[index].push(`<svg class="fa-bracket-links" data-bracket-layout="${columns}" width="${gap}" height="${height}" viewBox="0 0 ${gap} ${height}" aria-hidden="true" focusable="false">${paths.join('')}</svg>`);
+     result[index].push(`<svg class="fc-bracket-links" data-bracket-layout="${columns}" width="${gap}" height="${height}" viewBox="0 0 ${gap} ${height}" aria-hidden="true" focusable="false">${paths.join('')}</svg>`);
     }
    }
   }
@@ -173,13 +173,13 @@
   const domestic=d.category==='domestic';
   if(neutral&&domestic)return '<p class="app-competition-status" data-app-i18n="postseasonNeutral">Select a division to view its play-offs or play-out.</p>';
   const word=(key,text)=>`<span data-app-i18n="${key}">${text}</span>`;
-  const seed=position=>`<span class="fa-bracket-team" data-postseason-position="${position}">${word('postseasonPosition','League position')} <strong>${position}</strong></span>`;
+  const seed=position=>`<span class="fc-bracket-team" data-postseason-position="${position}">${word('postseasonPosition','League position')} <strong>${position}</strong></span>`;
   const legs=[['first','postseasonFirstLeg','First leg'],['second','postseasonSecondLeg','Second leg']];
   const row=(team,id,side,single,homeKey,homeLabel)=>{
    const metrics=single?[['final','postseasonSingleMatch','Single match']]:legs;
-   const scores=metrics.map(([metric,key,label])=>`<span class="fa-bracket-score" role="cell"><span class="sr-only" data-app-i18n="${key}">${label}</span><strong data-postseason-score="${id}:${side}:${metric}"></strong></span>`).join('');
-   return `<div class="fa-bracket-row${single?' fa-bracket-single':''}" role="row" data-postseason-row="${id}:${side}">
-    <div class="fa-bracket-identity" role="rowheader">${team}${homeKey?`<span class="sr-only" data-postseason-home data-app-i18n="${homeKey}">${homeLabel}</span>`:''}</div>
+   const scores=metrics.map(([metric,key,label])=>`<span class="fc-bracket-score" role="cell"><span class="sr-only" data-app-i18n="${key}">${label}</span><strong data-postseason-score="${id}:${side}:${metric}"></strong></span>`).join('');
+   return `<div class="fc-bracket-row${single?' fc-bracket-single':''}" role="row" data-postseason-row="${id}:${side}">
+    <div class="fc-bracket-identity" role="rowheader">${team}${homeKey?`<span class="sr-only" data-postseason-home data-app-i18n="${homeKey}">${homeLabel}</span>`:''}</div>
     ${scores}
    </div>`;
   };
@@ -206,7 +206,7 @@
   };
   const phaseTitle=(round,tag,attrs)=>`<${tag} ${attrs} data-competition-phase="${escape(round.labelKey)}">${phaseLabel(round.labelKey)}</${tag}>`;
   const links=renderBracketLinks(rounds);
-  return `<div class="fa-bracket-layout"><div id="app-postseason-bracket" class="fa-bracket-board" data-bracket-columns="${rounds.length}">${rounds.map((round,index)=>{
+  return `<div class="fc-bracket-layout"><div id="app-postseason-bracket" class="fc-bracket-board" data-bracket-columns="${rounds.length}">${rounds.map((round,index)=>{
    const heading='postseason-round-'+round.id;
    const ties=round.ties.map(tie=>{
     const single=tie.legs===1;
@@ -218,13 +218,13 @@
     const teams=domestic?domesticOrder.map((ref,i)=>{
      if(!single)return row(seed(ref.rank),id,ref.rank,false,i===0?'postseasonHomeReturn':'postseasonHomeFirst',i===0?'Home in return leg':'Home in first leg');
      const side=i===0?'home':'away';
-     const team=`<span class="fa-bracket-team" data-postseason-finalist="${side}">${word(i===0?'postseasonFinalHome':'postseasonFinalAway',i===0?'Better-ranked finalist':'Other finalist')}</span>`;
+     const team=`<span class="fc-bracket-team" data-postseason-finalist="${side}">${word(i===0?'postseasonFinalHome':'postseasonFinalAway',i===0?'Better-ranked finalist':'Other finalist')}</span>`;
      return row(team,id,side,true);
-    }):tie.participants.map((ref,i)=>row(`<span class="fa-bracket-team" data-postseason-config-slot="${escape(tie.id)}:${i}">${reference(ref)}</span>`,id,i,single,homeKey,homeText));
+    }):tie.participants.map((ref,i)=>row(`<span class="fc-bracket-team" data-postseason-config-slot="${escape(tie.id)}:${i}">${reference(ref)}</span>`,id,i,single,homeKey,homeText));
     const feeders=tie.participants.flatMap(ref=>ref.tieId?[ref.tieId]:[]).join(' ');
-    return `<div class="fa-bracket-tie"${domestic?'':` data-postseason-config-tie="${escape(tie.id)}"`}><div class="fa-bracket-card" data-bracket-tie="${escape(tie.id)}" data-bracket-feeders="${escape(feeders)}" role="table" aria-labelledby="${escape(heading)}">${teams.join('')}</div><p class="fa-bracket-resolution" data-postseason-resolution="${escape(id)}" hidden></p></div>`;
+    return `<div class="fc-bracket-tie"${domestic?'':` data-postseason-config-tie="${escape(tie.id)}"`}><div class="fc-bracket-card" data-bracket-tie="${escape(tie.id)}" data-bracket-feeders="${escape(feeders)}" role="table" aria-labelledby="${escape(heading)}">${teams.join('')}</div><p class="fc-bracket-resolution" data-postseason-resolution="${escape(id)}" hidden></p></div>`;
    }).join('');
-   return `<section class="fa-bracket-round" data-postseason-round="${escape(round.id)}" aria-labelledby="${escape(heading)}">${links[index]}${phaseTitle(round,'h3','id="'+escape(heading)+'"')}<div class="fa-bracket-ties">${ties}</div></section>`;
+   return `<section class="fc-bracket-round" data-postseason-round="${escape(round.id)}" aria-labelledby="${escape(heading)}">${links[index]}${phaseTitle(round,'h3','id="'+escape(heading)+'"')}<div class="fc-bracket-ties">${ties}</div></section>`;
   }).join('')}</div></div>`;
  }
  // Qualification colors decorate neutral league places; configured sporting outcomes always win.

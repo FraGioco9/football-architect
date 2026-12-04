@@ -23,7 +23,7 @@ test("FE-01: identical tokenized typography, spacing, size, radius, shadow and m
  has(clubs,".club-tabs .app-competition-tab{display:flex;align-items:center;justify-content:center;text-decoration:none;flex:0 0 var(--fc-tab-width-regular)");
  has(directory,".nav01-filters>input{min-height:var(--fc-control-height-filter)");
  has(directory,".nav01-filter .language-trigger{height:100%;min-height:var(--fc-control-height-filter)");
- has(awards,".fa-awards-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--fc-space-3)");
+ has(awards,".fc-awards-card{min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--fc-space-3)");
  assert.equal((admin.slice(0,admin.indexOf("/* #777: reuse Admin Licenses")).match(/min-height:var\(--fc-control-height-regular\)/g)||[]).length,5); // Preserve existing Admin control geometry
  has(admin,".admin-contract-draft .admin-licenses-actions>.app-link{width:100%;white-space:normal;min-height:var(--fc-control-height-regular)}");
 });
@@ -32,7 +32,7 @@ test("FE-01: preserve scoped responsive, sport, focus and first-paint owners",()
  has(account,".account-body .language-trigger:hover{background:var(--surface);border-color:var(--border)}");
  has(directory,'.nav01-filters>input[type="search"]:focus-visible{outline:2px solid var(--focus);outline-offset:2px}');
  has(awards,"--award-gold:#d7bc78");
- has(awards,'html[data-theme="light"] #competition-panel-awards .fa-awards{--award-gold:#79591D');
+ has(awards,'html[data-theme="light"] #competition-panel-awards .fc-awards{--award-gold:#79591D');
 });
 test("FE-01: generated routes keep stylesheet precedence and seven static tabs",()=>{
  const slugs=["br-1","br-2","de-1","de-2","eng-1","eng-2","es-1","es-2","fr-1","fr-2","it-1","it-2","nl-1","nl-2","pt-1","pt-2","int-1","int-2"];

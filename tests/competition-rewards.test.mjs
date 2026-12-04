@@ -70,13 +70,13 @@ test('public rewards exposes only pool and season club table; admin retains sche
   assert.doesNotMatch(html,/rewardSeasonEstimateNote/);
   assert.match(html,/rewardSeasonEstimate/);
   assert.match(html,/aria-busy="true"/);
-  assert.match(html,/fa-reward-name-slot/);
+  assert.match(html,/fc-reward-name-slot/);
   assert.match(html,/app-view-skeleton-crest-slot/);
   assert.doesNotMatch(html,/rewardLegendTiming/);
   assert.match(html,/rewardCalculatedNote/);
   assert.match(html,/rewardPerClub/);
   assert.match(html,/data-season-reward-heading/);
-  assert.match(html,/fa-reward-milestone-row/);
+  assert.match(html,/fc-reward-milestone-row/);
   assert.match(html,/rewardPaymentAtDay">Payment at day<\/span> 28/);
   assert.match(html,/rewardPaymentAtDay">Payment at day<\/span> 56/);
   const legend=html.slice(html.indexOf('data-season-reward-legend'),html.indexOf('data-season-reward-table'));
@@ -87,7 +87,7 @@ test('public rewards exposes only pool and season club table; admin retains sche
    assert.ok(button);
    const ids=button[1].split(' ');
    assert.equal(ids.length,group==='points'?1:placementReference(competitionRewards(id)).length+2);
-   for(const detailId of ids)assert.ok(legend.includes('id="'+detailId+'" class="fa-reward-detail-row" data-reward-detail="'+group+'" hidden'));
+   for(const detailId of ids)assert.ok(legend.includes('id="'+detailId+'" class="fc-reward-detail-row" data-reward-detail="'+group+'" hidden'));
    assert.ok(legend.indexOf('data-reward-disclosure="'+group+'"')<legend.indexOf('id="'+ids[0]+'"'));
   }
   assert.match(html,/class="language-chevron"/);
@@ -97,18 +97,18 @@ test('public rewards exposes only pool and season club table; admin retains sche
   assert.ok(html.indexOf('data-season-reward-legend')<html.indexOf('data-season-reward-table'));
   assert.match(html,/rewardParticipation/);
   assert.match(html,/rewardPoints/);
-  assert.match(html,/fa-reward-value-cell/);
+  assert.match(html,/fc-reward-value-cell/);
   assert.match(html,/data-season-reward-rows/);
   assert.equal((html.match(/data-reward-placeholder/g)||[]).length,competitionRewards(id).capacity);
   assert.doesNotMatch(html,/rewardCreditSchedule|rewardHamilton|rewardPointsFormula|data-reward-(?:earned|paid|credited|payable)=/);
-  assert.match(renderRewardCard(id),/fa-reward-card-pool/);
+  assert.match(renderRewardCard(id),/fc-reward-card-pool/);
  }
  const admin=renderAdminRewards([],String);
  assert.match(admin,/data-admin-rewards-content hidden/);
  assert.match(admin,/class="app-panel admin-rewards-summary"/);
  assert.match(admin,/class="language-trigger" data-admin-rewards-trigger role="combobox"/);
  assert.match(admin,/aria-controls="admin-reward-season-options"/);
- assert.match(admin,/class="fa-reward-table admin-rewards-distribution"/);
+ assert.match(admin,/class="fc-reward-table admin-rewards-distribution"/);
  assert.equal((admin.match(/role="region" tabindex="0"/g)||[]).length,2);
  assert.match(admin,/<tfoot><tr>/);
  assert.match(admin,/<h2 class="sr-only" id="admin-rewards-payments-heading"/);
@@ -117,7 +117,7 @@ test('public rewards exposes only pool and season club table; admin retains sche
  assert.equal((admin.match(/data-reward-state=/g)||[]).length,3);
  assert.doesNotMatch(admin,/rewardDraftNote|rewardCertifiedBeforePayment|(?:fa|fc)-reward-(?:footnote|note)/);
  assert.match(admin,/rewardEvidenceConfigOnly" hidden>Planned amounts, not confirmed payments\./);
- assert.doesNotMatch(admin,/class="fa-rewards"/);
+ assert.doesNotMatch(admin,/class="(?:fa|fc)-rewards"/);
  assert.match(admin,/rewardDay">Day<\/span> 28/);
  assert.match(admin,/rewardDay">Day<\/span> 56/);
 });
@@ -197,8 +197,8 @@ test('season read lifecycle is shared with Rewards and independent of world read
  assert.match(ui,/read\?\.season===context\?\.selectedSeason/);
  assert.doesNotMatch(ui,/worldStatus!==/);
  assert.match(ui,/table.setAttribute\('aria-busy',String\(loading\)\)/);
- assert.match(css,/\.fa-reward-name-slot>\.app-skeleton-bar\{[^}]*margin:0/);
- assert.match(css,/\.fa-reward-value>\.app-skeleton-bar\{[^}]*margin:0/);
+ assert.match(css,/\.fc-reward-name-slot>\.app-skeleton-bar\{[^}]*margin:0/);
+ assert.match(css,/\.fc-reward-value>\.app-skeleton-bar\{[^}]*margin:0/);
 });
 
 test('Rewards orders legend and table by the selected season, including archives and DEV',()=>{
@@ -703,5 +703,6 @@ test('retired Rewards presentation selectors use the FC namespace without revivi
  for(const suffix of suffixes){
   assert.match(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
   assert.doesNotMatch(css,new RegExp('\\.fa-reward-'+suffix+'(?![\\w-])'));
+  assert.doesNotMatch(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
  }
 });

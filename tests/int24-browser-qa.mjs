@@ -639,7 +639,7 @@ try {
      statsState:view==='stats'?panel.dataset.fcContentState:null,
      statsValues:view==='stats'?panel.querySelectorAll('#fc-dev-stats .app-competition-stat-value').length:null,
      awardsState:view==='awards'?panel.dataset.fcContentState:null,
-     oldAwards:view==='awards'?[...panel.querySelectorAll('.fa-awards-card[data-award-status="available"]')].length:null,
+     oldAwards:view==='awards'?[...panel.querySelectorAll('.fc-awards-card[data-award-status="available"]')].length:null,
      authoritativeHistory:view==='history'?!!panel.querySelector('[data-authoritative-history]:not([hidden])'):null};
    },view);
    assert.equal(state.accepted,true,'canonical season transition accepted '+path);
@@ -713,13 +713,13 @@ try {
  await firstPaint.goto(base+'/competitions/int-1/postseason',{waitUntil:'domcontentloaded'});
  assert.equal(await firstPaint.evaluate(()=>Boolean(window.fcCompetitionContext)),false);
  assert.ok(await firstPaint.locator('#competition-panel-postseason').isVisible());
- assert.ok(await firstPaint.locator('.fa-bracket-links:visible').count()>0);
+ assert.ok(await firstPaint.locator('.fc-bracket-links:visible').count()>0);
  assert.ok(await firstPaint.locator('[data-postseason-config-slot]').evaluateAll(nodes=>nodes.length===22&&nodes.every(node=>{
   const crest=getComputedStyle(node,'::before'),name=getComputedStyle(node,'::after');
   return crest.width==='28px'&&crest.height==='28px'&&name.width==='112px'&&name.height==='13px';
  })),
   'First paint reserves the club crest and name');
- const misplacedLinks=await firstPaint.locator('.fa-bracket-links:visible [data-bracket-link]').evaluateAll(paths=>paths.filter(path=>{
+ const misplacedLinks=await firstPaint.locator('.fc-bracket-links:visible [data-bracket-link]').evaluateAll(paths=>paths.filter(path=>{
   const [sourceId,targetId]=path.dataset.bracketLink.split(':');
   const source=document.querySelector('[data-bracket-tie="'+sourceId+'"]').getBoundingClientRect();
   const target=document.querySelector('[data-bracket-tie="'+targetId+'"]').getBoundingClientRect();
@@ -737,8 +737,8 @@ try {
    const visible=all.filter(path=>getComputedStyle(path.ownerSVGElement).display!=='none');
    const expected=[...new Set(all.map(path=>path.dataset.bracketLink))].filter(link=>{
     const [source,target]=link.split(':');
-    const a=cards.get(source)?.closest('.fa-bracket-round')?.getBoundingClientRect();
-    const b=cards.get(target)?.closest('.fa-bracket-round')?.getBoundingClientRect();
+    const a=cards.get(source)?.closest('.fc-bracket-round')?.getBoundingClientRect();
+    const b=cards.get(target)?.closest('.fc-bracket-round')?.getBoundingClientRect();
     return a&&b&&Math.abs(a.top-b.top)<=1&&b.left>a.left;
    });
    const missing=expected.filter(link=>!visible.some(path=>path.dataset.bracketLink===link));
@@ -791,8 +791,8 @@ try {
     if(view==='awards'){
      // Live cards can mount before the first-paint skeleton is retired.
      // Readiness is the fully reconciled panel, not just 11 live cards.
-     const live=panel.querySelectorAll(':scope > .fa-awards .fa-awards-card').length;
-     const total=panel.querySelectorAll('.fa-awards-card').length;
+     const live=panel.querySelectorAll(':scope > .fc-awards .fc-awards-card').length;
+     const total=panel.querySelectorAll('.fc-awards-card').length;
      return !!panel.dataset.fcContentState&&live===11&&total===11&&
       !panel.querySelector('[data-competition-skeleton-root]');
     }
@@ -830,13 +830,13 @@ try {
     assert.equal(await page.locator('[data-rule-kind="promoted"]').count(),0);
    }
    if(view==="awards"){
-    assert.equal(await page.locator('#competition-panel-awards > .fa-awards .fa-awards-card').count(),11,
+    assert.equal(await page.locator('#competition-panel-awards > .fc-awards .fc-awards-card').count(),11,
       'Rendered awards must be mounted directly, never trapped in the aria-hidden skeleton');
-    assert.equal(await page.locator('#competition-panel-awards .fa-awards-card').count(),11,
+    assert.equal(await page.locator('#competition-panel-awards .fc-awards-card').count(),11,
       'Only the 11 live awards cards may remain inside the mounted Awards panel');
     assert.equal(await page.locator('#competition-panel-awards [data-competition-skeleton-root]').count(),0,
       'The mounted Awards panel must discard its first-paint skeleton');
-    assert.equal(await page.locator('.fa-awards-card-promotion,.fa-awards-card-playoff').count(),0);
+    assert.equal(await page.locator('.fc-awards-card-promotion,.fc-awards-card-playoff').count(),0);
     assert.equal(await page.locator('[data-award-status="available"]').count(),0);
    }
    if(view==='fixtures'){
@@ -853,8 +853,8 @@ try {
      id:card.dataset.bracketTie,width:card.offsetWidth,height:card.offsetHeight,rows:card.children.length,
      scores:card.querySelectorAll('[data-postseason-score]').length
     })));
-    const geometry=await page.locator('.fa-bracket-board').evaluate(board=>{
-     const rounds=[...board.querySelectorAll('.fa-bracket-round')].map(node=>node.getBoundingClientRect());
+    const geometry=await page.locator('.fc-bracket-board').evaluate(board=>{
+     const rounds=[...board.querySelectorAll('.fc-bracket-round')].map(node=>node.getBoundingClientRect());
      return {trackWidths:rounds.map(rect=>rect.width),
       columnCount:new Set(rounds.map(rect=>Math.round(rect.left))).size};
     });
@@ -866,7 +866,7 @@ try {
     if(width===1440)assert.notEqual(geometry.trackWidths[0],320,'desktop cards adapt to available width');
     if(expectedColumns>1)assert.ok(geometry.trackWidths.every(cardWidth=>cardWidth>=260),
       'multi-column cards keep at least 260px for crest, name and scores at '+width+'px');
-    const links=page.locator('.fa-bracket-links:visible [data-bracket-link]');
+    const links=page.locator('.fc-bracket-links:visible [data-bracket-link]');
     assert.equal(await links.count(),width<=390?0:width===1440?10:6,'Only same-row connections visible');
     // Postseason shell mounts before the asynchronous API source finishes.
     // Preserve the first-paint skeleton but assert its release only after loading settles.
@@ -949,7 +949,7 @@ try {
   // Score glyphs are now centered in fixed-size boxes. Test the box edges,
   // not the text glyph's right edge, to assert real layout alignment.
   const alignment=await page.locator('[data-bracket-tie="q1"]').evaluate(card=>{
-   const rect=selector=>card.querySelector(selector).closest('.fa-bracket-score').getBoundingClientRect();
+   const rect=selector=>card.querySelector(selector).closest('.fc-bracket-score').getBoundingClientRect();
    const first=rect('[data-postseason-score="q1:0:first"]');
    const second=rect('[data-postseason-score="q1:0:second"]');
    const note=card.nextElementSibling.getBoundingClientRect().right;
