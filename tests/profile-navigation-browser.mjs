@@ -881,6 +881,8 @@ try{
   try{
    await prepaint.route('**/api/account/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
    let releaseGet,arriveGet,holdGet,arrivedGet,canEdit=true;
+   let releaseModule,holdModule;
+   await prepaint.route('**/assets/training-page.mjs',async r=>{if(holdModule)await holdModule;await r.continue()});
    await prepaint.route('**/api/clubs/*/training',async r=>{
     assert.equal(r.request().method(),'GET');arriveGet();await holdGet;
     const value=trainingProjection();value.authority.canEdit=canEdit;
@@ -892,39 +894,66 @@ try{
      const t=table.getBoundingClientRect(),age=table.querySelector('th.training-age-col'),cell=age.getBoundingClientRect();
      const label=age.querySelector('.training-heading-text'),range=document.createRange();range.selectNodeContents(label);
      const text=range.getBoundingClientRect();
+     const headingGlyphs=[...table.querySelectorAll('thead .training-heading-text')].filter(n=>n.getClientRects().length&&getComputedStyle(n).visibility==='visible').map(n=>{
+      const c=n.closest('th').getBoundingClientRect(),walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT),glyphs=[];
+      while(walker.nextNode()){
+       const node=walker.currentNode;if(!node.textContent.trim())continue;
+       const r=document.createRange();r.selectNodeContents(node);
+       for(const b of r.getClientRects())if(b.width&&b.height)glyphs.push(b.left-c.left,b.top-c.top,b.width,b.height);
+      }
+      return glyphs;
+     });
      const visible=[...table.tHead.rows[0].cells].filter(c=>c.getClientRects().length&&c.getBoundingClientRect().width>0);
      const corners=visible.map(c=>{const style=getComputedStyle(c);return [parseFloat(style.borderStartStartRadius),parseFloat(style.borderStartEndRadius)]});
      if(corners[0][0]!==6||corners.at(-1)[1]!==6||corners.slice(1).some(c=>c[0]!==0)||corners.slice(0,-1).some(c=>c[1]!==0))throw Error('Incorrect Training header corner radii '+JSON.stringify(corners));
-     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height],corners};
+     return {table:[t.left,t.width],columns:[...table.tHead.rows[0].cells].map(c=>{const r=c.getBoundingClientRect();return [r.left-t.left,r.width]}),age:[text.left-cell.left,text.top-cell.top,text.width,text.height],corners,headingGlyphs};
     });
    });
-   const compare=(before,after,label)=>{
+   const compare=(before,after,label,{glyphs=true}={})=>{
     assert.equal(after.length,before.length,label+' table count');
     for(let i=0;i<before.length;i++){
      const a=before[i],b=after[i];
      assert.equal(a.columns.length,b.columns.length,label+' column count');
-     for(const [key,expected,actual] of [['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Age glyph',a.age,b.age],['Header corners',a.corners.flat(),b.corners.flat()]])
-      assert.ok(expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
+     const pairs=[['table',a.table,b.table],['columns',a.columns.flat(),b.columns.flat()],['Header corners',a.corners.flat(),b.corners.flat()]];
+     if(glyphs)pairs.push(['Age glyph',a.age,b.age],['Header glyphs',a.headingGlyphs.flat(),b.headingGlyphs.flat()]);
+     for(const [key,expected,actual] of pairs)
+      assert.ok(expected.length===actual.length&&expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
     }
    };
-   for(const width of [320,375,480,481,720,721,1024,1440]){
+   const cases=[...([320,375,480,481,720,721,1024,1440].map(width=>({language:'en',width}))),...['it','de','es','fr'].flatMap(language=>[375,1024].map(width=>({language,width})))];
+   for(const {language,width} of cases){
     await prepaint.setViewportSize({width,height:900});
     for(const view of ['group','individual']){
-     for(const editable of (view==='group'&&width===375?[true,false]:[true])){
+     for(const editable of (language==='en'&&view==='group'&&width===375?[true,false]:[true])){
       canEdit=editable;holdGet=new Promise(resolve=>{releaseGet=resolve});arrivedGet=new Promise(resolve=>{arriveGet=resolve});
       const url='http://app.localhost:2000/clubs/it/1/training?view='+view;
-      await prepaint.goto(url,{waitUntil:'domcontentloaded'});await arrivedGet;
+      const cold=language==='en'&&[375,1024].includes(width);
+      holdModule=cold?new Promise(resolve=>{releaseModule=resolve}):null;
+      // The first navigation has the default English locale. Subsequent
+      // navigations set the stored language before loading the new document.
+      if(prepaint.url().startsWith('http'))await prepaint.evaluate(lang=>localStorage.setItem('football-conductor:language',lang),language);
       try{
+       await prepaint.goto(url,{waitUntil:cold?'commit':'domcontentloaded'});
+       let staticPaint=null;
+       if(cold){
+        await prepaint.waitForFunction(()=>{const table=document.querySelector('#training-page .training-table:not([hidden])');return [...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed')});
+        staticPaint=await geometry();
+        releaseModule();
+       }
+       await arrivedGet;
        await prepaint.locator('#training-page[data-training-phase=loading]').waitFor();
+       const beforeFonts=await geometry();
        await prepaint.evaluate(()=>document.fonts.ready);
        assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
        const before=await geometry();
+       compare(beforeFonts,before,view+' '+language+' '+width+' font load',{glyphs:false});
+       if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
        assert.equal(before.length,view==='group'?4:1);
        for(const table of before){const flag=table.columns[view==='group'?1:0];assert.equal(flag[1]===0,width<=480,'Flag visibility at first paint '+view+' '+width);}
        releaseGet();
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
-       const ready=await geometry();compare(before,ready,view+' '+width+' editable='+editable);
+       const ready=await geometry();compare(before,ready,view+' '+language+' '+width+' editable='+editable);
        if(view==='individual'){
         const ageSort=prepaint.locator('[data-individual-sort="age"]');
         const assertAgeChevron=async(order)=>{
@@ -945,10 +974,11 @@ try{
          await assertAgeChevron(order);
         }
        }
-      }finally{releaseGet()}
+      }finally{releaseModule?.();holdModule=null;releaseGet()}
      }
     }
    }
+   await prepaint.evaluate(()=>localStorage.setItem('football-conductor:language','en'));
   }finally{await prepaint.close()}
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
