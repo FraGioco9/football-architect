@@ -62,7 +62,9 @@ test('GET player profile projects the same permitted fields as the directory and
  assert.match(statement!.sql,/portrait.asset_key=/);
  assert.match(statement!.sql,/w\.generation=c\.world_generation/,'Only the effective signed term is scoped to the current world');
  assert.match(statement!.sql,/WHERE p\.id=\?$/,'Persisted player identity remains independent of world generation');
- assert.doesNotMatch(statement!.sql,/p\.world_generation/);
+ assert.match(statement!.sql,/p\.world_generation=w\.generation/,'Only legacy career evidence is generation-scoped; player lookup remains by ID');
+ assert.deepEqual(result.player.careerMilestones,{turnedPro:null,retired:null});
+ assert.match(statement!.sql,/LEFT JOIN player_career_milestones pro/);
 });
 test('player detail strictly validates positive integer IDs before any database read',async()=>{
  const {db,calls}=fixture();

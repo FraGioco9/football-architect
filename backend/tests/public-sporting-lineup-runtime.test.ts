@@ -263,9 +263,9 @@ describe('#841 isolated future-season HTTP reads',()=>{
     db.prepare('INSERT INTO season_calendars VALUES(?,?,?,?,?,1)').bind(season,'synthetic',h,'{}','generated'),
     db.prepare("UPDATE world_state SET season_number=?,day=14,phase='active',revision=? WHERE id=1").bind(season,revision),
     ...(season===50?[]:[db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)')
-     .bind(playerId,draft,gen,season,JSON.stringify({id:playerId,career_status:'active'}))]),
+     .bind(playerId,draft,gen,season,JSON.stringify({id:playerId,age:22,career_status:'active'}))]),
     db.prepare('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,?,?,1)')
-     .bind(season+100,draft,gen,season,JSON.stringify({id:season+100,career_status:'active'}))
+     .bind(season+100,draft,gen,season,JSON.stringify({id:season+100,age:22,career_status:'active'}))
    ]);
    const entries=new Map<number,unknown[]>();
    for(const day of [13,14]){
