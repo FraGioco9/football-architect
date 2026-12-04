@@ -2,6 +2,7 @@
 // Operator and Player endpoints always require loopback; never published.
 import {proxySharedNonproduction,protectedResponseLimit,upstreamTimeoutMs} from './shared-nonproduction-proxy.mjs';
 import {isAllowedPublicPlayersPath} from '../backend/src/public-players-filters.mjs';
+import {parseMatchContextQuery,parsePlayerMatchesQuery} from '../backend/src/public-match-query.mjs';
 import {request as httpRequest} from 'node:http';
 import {networkInterfaces} from 'node:os';
 const loopback=address=>['127.0.0.1','::1','::ffff:127.0.0.1'].includes(address);
@@ -48,18 +49,19 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  const singlePlayerStats=!!playerStatsMatch&&Number.isSafeInteger(Number(playerStatsMatch[1]));
  const matchesPlayer=/^\/api\/players\/([1-9][0-9]*)\/matches(?:\?(.*))?$/.exec(raw);
  const playerMatchesRead=!!matchesPlayer&&Number.isSafeInteger(Number(matchesPlayer[1]))&&(()=>{
-  if(matchesPlayer[2]===undefined)return true;
-  const query=new URLSearchParams(matchesPlayer[2]);
-  return [...query.keys()].every(key=>['season','competition','limit','cursor'].includes(key))&&
-   new Set(query.keys()).size===[...query.keys()].length;
+  try{parsePlayerMatchesQuery(matchesPlayer[2]===undefined?'':'?'+matchesPlayer[2]);return true}catch{return false}
  })();
  const playersRead=isAllowedPublicPlayersPath(raw)||singlePlayer||singlePlayerStats||playerMatchesRead||playerContractRead;
  // #612: official published match lists and numeric match details are public GETs.
  // Keep the proxy as strict as the Worker; reject unsafe, encoded and query paths.
  const matchList=/^\/api\/matches\/seasons\/([1-9][0-9]*)\/competitions\/((?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12]))$/.exec(raw);
- const matchDetail=/^\/api\/matches\/([1-9][0-9]*)(?:\/stats)?$/.exec(raw);
+ const matchDetail=/^\/api\/matches\/([1-9][0-9]*)(?:\/(?:stats|events))?$/.exec(raw);
  const directoryRead=/^\/api\/matches\?(?:season=[1-9][0-9]{0,8}&day=(?:[1-9]|[1-4][0-9]|5[0-6])|day=(?:[1-9]|[1-4][0-9]|5[0-6])&season=[1-9][0-9]{0,8})$/.test(raw);
- const matchesRead=directoryRead||(!!matchList&&Number.isSafeInteger(Number(matchList[1])))||
+ const matchContext=/^\/api\/matches\/([1-9][0-9]*)\/context(\?.*)$/.exec(raw);
+ const matchContextRead=!!matchContext&&Number.isSafeInteger(Number(matchContext[1]))&&(()=>{
+  try{parseMatchContextQuery(matchContext[2]);return true}catch{return false}
+ })();
+ const matchesRead=directoryRead||matchContextRead||(!!matchList&&Number.isSafeInteger(Number(matchList[1])))||
   (!!matchDetail&&Number.isSafeInteger(Number(matchDetail[1])));
  // Contracts is a protected Admin route. Forward only the exact, bounded GET
  // filters the Worker understands; never turn it into an anonymous LAN read.
@@ -116,7 +118,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  const anonymousRead=publicRead||raw==='/api/world'||raw==='/api/world/history';
  const localClient=loopback(req.socket.remoteAddress)&&hostPattern.test(req.headers.host||'');
  const lanPublic=lanEnabled&&anonymousRead&&req.method==='GET'&&privateIPv4(req.socket.remoteAddress)&&lanHostAllowed(req.headers.host,lanHosts);
- if(!(localClient||lanPublic)||(raw.includes('%')&&!playersRead&&!licenseAccountQuery&&!economyQuery&&!auditQuery)||raw.includes('\\')||(raw.includes('?')&&!directoryRead&&!playersRead&&!clubRoster&&!contractsListQuery&&!licenseAccountQuery&&!economyQuery&&!matchesAdminQuery&&!inboxList&&!auditQuery)||raw.includes('#')||/\/\.{1,2}(?:\/|$)/.test(raw))return reply(res,403,'forbidden');
+ if(!(localClient||lanPublic)||(raw.includes('%')&&!playersRead&&!licenseAccountQuery&&!economyQuery&&!auditQuery)||raw.includes('\\')||(raw.includes('?')&&!directoryRead&&!matchContextRead&&!playersRead&&!clubRoster&&!contractsListQuery&&!licenseAccountQuery&&!economyQuery&&!matchesAdminQuery&&!inboxList&&!auditQuery)||raw.includes('#')||/\/\.{1,2}(?:\/|$)/.test(raw))return reply(res,403,'forbidden');
  const adminRoutes={"/api/admin/audit":"GET","/api/admin/matches":"GET","/api/admin/monitoring":"GET","/api/admin/inspection/access":"GET","/api/admin/economy/clubs":"GET","/api/admin/economy/ledger":"GET","/api/admin/reset/options":"GET","/api/admin/reset/preview":"POST","/api/admin/economy/summary":"GET","/api/admin/economy/reconciliation":"GET","/api/admin/club-licenses":"GET|POST","/api/admin/club-licenses/accounts":"GET","/api/admin/contracts":"GET","/api/admin/contracts/preview":"POST","/api/admin/contracts/sign":"POST","/api/admin/players":"GET","/api/admin/players/preview":"POST","/api/admin/players/draft":"POST","/api/admin/players/commit":"POST","/api/admin/session":"GET","/api/admin/world":"GET","/api/admin/seasons/events":"GET","/api/admin/seasons/season-zero/confirm":"POST","/api/admin/seasons/archives":"GET","/api/admin/seasons/next-candidate":"GET","/api/admin/seasons/next-approve":"POST","/api/admin/seasons/next-prepare":"POST","/api/admin/seasons/prepare":"POST","/api/admin/seasons/advance":"POST","/api/admin/seasons/archive":"POST","/api/admin/seasons/close":"POST","/api/admin/world/reset":"POST","/api/admin/seasons/events/initialize":"POST","/api/admin/seasons/events/start":"POST","/api/admin/seasons/events/advance":"POST","/api/admin/seasons/events/confirm":"POST","/api/admin/seasons/events/reschedule":"POST","/api/admin/seasons/events/domestic-calendar":"POST","/api/admin/seasons/events/international-draw":"POST","/api/admin/seasons/events/international-calendar":"POST"};
  // Only the explicit shared-D1 loopback launcher may proxy the operator.
  const devOperator=raw==='/api/dev/operator'&&localClient&&!shared&&!lanEnabled&&

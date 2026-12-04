@@ -12,8 +12,14 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [ ] A03.1 verification — exact-head runtime/browser CI, full tracked caller scan and active PR reconciliation.
   - [x] A03.2 — Canonical DEV namespace, coordinated handshake source cutover, Training target contract recorded.
   - [ ] A03.2 verification — exact-head CI and coordinated Preview publication (separate authorization); reconcile #974 route before final integration.
-- [ ] A04 — Query semantics and pagination review: preserve necessary filters; assess contractSummary, page/offset/cursor, sort/order, season and match context semantics.
-- [ ] A05 — Shared route contract and DEV proxy parity: reconcile ghost club overview and missing match events/context; Players readiness probe corrected in A03.2; preserve authorization, origin, CSRF, idempotency, environment and anonymous-read boundaries.
+- [ ] A04 — Query semantics and pagination review.
+  - [x] A04.1 — Review directory projection selector and pagination; retain existing contracts pending measured evidence for changing the projection.
+  - [ ] A04.2 — Measure default/summary payload and SQL cost, audit non-directory consumers and decide whether to eliminate `contractSummary`; review remaining protected query semantics.
+- [ ] A05 — Shared route contract and DEV proxy parity.
+  - [ ] A05.1 — Remove ghost club overview after full caller scan.
+  - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
+  - [x] A05.3 — Share player match history query parser between Worker and proxy.
+  - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
 
 ## A01 — intervention log
@@ -75,6 +81,14 @@ Head inspected: `34790fbab84577ce0b12baafacb205f2a5373a16`.
 - Canonicalize performance sampler permissions preflight, anonymous 401 exception and the real contract/roster browser login. Retired permissions 401 and canonical permissions 404 remain failed reads. Broaden the tracked source guard to include .mts/.cts/.cjs/.yaml.
 - INT24: after reload, explicitly require the live stats mount (downstream of supplied panel listener registration) and active isolated Debug source before injecting fictional data once. Require 24 real supplied identity rows and retain bracket, score and clear assertions; add diagnostic state on failure. Bootstrap ordering is a suspected cause, not proven; if persistent, investigate rendering rather than weakening the assertion.
 - A04 remains open; new exact-head CI pending. No merge/deploy/DB. Full caller scan and cross-PR reconciliation remain open.
+
+## A04/A05 — public match contract macro intervention
+Parent: `8eb4af4b5a892b9fb548b00fcc25b76ac533ffe0`. R03 CI still pending at inspection; explicit instruction to proceed, so implementation is separated from verification. Do not mark the baseline or this head PASS.
+- Directory always opts into contractSummary for view switching and hidden contract sorts; the public reader conditionally joins/projects contract data. Retain the selector pending measured default/summary cost and full non-directory caller scan. Keep fixed 50-row offset pagination, internal/response page coordinates, player-match cursor/limit and protected economy checkpoint pagination; they are different consistency contracts. No response/schema or currency changes.
+- Share match context and player-match history query semantics in public-match-query.mjs with TypeScript declarations. Context accepts two canonical ASCII query pairs in either order; player-match cursor decoding and default limits remain unchanged, with semantic cursor/world validation still in the reader.
+- Add missing anonymous GET events/context to local and shared DEV allowlists, preserving existing 512 KiB public response envelope, stripped credentials/cookies, method checks and LAN restrictions. No widening of protected endpoints.
+- Extend loopback, LAN, shared Preview and pure parser regression tests; reject malformed IDs, duplicate/unknown parameters, invalid limits and context, and non-GET before upstream forwarding. Test execution pending exact-head CI. Ghost Club Overview remains open pending full caller scan; A04/A05 and cross-PR reconciliation remain incomplete.
+- No merge, deployment, database mutation or CI rerun.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

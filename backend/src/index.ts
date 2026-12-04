@@ -20,6 +20,7 @@ import {readPublicPlayerStatsLineupV1,readPublicPlayerMatchesLineupV1} from './p
 import {readPublicClubRoster,readPublicClubRosterContracts} from './public-club-roster-read.ts';
 import {readPublicMatchLineupV1 as readPublicMatch,readPublicMatchStatisticsV1,readPublicMatchEventsV1,readPublishedCompetitionMatchesLineupV1 as readPublishedCompetitionMatches,readPublishedClubFixturesBeforeCalendarLineupV1 as readPublishedClubFixturesBeforeCalendar} from './public-match-read-lineup-v1.ts';
 import {parsePublicPlayerQuery} from './public-players-filters.mjs';
+import {parseMatchContextQuery,parsePlayerMatchesQuery} from './public-match-query.mjs';
 import { readWorld, type WorldDatabase } from './world-repository.ts';
 
 export interface Env extends AdminEnv, PlayerEnv, CloudflareDeliveryEnv, GmailDeliveryEnv, LocalInboxEnv {
@@ -137,14 +138,10 @@ export default {
     const matchContext=url.pathname.match(/^\/api\/matches\/([1-9][0-9]*)\/context$/);
     if(matchContext){
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
-      if(!Number.isSafeInteger(Number(matchContext[1]))||url.searchParams.size!==2||
-         [...url.searchParams.keys()].some(key=>!['season','competition'].includes(key))||
-         [...new Set(url.searchParams.keys())].length!==2)return json(422,{error:{code:'invalid_public_request'}});
-      const season=url.searchParams.get('season')??'',competition=url.searchParams.get('competition')??'';
-      if(!/^[1-9][0-9]{0,8}$/.test(season)||!Number.isSafeInteger(Number(season))||
-         !/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competition))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicMatchContextV1(requireDatabase(env.DB),matchContext[1],Number(season),competition))}
+      if(!Number.isSafeInteger(Number(matchContext[1])))return json(422,{error:{code:'invalid_public_request'}});
+      let query;
+      try{query=parseMatchContextQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readPublicMatchContextV1(requireDatabase(env.DB),matchContext[1],query.season,query.competition))}
       catch(error){
         if(error instanceof ApiError&&['invalid_public_request','not_found','stale_world'].includes(error.code))
          return json(error.status,{error:{code:error.code}});
@@ -156,20 +153,9 @@ export default {
       const denied=routeMethod(request,'GET','public',false);if(denied)return denied;
       if(!Number.isSafeInteger(Number(playerMatches[1])))
         return json(422,{error:{code:'invalid_public_request'}});
-      const params=url.searchParams,keys=[...params.keys()];
-      if(keys.some(key=>!['season','competition','limit','cursor'].includes(key))||
-         new Set(keys).size!==keys.length)return json(422,{error:{code:'invalid_public_request'}});
-      const seasonParam=params.get('season')??'all';
-      const competition=params.get('competition')??'all';
-      const limitParam=params.get('limit')??'20';
-      const cursor=params.get('cursor');
-      if(!(seasonParam==='all'||/^[1-9][0-9]*$/.test(seasonParam)&&Number.isSafeInteger(Number(seasonParam)))||
-         !(competition==='all'||/^(?:(?:IT|ENG|ES|DE|FR|PT|NL|BR)-[12]|int-[12])$/.test(competition))||
-         !/^(?:[1-9][0-9]?|100)$/.test(limitParam)||
-         cursor!==null&&(!cursor||cursor.length>512))
-        return json(422,{error:{code:'invalid_public_request'}});
-      try{return json(200,await readPublicPlayerMatchesLineupV1(requireDatabase(env.DB),Number(playerMatches[1]),{
-       season:seasonParam==='all'?'all':Number(seasonParam),competition,cursor,limit:Number(limitParam)}))}
+      let query;
+      try{query=parsePlayerMatchesQuery(url.search)}catch{return json(422,{error:{code:'invalid_public_request'}})}
+      try{return json(200,await readPublicPlayerMatchesLineupV1(requireDatabase(env.DB),Number(playerMatches[1]),query))}
       catch(error){
         if(error instanceof ApiError&&['invalid_public_request','player_not_found','stale_world'].includes(error.code))
           return json(error.status,{error:{code:error.code}});

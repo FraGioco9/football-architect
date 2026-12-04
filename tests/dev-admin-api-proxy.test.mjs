@@ -103,7 +103,7 @@ test('#578 local Player Stats proxy forwards canonical anonymous GET and blocks 
 
 test('LAN opt-in serves only anonymous world and competition GETs on a verified local interface',async()=>{
  const upstream=createServer((request,res)=>{
-  assert.ok(['/api/world','/api/competitions/int-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/clubs/IT-1/roster/stats','/api/clubs/IT-1/roster/stats?season=2','/api/players?offset=0'].includes(request.url));
+  assert.ok(['/api/world','/api/competitions/int-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/clubs/IT-1/roster/stats','/api/clubs/IT-1/roster/stats?season=2','/api/players?offset=0','/api/matches/1/events','/api/matches/1/context?season=1&competition=IT-1'].includes(request.url));
   for(const key of ['cookie','origin','x-csrf-token','idempotency-key'])assert.equal(request.headers[key],undefined,'public LAN read must not forward '+key);
   res.writeHead(200,{'Content-Type':'application/json','Set-Cookie':['private=must-not-leak']});res.end('{"ok":true}');
  });
@@ -115,7 +115,7 @@ test('LAN opt-in serves only anonymous world and competition GETs on a verified 
  const lanRequest=path=>({...req(path,remote,host),headers:{host,cookie:'operator=secret',origin:'http://192.168.50.10:2000','x-csrf-token':'do-not-forward'},
   async *[Symbol.asyncIterator](){} });
  try{
-  for(const path of ['/api/world','/api/competitions/int-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/clubs/IT-1/roster/stats','/api/clubs/IT-1/roster/stats?season=2','/api/players?offset=0']){
+  for(const path of ['/api/world','/api/competitions/int-1/seasons/1','/api/calendar/seasons/1/days/13','/api/clubs/IT-1/seasons/1/overview','/api/clubs/IT-1/history','/api/clubs/IT-1/seasons/1/fixtures','/api/clubs/IT-1/roster/stats','/api/clubs/IT-1/roster/stats?season=2','/api/players?offset=0','/api/matches/1/events','/api/matches/1/context?season=1&competition=IT-1']){
    const res=response();await proxyAdminApi(lanRequest(path),res,opts);
    assert.equal(res.status,200,path);assert.equal(JSON.parse(res.body).ok,true);assert.equal(res.headers['set-cookie'],undefined);
   }
@@ -127,6 +127,8 @@ test('LAN opt-in serves only anonymous world and competition GETs on a verified 
    ['unknown Host', {...lanRequest('/api/world'),headers:{host:'192.168.50.99:2000'}},opts],
    ['external client',req('/api/world','8.8.8.8',host),opts],
    ['wrong port',req('/api/world',remote,'192.168.50.10:2001'),opts],
+   ['context malformed',lanRequest('/api/matches/1/context?season=0&competition=IT-1'),opts],
+   ['events POST denied',{...lanRequest('/api/matches/1/events'),method:'POST'},opts],
    ['POST denied', {...lanRequest('/api/world'),method:'POST'},opts],
    ['unsafe query',lanRequest('/api/competitions/int-1/seasons/1?admin=1'),opts],
     ['club query rejected',lanRequest('/api/clubs/IT-1/seasons/1/overview?admin=1'),opts],
@@ -387,7 +389,7 @@ test('MATCH-SLOTS: local DEV proxies numeric match IDs and published fixtures, b
  });
  try{
   const valid=['/api/matches/seasons/1/competitions/IT-1',
-   '/api/matches/seasons/1/competitions/int-2','/api/matches/1','/api/matches/3896','/api/matches/1/stats'];
+   '/api/matches/seasons/1/competitions/int-2','/api/matches/1','/api/matches/3896','/api/matches/1/stats','/api/matches/1/events','/api/matches/1/context?season=1&competition=IT-1','/api/matches/1/context?competition=int-2&season=2','/api/players/42/matches?season=all&competition=int-1&limit=100'];
   for(const path of valid){
    const result=await send(path);
    assert.equal(result.status,200,path);
@@ -396,6 +398,13 @@ test('MATCH-SLOTS: local DEV proxies numeric match IDs and published fixtures, b
   }
   assert.deepEqual(forwarded,valid);
   const invalid=[
+   ['/api/matches/1/events?extra=1',403],['/api/matches/0/events',404],['/api/matches/9007199254740992/events',404],
+   ['/api/matches/1/context',404],['/api/matches/1/context?season=1',403],['/api/matches/1/context?season=0&competition=IT-1',403],
+   ['/api/matches/1/context?season=1&competition=IT-3',403],['/api/matches/1/context?season=1&season=2&competition=IT-1',403],
+   ['/api/matches/1/context?season=1&competition=IT-1&extra=1',403],['/api/matches/1/context?season=%31&competition=IT-1',403],
+   ['/api/matches/9007199254740992/context?season=1&competition=IT-1',403],
+   ['/api/players/42/matches?limit=101',403],['/api/players/42/matches?season=0',403],['/api/players/42/matches?competition=IT-3',403],
+   ['/api/players/42/matches?cursor=',403],['/api/players/42/matches?limit=1&limit=2',403],
    ['/api/matches/0/stats',404],['/api/matches/01/stats',404],['/api/matches/1/stats?x=1',403],['/api/matches/1/stats/extra',404],['/api/matches/0',404],['/api/matches/01',404],
    ['/api/matches/m1_00ba05c95b47e3fa47eae54de51ba23d',404],
    ['/api/matches/9007199254740992',404],
