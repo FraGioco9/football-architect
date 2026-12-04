@@ -21,7 +21,7 @@ test('NAV-01B directory links use canonical country/id/overview paths',()=>{
   m,input,selects,out,count,filters,safe,indexed:new Map(),dm:new Map(m.divisions.map(d=>[d.id,d])),
   tr:()=>['Search','All countries','All divisions','','','','Clubs','clubs','No clubs found'],
   filterLabels:{en:['Country','Division']},countryNames:{en:[]},codes:[],tierNames:{en:['First','Second']},normalizeSearch:v=>v,
-  root:{querySelector:()=>header},document:{documentElement:{lang:'en'}},window:{faRoutesRegistry:routeRegistry}
+  root:{querySelector:()=>header},document:{documentElement:{lang:'en'}},window:{fcRoutesRegistry:routeRegistry}
  });
  const hrefs=[...out.innerHTML.matchAll(/class="nav01-card" href="([^"]+)"/g)].map(m=>m[1]);
  assert.equal(hrefs.length,320);

@@ -14,7 +14,7 @@ test('backend contract command discovers every pure test including new season po
  for(const name of ['cloudflare-email-delivery','international-holder-allocation-proposal','league-partial','season-calendar-multi-season','season-qualification-pots','season-two-snapshot'])assert.ok(actual.includes(name+'.test.ts'),name);
 });
 test('contract discovery fails closed on empty or unclassified suites and excludes runtime/operator files',()=>{
- const folder=mkdtempSync(join(tmpdir(),'fa-contract-inventory-')),url=pathToFileURL(folder+'/');
+ const folder=mkdtempSync(join(tmpdir(),'fc-contract-inventory-')),url=pathToFileURL(folder+'/');
  try{
   assert.throws(()=>discoverContracts(url),/No backend/);
   writeFileSync(join(folder,'contract.test.ts'),"import test from 'node:test';");
@@ -28,7 +28,7 @@ test('contract discovery fails closed on empty or unclassified suites and exclud
 });
 
 test('valid compact Node imports are classified without imposing formatting, while compact runtime imports stay excluded',()=>{
- const folder=mkdtempSync(join(tmpdir(),'fa-contract-spacing-')),url=pathToFileURL(folder+'/');
+ const folder=mkdtempSync(join(tmpdir(),'fc-contract-spacing-')),url=pathToFileURL(folder+'/');
  try{
   writeFileSync(join(folder,'account-http.test.ts'),"import{test}from'node:test';test('contract',()=>{});");
   assert.deepEqual(discoverContracts(url).map(file=>basename(file)),['account-http.test.ts']);

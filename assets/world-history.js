@@ -20,7 +20,7 @@
  const locale=()=>copy[document.documentElement.lang]||copy.en;
  const seasons=root.querySelector('#world-history-season'),countries=root.querySelector('#world-history-country'),comps=root.querySelector('#world-history-competition');
  const archive=root.querySelector('#world-history-archive'),status=root.querySelector('#world-history-status'),retry=root.querySelector('#world-history-retry');
- const filterGroup=root.querySelector('.fa-world-history-controls');
+ const filterGroup=root.querySelector('.fc-world-history-controls');
  let payload=null,clubNames=new Map(),clubCrests=new Map(),competitionNames=new Map(),competitionLogos=new Map(),loading=false,error=false,request=0;
  // User toggles survive filter, locale and identity refreshes; defaults are view-local.
  const expandedSeasons=new Map();
@@ -30,7 +30,7 @@
   filterGroup.hidden=false;
   archive.setAttribute('aria-busy','true');
   archive.innerHTML=skeletonMarkup;
-  if(debugActive())for(const row of [...archive.querySelectorAll('.fa-world-history-skeleton-row')].slice(16))row.remove();
+  if(debugActive())for(const row of [...archive.querySelectorAll('.fc-world-history-skeleton-row')].slice(16))row.remove();
  };
  const debugActive=()=>window.fcDevPreviewMode===true&&window.fcDebugEnabled===true;
  const text=(node,value)=>{node.textContent=value;return node};
@@ -41,7 +41,7 @@
  // International cups have no approved artwork yet; use the established neutral mark.
  const neutralCupMark='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4h8v8a4 4 0 0 1-8 0V4Z"/><path d="M8 6H5v3a4 4 0 0 0 4 4M16 6h3v3a4 4 0 0 1-4 4M12 16v3M8 21h8"/></svg>';
  function competitionMark(id){
-  const slot=make('span','fa-world-history-logo');slot.setAttribute('aria-hidden','true');
+  const slot=make('span','fc-world-history-logo');slot.setAttribute('aria-hidden','true');
   const fallback=()=>{slot.classList.add('app-competition-logo-placeholder');slot.innerHTML=neutralCupMark};
   const url=competitionLogos.get(id);
   if(!url){fallback();return slot}
@@ -146,7 +146,7 @@
   choose(filterControls[0],(payload?.seasons||[]).map(s=>[String(s.seasonNumber),w.season+' '+s.seasonNumber]),w.allSeasons);
   choose(filterControls[1],ids.map((code,i)=>[code,w.countries[i]]),w.allCountries);
   choose(filterControls[2],(debugActive()?competitionIds.slice(0,16):competitionIds).map(id=>[id,compLabel(id,w)]),w.allCompetitions);
-  root.querySelector('.fa-world-history-controls').setAttribute('aria-label',w.title+' — '+w.competition);
+  root.querySelector('.fc-world-history-controls').setAttribute('aria-label',w.title+' — '+w.competition);
  }
  function render(){
   if(!active())return;
@@ -166,19 +166,19 @@
   archive.replaceChildren();
   for(const [index,season] of wanted.entries()){
    const expanded=expandedSeasons.get(season.seasonNumber)??(index===0);
-   const section=make('section','fa-world-history-season');
+   const section=make('section','fc-world-history-season');
    section.classList.toggle('is-collapsed',!expanded);
    const heading=make('h2');
-   const toggle=make('button','fa-world-history-season-toggle');
+   const toggle=make('button','fc-world-history-season-toggle');
    toggle.type='button';
-   const list=make('ul','fa-world-history-list');
+   const list=make('ul','fc-world-history-list');
    list.id='world-history-season-'+season.seasonNumber+'-champions';
    list.hidden=!expanded;
    toggle.setAttribute('aria-controls',list.id);
    toggle.setAttribute('aria-expanded',String(expanded));
-   toggle.append(make('span','fa-world-history-season-name',w.season+' '+season.seasonNumber));
+   toggle.append(make('span','fc-world-history-season-name',w.season+' '+season.seasonNumber));
    const chevron=document.createElementNS('http://www.w3.org/2000/svg','svg');
-   chevron.setAttribute('class','fa-world-history-season-chevron');
+   chevron.setAttribute('class','fc-world-history-season-chevron');
    chevron.setAttribute('viewBox','0 0 20 20');
    chevron.setAttribute('aria-hidden','true');
    const path=document.createElementNS('http://www.w3.org/2000/svg','path');
@@ -195,24 +195,24 @@
     section.classList.toggle('is-collapsed',!open);
    });
    for(const champion of season.champions){
-    const row=make('li','fa-world-history-row');
+    const row=make('li','fc-world-history-row');
     // The logo is a separate, non-interactive sibling of the text-only link.
-    const competition=make('span','fa-world-history-competition');
-    const competitionLink=make('a','fa-world-history-competition-name',compLabel(champion.competitionId,w));
+    const competition=make('span','fc-world-history-competition');
+    const competitionLink=make('a','fc-world-history-competition-name',compLabel(champion.competitionId,w));
     // Canonical /standings route avoids the /competitions/:id -> /overview redirect.
     // Keep view before season as requested in the source link.
     competitionLink.href='/competitions/'+champion.competitionId.toLowerCase()+
      '/standings?view=standings&season='+season.seasonNumber;
     competition.append(competitionMark(champion.competitionId),competitionLink);
-    const holder=make('span','fa-world-history-club');
+    const holder=make('span','fc-world-history-club');
     // Match the shared club crest lifecycle: blank while a known SVG loads,
     // the site's neutral shield only for a missing or failed approved SVG.
-    const crestSlot=make('span','app-world-club-crest-placeholder fa-world-history-club-crest');
+    const crestSlot=make('span','app-world-club-crest-placeholder fc-world-history-club-crest');
     crestSlot.setAttribute('aria-hidden','true');
     const crest=clubCrests.get(champion.championClubId);
     if(crest){
      crestSlot.dataset.clubCrestPending='true';
-     const img=make('img','app-club-crest-image fa-world-history-crest');
+     const img=make('img','app-club-crest-image fc-world-history-crest');
      img.alt='';img.loading='lazy';img.decoding='async';
      img.addEventListener('load',()=>{
       if(!crestSlot.contains(img))return;

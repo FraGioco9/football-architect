@@ -200,7 +200,7 @@ test('CLUB-ID-01 CSV/JSON identities and rivalry references use unpadded canonic
 
 test('CLUB-OVERVIEW-02: all 320 clubs expose original descriptions, translations, rivalries and kits reserve',()=>{
  const {runInNewContext}=requireVm();
- const sandbox={faRoutesRegistry:routeRegistry,module:{exports:{}},URLSearchParams};
+ const sandbox={fcRoutesRegistry:routeRegistry,module:{exports:{}},URLSearchParams};
  runInNewContext(read('assets/club-model.js'),sandbox);
  const model=sandbox.module.exports;
  const manifest=JSON.parse(read('clubs/_shared/manifest.json'));
@@ -322,7 +322,7 @@ test('A03-04E: club parser and rendered links delegate to the real shared regist
  const registry=Object.freeze({...routeRegistry,
   parseRoute(path){calls.push(['parse',path]);return routeRegistry.parseRoute(path)},
   buildRoute(identity){calls.push(['build',identity.kind]);return routeRegistry.buildRoute(identity)}});
- const sandbox={faRoutesRegistry:registry,module:{exports:{}},URLSearchParams};
+ const sandbox={fcRoutesRegistry:registry,module:{exports:{}},URLSearchParams};
  vmRunInNewContext(read('assets/club-model.js'),sandbox);
  const model=sandbox.module.exports,selected=model.route('/clubs/it/1/overview');
  assert.equal(model.route('/clubs/it/1'),null,'Registry redirect candidates remain rejected by the club caller');
@@ -416,13 +416,13 @@ test('CLUBS-CREST: shield fallback is only shown for absent or failed crest asse
 });
 test('PAGE-LOAD-04 B02: Club and Fixtures reuse the standings circular crest loading primitive',()=>{
  const shell=read('clubs/_shared/index.html'),styles=read('assets/app.css'),club=read('assets/club-model.js');
- assert.match(shell,/club-crest fa-crest-loading/,'anonymous Club header reserves a shared circular crest');
- assert.match(club,/club-crest fa-crest-loading/,'hydrated Club header keeps the loading slot');
+ assert.match(shell,/club-crest fc-crest-loading/,'anonymous Club header reserves a shared circular crest');
+ assert.match(club,/club-crest fc-crest-loading/,'hydrated Club header keeps the loading slot');
  assert.match(styles,/--fc-crest-skeleton-fill/,'shared token defines the circle');
  assert.match(styles,/app-fixtures-skeleton-crest::before/,'Fixtures uses the same primitive');
- assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fa-crest-loading':''"),
+ assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fc-crest-loading':''"),
   'loaded Fixtures enable the shared circle only for known club crests');
- assert.match(read('assets/club-crests.js'),/fa-crest-loading/,'missing crests fall back to a shield only on confirmed absence');
+ assert.match(read('assets/club-crests.js'),/fc-crest-loading/,'missing crests fall back to a shield only on confirmed absence');
 });
 test('PAGE-LOAD-04 B02: Club History renders only verified seasons without guessed records',async()=>{
  const {default:model}=await import('../assets/club-model.js');
@@ -697,10 +697,10 @@ test('CLUB-HISTORY-04: each season has one expandable total row and hidden compe
  assert.match(firstPaint,/other\.hidden=view!=='history'/,'generated first-paint bootstrap keeps History hidden outside its view');
  assert.match(html,/<section class="club-history" aria-busy="false"><div class="club-history-table-wrap">/,'hydrated table starts without a History heading');
  assert.doesNotMatch(html,/<section class="club-history"[^>]*><h2>/,'no hydrated History title');
- assert.match(html,/<span class="club-history-competition-identity"><span class="fa-competition-mark" aria-hidden="true">[\s\S]*?<\/span><a class="club-history-competition-link" href="[^"]+"><span class="club-history-competition-text">/,'competition logos are passive siblings before linked names');
- assert.doesNotMatch(html,/<a class="club-history-competition-link"[^>]*>\s*<span class="fa-competition-mark"/,'competition artwork must remain outside the click target');
+ assert.match(html,/<span class="club-history-competition-identity"><span class="fc-competition-mark" aria-hidden="true">[\s\S]*?<\/span><a class="club-history-competition-link" href="[^"]+"><span class="club-history-competition-text">/,'competition logos are passive siblings before linked names');
+ assert.doesNotMatch(html,/<a class="club-history-competition-link"[^>]*>\s*<span class="fc-competition-mark"/,'competition artwork must remain outside the click target');
  assert.match(html,/data-history-competition-row="IT-1" hidden>[\s\S]*?<img src="\/assets\/competitions\/IT-1\/compact\.svg"/,'Club History reuses the official Italian division artwork');
- assert.match(html,/data-history-competition-row="int-1" hidden>[\s\S]*?class="fa-competition-mark" aria-hidden="true"><svg/,'unpublished international logos use the existing neutral trophy mark');
+ assert.match(html,/data-history-competition-row="int-1" hidden>[\s\S]*?class="fc-competition-mark" aria-hidden="true"><svg/,'unpublished international logos use the existing neutral trophy mark');
  assert.match(css,/\.club-history-table \.club-history-competition-value a\.club-history-competition-link\{display:inline-block;width:fit-content;max-width:100%;[^}]*padding:0;[^}]*overflow:visible;text-overflow:clip;/,
   'competition link remains text-sized, with unclipped glyphs and underline rather than a full-cell hit area');
  assert.match(css,/a\.club-history-competition-link:is\(:hover,:focus-visible\) \.club-history-competition-text\{text-decoration-line:underline;/,
@@ -1006,7 +1006,7 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  const reply=path=>({ok:true,json:async()=>{jsonReads.push(path);throw Error('stale payload must never be parsed')}});
  for(const req of requests.slice())req.resolve(reply(req.path));
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.fcClubCrests,undefined);
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
  const next=window.fcMountClubDetail({});
  assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');

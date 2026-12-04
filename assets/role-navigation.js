@@ -58,7 +58,7 @@
  compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
- window.addEventListener('fa:club-route-change',paint);
+ window.addEventListener('fc:club-route-change',paint);
  // The local Debug panel is a separate overlay outside the drawer.
  window.addEventListener('fc:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.

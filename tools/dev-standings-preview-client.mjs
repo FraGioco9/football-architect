@@ -40,7 +40,7 @@ function selectedSeason(){
  if(available.includes(routeSeasonOverride))return routeSeasonOverride;
  const requested=Number(new URL(window.location.href).searchParams.get("season"));
  if(available.includes(requested))return requested;
- const routed=Number(window.faCompetitionRoute?.get?.().season);
+ const routed=Number(window.fcCompetitionRoute?.get?.().season);
  if(available.includes(routed))return routed;
  // Match competition-page bootstrap before its async router exists.
  const current=Math.max(1,debugSeason);
@@ -66,16 +66,16 @@ function syncDebugControls(){
   }
 }
 async function refreshProgress(){
- const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
+ const finishStandings=window.fcStandingsLoading?.begin()||(()=>{});
  try{
  if(!debugEnabled()){syncDebugControls();return true;}
  window.fcCompetitionContextApi?.setDebugSeason(debugSeason);
- window.faCompetitionRoute?.setSeasonLimit?.(debugSeason);
+ window.fcCompetitionRoute?.setSeasonLimit?.(debugSeason);
  if(debugSeason===0){
   if(validPath&&!await setPreviewEnabled(false))return false;
   try{sessionStorage.removeItem(FLAG)}catch{return false}
   clearHistoryPreview();syncDebugControls();devWorldClock.publish();
-  window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
+  window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:false}}));
   window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:{season:0,matchdays:0}}));
   return true;
  }
@@ -91,7 +91,7 @@ async function refreshProgress(){
  }finally{finishStandings();}
 }
 async function setDebugProgress(key,value){
- const previous={season:debugSeason,matchdays},previousView=window.faCompetitionRoute?.get?.().season;let saved,savedDay,savedRounds;
+ const previous={season:debugSeason,matchdays},previousView=window.fcCompetitionRoute?.get?.().season;let saved,savedDay,savedRounds;
  try{saved=sessionStorage.getItem(key);savedDay=sessionStorage.getItem(DAY_KEY);savedRounds=sessionStorage.getItem(ROUNDS_KEY);sessionStorage.setItem(key,String(value));if(key===SEASON_KEY&&(value===0||previous.season===0)){sessionStorage.setItem(DAY_KEY,"1");sessionStorage.setItem(ROUNDS_KEY,"0")}}catch{try{if(saved===null)sessionStorage.removeItem(key);else if(saved!==undefined)sessionStorage.setItem(key,saved);if(savedDay===null)sessionStorage.removeItem(DAY_KEY);else if(savedDay!==undefined)sessionStorage.setItem(DAY_KEY,savedDay);if(savedRounds===null)sessionStorage.removeItem(ROUNDS_KEY);else if(savedRounds!==undefined)sessionStorage.setItem(ROUNDS_KEY,savedRounds)}catch{}return false}
  const revision=++progressRevision;
  if(key===SEASON_KEY){debugSeason=value;if(value===0)matchdays=0}else matchdays=value;
@@ -101,8 +101,8 @@ async function setDebugProgress(key,value){
  if(ok){if(key===SEASON_KEY&&value>0)devWorldClock.publish();return true;}
  debugSeason=previous.season;matchdays=previous.matchdays;
  try{if(saved===null)sessionStorage.removeItem(key);else sessionStorage.setItem(key,saved);if(savedDay===null)sessionStorage.removeItem(DAY_KEY);else sessionStorage.setItem(DAY_KEY,savedDay);if(savedRounds===null)sessionStorage.removeItem(ROUNDS_KEY);else sessionStorage.setItem(ROUNDS_KEY,savedRounds)}catch{}
- window.faCompetitionRoute?.setSeasonLimit?.(debugSeason);
- if(previousView)window.faCompetitionRoute?.set?.({season:previousView},{replace:true});
+ window.fcCompetitionRoute?.setSeasonLimit?.(debugSeason);
+ if(previousView)window.fcCompetitionRoute?.set?.({season:previousView},{replace:true});
  syncDebugControls();
  window.dispatchEvent(new CustomEvent("fc:dev-progress-change",{detail:previous}));
  return false;
@@ -232,9 +232,9 @@ function historySeasonLabel(season){
 }
 function openHistorySeason(season){
  // Set the first-paint guard before the router reveals Standings.
- if(String(window.faCompetitionRoute?.get?.().season)!==String(season))
+ if(String(window.fcCompetitionRoute?.get?.().season)!==String(season))
   document.documentElement.dataset.fcDevSeasonTransition="true";
- window.faCompetitionRoute?.set?.({season:String(season),view:"standings"},{focus:true});
+ window.fcCompetitionRoute?.set?.({season:String(season),view:"standings"},{focus:true});
  // Archive navigation is a new destination, unlike a view-only tab change.
  // The shell (not window) owns page scrolling on desktop and iPhone Safari.
  // Reset synchronously before asynchronous DEV hydration can snapshot scroll.
@@ -274,14 +274,14 @@ function historyExpandableHolders(card,holders,metric,result){
  }else first.append(trigger);
 }
 async function renderHistoryPreview(){
- const version=++historyRenderVersion,route=window.faCompetitionRoute?.get?.(),progressDay=matchdays,progressSeason=debugSeason;
+ const version=++historyRenderVersion,route=window.fcCompetitionRoute?.get?.(),progressDay=matchdays,progressSeason=debugSeason;
  const panel=document.getElementById("competition-panel-history");if(!panel)return;
  if(!isPreviewEnabled()){clearHistoryPreview();return}
  if(route?.view!=="history")return;
  const current=()=>version===historyRenderVersion&&isPreviewEnabled()&&
-  debugSeason===progressSeason&&matchdays===progressDay&&window.faCompetitionRoute?.get?.().view==="history"&&window.faCompetitionRoute.get().season===route.season;
+  debugSeason===progressSeason&&matchdays===progressDay&&window.fcCompetitionRoute?.get?.().view==="history"&&window.fcCompetitionRoute.get().season===route.season;
  window.fcHistorySetReady?.(false);
- const finishHistory=window.faStandingsLoading?.beginView?.('history')||(()=>{});
+ const finishHistory=window.fcStandingsLoading?.beginView?.('history')||(()=>{});
  const status=panel.querySelector('[data-history-empty]');
  const errorMessage=panel.querySelector('[data-history-error]');if(errorMessage)errorMessage.hidden=true;
  if(status)status.hidden=true;
@@ -388,14 +388,14 @@ async function renderHistoryPreview(){
  }finally{finishHistory();}
 }
 function syncHistoryPreview(){
- const route=window.faCompetitionRoute?.get?.();
+ const route=window.fcCompetitionRoute?.get?.();
  if(!isPreviewEnabled()){clearHistoryPreview();return;}
  if(route?.view==="history")return renderHistoryPreview();else historyRenderVersion++;
 }
 
 let transition=Promise.resolve();
 function setPreviewEnabled(enabled) {
- const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
+ const finishStandings=window.fcStandingsLoading?.begin()||(()=>{});
  transition=transition.catch(()=>false).then(async()=>{
   if(previewState==="ERROR"){
    try{activePreview()}
@@ -419,7 +419,7 @@ function setPreviewEnabled(enabled) {
    widgetRoot?.syncVisibility();
    await syncHistoryPreview();
    try{sessionStorage.setItem(FLAG,"on")}catch{}
-   window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:true}}));
+   window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:true}}));
    return true;
   }
   try{activePreview()}
@@ -436,7 +436,7 @@ function setPreviewEnabled(enabled) {
   clearHistoryPreview();
   delete document.documentElement.dataset.fcDevSeasonTransition;
   try{sessionStorage.removeItem(FLAG)}catch{}
-  window.dispatchEvent(new CustomEvent("fa:fictional-standings-change",{detail:{enabled:false}}));
+  window.dispatchEvent(new CustomEvent("fc:fictional-standings-change",{detail:{enabled:false}}));
   return true;
  });
  transition=transition.finally(finishStandings);
@@ -477,7 +477,7 @@ const localProgressionDebug=window.fcDevPreviewMode===true&&window.fcDevPlayerPr
 const sharedPath=/^\/(?:dashboard|settings|calendar|clubs|players)(?:\/index\.html|\/)?$/.test(location.pathname)||(localProgressionDebug&&/^\/players\/[1-9]\d*\/?$/.test(location.pathname));
 if(validPath||indexPath||clubPath||sharedPath){
  if(debugSeason===0){try{sessionStorage.removeItem(FLAG)}catch{}}
- if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fa:fictional-standings-change'))}
+ if(clubPath&&debugEnabled()&&debugSeason>0){try{sessionStorage.setItem(FLAG,'on')}catch{}window.dispatchEvent(new Event('fc:fictional-standings-change'))}
  syncCompetitionLinks();
  Promise.resolve().then(async () => {
   // The local server emits this marker only within the existing fixture boundary.
@@ -499,7 +499,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     const state=window.fcWorldState,clock=devWorldClock.read();
     state?.setSource(enabled?{kind:'dev',current:{season:clock.season,day:clock.season===0?0:clock.day}}:{kind:'authoritative'});
     window.dispatchEvent(new CustomEvent('fc:source-change'));
-    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fa:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
+    if(enabled){await refreshProgress();devWorldClock.publish()}else{clearHistoryPreview();window.dispatchEvent(new CustomEvent('fc:fictional-standings-change',{detail:{enabled:false}}));window.dispatchEvent(new CustomEvent('fc:world-clock-snapshot',{detail:null}))}
     syncDebugControls();return true;
    }
   },{
@@ -525,7 +525,7 @@ if(validPath||indexPath||clubPath||sharedPath){
   let seasonRefresh=Promise.resolve(true);
   let seasonRequest=0;
   function syncSeason(){
-   const routed=Number(window.faCompetitionRoute?.get?.().season);
+   const routed=Number(window.fcCompetitionRoute?.get?.().season);
    if(availablePreviewSeasons().includes(routed))routeSeasonOverride=routed;
    const next=renderKey();
    if(next===renderedSeason)return seasonRefresh;
@@ -538,7 +538,7 @@ if(validPath||indexPath||clubPath||sharedPath){
     delete document.documentElement.dataset.fcDevSeasonTransition;
     return seasonRefresh;
    }
-   const finishStandings=window.faStandingsLoading?.begin()||(()=>{});
+   const finishStandings=window.fcStandingsLoading?.begin()||(()=>{});
    seasonRefresh=seasonRefresh.then(async()=>{
     await transition;
     if(previewState!=="ON"||request!==seasonRequest)return;
@@ -623,7 +623,7 @@ function waitForRows() {
     const table = () => {
       const tbody = document.getElementById("app-standings-body");
       if (tbody?.rows.length === competitionModel.profile.capacity && document.querySelector(".app-world-standing-table") &&
-          typeof window.faCompetitionRoute?.get === "function" &&
+          typeof window.fcCompetitionRoute?.get === "function" &&
           typeof window.fcFixtures?.prepare === "function") {
         finish(null, tbody);
       }
@@ -634,7 +634,7 @@ function waitForRows() {
        console.error("DEV standings hydration diagnostics:", {
          rows:tbody?.rows.length??null, expectedRows:competitionModel.profile.capacity,
          tablePresent:!!document.querySelector(".app-world-standing-table"),
-         routeReady:typeof window.faCompetitionRoute?.get==="function",
+         routeReady:typeof window.fcCompetitionRoute?.get==="function",
          fixturesReady:typeof window.fcFixtures?.prepare==="function"
        });
        finish(Error("Standings hydration timeout"));
@@ -825,7 +825,7 @@ async function boot(routeId,restorePrevious=null,isCurrent=()=>true) {
     const listeners=new AbortController();
     const tooltip = node("div", "app-world-form-tooltip");
     tooltip.setAttribute("role", "tooltip");
-    tooltip.id = "fa-dev-form-tooltip";
+    tooltip.id = "fc-dev-form-tooltip";
     tooltip.hidden = true;
     const meta = node("div", "app-world-form-tooltip-meta");
     const round = node("span", "app-world-form-tooltip-round");

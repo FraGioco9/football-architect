@@ -60,11 +60,11 @@
  };
  function mount(win){
   const doc=win.document;
-  if(doc.getElementById('fa-positions-popup'))return;
+  if(doc.getElementById('fc-positions-popup'))return;
   const start=()=>{
    const known=new Map(),positionCells=new WeakMap();
    const popup=doc.createElement('div');
-   popup.className='fa-positions-popup';popup.id='fa-positions-popup';
+   popup.className='fc-positions-popup';popup.id='fc-positions-popup';
    popup.setAttribute('role','tooltip');popup.hidden=true;
    doc.body.append(popup);
    let activeButton=null;
@@ -84,7 +84,7 @@
     if(restoreFocus&&previous.isConnected)previous.focus({preventScroll:true});
    };
    const showPopup=button=>{
-    const cell=button.closest('.fa-positions-cell'),full=cell&&positionCells.get(cell)?.full;
+    const cell=button.closest('.fc-positions-cell'),full=cell&&positionCells.get(cell)?.full;
     if(!full)return;
     closePopup();
     popup.classList.remove('is-closing');
@@ -98,7 +98,7 @@
     popup.dataset.placement=position.placement;
    };
    doc.addEventListener('click',event=>{
-    const trigger=event.target.closest?.('button.fa-positions-more');
+    const trigger=event.target.closest?.('button.fc-positions-more');
     if(!trigger){closePopup();return;}
     event.preventDefault();
     if(activeButton===trigger)closePopup();else showPopup(trigger);
@@ -111,14 +111,14 @@
     if(positionCells.has(cell))return positionCells.get(cell);
     const full=positionText(cell),codes=positionCodes(full);
     if(codes.length<2)return null;
-    const layout=doc.createElement('span');layout.className='fa-positions-layout';
-    const value=doc.createElement('span');value.className='fa-positions-visible';value.textContent=full;
-    const more=doc.createElement('button');more.type='button';more.className='fa-positions-more';
+    const layout=doc.createElement('span');layout.className='fc-positions-layout';
+    const value=doc.createElement('span');value.className='fc-positions-visible';value.textContent=full;
+    const more=doc.createElement('button');more.type='button';more.className='fc-positions-more';
     more.textContent='';more.setAttribute('aria-expanded','false');more.setAttribute('aria-controls',popup.id);
     const lang=(doc.documentElement.lang||'en').toLowerCase().slice(0,2);
     more.setAttribute('aria-label',(positionLabels[lang]||positionLabels.en)+full);
     layout.append(value,more);cell.replaceChildren(layout);
-    cell.classList.add('fa-positions-cell');
+    cell.classList.add('fc-positions-cell');
     const state={full,value,more,codes};positionCells.set(cell,state);
     return state;
    };
@@ -133,7 +133,7 @@
      if(!isMobile){
       if(previous){
        if(activeButton&&cell.contains(activeButton))closePopup();
-       cell.textContent=previous.full;cell.classList.remove('fa-positions-cell');
+       cell.textContent=previous.full;cell.classList.remove('fc-positions-cell');
        delete cell.dataset.fcCompact;positionCells.delete(cell);
       }
       continue;
@@ -188,7 +188,7 @@
      if(!mutation.addedNodes.length)continue;
      // Measuring candidates updates text inside our own layout. Never
      // schedule another frame for those internal, non-data changes.
-     if(mutation.target.closest?.('.fa-positions-layout'))continue;
+     if(mutation.target.closest?.('.fc-positions-layout'))continue;
      if(mutation.target.closest?.('.app-players-table-scroll')){schedule();return;}
      for(const node of mutation.addedNodes){
       if(node.nodeType===1&&(node.matches?.('.app-players-table-scroll')||node.querySelector?.('.app-players-table-scroll'))){schedule();return;}

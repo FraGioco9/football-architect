@@ -70,7 +70,7 @@
   const scopeDispose=panel?window.fcMountCompetitionHistoryScope(panel):null;
   let disposed=false;
   const clubDialogs=new Map();
-  const competitionId=window.fcCompetitionContext?.definition.id||document.querySelector('meta[name="fa-competition"]')?.content;
+  const competitionId=window.fcCompetitionContext?.definition.id||document.querySelector('meta[name="fc-competition"]')?.content;
   const fields={
     seasonGoals:["goals",true],seasonAssists:["assists",true],
     seasonCleanSheets:["cleanSheets",true],
@@ -195,14 +195,14 @@
   function clubLink(id,name=clubName(id)){
     const [country,number]=id.split("-");
     const link=element("a","app-world-standing-club-link",name||locale().unknown);
-    link.href=window.faRoutesRegistry.buildRoute({kind:"club",country:country.toLowerCase(),id:number,view:"overview"});
+    link.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:country.toLowerCase(),id:number,view:"overview"});
     return link;
   }
   function seasonLink(season){
     const link=element("a","app-world-standing-club-link app-history-season",locale().season+" "+season);
     const id=competitionId.toLowerCase();
-    const route=window.faRoutesRegistry.parseRoute("/competitions/"+id+"/standings");
-    link.href=window.faRoutesRegistry.buildRoute({kind:route.kind,id,view:"standings"})+"?season="+season;
+    const route=window.fcRoutesRegistry.parseRoute("/competitions/"+id+"/standings");
+    link.href=window.fcRoutesRegistry.buildRoute({kind:route.kind,id,view:"standings"})+"?season="+season;
     return link;
   }
   function portrait(id){
@@ -224,13 +224,13 @@
     if(!parts||/^\p{L}\.$/u.test(parts[1]))return node;
     const short=Array.from(parts[1])[0]+". "+parts[2];
     node.setAttribute("aria-label",full);
-    node.replaceChildren(element("span","fa-player-full-name",full),element("span","fa-player-short-name",short));
+    node.replaceChildren(element("span","fc-player-full-name",full),element("span","fc-player-short-name",short));
     return node;
   }
   function playerLabel(holder,tag,cls){
     if(!/^[1-9]\d*$/.test(holder.id))return responsivePlayerName(element(tag,cls,holder.name));
     const link=element("a",(cls+" app-world-standing-club-link").trim(),holder.name);
-    link.href=window.faRoutesRegistry.buildRoute({kind:"player",id:Number(holder.id)});
+    link.href=window.fcRoutesRegistry.buildRoute({kind:"player",id:Number(holder.id)});
     return responsivePlayerName(link);
   }
   function render(){

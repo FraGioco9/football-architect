@@ -25,7 +25,7 @@ export function applyPublishedMatchFirstPaint(html,payload,expectedId){
  // that override otherwise keeps the logo tile border grey until hydration.
  const branded=html.replace('data-scoreboard-theme="neutral"',
   'data-scoreboard-theme="competition"');
- return branded.replace('</head>','<style data-fa-match-first-paint>'+css+'</style>\n</head>');
+ return branded.replace('</head>','<style data-fc-match-first-paint>'+css+'</style>\n</head>');
 }
 
 
@@ -42,12 +42,12 @@ export function applyPublishedMatchDocument(html,payload,expectedId){
      !Number.isSafeInteger(payload.result?.awayGoals)||payload.result.homeGoals<0||payload.result.awayGoals<0)||
     !html.startsWith('<!doctype html>')||!html.includes('<head>')||
     !html.includes('<section class="app-match-scoreboard" data-scoreboard-theme="neutral"')||
-    !html.includes('</head>')||html.includes('id="fa-match-initial-data"'))return painted;
+    !html.includes('</head>')||html.includes('id="fc-match-initial-data"'))return painted;
  let json;
  try{json=JSON.stringify({match:payload,context:matchPublicContext(payload)})}catch{return painted}
  // Bound HTML growth; a large response can safely use the normal API path.
  if(typeof json!=='string'||json.length>131072)return painted;
  const safe=json.replace(/[<>&\u2028\u2029]/g,ch=>'\\u'+ch.charCodeAt(0).toString(16).padStart(4,'0'));
- const script='<script id="fa-match-initial-data" type="application/json">'+safe+'</script>';
+ const script='<script id="fc-match-initial-data" type="application/json">'+safe+'</script>';
  return painted.replace('</head>',script+'\n</head>');
 }

@@ -1741,7 +1741,7 @@
     const origin = (window.location.protocol || "https:") + "//" + host.slice(4);
     return path === "/" ? origin : origin + path.replace(/^([^?#]*?)\/+(?=[?#]|$)/, "$1");
   }
-  window.faAppHref = appHref;
+  window.fcAppHref = appHref;
   function rewriteAppLinks() {
     for(const link of document.querySelectorAll('a[href*="/account"]')){
       const original=new URL(link.getAttribute('href'),window.location.href);
@@ -1771,7 +1771,7 @@
       link.setAttribute("href",appHref(routes.dashboard));
     }
     for (const link of document.querySelectorAll("a.app-division-card")) {
-      const registry = window.faRoutesRegistry;
+      const registry = window.fcRoutesRegistry;
       const rawHref = link.getAttribute("href") || "";
       const pathname = new URL(rawHref, window.location.href).pathname;
       const route = registry?.parseRoute(pathname) || registry?.parseRoute(pathname.replace(/\/$/, "")+"/standings");
@@ -1817,7 +1817,7 @@
   }
   function activeView() {
     // Each page has its own static document for direct loading and refresh.
-    if(document.querySelector?.(".fa404-main"))return "404"; // No active Dashboard on an error.
+    if(document.querySelector?.(".fc404-main"))return "404"; // No active Dashboard on an error.
     const path = (window.location.pathname || "").replace(/\/+$/, "");
     if (path === "/matches" || /^\/matches\/[1-9][0-9]*$/.test(path)) return "matches";
     if (path === "/transfers") return "transfers";

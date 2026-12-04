@@ -43,7 +43,7 @@ function mount(){
   return Math.max(reloadQuiet,Math.min(refreshCooldown,refreshCooldown-elapsed));
  }
  const node=(tag,text,className)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(className)n.className=className;return n};
- const href=path=>window.faAppHref?.(path)??path;
+ const href=path=>window.fcAppHref?.(path)??path;
  const option=(value,text)=>{const o=node('option',text);o.value=value;return o};
  const competitionName=id=>catalog.get(id)?.name??id;
  function paintCompetition(){

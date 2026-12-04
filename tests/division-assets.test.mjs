@@ -26,7 +26,7 @@ test('ASSET-01: exactly 32 approved SVGs use deterministic paths and pass ZIP in
 });
 
 test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
- const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fa-division-svg-'));
+ const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fc-division-svg-'));
  try{
   for(const path of verified.paths){const dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
   assert.equal(validateDivisionAssets(temp).paths.size,32);

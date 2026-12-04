@@ -66,7 +66,7 @@ test('Season archive links retain native navigation and guard in-page Standings 
  const list=node('ol'),changes=[],document={documentElement:{dataset:{}},scrollingElement:page,
   querySelector:selector=>selector==='.fc-shell-content-scroll'?shell:null,
   createTextNode:text=>node('#text','',text)};
- const window={faCompetitionRoute:{get:()=>({season:'1',view:'history'}),set:(...args)=>changes.push(args)}};
+ const window={fcCompetitionRoute:{get:()=>({season:'1',view:'history'}),set:(...args)=>changes.push(args)}};
  runInNewContext(helpers+client.slice(start,end),{
   historyNode:node,historyLabel:key=>node('span','',key),document,window,list,
   seasons:[table(1,[1,2,3]),table(2,[4,5,6])],division:{id:'IT-1'}
@@ -219,7 +219,7 @@ test('History player records resolve archived club names across seasons and coun
    definition:{category:'international'},
    seasonData:{participants:[{countryId:'IT',clubId:1,primaryName:'Current entrant'}]}
   },
-  faRoutesRegistry:{buildRoute:({country,id})=>'/clubs/'+country+'/'+id+'/overview'}
+  fcRoutesRegistry:{buildRoute:({country,id})=>'/clubs/'+country+'/'+id+'/overview'}
  };
  const helpers=runInNewContext('(()=>{'+source.slice(start,end)+
   ';return {indexHistoricalClubs,clubName,clubLink};})()',{
@@ -480,7 +480,7 @@ test('DEV selected season preserves deep links and router selections for seasons
  const start=client.indexOf('function availablePreviewSeasons('),end=client.indexOf('\nasync function setMatchdays',start);
  assert.ok(start>=0,'Shared season availability reader exists');
  for(const season of [1,2,3,4]){
-  const context={document:{documentElement:{dataset:{fcDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},faCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
+  const context={document:{documentElement:{dataset:{fcDevSeasons:'1,2,3,4'}}},window:{location:{href:'http://app.localhost:2000/competitions/it-1?season='+season},fcCompetitionRoute:{get:()=>({season:'1'})}},URL,routeSeasonOverride:null};
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
   context.routeSeasonOverride=season;context.window.location.href='http://app.localhost:2000/competitions/it-1?season=1';
   assert.equal(runInNewContext(client.slice(start,end)+';selectedSeason()',context),season);
@@ -493,7 +493,7 @@ test('History discards a pending render after debug is disabled and restores the
  const error={hidden:true};
  const panel={querySelector(selector){return selector==='[data-history-empty]'?status:selector==='[data-history-error]'?error:null}};
  const context={
-  window:{faCompetitionRoute:{get:()=>({view:'history',season:'4'})},fcAppRenderLanguage(){renders++}},
+  window:{fcCompetitionRoute:{get:()=>({view:'history',season:'4'})},fcAppRenderLanguage(){renders++}},
   document:{getElementById:()=>panel,createElement(){generated++;throw Error('Stale render constructed DOM')}},
   debugSeason:4,matchdays:15,isPreviewEnabled:()=>enabled,fetch:()=>new Promise(resolve=>{resolveFetch=resolve}),console
  };
@@ -513,7 +513,7 @@ test('Selecting a History season guards Safari first paint before revealing Stan
  for(const season of [1,2,3,4]){
   const calls=[],shell={scrollTop:280},page={scrollTop:140};
   const document={documentElement:{dataset:{}},scrollingElement:page,querySelector:selector=>selector===".fc-shell-content-scroll"?shell:null};
-  const window={faCompetitionRoute:{
+  const window={fcCompetitionRoute:{
    get:()=>({season:'4',view:'history'}),
    set:(patch,options)=>{
     if(season!==4)assert.equal(document.documentElement.dataset.fcDevSeasonTransition,'true',
@@ -657,7 +657,7 @@ test('NAV-PERSIST-01 Club record dialog has a disposable scope and releases scro
   remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
  const document={documentElement:{lang:'en'},getElementById:()=>null,querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,
   createElement:element,createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
- const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
+ const window={fcRoutesRegistry:{buildRoute:({id})=>'/players/'+id}};
  runInNewContext(source,{window,document});
  assert.equal(window.fcHistoryPlayerUI,undefined,'import without Club is inert');
  assert.equal(window.fcMountClubHistoryUi({id:'other'}),null);
@@ -691,7 +691,7 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
  const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
   querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
- const window={faRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};
+ const window={fcRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};
  runInNewContext(source,{window,document});
  const dispose=window.fcMountCompetitionHistoryUi(panel),api=window.fcHistoryPlayerUI,records=window.fcHistoryPlayerRecords,sync=window.fcSyncHistoryRecords;
  assert.equal(window.faHistoryPlayerUI,undefined);assert.equal(window.faHistoryPlayerRecords,undefined);

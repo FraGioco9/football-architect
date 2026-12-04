@@ -5,7 +5,7 @@ import {runInNewContext} from 'node:vm';
 
 const root=new URL('../',import.meta.url);
 const source=readFileSync(new URL('assets/club-fixtures.js',root),'utf8');
-const window={faRoutesRegistry:{withSeason:path=>path}};
+const window={fcRoutesRegistry:{withSeason:path=>path}};
 runInNewContext(source,{window});
 const fixtures=window.fcClubFixtures;
 

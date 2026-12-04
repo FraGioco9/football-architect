@@ -41,7 +41,7 @@ await new Promise(resolve=>{
  });
  observer.observe(document.documentElement,{attributes:true,attributeFilter:['data-club-ready']});
 });
-for(const event of ['fc:source-change','fa:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
+for(const event of ['fc:source-change','fc:fictional-standings-change','fc:dev-world-day-change','fc:dev-progress-change','pageshow','popstate','fc:club-fixtures-selection'])window.addEventListener(event,refresh);
 window.addEventListener('storage',event=>{if(event.key?.startsWith('football-conductor:'))refresh();});
 await refresh();
 
@@ -66,7 +66,7 @@ function createStatsPreviewProvider(){
   // Do not race that writer or replace its fixtures/results with an older snapshot.
   if(days===0||data.season!==context.selectedSeason||data.rulesVersion!==definition.rules.version||
     !Array.isArray(data.results)||data.results.length!==days*definition.metrics.phases[league.id].matchesPerRound)return false;
-  const finishStats=window.faStandingsLoading?.beginView?.('stats')||(()=>{});
+  const finishStats=window.fcStandingsLoading?.beginView?.('stats')||(()=>{});
   try{
   const aggregate=await aggregatePreviewStats({...division,rules:definition.rules},days,context.selectedSeason);
   const statistics={
@@ -81,7 +81,7 @@ function createStatsPreviewProvider(){
   return window.fcCompetitionContextApi.replaceSeasonData({...data,statistics:{...data.statistics,...statistics}},context.revision);
   }finally{finishStats();}
  }
- const events=['fc:competition-context-change','fc:dev-progress-change','fa:fictional-standings-change','pageshow'];
+ const events=['fc:competition-context-change','fc:dev-progress-change','fc:fictional-standings-change','pageshow'];
  for(const event of events)window.addEventListener(event,refresh);
  return Object.freeze({refresh,destroy(){destroyed=true;epoch++;for(const event of events)window.removeEventListener(event,refresh)}});
 }

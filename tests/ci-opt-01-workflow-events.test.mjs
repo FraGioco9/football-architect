@@ -37,7 +37,7 @@ function render(script,values){
  });
 }
 function temporary(run){
- const root=mkdtempSync(join(tmpdir(),'fa-workflow-events-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-workflow-events-'));
  try{return run(root)}finally{rmSync(root,{recursive:true,force:true})}
 }
 function git(root,...args){
@@ -99,16 +99,16 @@ function browserCommands({event='pull_request',mode='full',area='',css=false,bas
   const executable=(name,source)=>writeFileSync(join(bin,name),'#!/bin/sh\n'+source,{mode:0o755});
   executable('node',`if [ \"$1\" = tools/ci-run.mjs ]; then shift 4; fi
 [ "$1" != tools/dev-standings-preview.mjs ] || exit 0
-printf '%s|%s|%s|%s\\n' "$*" "\${FC_BROWSER_ENGINE:-chromium}" "\${FC_TARGET_AREA:-}" "\${PR_BASE_SHA:-}" >> "$FA_RECORD"
+printf '%s|%s|%s|%s\\n' "$*" "\${FC_BROWSER_ENGINE:-chromium}" "\${FC_TARGET_AREA:-}" "\${PR_BASE_SHA:-}" >> "$FIXTURE_RECORD"
 if [ "$1" = tests/clean-ui-03-css-parity.mjs ]; then
-  [ "\${PR_BASE_SHA:-}" = "$FA_EXPECTED_BASE" ] || exit 77
+  [ "\${PR_BASE_SHA:-}" = "$FIXTURE_EXPECTED_BASE" ] || exit 77
 fi
-if [ "$1" = tests/int24-browser-qa.mjs ] && [ "$FA_FAIL_FULL" = 1 ]; then exit 42; fi
-if [ "$1" = tests/fe-02-responsive-browser.mjs ] && [ "\${FA_FAIL_FE02_ENGINE:-}" = "\${FC_BROWSER_ENGINE:-chromium}" ]; then exit 84; fi
+if [ "$1" = tests/int24-browser-qa.mjs ] && [ "$FIXTURE_FAIL_FULL" = 1 ]; then exit 42; fi
+if [ "$1" = tests/fe-02-responsive-browser.mjs ] && [ "\${FIXTURE_FAIL_FE02_ENGINE:-}" = "\${FC_BROWSER_ENGINE:-chromium}" ]; then exit 84; fi
 `);
   executable('curl','exit 0\n');
   executable('git',`for arg do
- if [ "$arg" = 'assets/app.css' ] && [ "$FA_CSS_CHANGED" = 1 ]; then printf 'assets/app.css\\n'; fi
+ if [ "$arg" = 'assets/app.css' ] && [ "$FIXTURE_CSS_CHANGED" = 1 ]; then printf 'assets/app.css\\n'; fi
 done
 exit 0
 `);
@@ -117,8 +117,8 @@ exit 0
    'needs.scope.outputs.mode':mode,'needs.scope.outputs.area':area
   }).replaceAll('/tmp/int24-preview.log',join(root,'preview.log'));
   const result=spawnSync('bash',['-e','-o','pipefail','-c',script],{cwd:root,encoding:'utf8',env:{
-   ...process.env,PATH:bin+':'+process.env.PATH,PR_BASE_SHA:'',FA_RECORD:record,
-   FA_EXPECTED_BASE:base,FA_CSS_CHANGED:css?'1':'0',FA_FAIL_FULL:failFull?'1':'0',FA_FAIL_FE02_ENGINE:failFe02Engine,FC_BROWSER_LANE:lane
+   ...process.env,PATH:bin+':'+process.env.PATH,PR_BASE_SHA:'',FIXTURE_RECORD:record,
+   FIXTURE_EXPECTED_BASE:base,FIXTURE_CSS_CHANGED:css?'1':'0',FIXTURE_FAIL_FULL:failFull?'1':'0',FIXTURE_FAIL_FE02_ENGINE:failFe02Engine,FC_BROWSER_LANE:lane
   }});
   const calls=readFileSync(record,'utf8').trim().split('\n').filter(Boolean).map(line=>{
    const [command,engine,area,base]=line.split('|');return {command,engine,area,base};
@@ -168,8 +168,8 @@ test('extra TARGETED browser preflight is not repeated for unrelated workflow ed
  writeFileSync(join(bin,'node'),
   '#!/bin/sh\n[ "$1" != tools/dev-standings-preview.mjs ] || exit 0\n'+
   'if [ "$1" = tools/ci-run.mjs ]; then shift 4; fi\n'+
-  'printf "%s\\n" "$*" >> "$FA_RECORD"\n'+
-  'if [ "$FA_FAIL_INT24" = 1 ] && [ "$1" = tests/int24-browser-qa.mjs ]; then exit 42; fi\n',{mode:0o755});
+  'printf "%s\\n" "$*" >> "$FIXTURE_RECORD"\n'+
+  'if [ "$FIXTURE_FAIL_INT24" = 1 ] && [ "$1" = tests/int24-browser-qa.mjs ]; then exit 42; fi\n',{mode:0o755});
  writeFileSync(join(bin,'curl'),'#!/bin/sh\nexit 0\n',{mode:0o755});
  const script=render(stepScript(read('int24-browser-qa.yml'),'Run loopback preview and browser checks'),{
   'github.event_name':'pull_request','github.event.pull_request.base.sha':base,
@@ -178,7 +178,7 @@ test('extra TARGETED browser preflight is not repeated for unrelated workflow ed
  const execute=(fail=false)=>{
   writeFileSync(record,'');
   const run=spawnSync('bash',['-e','-o','pipefail','-c',script],{cwd:root,encoding:'utf8',
-   env:{...process.env,PATH:bin+':'+process.env.PATH,FA_RECORD:record,FA_FAIL_INT24:fail?'1':'0'}});
+   env:{...process.env,PATH:bin+':'+process.env.PATH,FIXTURE_RECORD:record,FIXTURE_FAIL_INT24:fail?'1':'0'}});
   assert.equal(run.status,fail?42:0,run.stderr);
   return readFileSync(record,'utf8').split('\n').filter(Boolean);
  };
@@ -218,14 +218,14 @@ test('real Git CSS diff scopes app.css parity while retaining FULL Chromium/WebK
  const base=git(root,'rev-parse','HEAD');
  writeFileSync(join(root,'assets/admin-settings.css'),'.admin-settings{display:grid}');git(root,'add','.');git(root,'commit','-qm','component');
  const bin=join(root,'bin'),record=join(root,'calls');mkdirSync(bin);
- writeFileSync(join(bin,'node'),'#!/bin/sh\nif [ "$1" = tools/ci-run.mjs ]; then shift 4; fi\n[ "$1" != tools/dev-standings-preview.mjs ] || exit 0\nprintf "%s\\n" "$1" >> "$FA_RECORD"\n',{mode:0o755});
+ writeFileSync(join(bin,'node'),'#!/bin/sh\nif [ "$1" = tools/ci-run.mjs ]; then shift 4; fi\n[ "$1" != tools/dev-standings-preview.mjs ] || exit 0\nprintf "%s\\n" "$1" >> "$FIXTURE_RECORD"\n',{mode:0o755});
  writeFileSync(join(bin,'curl'),'#!/bin/sh\nexit 0\n',{mode:0o755});
  const script=render(stepScript(read('int24-browser-qa.yml'),'Run loopback preview and browser checks'),{
   'github.event_name':'pull_request','github.event.pull_request.base.sha':base,'needs.scope.outputs.mode':'full','needs.scope.outputs.area':''
  }).replaceAll('/tmp/int24-preview.log',join(root,'preview.log'));
  const execute=()=>{
   writeFileSync(record,'');
-  const result=spawnSync('bash',['-e','-o','pipefail','-c',script],{cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,FA_RECORD:record},encoding:'utf8'});
+  const result=spawnSync('bash',['-e','-o','pipefail','-c',script],{cwd:root,env:{...process.env,PATH:bin+':'+process.env.PATH,FIXTURE_RECORD:record},encoding:'utf8'});
   assert.equal(result.status,0,result.stderr);return readFileSync(record,'utf8').trim().split('\n');
  };
  assert.deepEqual(execute(),['tests/int24-browser-qa.mjs','tests/page-load-02-club-browser.mjs',...fe05Browsers,...fe02Browsers,'tests/fe-01-visual-parity.mjs','tests/clean-ui-03-webkit-iphone.mjs']);
@@ -235,9 +235,9 @@ test('real Git CSS diff scopes app.css parity while retaining FULL Chromium/WebK
 
 for(const engine of ['chromium','webkit'])test('independent account '+engine+' dispatches the original nine suites and preserves failure exit',()=>temporary(root=>{
  const bin=join(root,'bin'),record=join(root,'calls');mkdirSync(bin);
- writeFileSync(join(bin,'node'),'#!/bin/sh\nif [ "$1" = tools/ci-run.mjs ]; then shift 4; fi\nprintf "%s|%s\\n" "$*" "$FC_AUTH_BROWSER" >> "$FA_RECORD"\nif [ "$FA_FAIL_SUITE" = 1 ] && [ "$1" = tests/account-usability-browser.mjs ]; then exit 42; fi\n',{mode:0o755});
+ writeFileSync(join(bin,'node'),'#!/bin/sh\nif [ "$1" = tools/ci-run.mjs ]; then shift 4; fi\nprintf "%s|%s\\n" "$*" "$FC_AUTH_BROWSER" >> "$FIXTURE_RECORD"\nif [ "$FIXTURE_FAIL_SUITE" = 1 ] && [ "$1" = tests/account-usability-browser.mjs ]; then exit 42; fi\n',{mode:0o755});
  const script=render(stepScript(read('admin-world-checks.yml'),'Verify account matrix'),{'matrix.engine':engine});
- function execute(fail){writeFileSync(record,'');const r=spawnSync('bash',['-e','-o','pipefail','-c',script],{env:{...process.env,PATH:bin+':'+process.env.PATH,FA_RECORD:record,FC_AUTH_BROWSER:engine,FA_FAIL_SUITE:fail?'1':'0'},encoding:'utf8'});return {r,calls:readFileSync(record,'utf8').trim().split('\n')}}
+ function execute(fail){writeFileSync(record,'');const r=spawnSync('bash',['-e','-o','pipefail','-c',script],{env:{...process.env,PATH:bin+':'+process.env.PATH,FIXTURE_RECORD:record,FC_AUTH_BROWSER:engine,FIXTURE_FAIL_SUITE:fail?'1':'0'},encoding:'utf8'});return {r,calls:readFileSync(record,'utf8').trim().split('\n')}}
  const pass=execute(false);assert.equal(pass.r.status,0,pass.r.stderr);assert.equal(pass.calls.length,9);assert.ok(pass.calls.every(c=>c.endsWith('|'+engine)));
  assert.equal(new Set(pass.calls).size,9);assert.ok(pass.calls.some(c=>c.startsWith('tests/competition-season-zero-club-links-browser.mjs')));
  const fail=execute(true);assert.equal(fail.r.status,42);assert.equal(fail.calls.length,4,'failure cannot be masked by later suites');

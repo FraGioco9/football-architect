@@ -34,10 +34,10 @@ function renderAwardSkeletonCards(d){
  let html='',previous;
  for(const id of d.rules.awards){
   const [section,key,text]=awards[id]||[];if(!section)continue;
-  if(section!==previous){if(previous)html+='</div></section>';html+='<section class="fa-awards-section fa-awards-'+section+'">'+(sections[section]?label('h3',...sections[section],'fa-awards-section-title'):'')+'<div class="fa-awards-grid">';previous=section;}
-  html+='<article class="fa-awards-card fa-awards-card-'+id+'" data-skeleton-award="'+id+'"><span class="fa-awards-medallion"></span>'+label('h4',key,text,'fa-awards-card-title')+(id==='xi'?'<div class="app-view-skeleton-awards-pitch"></div>':'')+'<span class="fa-awards-chip app-view-skeleton-award-recipient">'+bar+'</span></article>';
+  if(section!==previous){if(previous)html+='</div></section>';html+='<section class="fc-awards-section fc-awards-'+section+'">'+(sections[section]?label('h3',...sections[section],'fc-awards-section-title'):'')+'<div class="fc-awards-grid">';previous=section;}
+  html+='<article class="fc-awards-card fc-awards-card-'+id+'" data-skeleton-award="'+id+'"><span class="fc-awards-medallion"></span>'+label('h4',key,text,'fc-awards-card-title')+(id==='xi'?'<div class="app-view-skeleton-awards-pitch"></div>':'')+'<span class="fc-awards-chip app-view-skeleton-award-recipient">'+bar+'</span></article>';
  }
- return '<div class="fa-awards">'+html+(previous?'</div></section>':'')+'</div>';
+ return '<div class="fc-awards">'+html+(previous?'</div></section>':'')+'</div>';
 }
 export function renderViewSkeleton(d,view,variant){
  const key=variant||(view==='stats'?'stats-overview':view==='history'?'history-preview':'awards');
