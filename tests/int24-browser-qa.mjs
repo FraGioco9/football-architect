@@ -800,7 +800,16 @@ try {
      const toolbar=document.getElementById('app-fixtures-toolbar');
      return !!panel.dataset.fcContentState&&!!toolbar&&!toolbar.getClientRects().length;
     }
-    if(view==='stats')return panel.querySelectorAll('.fc-dev-stats-card').length===3;
+    if(view==='stats'){
+     const live=panel.querySelector('#fc-dev-stats');
+     // A mounted live root is not necessarily interactive while the parser
+     // navigation still owns the pending view. Require the reconciled DOM.
+     return !!live&&panel.getAttribute('aria-busy')==='false'&&
+      !panel.querySelector('[data-competition-skeleton-root]')&&
+      live.querySelectorAll('.fc-dev-stats-card').length===3&&
+      panel.querySelectorAll('[data-stats-view]').length===3&&
+      [...live.querySelectorAll('[data-stats-view]')].every(button=>button.getClientRects().length>0&&getComputedStyle(button).visibility==='visible');
+    }
     if(view==='awards'){
      // Live cards can mount before the first-paint skeleton is retired.
      // Readiness is the fully reconciled panel, not just 11 live cards.
@@ -903,7 +912,8 @@ try {
     await page.waitForFunction(()=>Boolean(window.fcCompetitionStats));
     assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
     assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0);
-    await page.locator('[data-stats-view="teams"]').click();
+    assert.equal(await page.locator('#competition-panel-stats [data-stats-view]').count(),3,'one settled Stats navigation');
+     await page.locator('[data-stats-view="teams"]').click();
     assert.equal(await page.locator('.fc-dev-stats-team-card').count(),7);
     assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
     await page.locator('[data-stats-view="players"]').click();
