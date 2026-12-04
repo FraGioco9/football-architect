@@ -243,3 +243,20 @@ test('#675 shared DEV bridge preserves the protected Season 0 confirmation bound
  ])assert.equal((await run(r,send)).status,status,r.url);
  assert.equal(seen.length,4,'invalid requests never initiate the shared environment handshake');
 });
+
+test('Shared DEV Club Roles stays private with exact origin and command headers',async()=>{
+ const base='/api/account/club-roles',id='12345678-1234-4234-8234-123456789abc';
+ for(const [path,method] of [[base,'GET'],[base+'/invitations/'+id,'GET'],[base+'/contracts/'+id+'/dismiss','POST'],[base+'/invitations/'+id+'/accept','POST']]){
+  const seen=[];const res=await run(req({path,method,headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'x-csrf-token':'csrf-test','idempotency-key':'idempotency-test','content-type':'application/json'},body:method==='POST'?'{}':''}),async(url,options)=>{
+   seen.push({url,options});if(seen.length===1)return context();
+   assert.equal(url.pathname,path);assert.equal(options.method,method);assert.equal(options.limit,65536);
+   assert.equal(options.headers.cookie,'__Host-fa_player='+token);assert.equal(options.headers.origin,origin);
+   assert.equal(options.headers['x-csrf-token'],'csrf-test');assert.equal(options.headers['idempotency-key'],'idempotency-test');
+   return {status:401,headers:{},body:Buffer.from('{"error":{"code":"unauthorized"}}')};
+  });
+  assert.equal(res.status,401);assert.equal(seen.length,2);assert.equal(res.headers['Cache-Control'],'private, no-store, max-age=0');
+ }
+ for(const r of [req({path:base,headers:{host:'localhost:2000'}}),req({path:base+'/activity',method:'POST'}),req({path:base+'/invitations/bad'}),req({path:base+'?extra=1'})]){
+  let n=0;const res=await run(r,async()=>{n++;throw Error('must not send')});assert.ok([403,404].includes(res.status));assert.equal(n,0);
+ }
+});

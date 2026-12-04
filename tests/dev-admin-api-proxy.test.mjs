@@ -728,3 +728,35 @@ test('retired DEV endpoints are not forwarded and handshake stays upstream-only'
   assert.equal(res.status,404,path);
  }
 });
+
+test('private Club Roles local routes forward only exact methods and same-origin requests',async()=>{
+ const base='/api/account/club-roles',id='12345678-1234-4234-8234-123456789abc';
+ const valid=[[base,'GET'],[base+'/activity','POST'],[base+'/invitations','POST'],[base+'/invitations/'+id,'GET'],...['accept','decline','cancel'].map(x=>[base+'/invitations/'+id+'/'+x,'POST']),...['disable-renewal','resign','dismiss'].map(x=>[base+'/contracts/'+id+'/'+x,'POST'])];
+ const seen=[];
+ const upstream=createServer(async(r,res)=>{
+  let body='';for await(const chunk of r)body+=chunk;
+  seen.push([r.url,r.method]);
+  assert.equal(r.headers.cookie,'fa_player_local=synthetic');
+  assert.equal(r.headers.origin,'http://app.localhost:2000');
+  assert.equal(r.headers['x-csrf-token'],'csrf-test');
+  assert.equal(r.headers['idempotency-key'],'idempotency-test');
+  assert.equal(r.headers['x-forwarded-for'],undefined);
+  assert.equal(body,r.method==='POST'?'{}':'');
+  res.writeHead(403,{'Content-Type':'application/json'});res.end('{"error":{"code":"permission_denied"}}');
+ });
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const opts={target:'http://127.0.0.1:'+upstream.address().port,lanEnabled:true,lanHosts:['192.168.1.10']};
+ const make=(path,method,remote='127.0.0.1',host='app.localhost:2000',origin='http://app.localhost:2000',body=method==='POST'?'{}':'')=>({...req(path,remote,host),method,headers:{host,origin,cookie:'fa_player_local=synthetic','content-type':'application/json','x-csrf-token':'csrf-test','idempotency-key':'idempotency-test','x-forwarded-for':'untrusted'},async *[Symbol.asyncIterator](){if(body)yield Buffer.from(body)}});
+ try{
+  for(const [path,method] of valid){
+   const res=response();await proxyAdminApi(make(path,method),res,opts);
+   assert.equal(res.status,403,path);assert.equal(JSON.parse(res.body).error.code,'permission_denied');assert.equal(res.headers['Cache-Control'],'private, no-store, max-age=0');
+   const wrong=response();await proxyAdminApi(make(path,method==='GET'?'POST':'GET'),wrong,opts);assert.equal(wrong.status,405,path);
+   const lan=response();await proxyAdminApi(make(path,method,'192.168.1.20','192.168.1.10:2000'),lan,opts);assert.equal(lan.status,403,path);
+  }
+  for(const [r,status] of [[make(base+'/invitations/bad','GET'),404],[make(base+'/invitations/'+id+'?extra=1','GET'),403],[make(base+'/contracts/'+id+'/unknown','POST'),404],[make(base+'/activity','POST','127.0.0.1','app.localhost:2000','https://evil.invalid'),403],[make(base,'GET','127.0.0.1','localhost:2000'),403],[make(base+'/invitations','POST','127.0.0.1','app.localhost:2000','http://app.localhost:2000','x'.repeat(4097)),413]]){
+   const res=response();await proxyAdminApi(r,res,opts);assert.equal(res.status,status,r.url);
+  }
+  assert.deepEqual(seen,valid,'only exact protected requests reach Worker; upstream permission errors are preserved');
+ }finally{upstream.closeAllConnections();await new Promise(resolve=>upstream.close(resolve))}
+});

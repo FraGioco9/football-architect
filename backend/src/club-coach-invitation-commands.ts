@@ -6,13 +6,7 @@ import {prepareCoachInvitation,prepareCoachInvitationResolution} from './club-co
 import {readClubAuthority,clubSessionGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {invitationContractMatches,type InvitationEvidence} from './club-coach-invitation-policy.ts';
 import {coachInvitationNoticeStatements,coachInvitationCancelledInboxStatements} from './inbox.ts';
-const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-export function coachInvitationRoute(path:string){
- if(path==='/api/account/club-roles/invitations')return {method:'POST',action:'invite' as const,id:null};
- const m=/^\/api\/account\/club-roles\/invitations\/([^/]+)(?:\/(accept|decline|cancel))?$/.exec(path);
- if(!m||!uuid.test(m[1]))return null;
- return m[2]?{method:'POST',action:m[2] as 'accept'|'decline'|'cancel',id:m[1]}:{method:'GET',action:'detail' as const,id:m[1]};
-}
+export {coachInvitationRoute} from './account-club-role-routes.mjs';
 export async function readCoachInvitation(db:Database,session:ClubSessionIdentity,id:string,now:number){
  const result=await db.batch([clubSessionGuard(db,session,now),db.prepare("SELECT * FROM club_coach_invitations WHERE id=? AND (candidate_id=? OR inviter_id=?)").bind(id,session.actor.id,session.actor.id)]);
  const i=result[1].results[0] as unknown as InvitationEvidence|undefined;

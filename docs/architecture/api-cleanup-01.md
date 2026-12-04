@@ -20,6 +20,8 @@ Status: Draft/HOLD. Each macro intervention must update this checklist in the sa
   - [x] A05.1 — Remove ghost club overview from DEV proxy, with targeted caller audit and tracked-source CI guard; full scan execution pending.
   - [x] A05.2 — Forward canonical match events/context GETs; shared context query parser implemented.
   - [x] A05.3 — Share player match history query parser between Worker and proxy.
+  - [x] A05.4 — Shared private Account Club Roles route identity and bounded DEV forwarding.
+  - [ ] A05.5 — Resolve Admin archive history policy (large frozen player-statistics summary; caller and response bound evidence needed).
   - [ ] A05 verification — exact-head tests, response envelope/size review, remaining public/protected route inventory and authorization parity.
 - [ ] A06 — Complete canonical API inventory, contract CI guard, exact-head regression and final approval.
 
@@ -104,6 +106,13 @@ Parent: `3b4ee78b9a256a95ec1b05a448c83463b3af2bff`. Site and Browser running, Ad
 - Share canonical /api/matches season/day parser between Worker and DEV; accept both parameter orders, reject duplicates, unknown parameters, noncanonical numeric encodings and invalid ranges. Extend existing owned parser tests, no new ownership entry required.
 - Remaining protected route audit identified /api/admin/seasons/history?season=N in Worker but not DEV, and account club-role routes absent from DEV allowlist. Do not expose protected routes in this intervention: review callers, response bounds, method and origin/CSRF/idempotency first in A05. Verification, full caller scan and active PR reconciliation remain open.
 - No merge, deploy, production/remote DB or rerun.
+
+## A05.4 — protected Account Club Roles route parity
+Parent: `a21741d160b81444c1873eaf705befa488563fd9`. Parent Site/FULL running, Browser/Admin queued; no PASS asserted.
+- Share exact Club Roles method/route resolution between Worker and DEV: account read, activity POST, invitation creation/detail/accept/decline/cancel, contract disable-renewal/resign/dismiss. Preserve invitation UUID case policy and lowercase contract UUID policy; no wildcard or aliases.
+- Only fixed-target loopback app.localhost, exact Origin for POST and supplied Origin, existing 4 KiB request / 64 KiB private response cap, no LAN or anonymous exposure. Preserve cookie translation and CSRF/idempotency header forwarding, Worker role authority and economic command authorization. Keep private no-store, Vary Cookie and noindex response headers in both DEV modes. Tests exercise exact methods, denied variants, LAN, wrong host/origin, oversize and propagated Worker permission failures; no actual economic commands or remote writes.
+- Admin /api/admin/seasons/history remains intentionally unavailable through DEV pending audit: archive summary can include frozen player statistics across an entire season; default 64 KiB cap is not validated for this payload and no caller was established by incomplete code search. Decide bounded canonical read versus retirement after reviewing callers, actual archive bytes and existing public history. No arbitrary expansion of protected response bounds.
+- Exact-head tests pending; contractSummary benchmark results and full tracked caller/open-PR reconciliation remain open. No merge/deploy/DB or rerun.
 
 ## Verification rules
 - Check exact PR head and main alignment, no green-run reruns.

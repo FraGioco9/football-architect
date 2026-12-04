@@ -1,6 +1,7 @@
 // Fixed-upstream DEV API bridge: LAN opt-in allows anonymous public GETs only.
 // Operator and Player endpoints always require loopback; never published.
 import {proxySharedNonproduction,protectedResponseLimit,upstreamTimeoutMs} from './shared-nonproduction-proxy.mjs';
+import {accountClubRoleMethod} from '../backend/src/account-club-role-routes.mjs';
 import {isAllowedPublicPlayersPath} from '../backend/src/public-players-filters.mjs';
 import {parseMatchDirectoryQuery,parseMatchContextQuery,parsePlayerMatchesQuery} from '../backend/src/public-match-query.mjs';
 import {request as httpRequest} from 'node:http';
@@ -129,10 +130,12 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
  const playerRoutes={'/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST'};
  const inbox=raw==='/api/dev/inbox';
  const player=raw.startsWith('/api/account/');
+ const clubRoleMethod=accountClubRoleMethod(raw);
  if(player&&!/^app\.localhost(?::\d{1,5})?$/.test(req.headers.host||''))return reply(res,403,'forbidden');
- const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:inboxMethod;
+ const method=anonymousRead||inbox?'GET':Object.hasOwn(adminRoutes,adminPath)?adminRoutes[adminPath]:Object.hasOwn(playerRoutes,raw)?playerRoutes[raw]:clubRoleMethod??inboxMethod;
  if(!method)return reply(res,404,'not_found');
  if(method==='GET|POST'?!['GET','POST'].includes(req.method):req.method!==method)return reply(res,405,'method_not_allowed');
+ if(clubRoleMethod&&(req.method==='POST'||req.headers.origin!==undefined)&&req.headers.origin!==`http://${req.headers.host}`)return reply(res,403,'forbidden');
  const chunks=[];let length=0;
  try{for await(const chunk of req){length+=chunk.length;if(length>(devOperator?8*1024*1024:4096))return reply(res,413,'request_too_large');chunks.push(chunk)}}catch{return reply(res,400,'invalid_request')}
  const headers={};for(const key of anonymousRead?[]:['origin','content-type','cookie','x-csrf-token','idempotency-key','accept'])if(req.headers[key]!==undefined)headers[key]=req.headers[key];
@@ -150,7 +153,7 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
     if(res.writableEnded)return;
     if(response.statusCode>=300&&response.statusCode<400){resolve(reply(res,503,'admin_unavailable'));return}
     const out={'Content-Type':inbox&&response.headers['content-type']?.startsWith('text/html')?'text/html; charset=utf-8':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
-    if(inboxMethod)Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
+    if(inboxMethod||clubRoleMethod)Object.assign(out,{'Cache-Control':'private, no-store, max-age=0','Pragma':'no-cache','Referrer-Policy':'no-referrer','X-Robots-Tag':'noindex, nofollow','Vary':'Cookie'});
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
     if(singlePlayer&&response.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';

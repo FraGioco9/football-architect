@@ -9,10 +9,11 @@ import {readAccountPermissions} from './account-permissions.ts';
 import {sessionClubAuthority} from './club-role-authority.ts';
 import {readClubRoleAccount} from './club-role-account-read.ts';
 import {digestOpaqueToken} from './session-tokens.ts';
-import {coachNonEconomicRoute,recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
-import {coachInvitationRoute,readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPayment} from './club-coach-invitation-commands.ts';
+import {recordInteractiveCoachAccess,disableCoachRenewal} from './club-coach-non-economic-commands.ts';
+import {readCoachInvitation,sendCoachInvitation,resolveCoachInvitationWithoutPayment} from './club-coach-invitation-commands.ts';
 import {executeCoachNewTermAcceptance} from './club-coach-invitation-plans.ts';
 import {executeCoachFinancialExit} from './club-coach-exit-plans.ts';
+import {accountClubRoleMethod,coachNonEconomicRoute,coachInvitationRoute,coachFinancialExitRoute} from './account-club-role-routes.mjs';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
@@ -21,12 +22,12 @@ export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:strin
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
 export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Response>{
  const path=new URL(request.url).pathname;
- const methods:Record<string,string>={'/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST','/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET','/api/account/club-roles':'GET'};
+ const methods:Record<string,string>={'/api/account/password-reset/request':'POST','/api/account/password-reset/complete':'POST','/api/account/register':'POST','/api/account/verify-email':'POST','/api/account/change-password':'POST','/api/account/change-email':'POST','/api/account/profile':'POST','/api/account/revoke-other-sessions':'POST','/api/account/delete':'POST','/api/account/login':'POST','/api/account/logout':'POST','/api/account/session':'GET','/api/account/sessions':'GET','/api/account/permissions':'GET'};
  const inbox=inboxRoute(path);
  const coach=coachNonEconomicRoute(path);
  const invitation=coachInvitationRoute(path);
- const financialExit=/^\/api\/account\/club-roles\/contracts\/([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/(resign|dismiss)$/.exec(path);
- const method=inbox?.method??coach?.method??invitation?.method??(financialExit?'POST':undefined)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
+ const financialExit=coachFinancialExitRoute(path);
+ const method=inbox?.method??accountClubRoleMethod(path)??methods[path];if(!method)return json(404,{error:{code:'not_found'}});
  const denied=routeMethod(request,method,'account');if(denied)return denied;
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
@@ -86,7 +87,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    const body=ensureObject(await readJsonBody(request),['expectedVersion','confirmed']);
    if(!Number.isSafeInteger(body.expectedVersion)||Number(body.expectedVersion)<1||body.confirmed!==true)throw new ApiError(422,'invalid_coach_exit');
-   return json(200,await executeCoachFinancialExit(db,session,{contractId:financialExit[1],action:financialExit[2]==='resign'?'resigned':'dismissed',expectedVersion:Number(body.expectedVersion),confirmed:true,requestKey:request.headers.get('Idempotency-Key')??''},now));
+   return json(200,await executeCoachFinancialExit(db,session,{contractId:financialExit.contractId,action:financialExit.action==='resign'?'resigned':'dismissed',expectedVersion:Number(body.expectedVersion),confirmed:true,requestKey:request.headers.get('Idempotency-Key')??''},now));
   }
   if(coach){
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
