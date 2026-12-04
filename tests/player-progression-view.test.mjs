@@ -234,3 +234,16 @@ test('D12 distinct change days connect directly, without fabricated before-value
  c.coverage.end=boundary(4,'after_events');
  assert.equal(buildProgressionChart(c,['passing']).series[0].points.length,3,'no redundant terminal vertex');
 });
+
+import {progressionInspectionPoints,progressionPointDescription} from '../assets/player-progression-view.mjs';
+test('D12 verified boundaries always produce inspectable points, including a flat or singleton series',()=>{
+ const c=chart(),m=buildProgressionChart(c,['passing','vision']);
+ const points=progressionInspectionPoints(m,c);
+ assert.deepEqual(points.filter(p=>p.kind!=='event').map(p=>[p.kind,p.attribute,p.x,p.y]),[['start','passing',2,60],['start','vision',2,60],['end','passing',5,63],['end','vision',5,60]]);
+ assert.deepEqual(points.filter(p=>p.kind==='event').map(p=>p.id),m.markers.map(p=>p.id));
+ assert.equal(progressionPointDescription(points[0],()=> 'Passing','en')[2],'','unknown boundary UTC stays unknown');
+ const one={...c,coverage:{status:'available',start:boundary(2,'instant'),end:boundary(2,'instant')},events:[],endAttributes:vector(60)};
+ const single=progressionInspectionPoints(buildProgressionChart(one,['passing']),one);
+ assert.deepEqual(single.map(p=>[p.kind,p.x,p.y]),[['both',2,60]]);
+ assert.deepEqual(progressionInspectionPoints(buildProgressionChart({...c,coverage:{status:'unavailable',start:null,end:null},startAttributes:null,endAttributes:null,events:[]},['passing']),c),[]);
+});

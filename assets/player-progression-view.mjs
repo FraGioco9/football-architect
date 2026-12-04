@@ -48,6 +48,28 @@ export function progressionMarkerDescription(marker,label,locale){
  const timestamp=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);
  return [label(marker.attribute)+': '+marker.before+' → '+marker.after+' (+'+marker.delta+')',w.season+' '+marker.season+' · '+w.day+' '+marker.day,timestamp,marker.sources.map(s=>w[s]).join(' · ')].join('\n');
 }
+// Boundary observations are inspectable, not synthetic increments.
+export function progressionInspectionPoints(model,response){
+ if(!model?.domain||!model.yAxis)return [];
+ const {start,end}=response.coverage;
+ const boundary=(line,edge,point,at)=>({id:'boundary:'+edge+':'+line.attribute,kind:edge,attribute:line.attribute,x:point.x,y:point.y,season:at.season,day:at.day,committedAt:at.atUtc??null});
+ const starts=[],ends=[];
+ for(const line of model.series){
+  const first=line.points[0],last=line.points.at(-1),single=first.x===last.x&&first.y===last.y;
+  starts.push(boundary(line,single?'both':'start',first,start));
+  if(!single)ends.push(boundary(line,'end',last,end));
+ }
+ return [...starts,...model.markers.map(m=>({...m,kind:'event'})),...ends];
+}
+const boundaryCopy={en:['Initial value','Final value','Value'],it:['Valore iniziale','Valore finale','Valore'],de:['Ausgangswert','Endwert','Wert'],es:['Valor inicial','Valor final','Valor'],fr:['Valeur initiale','Valeur finale','Valeur']};
+export function progressionPointDescription(point,label,locale){
+ if(point.kind==='event')return progressionMarkerDescription(point,label,locale).split('\n');
+ const w=progressionWords(locale),copy=boundaryCopy[locale]??boundaryCopy.en;
+ const date=w.season+' '+point.season+' · '+w.day+' '+point.day;
+ let time='';
+ if(point.committedAt){const instant=new Date(point.committedAt);time=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(instant)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZoneName:'short'}).format(instant);}
+ return [label(point.attribute)+': '+point.y,copy[point.kind==='start'?0:point.kind==='end'?1:2]+' · '+date,time,''];
+}
 const ns='http://www.w3.org/2000/svg';
 function node(tag,attrs={},text=null){
  const e=document.createElement(tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,String(v));if(text!==null)e.textContent=text;return e;
@@ -70,7 +92,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const message=node('div',{class:'app-progression-message',role:'status'});
  const retry=button('',()=>onRetry());retry.hidden=true;message.append(retry);
  const status=node('span');message.prepend(status);
- const tip=node('div',{class:'app-progression-tooltip',role:'group'});tip.hidden=true;
+ const tip=node('div',{class:'app-progression-tooltip',role:'group','aria-hidden':'true','data-open':'false'});tip.inert=true;tip.hidden=true;
  const details=node('div',{class:'app-progression-details','aria-live':'polite','aria-atomic':'true'});
  const tipTitle=node('strong',{class:'app-progression-tip-title'}),tipDate=node('span',{class:'app-progression-tip-date'}),tipTime=node('span',{class:'app-progression-tip-time'}),tipSources=node('span',{class:'app-progression-tip-sources'});
  details.append(tipTitle,tipDate,tipTime,tipSources);
@@ -84,19 +106,29 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  const attributesPanel=node('section',{class:'app-panel app-progression-attributes-panel'});attributesPanel.append(actions,groups);
  host.replaceChildren(controls,legend,frame,attributesPanel);
  let data={state:{period:'season',season:null,selection:null},keyAttributes:[],response:null,status:'loading',availableSeasons:[]};
- let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null;
+ let markers=[],activeMarker=-1,pinned=false,markerNodes=[],model=null,hideTimer=null;
  const change=(state,kind)=>onStateChange(state,kind);
- function hideTip(focus=false){tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));if(focus)plot.focus();}
+ function cancelHide(){clearTimeout(hideTimer);hideTimer=null;}
+ function hideTip(focus=false,immediate=false){cancelHide();if(focus||tip.contains(document.activeElement))plot.focus({preventScroll:true});tip.dataset.open='false';tip.setAttribute('aria-hidden','true');tip.inert=true;if(immediate)tip.hidden=true;pinned=false;activeMarker=-1;markerNodes.forEach(n=>n.classList.remove('is-inspected'));}
+ function scheduleHide(){cancelHide();if(!pinned)hideTimer=setTimeout(()=>{if(!pinned)hideTip();},150);}
+ tip.addEventListener('pointerenter',cancelHide,{signal});tip.addEventListener('pointerleave',scheduleHide,{signal});
  function inspect(i,pin=false){
   if(!markers.length)return;
   activeMarker=Math.max(0,Math.min(markers.length-1,i));pinned=pin||pinned;
   const marker=markers[activeMarker];
-  const [title,date,time,sources]=progressionMarkerDescription(marker,attributeLabel,locale()).split('\n');
-  tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipSources.textContent=sources;
-  // Put the compact card opposite the inspected point, without covering it
-  // on narrow viewports more than necessary. Preserve precise accessible facts.
-  tip.dataset.side=marker.x>(model.domain.min+model.domain.max)/2?'left':'right';
-  tip.hidden=false;prev.disabled=activeMarker===0;next.disabled=activeMarker===markers.length-1;
+  cancelHide();
+  const [title,date,time,sources]=progressionPointDescription(marker,attributeLabel,locale());
+  tipTitle.textContent=title;tipDate.textContent=date;tipTime.textContent=time;tipTime.hidden=!time;tipSources.textContent=sources;tipSources.hidden=!sources;
+  // Position beside the actual dot, constrained to the plot and viewport.
+  tip.hidden=false;
+  const a=markerNodes[activeMarker].getBoundingClientRect(),box=frame.getBoundingClientRect(),size=tip.getBoundingClientRect(),pad=8,gap=10;
+  const minX=Math.max(pad,8-box.left),maxX=Math.max(minX,Math.min(box.width-pad-size.width,innerWidth-8-box.left-size.width));
+  const minY=Math.max(pad,8-box.top),maxY=Math.max(minY,Math.min(box.height-pad-size.height,innerHeight-8-box.top-size.height));
+  const x=a.right-box.left+gap<=maxX?a.right-box.left+gap:a.left-box.left-gap-size.width;
+  const y=a.top-box.top+a.height/2-size.height/2;
+  tip.style.left=Math.max(minX,Math.min(maxX,x))+'px';tip.style.top=Math.max(minY,Math.min(maxY,y))+'px';
+  tip.dataset.open='true';tip.setAttribute('aria-hidden','false');tip.inert=false;
+  prev.disabled=activeMarker===0;next.disabled=activeMarker===markers.length-1;
   markerNodes.forEach((n,j)=>n.classList.toggle('is-inspected',j===activeMarker));
  }
  function move(d,pin=false){inspect(activeMarker<0?(d<0?markers.length-1:0):activeMarker+d,pin);}
@@ -147,9 +179,10 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   else if(e.key==='Enter'||e.key===' '){e.preventDefault();inspect(Math.max(0,activeMarker),true);}
   else if(e.key==='Escape'){e.preventDefault();hideTip();}
  },{signal});
- frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target!==plot&&!tip.hidden){e.preventDefault();hideTip(true);}},{signal});
- document.addEventListener('pointerdown',e=>{if(!tip.hidden&&!frame.contains(e.target))hideTip();},{signal});
- frame.addEventListener('pointerleave',()=>{if(!pinned)hideTip();},{signal});
+ frame.addEventListener('keydown',e=>{if(e.key==='Escape'&&e.target!==plot&&tip.dataset.open==='true'){e.preventDefault();hideTip(true);}},{signal});
+ document.addEventListener('pointerdown',e=>{if(tip.dataset.open==='true'&&!frame.contains(e.target))hideTip();},{signal});
+ frame.addEventListener('pointerleave',scheduleHide,{signal});
+ window.addEventListener('scroll',()=>{if(tip.dataset.open==='true')hideTip();},{capture:true,signal});
  function swatch(key){const e=node('span',{class:'app-progression-swatch','aria-hidden':'true'});styleSeries(e,key);return e;}
  function fillControls(w,selected){
   periodPicker.sync(PROGRESSION_PERIODS.map(k=>[k,w[k]]),data.state.period,w.period);
@@ -172,10 +205,10 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   }));
  }
  function draw(){
-  plot.replaceChildren();markerNodes=[];markers=[];hideTip();
+  hideTip(false,true);plot.replaceChildren();markerNodes=[];markers=[];
   if(!model?.domain||!model.yAxis)return;
   const width=Math.max(280,Math.floor(plot.clientWidth||640)),height=Math.max(220,Math.floor(plot.clientHeight||320));
-  const l=36,r=width-18,t=16,b=height-32,d=model.domain,y=model.yAxis;
+  const l=34,r=width-14,t=12,b=height-28,d=model.domain,y=model.yAxis;
   const X=v=>d.min===d.max?(l+r)/2:l+(v-d.min)/(d.max-d.min)*(r-l);
   const Y=v=>b-(v-y.min)/(y.max-y.min)*(b-t);
   const picture=svg('svg',{viewBox:'0 0 '+width+' '+height,'aria-hidden':'true',class:'app-progression-svg'});
@@ -190,17 +223,19 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
    const path=svg('path',{d:line.points.map((p,i)=>(i?'L':'M')+X(p.x)+' '+Y(p.y)).join(' '),class:'app-progression-series','data-progression-series':line.attribute,fill:'none','vector-effect':'non-scaling-stroke'});
    const s=styleSeries(path,line.attribute);if(s.dash!=='none')path.setAttribute('stroke-dasharray',s.dash);
    picture.append(path);
-   if(d.coverageMin===d.coverageMax&&line.points.length){const p=line.points.at(-1),anchor=svg('circle',{cx:X(p.x),cy:Y(p.y),r:3,class:'app-progression-baseline'});styleSeries(anchor,line.attribute);picture.append(anchor);}
+
   }
-  markers=model.markers;
+  markers=progressionInspectionPoints(model,data.response);
   for(const [i,m] of markers.entries()){
    const hit=svg('circle',{cx:X(m.x),cy:Y(m.y),r:12,class:'app-progression-hit'});
-   const dot=svg('circle',{cx:X(m.x),cy:Y(m.y),r:3,class:'app-progression-marker','pointer-events':'none'});styleSeries(dot,m.attribute);
-   hit.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'&&!pinned)inspect(i);});
-   hit.addEventListener('click',()=>inspect(i,true));
+   const dot=svg('circle',{cx:X(m.x),cy:Y(m.y),r:3.5,class:'app-progression-marker'+(m.kind==='event'?'':' app-progression-baseline'),'data-progression-point':m.kind,'data-progression-attribute-key':m.attribute,'pointer-events':'none'});styleSeries(dot,m.attribute);
+   hit.setAttribute('data-progression-hit',m.kind);hit.setAttribute('data-progression-attribute-key',m.attribute);
+   hit.addEventListener('pointerenter',e=>{cancelHide();if(e.pointerType==='mouse'&&!pinned)inspect(i);});
+   hit.addEventListener('pointerleave',scheduleHide);
+   hit.addEventListener('click',()=>{if(pinned&&activeMarker===i)hideTip();else inspect(i,true);});
    picture.append(hit,dot);markerNodes.push(dot);
   }
-  picture.addEventListener('pointerleave',e=>{if(!pinned&&!tip.contains(e.relatedTarget))hideTip();});
+
   plot.append(picture);
  }
  const observer=typeof ResizeObserver==='function'?new ResizeObserver(()=>{if(model?.domain){const old=activeMarker,wasPinned=pinned;draw();if(old>=0)inspect(old,wasPinned);}}):null;
@@ -211,7 +246,7 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   const focused=document.activeElement?.getAttribute('data-progression-attribute');
   fillControls(w,selected);
   if(focused)groups.querySelector('[data-progression-attribute="'+focused+'"]')?.focus();
-  for(const [control,label] of [[prev,w.previous],[next,w.next],[close,w.close]]){control.setAttribute('aria-label',label);control.title=label;}
+  for(const [control,label] of [[prev,w.previous],[next,w.next],[close,w.close]])control.setAttribute('aria-label',label);
   tip.setAttribute('aria-label',w.details);
   retry.textContent=w.retry;retry.hidden=data.status!=='error';
   plot.setAttribute('aria-label',w.title+' · '+w[data.state.period]+' · '+w.instructions);
@@ -219,9 +254,10 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
   model=null;
   if(data.status==='ready'&&data.response){try{model=buildProgressionChart(data.response,selected);}catch{data.status='error';retry.hidden=false;}}
   const code=data.status==='ready'?model?.status??'unavailable':data.status;
-  const msg=code==='available'?(model.markers.length?'':w.unchanged):w[code]??w.unavailable;
+  // A verified flat line already communicates zero increase.
+  const msg=code==='available'?'':w[code]??w.unavailable;
   status.textContent=msg;message.hidden=!msg&&retry.hidden;
   message.dataset.state=code;draw();
  }
- return {render,dispose(){lifetime.abort();observer?.disconnect();hideTip();host.replaceChildren();}};
+ return {render,dispose(){lifetime.abort();observer?.disconnect();hideTip(false,true);host.replaceChildren();}};
 }
