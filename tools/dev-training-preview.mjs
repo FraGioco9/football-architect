@@ -67,10 +67,8 @@ async function boot(){
  let settings=defaults;try{settings=normalizeTrainingDebugSettings(JSON.parse(sessionStorage.getItem(key)))}catch{}
  const enabled=window.fcDebugEnabled===true;
  const clubKey=location.pathname.split('/').slice(2,4).join('-').toUpperCase();
- if(enabled){
-  const notice=document.createElement('p');notice.className='training-meta';notice.dataset.trainingDebugNotice='';notice.textContent='DEBUG — Synthetic players. Saves stay in this tab; nothing is sent to the server.';
-  host.querySelector('h1').after(notice);
- }
+ // Debug mode stays visible in the widget, not in the page layout.
+ host.dataset.trainingSimulation=String(enabled);
  const controller=enabled?mountTrainingPage({simulated:true,transport:createTrainingDebugTransport(clubKey,settings)}):mountTrainingPage();
  const change=(name,value)=>{
   if(!controller?.prepareReload(()=>{try{sessionStorage.setItem(name,value);return true}catch{return false}}))return false;

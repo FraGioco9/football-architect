@@ -946,7 +946,7 @@ try{
   assert.equal(reads,1);assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
   await page.getByRole('button',{name:'Debug Settings',exact:true}).click();
   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.locator('[data-dev-control="debug-enabled"]').click()]);
-  await page.locator('[data-training-debug-notice]').waitFor();await page.locator('[data-player-id]').first().waitFor();
+  await page.locator('#training-page[data-training-simulation="true"]').waitFor();await page.locator('[data-player-id]').first().waitFor();assert.equal(await page.locator('[data-training-debug-notice]').count(),0);
   assert.equal(await page.locator('[data-player-id]').count(),25);
   assert.equal(await page.locator('[data-player-id] a').count(),0);
   const tableGeometry=async kind=>page.evaluate(kind=>{
@@ -970,6 +970,33 @@ try{
    for(const row of individual.rows){assert.equal(row.height,36);assert.ok(row.flag?.loaded&&row.flag.w===20&&row.flag.h===15&&row.flag.dx<=1&&row.flag.dy<=1);assert.ok(row.cols.every((v,i)=>Math.abs(v-individual.headers[i])<=1));}
    await page.locator('[data-training-view="group"]').click();await page.locator('[data-player-id]').first().waitFor();
   }
+  await page.setViewportSize({width:390,height:844});
+  // Real mouse path (Chromium/WebKit), including cancellation and local-only drop.
+  await page.setViewportSize({width:1440,height:1000});
+  const grip=page.locator('[data-training-drag="900000001"]'),destination=page.locator('[data-training-group="defenders"] .training-group-head');
+  await grip.scrollIntoViewIfNeeded();
+  const from=await grip.boundingBox(),to=await destination.boundingBox();assert.ok(from&&to);
+  const x=from.x+from.width/2,y=from.y+from.height/2,tx=to.x+to.width/2,ty=to.y+to.height/2;
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:10});
+  await page.locator('.training-drag-ghost').waitFor();await page.locator('[data-training-group="defenders"].is-drop-target').waitFor();
+  await page.keyboard.press('Escape');await page.mouse.up();assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
+  assert.equal(await page.locator('[data-training-group="goalkeepers"] [data-player-id="900000001"]').count(),1);
+  await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(tx,ty,{steps:10});await page.mouse.up();
+  await page.locator('[data-training-group="defenders"] [data-player-id="900000001"]').waitFor();
+  assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);assert.equal(reads,1);assert.equal(writes,0);
+  // Touch pointer lifecycle in both engines; actual device gestures remain manual QA.
+  const touch=page.locator('[data-training-drag="900000001"]'),touchTarget=page.locator('[data-training-group="goalkeepers"] .training-group-head');
+  await touch.scrollIntoViewIfNeeded();
+  const tf=await touch.boundingBox(),tt=await touchTarget.boundingBox();assert.ok(tf&&tt);
+  await page.evaluate(({x,y,tx,ty})=>{
+   const node=document.querySelector('[data-training-drag="900000001"]'),options={bubbles:true,cancelable:true,pointerId:77,pointerType:'touch',isPrimary:true,button:0};
+   node.dispatchEvent(new PointerEvent('pointerdown',{...options,clientX:x,clientY:y}));
+   window.dispatchEvent(new PointerEvent('pointermove',{...options,clientX:tx,clientY:ty}));
+   window.dispatchEvent(new PointerEvent('pointerup',{...options,clientX:tx,clientY:ty}));
+  },{x:tf.x+tf.width/2,y:tf.y+tf.height/2,tx:tt.x+tt.width/2,ty:tt.y+tt.height/2});
+  await page.locator('[data-training-group="goalkeepers"] [data-player-id="900000001"]').waitFor();
+  assert.equal(await page.locator('.training-drag-ghost,.is-drop-target').count(),0);
+  const info=page.locator('[data-training-info="goalkeepers"]');await info.click();assert.equal(await info.locator('svg').count(),1);await page.locator('#training-program-help-goalkeepers').waitFor();await info.press('Escape');await page.locator('#training-program-help-goalkeepers').waitFor({state:'hidden'});
   await page.setViewportSize({width:390,height:844});
   const flag=page.locator('[data-player-country="GER"]').first();await flag.focus();await page.locator('#app-players-nationality-tooltip').waitFor();assert.equal(await page.locator('#app-players-nationality-tooltip').innerText(),'Germany');await flag.press('Escape');
 

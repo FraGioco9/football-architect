@@ -219,3 +219,15 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
  .training-group-head{min-height:28px}
 }
 @media(prefers-reduced-motion:reduce){.training-dialog::backdrop,.training-dialog-panel,.training-menu-list,.training-help-popup,.training-review-panel,.training-draft-status{animation:none!important}}
+
+/* Consistent vector icons; one pointer-based drag interaction for mouse,
+   pen and touch. Drag ghost never intercepts the destination hit-test. */
+.training-help .training-info-button{display:grid;place-items:center;min-height:44px;background:var(--surface);color:var(--muted)}
+.training-info-button svg{display:block;flex:none}
+.training-help .training-info-button:hover,.training-help .training-info-button[aria-expanded=true]{color:var(--text);border-color:var(--fc-field-hover-border,var(--focus));background:var(--fc-field-hover-bg,var(--surface))}
+.training-grip{border:0;background:transparent;padding:0;cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.training-grip svg{pointer-events:none;flex:none}
+#training-page.is-training-dragging,#training-page.is-training-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+.training-table tr.is-dragging{opacity:.45}
+.training-group.is-drop-target{outline:2px solid var(--focus);outline-offset:1px;background:color-mix(in srgb,var(--focus) 8%,var(--surface))}
+.training-drag-ghost{position:fixed;z-index:2147482996;pointer-events:none;max-width:min(240px,calc(100vw - 16px));overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:8px 12px;border:1px solid var(--focus);border-radius:var(--fc-radius-control,10px);background:var(--surface);color:var(--text);font-size:13px;font-weight:650;box-shadow:var(--fc-dropdown-shadow);user-select:none}
