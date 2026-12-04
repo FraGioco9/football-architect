@@ -555,3 +555,26 @@ test('brand audit retains complete private underscore identifiers and excludes e
   assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[upper,1,['data.json']]]);
  }finally{rmSync(root,{recursive:true,force:true});}
 });
+
+test('brand audit retains complete long camelCase identifiers without truncation',async()=>{
+ const {identifierInventory,nonCodeIdentifierInventory}=await import('../tools/brand-namespace-audit.mjs');
+ const {mkdtempSync,writeFileSync,rmSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {execFileSync}=await import('node:child_process');
+ const root=mkdtempSync(join(tmpdir(),'fc-brand-long-camel-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
+ const prefix='fa'+'Long',long=prefix+'Segment'.repeat(18),short=prefix+'Short';
+ try{
+  git('init','-q');
+  writeFileSync(join(root,'source.js'),[long,short,long,'x'+long,'fc'+long.slice(2)].join(' ')+'\n');
+  writeFileSync(join(root,'data.json'),JSON.stringify({id:long,embedded:'x'+long}));
+  git('add','.');
+  git('-c','user.email=fixture@example.invalid','-c','user.name=Fixture','-c','commit.gpgsign=false','commit','-qm','fixture');
+  writeFileSync(join(root,'source.js'),short);
+  const code=identifierInventory(root),nonCode=nonCodeIdentifierInventory(root,code.head);
+  assert.deepEqual(code.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),
+   [[long,2,['source.js']],[short,1,['source.js']]]);
+  assert.deepEqual(nonCode.identifiers.map(item=>[item.identifier,item.occurrences,item.matches.map(match=>match.path)]),[[long,1,['data.json']]]);
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
