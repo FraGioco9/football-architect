@@ -155,6 +155,14 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.equal(read(path).split('data-fc-competition-season-first-paint').length-1,1,path+' canonical DEV season hint');
  }
 
+ // Dashboard runtime-only labels; generated skeleton contracts are separate.
+ for(const suffix of ['dash-match-competition','dashboard-names']){
+  const retired='fa'+'-'+suffix,canonical='fc-'+suffix;
+  assert.equal(symbols.identifiers.some(value=>value.identifier===retired),false,retired+' must not remain in tracked sources');
+  assert.ok(read('assets/dashboard-overview.css').includes('.'+canonical),canonical+' CSS');
+  assert.ok(read('assets/dashboard-overview.mjs').includes("className='"+canonical+"'"),canonical+' renderer');
+ }
+
  // World History runtime-only row contents; generated skeleton contracts are separate.
  for(const suffix of ['club','competition','competition-name','crest','list','logo']){
   const retired='fa'+'-world-history-'+suffix,canonical='fc-world-history-'+suffix;

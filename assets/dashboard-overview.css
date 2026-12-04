@@ -31,10 +31,10 @@
 .fa-dashboard-overview .fa-dash-club-crest[data-club-crest-pending="true"]::before{display:block}
 .fa-dashboard-overview .fa-dash-club-crest[data-club-crest-loaded="true"]::before{display:none}
 .fa-dashboard-overview .fa-dash-crest-skeleton{flex:0 0 24px;width:24px;height:24px;border-radius:4px;background:color-mix(in srgb,var(--muted) 16%,var(--surface))}
-.fa-dashboard-overview .fa-dashboard-list a:hover .fa-dashboard-names{text-decoration:underline;text-underline-offset:3px}
+.fa-dashboard-overview .fa-dashboard-list a:hover .fc-dashboard-names{text-decoration:underline;text-underline-offset:3px}
 .fa-dashboard-overview .fa-dash-match-copy{display:grid;flex:1;min-width:0;gap:5px}
-.fa-dashboard-overview .fa-dashboard-names{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-size:12px;line-height:1.35;font-weight:650}
-.fa-dashboard-overview .fa-dash-match-competition{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px;line-height:1.25}
+.fa-dashboard-overview .fc-dashboard-names{display:block;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text);font-size:12px;line-height:1.35;font-weight:650}
+.fa-dashboard-overview .fc-dash-match-competition{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px;line-height:1.25}
 .fa-dashboard-overview .fa-dashboard-list a>strong{flex:none;color:var(--text);font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fa-dashboard-overview .fa-dashboard-placeholder{display:flex;align-items:center;gap:10px}
 .fa-dashboard-overview .fa-dash-pair-skeleton{gap:2px}
