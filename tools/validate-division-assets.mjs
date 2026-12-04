@@ -17,10 +17,6 @@ const ORIGINAL_PINS=Object.freeze({
     "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
     "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
   },
-  "DE-2": {
-    "compact": "499464b643c1f01652e4e19fcb1982e4f5b4c585",
-    "primary": "f2e96f85a72642f9d67d4ae5ef6e6859858cc97a"
-  },
   "NL-1": {
     "compact": "bfa3c84266feadea77a0f212b41c51422405ce5f",
     "primary": "01c42b08ceb82334d7d3fba17dd2488d5c92a511"
@@ -39,6 +35,12 @@ const ORIGINAL_PINS=Object.freeze({
   }
 });
 const NEW_PINS=Object.freeze({
+  "DE-2": {
+    "primary": "db380cfca9153b2fd277571bd86a3b655714330f",
+    "primary-dark": "5999003c72ffd584dc6f38b8f3fc213d9a6c6cb3",
+    "compact": "92a2fc01d7c92f676c2db13beb3d5af7277fef3b",
+    "compact-dark": "9c7d749650ff6c91be5707c57e20ad2d7a3e29d9"
+  },
   "DE-1": {
       "primary": "0e171a4d51fe993cd3d99d3ade33c72e645a214f",
       "primary-dark": "3f53107dfdc759f10361e3f3a46cd33d665dbb86",

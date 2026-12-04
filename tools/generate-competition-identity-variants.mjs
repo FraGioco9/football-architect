@@ -3,6 +3,7 @@ import {readFileSync,writeFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 const root=new URL("../docs/divisions/sources/",import.meta.url);
 const pins={
+  "DE-2": "f66d147c62e0131aeea4923d356f77e21fc17060",
   "DE-1": "a30f0752be17e04fd74ee231250e29ceb92a3dfd",
   "ENG-2": "f5d4a8b7dbda018296db7e59754d2d8255e9cae4",
   "ENG-1": "395d00ac26ee56af1ef4ea585a2c71f6f7382335",
@@ -121,7 +122,11 @@ function approvedVariants(raw,p) {
    .replace('"theme": "light"',`"theme": "${theme}"`)
    .replace('viewBox="0 0 1024 1480" width="1024" height="1480"',`viewBox="0 0 1024 ${height}" width="1024" height="${height}"`)
    .replace(/("viewBox": \[\s*0,\s*0,\s*1024,\s*)1480(\s*\])/,(_,a,b)=>a+height+b);
-  if(variant==="compact")svg=svg.replace(/  <g id="Wordmark"(?: fill="#444D59")?>[\s\S]*<\/g>\n(?=<\/svg>\n$)/,"");
+  if(variant==="compact"&&p.id==="DE-2"){
+   const start=svg.indexOf('  <g id="Wordmark" transform="translate(69.0361106733 1288.06596839) scale(0.125902766832 -0.125902766832)">');
+   if(start<0||!svg.endsWith("</g>\n</svg>\n"))throw Error("DE-2 wordmark geometry drift");
+   svg=svg.slice(0,start)+"</svg>\n";
+  }else if(variant==="compact")svg=svg.replace(/  <g id="Wordmark"(?: fill="#444D59")?>[\s\S]*<\/g>\n(?=<\/svg>\n$)/,"");
   if(theme==="dark")svg=svg.replaceAll('fill="'+p.primaryLight+'"','fill="'+p.primaryDark+'"').replaceAll('fill="#243039"','fill="#F5F1E8"');
   outputs[variant+"-"+theme]=svg;
  }
@@ -141,14 +146,14 @@ for(const [id,pin] of Object.entries(pins)){
  if(hash!==pin)throw Error("unreviewed master bytes: "+id);
  const sha=createHash("sha256").update(bytes).digest("hex");
  const raw=bytes.toString("utf8");
- if(id==="DE-1"||id==="ENG-2"||id==="ENG-1"||id==="ES-1"||id==="ES-2"||id==="FR-1"||id==="FR-2"){
+ if(id==="DE-2"||id==="DE-1"||id==="ENG-2"||id==="ENG-1"||id==="ES-1"||id==="ES-2"||id==="FR-1"||id==="FR-2"){
   // Previously verified artwork provenance recorded in the approved master.
   // The original input and reconstruction report are available in Git history,
   // not in the canonical source directory. Verify the pinned master bytes and
   // recorded metadata; do not claim a fresh hash of the removed input.
-  const originalSha=id==="DE-1"?"8e157510dafcfdfbb6ffc8c60c8e5bbeea1185c1b8e00f9d20177c95106357b3":id==="ENG-2"?"b0b2de9cb9d1f47f13f99396d9bea780c26a2add376b0a9c99b54892766d107f":id==="ENG-1"?"ac9a2c68ca47307095a0bd84984cd08a4cf66c8a783f967d5f7eedb20ba9ef81":id==="FR-2"?"5ad1735bc6ce0a4465832676d5574add9d83ab36ec9e7648c65572f9ec4903df":id==="FR-1"?"34d7eb19edb84768c5baa5b113c0a02accd1a5e21dcd44601a7b14567c9780ea":id==="ES-1"?"5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a":"0c3fb693ca9538695303312c7028335b6c7f6a71e65a77ce392636b2e5cf87b2";
+  const originalSha=id==="DE-2"?"cc774aa8c354f4c3c5927e4199abfa44eecfda48636f4d2fd58439481194703d":id==="DE-1"?"8e157510dafcfdfbb6ffc8c60c8e5bbeea1185c1b8e00f9d20177c95106357b3":id==="ENG-2"?"b0b2de9cb9d1f47f13f99396d9bea780c26a2add376b0a9c99b54892766d107f":id==="ENG-1"?"ac9a2c68ca47307095a0bd84984cd08a4cf66c8a783f967d5f7eedb20ba9ef81":id==="FR-2"?"5ad1735bc6ce0a4465832676d5574add9d83ab36ec9e7648c65572f9ec4903df":id==="FR-1"?"34d7eb19edb84768c5baa5b113c0a02accd1a5e21dcd44601a7b14567c9780ea":id==="ES-1"?"5d826a800b7c0b5d18fe80beea97ea359e5176daee50e6a2ec2db9a81750246a":"0c3fb693ca9538695303312c7028335b6c7f6a71e65a77ce392636b2e5cf87b2";
   const approvedFontSha="3192c4e40421bf2824f40f5b0eba1047eacfa7b08d6e8ba6941b803e701a29bf";
-  if(sha!==(id==="DE-1"?"315a3e01022943269e416db226547d83292d5937cde8c4a5f3a9d058808d5e5e":id==="ENG-2"?"c5609618c903e90be246160f58ce87e15ba2a5dc134e44886bc99b33b2190dc7":id==="ENG-1"?"515d0c6185ba047e192c83f1ba9212e71e904bb2870dbfe8c58e0dc2d2c7a614":id==="FR-2"?"5a36d1f24917c8eac62dfebfcfdc83bfed816cecb45986d0d7d2ad4b986c03b1":id==="FR-1"?"292fbea615209a0f5a834bff1087464ceb9c579bb08342d47589508dbf18653e":id==="ES-1"?"26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753":"ee683f85365b95b5197eb17040d940afbb2477d3c184e053c7b52c343b2daac8"))throw Error("approved master SHA-256 drift");
+  if(sha!==(id==="DE-2"?"c64a9ef33751cb27bbee83cdaa543f3553191f8bf90e6622adfc39deffa517c4":id==="DE-1"?"315a3e01022943269e416db226547d83292d5937cde8c4a5f3a9d058808d5e5e":id==="ENG-2"?"c5609618c903e90be246160f58ce87e15ba2a5dc134e44886bc99b33b2190dc7":id==="ENG-1"?"515d0c6185ba047e192c83f1ba9212e71e904bb2870dbfe8c58e0dc2d2c7a614":id==="FR-2"?"5a36d1f24917c8eac62dfebfcfdc83bfed816cecb45986d0d7d2ad4b986c03b1":id==="FR-1"?"292fbea615209a0f5a834bff1087464ceb9c579bb08342d47589508dbf18653e":id==="ES-1"?"26f2641eb128c83da17484cfe7576cbd3c08e9b64186e4404f8482c74ef3b753":"ee683f85365b95b5197eb17040d940afbb2477d3c184e053c7b52c343b2daac8"))throw Error("approved master SHA-256 drift");
   const header=raw.match(/^<\?xml version="1\.0" encoding="UTF-8"\?>\n(<svg [^<>]+>\n)  <title>[^<>]+<\/title>\n  <desc>[^<>]+<\/desc>\n  <metadata>([\s\S]*?)<\/metadata>\n/);
   if(!header)throw Error("approved master metadata missing");
   const meta=JSON.parse(header[2]);

@@ -76,7 +76,7 @@
       "name": "Vereinsliga",
       "primaryLight": "#64696A",
       "primaryDark": "#C3C7C4",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "FR-1",
