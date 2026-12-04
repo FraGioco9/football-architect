@@ -85,7 +85,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
   const origin="http://127.0.0.1:"+server.address().port;
   devServer.listen(0,"127.0.0.1");await once(devServer,"listening");
   const devOrigin="http://127.0.0.1:"+devServer.address().port;
-  const dir=await mkdtemp(join(tmpdir(),"fa-theme-browser-"));
+  const dir=await mkdtemp(join(tmpdir(),"fc-theme-browser-"));
   const proc=spawn(browser,["--headless=new","--no-sandbox","--disable-gpu","--disable-dev-shm-usage",
     "--no-proxy-server","--disable-background-networking","--disable-extensions","--disable-sync",
     "--no-first-run","--no-default-browser-check","--remote-debugging-port=0",

@@ -12,7 +12,7 @@ import {ARTIFACT_CONTRACTS,DEBUG_SEASONS,assertArtifactContract,planProtectedDeb
  assertProtectedDebugArtifact,stageProtectedDebugArtifact} from "../tools/dev-preview-artifact.mjs";
 
 function sandbox() {
- const root=mkdtempSync(join(tmpdir(),"fa-protected-debug-"));
+ const root=mkdtempSync(join(tmpdir(),"fc-protected-debug-"));
  const debugRoot=join(root,"fixtures");
  mkdirSync(join(debugRoot,"tools"),{recursive:true});
  for(const [name,content] of [

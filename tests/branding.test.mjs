@@ -298,6 +298,90 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified CI test identifier in '+path+' ('+reason+')');
  }
 
+ // B17: ephemeral fixture directories have no public or operator identity.
+ // Retain negative assertions and real Phase 3 protocols verbatim.
+ const reviewedFixtureTestRecords=[
+  ["tests/club-pages-browser.test.mjs","negative browser hooks and Phase 3 QA directory",[["~U_CLUB_QA_DIR",6],["~-dev-widget",1],["~SidebarAlignFragment",1],["~SidebarPaint",1]]],
+  ["tests/admin-world-lifecycle-runner.mts","Phase 3 operator opt-in and artifact directory",[["~U_LOCAL_API_AUDIT",1],["~-ci-artifacts",1]]],
+  ["tests/theme-browser.test.mjs","Phase 3 visual log protocol",[["~U_VISUAL_FRAME",1]]],
+  ["tests/a04-provider-baseline-evidence.test.mjs","negative DEV import/request assertions",[["__~_dev__",2]]],
+  ["tests/dev-preview-artifact.test.mjs","negative DEV artifact and browser assertions",[["__~_dev__",4],["~DebugFirstPaintRelease",1],["~DevCalendarClockSnapshot",1]]],
+  ["tests/world-calendar-history-browser.test.mjs","isolated browser profile",[]],
+  ["tests/generator-windows.test.mjs","Phase 3 artifact directory and retired event assertions",[["~-ci-artifacts",1],["~:stats-shell-selection",2]]],
+  ["tests/g10-access-03.test.mjs","isolated fixture",[]],
+  ["tests/division-assets.test.mjs","isolated fixture",[]],
+  ["tests/g10-public-02-browser.test.mjs","isolated browser profile",[]],
+  ["tests/g10-public-02-content.test.mjs","isolated fixture",[]],
+  ["tests/players-name-pools.test.mjs","isolated fixture",[]],
+  ["tests/player-portrait-chat-export.test.mjs","isolated fixture",[]],
+ ];
+ for(const [path,reason,records] of reviewedFixtureTestRecords){
+  const expected=records.map(([name,count])=>[name.replace('~U','F'+'A').replace('~','f'+'a'),count]);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified fixture test identifier in '+path+' ('+reason+')');
+ }
+
+ // B17: admin/DEV and transport residuals are reviewed by exact path.
+ // Phase 3 seed/storage/operator and Phase 4 security contracts must not
+ // be renamed by frontend cleanup. Negative assertions remain intact.
+ const reviewedAdminDevTestRecords=[
+  ["tests/admin-settings-browser.mjs","synthetic club key and retired session-state cleanup",[["~U-320",1],["~:admin:matches:last-request:v1",2]]],
+  ["tests/dev-shared-d1.test.mjs","Phase 4 pool header; rejected legacy Phase 3 environment overrides",[["x-~-expected-pool",1],["~U_ADMIN_API_TARGET",1],["~U_ADMIN_API_POOL",1],["~U_DEV_LAN",1],["~U_DEV_LAN_HOST",1],["~U_DEV_OPERATOR_SOURCE",1]]],
+  ["tests/admin-public-preview.test.mjs","negative DEV route exposure",[["__~_dev__",4]]],
+  ["tests/admin-world-isolation.test.mjs","negative public artifact allowlist",[["__~_dev__",1]]],
+  ["tests/dev-preview-02c-isolation.test.mjs","negative debug artifact exposure",[["__~_dev__",1]]],
+  ["tests/dev-preview-02d-security.test.mjs","intentionally rejected legacy DEV artifact fixtures",[["__~_dev__",3]]],
+  ["tests/dev-standings-preview.test.mjs","negative retired DEV hooks and artifact exposure",[["~DevCalendarClockSnapshot",1],["__~_dev__",3],["data-~-competition-season-verified",1],["~CompetitionSeasonVerified",1],["~-dev-preview-toolbar",1],["~-dev-preview-label",1],["~-dev-preview-exit",1],["~DevClub",1],["~:club-",1],["~NavigationPreview",1],["~DevNavigationCatalogue",2]]],
+  ["tests/admin-players-preview.test.mjs","Phase 3 history/seed compatibility and rejected next seed",[["~AdminGeneratorOptions",3],["~-auto-",2],["~-next-",1]]],
+  ["tests/admin-settings.test.mjs","Phase 3 trial seed reproducibility",[["~-official-trial-01",2]]],
+  ["tests/admin-page.test.mjs","negative retired admin session and runtime identifiers",[["~:admin:matches:last-request:v1",1],["~Admin",1],["~:admin-access",1]]],
+  ["tests/admin-permissions-cache.test.mjs","negative legacy storage and cache globals",[["~:admin:permissions:v1",2],["~AdminPermissionsCache",1]]],
+  ["tests/admin-world-lifecycle-browser.mjs","Phase 4 cookie contracts and negative DEV state",[["~_player_local",1],["~_admin",1],["~DevPreviewMode",1],["~DevCurrentSeason",1]]],
+  ["tests/dev-admin-api-proxy.test.mjs","Phase 4 protected cookie transport",[["~_admin_local",3],["~_player_local",15]]],
+  ["tests/shared-nonproduction-proxy.test.mjs","Phase 4 cookie and pool-header transport",[["~_player",10],["~_player_local",18],["x-~-expected-pool",6]]],
+  ["tests/a05-08-dev-world-integration.test.mjs","negative retired world-clock event and global",[["~DevWorldClockSnapshot",1],["~:world-clock-snapshot",1]]],
+  ["tests/canonical-world-state.test.mjs","negative retired source and invalidation events",[["~:source-change",1],["~:world-invalidated",1]]],
+  ["tests/a05-10-final-consumer-evidence.test.mjs","negative retired clock dependency",[["~WorldClockSnapshot",2]]]
+ ];
+ for(const [path,reason,records] of reviewedAdminDevTestRecords){
+  const expected=records.map(([name,count])=>[name.replace('~U','F'+'A').replace('~','f'+'a'),count]);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified admin/DEV test identifier in '+path+' ('+reason+')');
+ }
+
+ // B17: the remaining application test consumers are explicitly classified.
+ // A mixed-case tilde distinguishes the hexadecimal regex false positive.
+ const reviewedAppTestRecords=[
+  ["tests/account-ui.test.mjs","negative account global",[["~AccountUI",1]]],
+  ["tests/app-home.test.mjs","Phase 3 clock handoff compatibility and negative global",[["~:shell-clock-handoff:v1",1],["~ShellClockHint",1]]],
+  ["tests/app-subdomain-preview.test.mjs","legacy shell rejection fixture",[["~-shell-nav",1]]],
+  ["tests/club-pages.test.mjs","negative first-paint marker",[["~-club-first-paint",1]]],
+  ["tests/club-roster.test.mjs","Phase 3 roster nonce/event compatibility",[["~:roster-contracts-changed",2],["~:roster-contracts:v1",1]]],
+  ["tests/competition-model.test.mjs","negative global",[["~CompetitionModel",1]]],
+  ["tests/competition-rewards.test.mjs","negative CSS marker",[["~-reward-",1]]],
+  ["tests/competition-rules-model.test.mjs","negative global",[["~CompetitionRules",1]]],
+  ["tests/competition-stats-provider.test.mjs","negative DEV global",[["~DevStatsProvider",1]]],
+  ["tests/division-allocations.test.mjs","hexadecimal regex range, not a namespace",[["~M-f",3]]],
+  ["tests/inbox-page.test.mjs","Phase 3 storage compatibility and negative event/global",[["~:inbox-",1],["~:inbox:hint:v1",2],["~:inbox:session-epoch:v1",2],["~InboxNavigation",2]]],
+  ["tests/international-cups-ui.test.mjs","negative score marker",[["data-~-score",1]]],
+  ["tests/match-detail.test.mjs","negative logo filter identifiers",[["~-match-logo-ivory-outline",1],["~-match-logo-union-outline",1]]],
+  ["tests/player-detail.test.mjs","negative view disposal hook",[["~DisposePlayerViewTabs",1]]],
+  ["tests/player-history-view.test.mjs","negative scroll disposal hook",[["~DisposePlayerHistoryScroll",1]]],
+  ["tests/player-matches-network-browser.mjs","currency transport fixture #891/#894",[["X-~U-CC-Denomination",2]]],
+  ["tests/player-transport-734-browser.mjs","currency transport fixture #891/#894",[["X-~U-CC-Denomination",2]]],
+  ["tests/players-directory.test.mjs","Phase 3 history.state fallback",[["~PlayersReturn",4]]],
+  ["tests/players-mobile-574.test.mjs","negative compact marker",[["~Compact",1]]],
+  ["tests/profile-navigation-browser.mjs","Phase 3 session epoch compatibility",[["~:inbox:session-epoch:v1",1]]],
+  ["tests/profile-sidebar.test.mjs","negative navigation events",[["~:navigation-change",1],["~:profile-route-change",2]]],
+  ["tests/sh-01-sporting-contract.test.mjs","negative browser globals",[["~RulesRegistry",1],["~SportingContract",1]]],
+  ["tests/shared-shell-734-browser.mjs","currency transport fixture and negative DEV global",[["X-~U-CC-Denomination",1],["~NavigationPreview",1]]],
+  ["tests/world-calendar-browser.test.mjs","negative calendar event capture",[["~:calendar-selection-change",1],["~:calendar-ui-ready",1],["~:public-calendar-change",1]]],
+  ["tests/world-calendar-ui.test.mjs","negative calendar event",[["~:calendar-selection-change",1]]],
+  ["tests/world-divisions.test.mjs","negative fixture hook exposure",[["__~FixtureHooks",1]]]
+ ];
+ for(const [path,reason,records] of reviewedAppTestRecords){
+  const expected=records.map(([name,count])=>[name.replace('~U','F'+'A').replace('~M','F'+'a').replace('~','f'+'a'),count]);
+  assert.deepEqual(sortedRecords(exactTestRecords(path)),sortedRecords(expected),'Unclassified application test identifier in '+path+' ('+reason+')');
+ }
+
  // Phase 2B final lexical retirement guard. Keep only the individually scoped
  // compatibility/currency contracts below; they are owned by later phases.
  // Limits are upper bounds: approved future retirement is always allowed.
@@ -320,6 +404,17 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["faAdminGeneratorOptions","Phase 3 history.state compatibility",[["assets/admin-players.js",1]]],
   ["faPlayersReturn","Phase 3 history.state compatibility",[["assets/players-directory.js",2]]]
  ].map(([identifier,owner,records])=>[identifier,{owner,paths:new Map(records)}]));
+ // The inventory's own test contains the scoped frontend allowlist and
+ // three intentionally synthetic parser tokens. Do not blanket-exempt it.
+ const auditSelfPath='tests/branding.test.mjs';
+ const auditSelfRecords=[...phase2bAllowed.keys()].map(name=>[name,1]);
+ auditSelfRecords.push(['--'+'fa'+'-token',2],['fa'+':legacy-key:v1',2],['fa'+'Sample',5]);
+ assert.deepEqual(sortedRecords(exactTestRecords(auditSelfPath)),sortedRecords(auditSelfRecords),'Unclassified inventory self-test identifier');
+ const reviewedTestPaths=new Set([auditSelfPath,...[parityLists,reviewedCompetitionTestRecords,reviewedCiTestRecords,reviewedFixtureTestRecords,reviewedAdminDevTestRecords,reviewedAppTestRecords].flatMap(list=>list.map(([path])=>path))]);
+ for(const item of symbols.identifiers)for(const match of item.matches){
+  if(match.path.startsWith('tests/'))assert.ok(reviewedTestPaths.has(match.path),'Unclassified test path '+match.path+' ('+item.identifier+')');
+ }
+
  const phase2bFrontend=path=>path.startsWith('assets/')||path.startsWith('templates/')||(!path.startsWith('tests/')&&!path.startsWith('docs/')&&path.endsWith('.html'));
  for(const item of symbols.identifiers)for(const match of item.matches){
   if(!phase2bFrontend(match.path))continue;

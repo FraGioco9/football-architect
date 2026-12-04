@@ -36,7 +36,7 @@ function measureBaselines(selectors){
 test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh and crest fallback',{timeout:300000},async()=>{
  const profile=createChromeProfile('site-club-chrome');
  const browser=chrome();
- const dir=await mkdtemp(join(tmpdir(),'fa-club-browser-'));
+ const dir=await mkdtemp(join(tmpdir(),'fc-club-browser-'));
  const artifact=join(dir,'public');const allowed=new Set(stagePublicArtifact(repositoryRoot,artifact));
  assert.equal(mime['.mjs'],'text/javascript','Club public ES modules must be served with a JavaScript MIME type');
  assert.ok(allowed.has('assets/club-public-read-cache.mjs'),'shared Club HTTP cache module must be published');
@@ -1856,7 +1856,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
 
 test('CLUB-FIXTURES browser: canonical reads, delayed tabs, controls, responsive and history',{timeout:120000},async()=>{
  const {published}=await import('./canonical-state-browser.mjs');
- const browser=chrome(),dir=await mkdtemp(join(tmpdir(),'fa-club-fixtures-'));
+ const browser=chrome(),dir=await mkdtemp(join(tmpdir(),'fc-club-fixtures-'));
  let world={schemaVersion:1,generation:'550e8400-e29b-41d4-a716-446655440000',revision:4,seasonNumber:1,day:16,phase:'active'};
  let hold=false,failHistory=false,failCompetition=false,failFixtures=false,useDev=false;const held=[];let fixtureReads=0,competitionReads=0,compactReads=0,legacyCatalogueReads=0,matchCollectionReads=0;
  const payloadFor=season=>{

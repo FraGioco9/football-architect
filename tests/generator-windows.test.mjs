@@ -61,7 +61,7 @@ function reportGeneratorDrift(fixture){
  console.log('Canonical generator drift artifact: '+files.length+' files');
 }
 test('CRLF flag sources generate the same checked-in competition HTML without rewriting artwork',()=>{
- const fixture=mkdtempSync(join(tmpdir(),'fa-crlf-flags-'));
+ const fixture=mkdtempSync(join(tmpdir(),'fc-crlf-flags-'));
  try{
   copyGeneratorFixture(fixture);
   for(const name of readdirSync(join(fixture,'assets/flags')).filter(name=>name.endsWith('.svg'))){
@@ -78,7 +78,7 @@ test('CRLF flag sources generate the same checked-in competition HTML without re
 });
 
 test('Windows Git checkout preserves approved SVG bytes and canonical LF flags',()=>{
- const fixture=mkdtempSync(join(tmpdir(),'fa-windows-checkout-'));
+ const fixture=mkdtempSync(join(tmpdir(),'fc-windows-checkout-'));
  try{
   const source=join(fixture,'source'),checkout=join(fixture,'checkout');mkdirSync(source);
   for(const path of ['.gitattributes','assets/flags/gb-eng.svg','assets/competitions']){
@@ -102,7 +102,7 @@ test('Windows Git checkout preserves approved SVG bytes and canonical LF flags',
 
 
 test('CRLF serialized bootstraps check and generate canonical LF pages without hiding content drift',()=>{
- const fixture=mkdtempSync(join(tmpdir(),'fa-crlf-bootstrap-'));
+ const fixture=mkdtempSync(join(tmpdir(),'fc-crlf-bootstrap-'));
  try{
   copyGeneratorFixture(fixture);
   for(const name of readdirSync(join(fixture,'tools')).filter(name=>name.endsWith('.mjs'))){

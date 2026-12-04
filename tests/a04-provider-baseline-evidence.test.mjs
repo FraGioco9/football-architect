@@ -96,7 +96,7 @@ test('A04-E6: actual public artifact manifest excludes all protected DEV files',
  assert.equal(files.filter(path=>path.startsWith('tests/')).length,0);
  assert.ok(files.includes('data/divisions.json'));
  assert.ok(!files.includes('data/international-competitions.json'),'protected international source must not be published');
- const root=mkdtempSync(join(tmpdir(),'fa-a04-artifact-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-a04-artifact-'));
  try{
   const staged=join(root,'public');
   assert.deepEqual(stagePublicArtifact(repositoryRoot,staged),files);
@@ -223,7 +223,7 @@ function chromeBinary(){
 // Exercise the shipped consumers through their public context API. Only network
 // responses and publication timing are controlled; DOM/renderers remain real.
 test('A04 browser baseline: public routes, provider states, delayed publications and locales',{timeout:240000},async t=>{
- const binary=chromeBinary(),dir=mkdtempSync(join(tmpdir(),'fa-a04-browser-'));
+ const binary=chromeBinary(),dir=mkdtempSync(join(tmpdir(),'fc-a04-browser-'));
  const staged=join(dir,'public'),allowed=new Set(stagePublicArtifact(repositoryRoot,staged));
  const delayedSources=new Map();
  const requests=[],mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.json':'application/json','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};

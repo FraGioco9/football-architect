@@ -217,7 +217,7 @@ test("DEV-GATE-01: published artifact excludes all preview sources and private f
   for (const path of preview) assert.ok(!publicFiles.includes(path));
   assert.ok(publicFiles.includes("competitions/it-1/index.html"));
   assert.ok(publicFiles.includes("assets/theme.js"),"theme bootstrap must be published");
-  const folder = mkdtempSync(join(tmpdir(), "fa-standings-dev-"));
+  const folder = mkdtempSync(join(tmpdir(), "fc-standings-dev-"));
   try {
     const artifact = join(folder, "public");
     stagePublicArtifact(ROOT_PATH, artifact);
