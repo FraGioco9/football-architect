@@ -854,7 +854,8 @@ test('#578 verified Player Stats score position is set before any table fetch',(
  const js=read('assets/player-detail.js'),html=read('players/_shared/index.html');
  assert.match(js,/function syncStatsScoreLabel\(\)\{/);
  assert.match(js,/player\.primary_position==='GK'\?'CS'/);
- assert.ok(js.indexOf('syncStatsScoreLabel();')<js.indexOf("if(view==='stats')void ensurePlayerStats()"));
+ assert.match(js,/syncStatsScoreLabel\(\);\s*if\(view==='stats'\)void ensurePlayerStats\(\)/);
+ assert.match(js,/if\(!active\(\)\|\|preview\|\|!statsHost\|\|!id\|\|!player\|\|state!=='ready'\)return/);
  assert.doesNotMatch(html,/data-detail-stats-heading="5">Gls<\/th>/);
  assert.match(html,/data-detail-stats-heading="5" aria-label="Goals or clean sheets"/);
 });

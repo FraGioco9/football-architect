@@ -254,15 +254,15 @@ test('Public History shows a single empty message only for scopes without verifi
    querySelectorAll:key=>key==='[data-history-scope]'?cards:[]};
  };
  const team=group('season','team'),players=group('all-time','player');
- const controls=['season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},setAttribute(){}}));
+ const controls=['season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},attrs:{},getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v}}));
  const events={};
- const panel={dataset:{},querySelectorAll:key=>
+ const panel={dataset:{},getAttribute:()=>null,querySelectorAll:key=>
   key==='[data-history-team-records]'?[team]:
   key==='[data-history-player-records]'?[players]:
   key==='[data-history-record-scope]'?controls:
   key==='[data-history-scope]'?[...team.cards,...players.cards]:[],
   addEventListener:(event,callback)=>{events[event]=callback},contains:()=>true};
- const window={};runInNewContext(source.slice(start,end),{window,document:{getElementById:()=>panel}});
+ const window={};runInNewContext(source.slice(start,end),{window,document:{getElementById:()=>panel,documentElement:{dataset:{}}}});
  assert.deepEqual([team.grid.hidden,team.empty.hidden,players.grid.hidden,players.empty.hidden],[false,true,true,false],
   'Season shows verified team rows and one player empty message');
  events.click({target:{closest:()=>controls[1]}});
@@ -275,12 +275,18 @@ test('Public History shows a single empty message only for scopes without verifi
 test('History scope switch updates all matching controls and cards without changing the route',()=>{
  const source=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
  const start=source.indexOf('// History record scope');assert.ok(start>=0);
- const controls=['season','all-time','season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},attrs:{},setAttribute(k,v){this.attrs[k]=v}}));
+ const controls=['season','all-time','season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},attrs:{},getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v}}));
  const cards=['season','all-time','season','all-time'].map(scope=>({dataset:{historyScope:scope},hidden:false}));
- const events={};const panel={dataset:{},querySelectorAll:s=>s==='[data-history-record-scope]'?controls:s==='[data-history-scope]'?cards:[],addEventListener:(key,fn)=>events[key]=fn,contains:()=>true};
- const window={};runInNewContext(source.slice(start,source.indexOf('/* HISTORY-UI-11',start)),{document:{getElementById:()=>panel},window});
+ let busy=false;const events={};const panel={dataset:{},getAttribute:k=>k==='aria-busy'?String(busy):null,querySelectorAll:s=>s==='[data-history-record-scope]'?controls:s==='[data-history-scope]'?cards:[],addEventListener:(key,fn)=>events[key]=fn,contains:()=>true};
+ const window={};runInNewContext(source.slice(start,source.indexOf('/* HISTORY-UI-11',start)),{document:{getElementById:()=>panel,documentElement:{dataset:{}}},window});
  assert.equal(panel.dataset.historyRecordScope,'season');
  assert.deepEqual(cards.map(c=>c.hidden),[false,true,false,true]);
+ busy=true;window.fcSyncHistoryRecords();
+ assert.ok(controls.every(c=>c.disabled&&c.attrs['aria-pressed']==='false'));
+ events.click({target:{closest:()=>controls[1]}});
+ assert.equal(panel.dataset.historyRecordScope,'season','pending scope is inert');
+ busy=false;window.fcSyncHistoryRecords();
+ assert.ok(controls.every(c=>!c.disabled));
  events.click({target:{closest:()=>controls[1]}});
  assert.equal(panel.dataset.historyRecordScope,'all-time');
  assert.deepEqual(controls.map(c=>c.attrs['aria-pressed']),['false','true','false','true']);
@@ -294,15 +300,15 @@ test('History scope does not retain the previous grid height and preserves avail
   const start=source.indexOf('// History record scope');
   const scroller={scrollTop:250,scrollLeft:3};
   const grid={style:{},getBoundingClientRect:()=>({height:400})};
-  const controls=['season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},setAttribute(){}}));
+  const controls=['season','all-time'].map(scope=>({dataset:{historyRecordScope:scope},attrs:{},getAttribute(k){return this.attrs[k]??null},setAttribute(k,v){this.attrs[k]=v}}));
   let armed=false;
   const cards=['season','all-time'].map(scope=>({dataset:{historyScope:scope},
     get hidden(){return this.value},set hidden(value){this.value=value;if(armed&&value)scroller.scrollTop=0}}));
-  const events={};const panel={dataset:{},closest:()=>scroller,querySelectorAll:s=>
+  const events={};const panel={dataset:{},getAttribute:()=>null,closest:()=>scroller,querySelectorAll:s=>
     s==='[data-history-record-scope]'?controls:s==='[data-history-scope]'?cards:[grid],
     addEventListener:(key,fn)=>events[key]=fn,contains:()=>true};
   runInNewContext(source.slice(start,source.indexOf('/* HISTORY-UI-11',start)),
-    {document:{getElementById:()=>panel},window:{}});
+    {document:{getElementById:()=>panel,documentElement:{dataset:{}}},window:{}});
   armed=true;
   for(const index of [1,0,1,0]){
     events.click({target:{closest:()=>controls[index]}});
@@ -583,9 +589,10 @@ test('Optional +N stays beside the name while player and club lines match the sk
   'flex:0 0 auto','white-space:nowrap'
  ]);
  const markup=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
- assert.match(markup,/class="app-history-player-name-row"/);
- assert.match(markup,/class="app-history-player-context"/);
- assert.ok(markup.indexOf('class="app-history-player-context"')>markup.indexOf('class="app-history-player-name-row"'));
+ assert.doesNotMatch(markup,/app-history-player-name-row|app-history-player-context/);
+ const name=client.indexOf('element("div","app-history-player-name-row")');
+ const context=client.indexOf('element("div","app-history-player-context")',name);
+ assert.ok(name>=0&&context>name,'verified record retains name then context');
 });
 
 
@@ -643,7 +650,8 @@ test('Player club subtitles sit 4px lower without moving the player names or fir
  assert.ok(declaration('#competition-panel-history .app-history-player-name-row').includes('height:calc(1.35 * var(--history-name-size, .875rem))'));
  assert.match(declaration('.app-history-dialog-player-info,.app-history-dialog-club-info'),/align-content:center;gap:2px/);
  const markup=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
- assert.match(markup,/app-history-player-context/);
+ assert.doesNotMatch(markup,/app-history-player-context/);
+ assert.match(client,/app-history-player-context/);
 });
 
 
@@ -686,9 +694,9 @@ test('NAV-PERSIST-01 Competition History disposal releases dialogs, listeners an
   addEventListener(name,fn){this.events[name]=fn},querySelector(){return null},focus(){focused.push(this)},
   showModal(){this.open=true},close(){this.open=false;const fn=this.events.close;if(fn)deferred.push(fn)},
   remove(){this.removed=true},hasChildNodes(){return this.children.length>0}});
- const panel={id:'competition-panel-history',dataset:{},querySelectorAll:()=>[],contains:()=>true,
+ const panel={id:'competition-panel-history',dataset:{},getAttribute:()=>null,querySelectorAll:()=>[],contains:()=>true,
   addEventListener(type,fn){listeners.add(fn)},removeEventListener(type,fn){listeners.delete(fn)}};
- const document={documentElement:{lang:'en'},getElementById:id=>id===panel.id?panel:null,
+ const document={documentElement:{lang:'en',dataset:{}},getElementById:id=>id===panel.id?panel:null,
   querySelector:s=>s==='.fc-shell-content-scroll'?scroll:null,createElement:element,
   createTextNode:text=>({textContent:text}),body:{append:node=>portal.push(node)}};
  const window={fcRoutesRegistry:{buildRoute:({id})=>'/players/'+id},fcCompetitionContext:{definition:{id:'IT-1'}}};

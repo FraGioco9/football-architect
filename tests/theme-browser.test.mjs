@@ -286,6 +286,8 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       const target=new URL(route,devOrigin);
       await wait("location.origin==="+JSON.stringify(target.origin)+
         "&&location.pathname==="+JSON.stringify(target.pathname)+
+        "&&document.querySelector('#competition-panel-history')?.getAttribute('aria-busy')==='false'"+
+        "&&!document.querySelector('#competition-panel-history > [data-competition-skeleton-root]')"+
         "&&[...document.querySelectorAll('.app-history-dev-archive>li')].length===4"+
         "&&[...document.querySelectorAll('.app-history-dev-archive>li')].every(row=>row.querySelector('a.app-history-dev-season-link[href]'))");
     };

@@ -388,7 +388,8 @@ test("PAGE-DASH-01 prioritizes Match Centre, a compact world strip and calendar"
  assert.doesNotMatch(source,/fc-dash-agenda-placeholder/);
  assert.match(client,/const \{clubs,clubCrests\}=publicClubIdentityCatalog\(\)/);
  assert.match(client,/pair\.append\(clubCrest\(f.homeClubId\),clubCrest\(f.awayClubId\)\)/);
- assert.match(client,/clock\(null\);\s*if\(snapshot\?\.worldStatus==='unavailable'\)/);
+ assert.match(client,/if\(snapshot\?\.worldStatus==='unavailable'\)\{\s*clock\(null\);/);
+ assert.match(client,/\}else pendingClock\(\);/);
  assert.equal((source.match(/class="fc-dashboard-placeholder" aria-hidden="true"/g)||[]).length,0,"No unverified match rows at first paint");
  assert.equal((source.match(/class="fc-dashboard-placeholder fc-dash-agenda-placeholder" aria-hidden="true"/g)||[]).length,0,"No unverified calendar rows at first paint");
  assert.match(source,/data-dash-note="world" role="status"/);

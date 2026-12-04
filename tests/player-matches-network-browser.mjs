@@ -14,8 +14,9 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
    clubId:'IT-1',opponentId:'IT-2',side:'home',venue:'home',
    result:{homeGoals:1,awayGoals:0},performance:{minutes:90,goals:0,assists:0,yellowCards:0,redCards:0,cleanSheets:null,rating:7.2}
   }));
-  let releaseInitial;
+  let releaseInitial,markInitial;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
+  const initialRequested=new Promise(resolve=>{markInitial=resolve;});
   try{
    await page.route('**/api/world',route=>route.fulfill({json:{world}}));
    await page.route('**/api/players/7',route=>route.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic QA Player',first_name:'Synthetic',last_name:'Player',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:{}}}}));
@@ -29,13 +30,14 @@ export async function verifyPlayerMatchesNetwork(browser,{engine='chromium'}={})
     assert.ok(Number.isSafeInteger(offset)&&offset>=0&&offset%20===0);
     const selected=items.filter(item=>season===null||item.season===Number(season));
     urls.push(url.pathname+url.search);
-    if(urls.length===1)await initialGate;
+    if(urls.length===1){markInitial();await initialGate;}
     return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',playerId:7,
      status:selected.length?'available':'empty',world,total:selected.length,filters:{seasons:[2,1],competitions:['IT-1']},
      items:selected.slice(offset,offset+20),nextCursor:offset+20<selected.length?'after-'+(offset+20):null}});
    });
    const response=await page.goto('http://app.localhost:2000/players/7?view=matches',{waitUntil:'domcontentloaded'});
    assert.equal(response?.status(),200);
+   await Promise.race([initialRequested,page.waitForEvent('close').then(()=>{throw Error('page closed before initial match request')})]);
    await page.locator('[data-detail-matches][aria-busy="true"]').waitFor({state:'visible',timeout:15000});
    assert.equal(await page.locator('[data-player-matches-rows] tr').count(),0,'no speculative matches before evidence');
    assert.equal(await page.locator('[data-player-matches-note]').isVisible(),false);

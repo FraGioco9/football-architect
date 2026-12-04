@@ -54,7 +54,7 @@ test('STATS-LABEL: goal contributions per 90 remains consistent across first pai
  ]);
  for(const d of definitions){
   const html=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
-  assert.ok(html.includes('Goal contributions per 90'),d.slug+' first-paint skeleton');
+  assert.ok(!html.includes('Goal contributions per 90'),d.slug+' no speculative metric card');
   assert.ok(!html.includes('Goals + assists per 90'),d.slug+' avoids stale label');
  }
 });
@@ -646,7 +646,8 @@ test('STATS-HISTORY-SHARED-NAMESPACE: portrait, selection and row height remain 
  const history=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const skeletons=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
- for(const text of [source,history,css,skeletons]){
+ assert.doesNotMatch(skeletons,/fc-dev-stats-player-portrait/);
+ for(const text of [source,history,css]){
   assert.ok(text.includes('fc-dev-stats-player-portrait'));
   assert.doesNotMatch(text,/fa-dev-stats-player-portrait|faStatsSelectedView|--fa-stats-row-height/);
  }

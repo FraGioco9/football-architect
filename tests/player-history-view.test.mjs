@@ -34,7 +34,8 @@ test('#579 History controller receives contract source, not Stats; failures clea
  const js=read('assets/player-detail.js');
  const stats=js.slice(js.indexOf(' function ensurePlayerStats(){'),js.indexOf(' function ensurePlayerMatches(){'));
  const history=js.slice(js.indexOf(' function ensurePlayerHistory(){'),js.indexOf(' function render(){',js.indexOf(' function ensurePlayerHistory(){')));
- assert.match(stats,/fetchStats:readPlayerStatistics/);
+ assert.match(stats,/fetchStats:\(number,readSignal\)=>\{/);
+ assert.match(stats,/source\?\.source==='dev'\?module\.projectDebugPlayerStats\(number,player,source\.current\):readPlayerStatistics\(number,readSignal\)/);
  assert.doesNotMatch(stats,/fetchContracts/);
  assert.match(history,/fetchContracts:async number/);
  assert.ok(history.includes("fetch('/api/players/'+number+'/contracts'"));

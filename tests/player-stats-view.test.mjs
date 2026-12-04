@@ -463,7 +463,7 @@ test('#578 initial Stats score is neutral until profile, then GK is CS in all la
  const end=source.indexOf('\n function ensurePlayerStats(){',start);
  assert.ok(start>=0&&end>start,'score label identity hook exists');
  const implementation=source.slice(start,end);
- assert.ok(source.indexOf('  syncStatsScoreLabel();')<source.indexOf("if(view==='stats')void ensurePlayerStats()"),
+ assert.match(source,/syncStatsScoreLabel\(\);\s*if\(view==='stats'\)void ensurePlayerStats\(\)/,
   'identity-specific header and mobile labels synchronize before Stats loader');
  const scoreHeader={textContent:'',attributes:{},setAttribute(k,v){this.attributes[k]=v},
   querySelector(){return null}};

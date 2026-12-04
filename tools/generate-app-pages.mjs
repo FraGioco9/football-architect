@@ -222,9 +222,10 @@ for(const marker of ['id="app-divisions"','app-competition-tabs',
  'id="competition-panel-standings"','id="competition-panel-fixtures"',
  'id="competition-panel-stats"','id="competition-panel-history"',
  'id="competition-panel-awards"','data-history-empty',
- 'data-skeleton-archive-row','id="app-competition-badge"']){
+ 'data-competition-skeleton="history-authoritative"','id="app-competition-badge"']){
  if(!neutralShell.includes(marker))throw Error("Neutral competition shell missing: "+marker);
 }
+if(neutralShell.includes('data-skeleton-archive-row'))throw Error("Neutral competition shell contains speculative archive rows");
 const check = process.argv.length === 3 && process.argv[2] === "--check";
 if(process.argv.length > (check ? 3 : 2))throw Error("Usage: node tools/generate-app-pages.mjs [--check]");
 const normalizeRouteLinks=(html,path)=>{

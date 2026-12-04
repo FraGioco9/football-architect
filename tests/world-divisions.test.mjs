@@ -497,7 +497,14 @@ test('Stats History and Awards have reusable static skeletons and prepaint relea
  for(const definition of manifest.competitions){
   for(const view of ['stats','history','awards']){
    const skeleton=renderViewSkeleton(definition,view);
-   assert.ok(skeleton.includes('aria-hidden="true"'));
+   if(view==='awards')assert.match(skeleton,/aria-hidden="true"/);
+   else if(view==='stats'){
+    assert.equal((skeleton.match(/data-stats-view=/g)||[]).length,3);
+    assert.doesNotMatch(skeleton,/fc-dev-stats-card|fc-dev-stats-leader-card|app-skeleton-bar/);
+   }else{
+    assert.equal((skeleton.match(/disabled tabindex="-1" aria-pressed="false"/g)||[]).length,2);
+    assert.doesNotMatch(skeleton,/app-competition-stat-card|data-skeleton-archive-row|app-skeleton-bar/);
+   }
    assert.doesNotMatch(skeleton,/data-world-club|data-club-crest|data-award-id|PENDING|No statistics yet/);
    const html=read('competitions/'+definition.slug+'/index.html');
    assert.ok(html.includes('data-view-skeleton-first-paint="'+view+'"'),definition.id+' '+view);

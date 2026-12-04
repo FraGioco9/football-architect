@@ -1208,7 +1208,8 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
       const loaded=measure();probe.remove();
       return {loading,loaded,rowCount,rightGap};
      })()`);
-     assert.deepEqual(geometry.loaded,geometry.loading,'identical pending and loaded record card dimensions at '+width);
+     assert.deepEqual(geometry.loading,[],'no unverified record cards at '+width);
+     assert.ok(geometry.loaded.length>0&&geometry.loaded.every(([w,h])=>w>0&&h>0),'verified record cards have real dimensions at '+width);
      if(width===390)assert.equal(geometry.rowCount,1,'full-width record cards on phones');
      else assert.ok(geometry.rowCount>=3,'multi-column record cards on desktop');
      assert.ok(Math.abs(geometry.rightGap)<1,'season label aligns to the right edge at '+width);
