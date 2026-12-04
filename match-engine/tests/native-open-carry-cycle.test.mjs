@@ -2,7 +2,7 @@ import {planNativeCarryRollingTorque} from '../src/private-physical-action-execu
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryCycle,planOpenCarryShoeTargets} from '../src/native-open-carry-cycle.mjs';
-import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
+import {planExplicitCarryLooseApproach,planExplicitCarryTurnRecovery,planWitnessedOpposedRecoveryTarget,planDirectionalCarryApproachTarget,boundDirectionalCarryApproachSpeed,directionalCarryContactBearing,resolveDirectionalCarryRequest,validateCarryMovementIntent,advanceSoloCarryPhase,nativeLooseBallCarryIntent,nativeReferenceCarryKinematics,planNativeOpenCarryMotion,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,recoverableCarryReleaseSpeed,refineDirectionalCarryPush} from '../src/solo-carry-phases.mjs';
 import {nativeOpenCarryUnit,nativeCarryPursuitTarget,nativeCarryBodyMaxX} from '../src/match-directions.mjs';
 import {advanceFreePlayerKinematics} from '../src/individual-kinematics.mjs';
 import {nativeCarryActionWitnessTick} from '../src/native-carry-contact-events.mjs';
@@ -1629,5 +1629,35 @@ test('#893 transverse preparation scales with real stopping distance and request
   }
   assert.deepEqual(ball,rotate(.64,0));
   assert.deepEqual(velocity,rotate(3,0));
+ }
+});
+
+test('#893 transverse approach has one bounded stopping-distance speed law without slowing below live roll',()=>{
+ for(const phase of ['control','moderate','sprint'])for(const dir of [-1,1])for(const side of [-1,1]){
+  const team=dir===1?'home':'away',rotate=(x,y)=>({x:dir*x,y:dir*y});
+  const player={team,...rotate(0,0),vx:dir*5,vy:0};
+  const configuration=nativeReferenceCarryKinematics(phase);
+  const target=rotate(4,side),ordinaryTarget=rotate(4,0),unit=rotate(1,0);
+  const requested={phase,heading:rotate(0,side),stop:false};
+  const args={player,velocity:rotate(2,0),unit,requested,configuration,target,ordinaryTarget};
+  const at=(extra={})=>boundDirectionalCarryApproachSpeed({...args,...extra});
+  const speed=(p,b=configuration.brakingMps2)=>Math.min(configuration.maxSpeedMps,
+   Math.sqrt(2*b*Math.hypot(p.x,p.y)));
+  const bound=at();
+  const expected=Math.min(configuration.maxSpeedMps,Math.sqrt(configuration.brakingMps2*9/3.5));
+  assert.ok(Math.abs(speed(bound)-expected)<1e-9);
+  assert.ok(Math.abs(bound.y/bound.x-target.y/target.x)<1e-9);
+  assert.ok(Math.abs(speed(at({velocity:rotate(4.5,0)}))-Math.min(configuration.maxSpeedMps,Math.max(expected,4.5)))<1e-9);
+  const angled=at({requested:{...requested,heading:rotate(.5,side*Math.sqrt(.75))}});
+  assert.ok(speed(angled)>=speed(bound)-1e-9);
+  assert.ok(speed(angled)<=configuration.maxSpeedMps);
+  assert.equal(at({target:ordinaryTarget}),ordinaryTarget);
+  assert.equal(at({requested:{...requested,stop:true}}),target);
+  assert.equal(at({requested:{...requested,heading:unit}}),target);
+  assert.equal(at({velocity:rotate(configuration.maxSpeedMps+1,0)}),target);
+  const near=rotate(.1,side*.02);
+  assert.equal(at({target:near}),near);
+  assert.deepEqual(target,rotate(4,side));
+  assert.deepEqual(player,{team,...rotate(0,0),vx:dir*5,vy:0});
  }
 });

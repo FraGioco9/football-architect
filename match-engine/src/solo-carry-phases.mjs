@@ -551,6 +551,29 @@ export function planDirectionalCarryApproachTarget({player,ball,velocity,unit,re
  return Object.freeze({x:player.x+unit.x*forward-unit.y*side,y:player.y+unit.y*forward+unit.x*side});
 }
 
+// Limit approach speed before the prepared transverse contact, using
+// the same stopping-distance reference as lateral preparation. Do not
+// demand that a runner fall behind a ball already rolling faster than
+// the turn capacity: natural deceleration and the normal cycle own it.
+// This bounds only the existing virtual waypoint, not a velocity write.
+export function boundDirectionalCarryApproachSpeed({player,velocity,unit,requested,configuration,target,ordinaryTarget}={}){
+ if(!requested||requested.stop||target===ordinaryTarget)return target;
+ const across=Math.abs(-unit.y*requested.heading.x+unit.x*requested.heading.y);
+ if(across<=1e-8)return target;
+ const braking=configuration.brakingMps2;
+ const slow=referenceRunningCapacity('slow');
+ const referenceDistance=slow.maxSpeedMps**2/(2*slow.brakingMps2);
+ const turnSpeed=Math.sqrt(2*braking*referenceDistance/across);
+ const rollSpeed=Math.max(0,velocity.x*unit.x+velocity.y*unit.y);
+ const limit=Math.min(configuration.maxSpeedMps,Math.max(turnSpeed,rollSpeed));
+ if(limit>=configuration.maxSpeedMps)return target;
+ const dx=target.x-player.x,dy=target.y-player.y,distance=Math.hypot(dx,dy);
+ const boundedDistance=limit**2/(2*braking);
+ if(distance<=boundedDistance)return target;
+ const ratio=boundedDistance/distance;
+ return Object.freeze({x:player.x+dx*ratio,y:player.y+dy*ratio});
+}
+
 // Follow the moving rear quarter during an already witnessed opposed
 // approach. Predict only a short bounded translation of the existing
 // waypoint; maintain the rear lane relative to the predicted sphere.
@@ -711,8 +734,10 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
    // instead of switching back to lateral running orientation at handoff.
    // This is a geometric orientation intent, not a new turn state.
    const recovery=planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cycle,previousCycle,witnessTick});
-   const approach=recovery!==cycle.target?recovery:
+   const prepared=recovery!==cycle.target?recovery:
     cycle.directionalReleaseAlignment?cycle.target:planDirectionalCarryApproachTarget({player,ball,velocity,unit,requested,cycle,configuration});
+   const approach=recovery!==cycle.target?prepared:boundDirectionalCarryApproachSpeed({
+    player,velocity,unit,requested,configuration,target:prepared,ordinaryTarget:cycle.target});
    const target=nativeCarryPursuitTarget({target:approach,player,ball,unit,team:player.team,polarity:attackPolarity});
    const approachCycle=approach===cycle.target?cycle:Object.freeze({...cycle,target,
     ...(cycle.stage==='strike'&&cycle.strikeReady?{directionalPreparation:requested.heading}:{})});
