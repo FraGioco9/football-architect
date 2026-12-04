@@ -294,7 +294,7 @@ if(nav.dataset.nav01Bound==='true'){
   // Preventing default avoids a second synthetic native click after this toggle.
   button.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();event.stopImmediatePropagation();toggle();}},true);
  }
- for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));
+ for(const link of nav.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
  window.fcSidebarPaint?.();syncHistoryNav();return;
 }
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};

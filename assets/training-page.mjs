@@ -145,7 +145,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  if(simulated&&typeof transport!=='function')throw Error('Missing isolated Training transport');
  host.dataset.trainingMounted='true';
  const request=transport??((...args)=>fetch(...args));
- const route=window.faRoutesRegistry?.parseRoute(location.pathname);
+ const route=window.fcRoutesRegistry?.parseRoute(location.pathname);
  const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',dialogState=null,drag=null,suspended=false;

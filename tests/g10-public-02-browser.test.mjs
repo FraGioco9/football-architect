@@ -28,7 +28,7 @@ const stopServer=server=>new Promise(resolve=>server.close(resolve));
 
 test("G10-PUBLIC-02 browser: Debug controls operate without outgoing mutations",{timeout:120000},async()=>{
  const binary=chrome();
- const temp=mkdtempSync(join(tmpdir(),"fa-g10-browser-"));
+ const temp=mkdtempSync(join(tmpdir(),"fc-g10-browser-"));
  const artifact=join(temp,"artifact");
  const allow=new Set(stageProtectedDebugArtifact(repositoryRoot,artifact));
  const refused=[];

@@ -1,7 +1,7 @@
 // ARCH-CLEAN-02 A03: one pure core for classic browsers and Node CommonJS.
 ((root,factory)=>{
  const api=factory();
- root.faRoutesRegistry=api;
+ root.fcRoutesRegistry=api;
  if(typeof module!=='undefined'&&module.exports)module.exports=api;
 })(typeof window!=='undefined'?window:globalThis,()=>{
  'use strict';

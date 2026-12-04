@@ -101,13 +101,13 @@ function awardsFixture(definition,seasonData=null){
  const window={fcCompetitionContext:{definition,selectedSeason:1,revision:1,seasonData},fcCompetitionRulesView:view,fcAppRenderLanguage(){},addEventListener(k,fn){events[k]=fn}};
  runInNewContext(awardsSource,{window,location:{pathname:'/competitions/it-2/awards'},document:{getElementById:()=>panel,createElement:make,createElementNS:(ns,tag)=>make(tag)}});
  const walk=n=>[n,...n.children.flatMap(walk)];
- return {panel,window,events,nodes:()=>walk(panel),cards:()=>walk(panel).filter(n=>/^fa-awards-card fa-awards-card-/.test(n.className))};
+ return {panel,window,events,nodes:()=>walk(panel),cards:()=>walk(panel).filter(n=>/^fc-awards-card fc-awards-card-/.test(n.className))};
 }
 test('AWARDS-CONFIG: configured order overrides route tier and retains only applicable award cards',()=>{
  const d=get('int-1');d.rules.awards=['boot','champion','assists'];
  const r=awardsFixture(d);
- assert.deepEqual(r.cards().map(n=>n.className.split('fa-awards-card-')[1]),['boot','champion','assists']);
- assert.ok(r.nodes().filter(n=>n.className==='fa-awards-chip').every(n=>n.textContent==='PENDING'));
+ assert.deepEqual(r.cards().map(n=>n.className.split('fc-awards-card-')[1]),['boot','champion','assists']);
+ assert.ok(r.nodes().filter(n=>n.className==='fc-awards-chip').every(n=>n.textContent==='PENDING'));
 });
 test('AWARDS-CONFIG: only supplied recipients appear and season changes clear stale winners',()=>{
  const d=get('int-1');d.rules.awards=['champion'];

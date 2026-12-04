@@ -80,8 +80,8 @@ async function directoryCase(browser,engine){
    // Stabilize manual pagination and classify native BFCache restores.
    window.IntersectionObserver=class{observe(){}unobserve(){}disconnect(){}};
    if(location.pathname==='/players'){
-    window.__faPlayerPageShows=[];
-    window.addEventListener('pageshow',e=>window.__faPlayerPageShows.push(e.persisted));
+    window.__fcPlayerPageShows=[];
+    window.addEventListener('pageshow',e=>window.__fcPlayerPageShows.push(e.persisted));
     window.addEventListener('unload',()=>{}); // Encourage a real cold Back.
    }
   });
@@ -133,7 +133,7 @@ async function directoryCase(browser,engine){
   await loaded(150);
   const persistent=await page.evaluate(()=>window.__qaDirectoryShell===document.querySelector('#shell-sidebar')&&window.__qaDirectoryMain===document.querySelector('#main-content')&&document.documentElement.dataset.persistentRoute==='/players');
   assert.equal(persistent,true,'Player Detail and Back must preserve the same shell and main');
-  const hit=await page.evaluate(()=>window.__faPlayerPageShows?.includes(true)===true);
+  const hit=await page.evaluate(()=>window.__fcPlayerPageShows?.includes(true)===true);
   const offsets=requests.filter(r=>r.path==='/api/players'&&r.stage==='back')
    .map(r=>new URLSearchParams(r.query).get('offset'));
   // Same-document Back reconstructs only the bounded public batches using the

@@ -648,7 +648,7 @@ try{
   assert.deepEqual(await active(),[]);
   // Simulate an in-document club tab route change, then its history reversal.
   await page.goto('http://app.localhost:2000/clubs/it/3/roster');
-  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fa:club-route-change'))});
+  await page.evaluate(()=>{history.pushState(null,'','/clubs/it/3/overview');window.dispatchEvent(new Event('fc:club-route-change'))});
   assert.deepEqual(await active(),[]);
   await page.goBack();await page.waitForFunction(()=>document.querySelector('[data-shell-item="roster"]')?.getAttribute('aria-current')==='page');
   assert.deepEqual(await active(),['roster']);checks++;
@@ -1198,7 +1198,7 @@ try{
   // production name/label styles. Horizontal ellipsis is allowed; vertical
   // clipping is not. Keep the fixture roster and layout unchanged afterwards.
   const assertTrainingText=async(label)=>page.evaluate(label=>{
-   const selectors='.training-player-name,.training-heading-text,.training-target-label,.training-positions-text,.fa-positions-visible,.training-readonly-target';
+   const selectors='.training-player-name,.training-heading-text,.training-target-label,.training-positions-text,.fc-positions-visible,.training-readonly-target';
    const nodes=[...document.querySelectorAll('#training-page .training-table :is('+selectors+')')].filter(n=>n.getClientRects().length&&n.getBoundingClientRect().width>0&&getComputedStyle(n).visibility==='visible'&&n.innerText.trim());
    if(!nodes.length)throw Error(label+' missing visible text');
    for(const node of nodes){

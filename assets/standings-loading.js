@@ -1,6 +1,7 @@
 /* Shared competition loading lifecycle; tokens prevent stale requests releasing newer loads. */
 (function(root){
   const views=['stats','history','awards'];
+  const viewLoadingKeys={stats:'fcStatsLoading',history:'fcHistoryLoading',awards:'fcAwardsLoading'};
   // Only a verified empty result for the selected season/revision may hide a skeleton.
   function confirmedEmpty(panel,context,route){
     return !!panel&&!!context&&panel.dataset.fcContentState==='empty'&&
@@ -35,9 +36,9 @@
       const panel=panels.get(view);
       if(!panel?.querySelector||!page.querySelector)return;
       let current=panel.querySelector('[data-competition-skeleton-root]');
-      if(!loading||view!=='history'&&confirmedEmpty(panel,root.fcCompetitionContext,root.faCompetitionRoute?.get?.())){current?.remove();return;}
+      if(!loading||view!=='history'&&confirmedEmpty(panel,root.fcCompetitionContext,root.fcCompetitionRoute?.get?.())){current?.remove();return;}
       const preview=root.fcDebugEnabled===true&&root.document.documentElement.dataset.fcDevSeasons!==undefined;
-      const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.faFixturesInitialProgress?.currentSeason:undefined)??1);
+      const season=Number((preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??(preview?root.fcFixturesInitialProgress?.currentSeason:undefined)??1);
       if(view==='history'&&preview&&season===0){
         current?.remove();
         panel.querySelector('[data-history-empty]')?.removeAttribute('hidden');
@@ -67,7 +68,7 @@
             });
           }
         }
-        const progress=preview?(root.faFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
+        const progress=preview?(root.fcFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
         const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
         const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
         const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
@@ -96,7 +97,7 @@
       // Keep the real panel's shell until its own data/verified empty state is committed.
       const historyPending=history?.dataset.fcHistoryContentReady!=='true';
       const historyBusy=loading||Boolean(local.history)||historyPending;
-      if(state.faStandingsLoading!==String(loading))state.faStandingsLoading=String(loading);
+      if(state.fcStandingsLoading!==String(loading))state.fcStandingsLoading=String(loading);
       if(state.fcHistoryLoading!==String(historyBusy))state.fcHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
@@ -112,8 +113,8 @@
       if(panel)panel.dataset.fcHistoryContentReady=String(ready);
       render();
     };
-    const api=root.faStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
-      local[view]=loading;root.document.documentElement.dataset[view==='history'?'fcHistoryLoading':'fa'+view[0].toUpperCase()+view.slice(1)+'Loading']=String(loading);render();
+    const api=root.fcStandingsLoading=createStandingsLoading(loading=>{requestsLoading=loading;render();},(view,loading)=>{
+      local[view]=loading;root.document.documentElement.dataset[viewLoadingKeys[view]]=String(loading);render();
     });
     const sourceObserver=new root.MutationObserver(render);sourceObserver.observe(root.document.documentElement,{attributes:true,
       attributeFilter:['data-fc-dev-standings-pending','data-fc-debug-pending','data-fc-dev-season-transition']});
@@ -121,9 +122,9 @@
     for(const view of views){const panel=panels.get(view);if(panel)observer.observe(panel,{childList:true,subtree:true,attributes:true,attributeFilter:['aria-pressed']});}
     function dispose(){
       if(disposed)return;disposed=true;api.dispose();sourceObserver.disconnect?.();observer.disconnect?.();
-      if(root.faStandingsLoading===api){
-        delete root.faStandingsLoading;
-        for(const key of ['faStandingsLoading','fcHistoryLoading','faStatsLoading','faAwardsLoading'])delete root.document.documentElement.dataset[key];
+      if(root.fcStandingsLoading===api){
+        delete root.fcStandingsLoading;
+        for(const key of ['fcStandingsLoading','fcHistoryLoading','fcStatsLoading','fcAwardsLoading'])delete root.document.documentElement.dataset[key];
       }
       if(root.fcHistorySetReady===setReady)delete root.fcHistorySetReady;
       if(mounted?.dispose===dispose)mounted=null;

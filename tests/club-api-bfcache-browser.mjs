@@ -44,8 +44,8 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
  try{
   await context.addInitScript(()=>{
    sessionStorage.setItem('football-conductor:debug-enabled','off');
-   window.__faBfcachePageshow=[];
-   window.addEventListener('pageshow',event=>window.__faBfcachePageshow.push(event.persisted));
+   window.__fcBfcachePageshow=[];
+   window.addEventListener('pageshow',event=>window.__fcBfcachePageshow.push(event.persisted));
   });
   await page.route('**/api/account/permissions',route=>route.fulfill({
    status:401,contentType:'application/json',body:'{}'
@@ -81,7 +81,7 @@ export async function verifyClubBfcacheNetwork(browser,{engine='chromium'}={}){
    await page.waitForFunction(()=>window.fcWorldState?.get?.().worldStatus==='ready',null,{timeout:15000});
    // Allow a deferred world-revision listener to initiate a feature GET.
    await page.waitForTimeout(300);
-   const bfcacheEvents=await page.evaluate(()=>window.__faBfcachePageshow||[]);
+   const bfcacheEvents=await page.evaluate(()=>window.__fcBfcachePageshow||[]);
    results.push({
     view:scenario.name,engine,documentRoute:scenario.route,
     bfcacheHit:bfcacheEvents.includes(true),

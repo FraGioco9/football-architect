@@ -8,7 +8,7 @@
   if(mounted)return mounted;
   if(window.fcCompetitionContextApi||!sourceUrl)return null;
   const requestedSeasonWasExplicit=window.location?.href?/^[1-9]\d{0,8}$/.test(new URL(window.location.href).searchParams.get('season')||''):false;
-  const routeId = warm?competitionId:document.querySelector('meta[name="fa-competition"]')?.content;
+  const routeId = warm?competitionId:document.querySelector('meta[name="fc-competition"]')?.content;
   const root = new URL("../competitions/_shared/", sourceUrl);
   const mainContent = document.getElementById("main-content");
   const detailRoot=host||document.getElementById("app-divisions");
@@ -54,7 +54,7 @@
       for (const panel of shell.querySelectorAll('.app-competition-panel')) panel.setAttribute('aria-busy', 'false');
       document.getElementById('app-fixtures-empty')?.setAttribute('hidden', '');
       document.documentElement.removeAttribute('data-fc-competition-prepaint');
-      window.faStandingsLoading?.set('bootstrap', false);
+      window.fcStandingsLoading?.set('bootstrap', false);
     } else mainContent.replaceChildren(message, back);
     if(typeof MutationObserver==="function")observe(MutationObserver,paint,document.documentElement,{attributes:true,attributeFilter:["lang"]});
   }
@@ -88,7 +88,7 @@
     crest.dataset.clubCrest=id;
     crest.setAttribute("aria-hidden","true");
     // Reserve a blank slot before initial rows paint or the image renderer loads.
-    if(Object.hasOwn(window.faClubCrests||{},id))crest.dataset.clubCrestPending="true";
+    if(Object.hasOwn(window.fcClubCrests||{},id))crest.dataset.clubCrestPending="true";
     return crest;
   }
 
@@ -254,7 +254,7 @@
           if(name&&name.textContent!==club.primaryName)name.textContent=club.primaryName;
           return;
         }
-        const name=document.createElement("a");name.className="app-world-standing-club-link";name.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
+        const name=document.createElement("a");name.className="app-world-standing-club-link";name.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
         slot.replaceChildren(createCrestHost(id),name);
       }
       else slot.replaceChildren(word(key,label));
@@ -439,7 +439,7 @@
         const name = element("span","app-world-mobile-name");
         const crest = createCrestHost(id);
         const clubLink = element("a","app-world-standing-club-link app-world-mobile-club-name",club.primaryName || club.abbr);
-        clubLink.href = window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+        clubLink.href = window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
         clubLink.addEventListener("click",event=>event.stopPropagation());
         clubLink.addEventListener("keydown",event=>event.stopPropagation());
         name.append(crest,clubLink);
@@ -532,7 +532,7 @@
     const crest = createCrestHost(tr.dataset.worldClub);
     const name = document.createElement("a");
     name.className = "app-world-club-name app-world-standing-club-link";
-    name.href = window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+    name.href = window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
     name.textContent = club.primaryName || club.abbr;
     identity.append(crest, name);
     th.appendChild(identity);
@@ -984,7 +984,7 @@
         }else publishedFormTips?.clear();
         commitDomestic?.();suppliedOwned=true;resetBracket(new Set(updates.filter(item=>item.club).map(item=>item.slot)));
         for(const {slot,club} of updates)if(club){
-          const name=document.createElement('a');name.className='app-world-standing-club-link';name.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
+          const name=document.createElement('a');name.className='app-world-standing-club-link';name.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});name.textContent=club.primaryName;
           const oldCrest=slot.querySelector?.("[data-club-crest]"),oldName=slot.querySelector?.("a.app-world-standing-club-link");
           if(oldCrest?.dataset.clubCrest===rules.clubKey(club)&&oldName){
             if(oldName.textContent!==name.textContent)oldName.textContent=name.textContent;
@@ -1051,11 +1051,11 @@
     // Rebind verified native W/D/L anchors once that flag clears; otherwise
     // the initial tooltip-only controls can remain inert until navigation.
     if(typeof MutationObserver==='function')observe(MutationObserver,()=>{
-      if(document.documentElement.dataset.faStandingsLoading!=='true'&&
+      if(document.documentElement.dataset.fcStandingsLoading!=='true'&&
          window.fcCompetitionContext?.seasonData?.provenance?.kind==='authoritative')
         refresh();
     },document.documentElement,{attributes:true,
-      attributeFilter:['data-fa-standings-loading']});
+      attributeFilter:['data-fc-standings-loading']});
     standingsRefresh=refresh;
     refresh();
   }
@@ -1259,7 +1259,7 @@
     if(!pageActive())return;
     // The initial 16-club list is canonical only for Season 1. When the viewed
     // season changes, do not leave old names visible beneath pending skeletons.
-    if(typeof document!=='undefined')document.documentElement.dataset.faStandingsKnownIdentity=
+    if(typeof document!=='undefined')document.documentElement.dataset.fcStandingsKnownIdentity=
       context.definition.category==='domestic'&&context.selectedSeason===1?'true':'false';
     window.fcCompetitionContext=context;
     window.dispatchEvent(new CustomEvent("fc:competition-context-change",{detail:context}));
@@ -1354,7 +1354,7 @@
     definition=model.competitionById(manifest,routeId);
     if(!definition)throw Error("Unknown competition");
     division=definition.category==="domestic"?manifest.divisions.find(d=>d.id===routeId):null;
-    const legacyId=warm?divisionId??undefined:document.querySelector('meta[name="fa-division"]')?.content;
+    const legacyId=warm?divisionId??undefined:document.querySelector('meta[name="fc-division"]')?.content;
     if(division?legacyId!==routeId:legacyId!==undefined)throw Error("Invalid domestic compatibility identity");
     const required=["app-divisions","app-competition-badge","app-competition-capacity",
       "app-standings-body","app-standings-caption","app-search-dialog","division-detail-name"];
@@ -1367,7 +1367,7 @@
     if(!seasons.includes(1))seasons.push(1);
     const initial=!warm&&activeDebugSeason===null&&Number.isInteger(window.fcCompetitionInitialSeason)
       ?Math.max(1,window.fcCompetitionInitialSeason):null;
-    const choice=window.faRoutesRegistry.resolveSeasonQuery(
+    const choice=window.fcRoutesRegistry.resolveSeasonQuery(
       new URL(window.location.href).searchParams,
       activeDebugSeason===null?initial:Math.max(1,activeDebugSeason));
     const requested=choice.season??initial??Math.max(...seasons);
@@ -1380,12 +1380,12 @@
     on(window,"fc:dev-progress-change",event=>{
       if(activeDebugSeason!==null)setDebugSeason(event.detail?.season);
     });
-    on(window,"fa:fictional-standings-change",event=>{
+    on(window,"fc:fictional-standings-change",event=>{
       if(activeDebugSeason!==null&&event.detail?.enabled===false)clearSeasonData();
     });
     document.getElementById("division-detail-name").textContent=definition.name;
     document.getElementById("app-competition-capacity").textContent=String(definition.capacity);
-    window.faClubCrests=manifest.clubCrests;
+    window.fcClubCrests=manifest.clubCrests;
     let suppliedMobile;
     if(division){
     // Only standings are enhanced; the original inline logo DOM is never replaced.
@@ -1407,7 +1407,7 @@
     tier.textContent = division.tier === 1 ? "First division" : "Second division";
     document.getElementById("app-competition-capacity").textContent = String(division.capacity);
     document.getElementById("app-competition-level").textContent = String(division.tier);
-    window.faClubCrests=manifest.clubCrests;
+    window.fcClubCrests=manifest.clubCrests;
     const tbody = document.getElementById("app-standings-body");
     const mobile = createMobileStandings();
     suppliedMobile=mobile;
@@ -1435,7 +1435,7 @@
       const club=division.clubs[index],name=row.querySelector(".app-world-club-name");
       const link=name.tagName.toLowerCase()==="a"?name:document.createElement("a");
       link.className="app-world-club-name app-world-standing-club-link";
-      link.href=window.faRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
+      link.href=window.fcRoutesRegistry.buildRoute({kind:"club",country:club.countryId.toLowerCase(),id:club.clubId,view:"overview"});
       link.textContent=club.primaryName||club.abbr;
       if(link!==name)name.replaceWith(link);
     });
@@ -1520,7 +1520,7 @@
 
         // Each competition view owns its empty/loading shell; no global
         // "No published season data yet" banner is inserted above standings.
-        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.fcWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.faStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
+        const applySeasonReadState=state=>{if(!pageActive())return;publishSeasonReadState(state);if(state==='unavailable'&&!window.fcWorldState?.get?.().world)history?.settleUnavailable();else history?.render();window.fcStandingsLoading?.set('api',state==='loading');if(activeDebugSeason===null){publicStandingsState=state==='empty'?'empty':state==='partial'||state==='available'?'verified':'pending';if(state==='empty'||state==='unavailable')standingsRefresh?.();}/* No cross-view empty banner; retain panel-specific loading states. */};
         const loader=createAuthoritativeLoader({manifest,getContext:()=>pageActive()?window.fcCompetitionContext:null,isDev:()=>!pageActive()||activeDebugSeason!==null,clear:clearSeasonData,
           commit:(data,revision,status)=>{
             if(!pageActive())return false;
@@ -1531,7 +1531,7 @@
               snapshot:window.fcWorldState?.get?.(),data,status
             });
             return accepted;
-          },onWorld:world=>{if(!pageActive())return;window.faCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
+          },onWorld:world=>{if(!pageActive())return;window.fcCompetitionRoute?.setPublicSeasonLimit(world.seasonNumber,{selectLatest:!initialExplicitSeason&&!publicDefaultApplied});publicDefaultApplied=true;},onState:applySeasonReadState,
           fetchJson:async(path,{signal})=>{const response=await fetch(path,{signal,credentials:'omit',cache:'no-store',redirect:'error'});if(!response.ok)throw Error('Season source unavailable');return response.json()}});
         // The global clock owns focus refresh. Only changed world snapshots
         // should force another season fetch, without weakening generation fencing.
@@ -1575,7 +1575,7 @@
           if(!pageActive())return;
           if(activeDebugSeason!==null){
             loader.cancel();seasonReadCache.clear();
-            window.faStandingsLoading?.set('api',false);publishSeasonReadState('debug');return;
+            window.fcStandingsLoading?.set('api',false);publishSeasonReadState('debug');return;
           }
           const c=window.fcCompetitionContext,snapshot=window.fcWorldState?.get?.();
           const key=c?.definition.id+':'+c?.selectedSeason+':'+snapshot?.sourceRevision;
@@ -1612,34 +1612,34 @@
           // in-flight loading token. Cancel and release that token so match
           // links cannot remain disabled after Safari Back navigation.
           lifecycleEpoch++;pendingLoads=0;loader.cancel();
-          window.faStandingsLoading?.set('api',false);
+          window.fcStandingsLoading?.set('api',false);
           if(!event.persisted)loader.dispose();
         });
         select();
-      }catch{if(pageActive()){window.faStandingsLoading?.set('api',false);clearSeasonData();publishSeasonReadState('unavailable');}}
+      }catch{if(pageActive()){window.fcStandingsLoading?.set('api',false);clearSeasonData();publishSeasonReadState('unavailable');}}
     }
   }
   function dispose(){
     if(mounted!==handle)return;
     lifetime.dispose();
     for(const key of ownedKeys)delete window[key];
-    delete document.documentElement.dataset.faStandingsKnownIdentity;
+    delete document.documentElement.dataset.fcStandingsKnownIdentity;
     if(!warm)delete window.fcCompetitionInitialSeason;
     if(warm||window.location.pathname!==initialPath){delete document.documentElement.dataset.competitionView;delete document.documentElement.dataset.competitionSeasonUnavailable;delete document.documentElement.dataset.fcCompetitionPrepaint;}
-    window.faStandingsLoading?.set('api',false);
-    window.faStandingsLoading?.set('bootstrap',false);
+    window.fcStandingsLoading?.set('api',false);
+    window.fcStandingsLoading?.set('bootstrap',false);
     mounted=null;
   }
   const handle={dispose,ready:null};
   mounted=handle;
   if(typeof detailRoot?.fcDisposeCompetitionFirstPaint==="function")cleanup(detailRoot.fcDisposeCompetitionFirstPaint);
   else{
-    const coldFixtures=window.faFixturesShell,coldPreboot=window.faCompetitionPrebootTabs;
-    cleanup(()=>{if(window.faCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.faFixturesShell===coldFixtures){delete window.faFixturesShell;delete window.faFixturesInitialChoice;}});
+    const coldFixtures=window.fcFixturesShell,coldPreboot=window.fcCompetitionPrebootTabs;
+    cleanup(()=>{if(window.fcCompetitionPrebootTabs===coldPreboot)coldPreboot?.dispose?.();if(window.fcFixturesShell===coldFixtures){delete window.fcFixturesShell;delete window.fcFixturesInitialChoice;}});
   }
   const disposeLoading=window.fcMountStandingsLoading?.();if(typeof disposeLoading==='function')cleanup(disposeLoading);
-  handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.faStandingsLoading?.set('bootstrap',false);});
-  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.faCompetitionRoute&&window.fcDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
+  handle.ready=start().catch(()=>{if(pageActive()){fail();publishSeasonReadState('unavailable');}}).finally(()=>{if(pageActive())window.fcStandingsLoading?.set('bootstrap',false);});
+  if(!warm)void handle.ready.then(()=>{if(pageActive()&&window.fcCompetitionRoute&&window.fcDebugEnabled!==true)void import('./persistent-navigation.mjs').then(api=>api.installPersistentNavigation()).catch(()=>{});});
   return handle;
   }
   // One route owns its listeners, observers and disposal stack. Abort/detach

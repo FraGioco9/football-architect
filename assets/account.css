@@ -89,7 +89,7 @@ html[data-theme="light"] .account-body .language-trigger:hover{background:var(--
 .app-profile #logout-button{justify-self:end}
 
 .app-profile-icons{position:absolute}
-.app-profile-field{display:flex;align-items:center;justify-content:space-between;gap:var(--fa-space-2)}
+.app-profile-field{display:flex;align-items:center;justify-content:space-between;gap:normal}
 .app-profile-value{display:block;min-width:0;line-height:1.4}
 .app-profile [aria-busy="true"] .app-profile-value{display:flex;align-items:center;width:100%;min-height:1.4em}
 .app-profile-value .app-skeleton-bar{width:min(11ch,100%);margin:0}

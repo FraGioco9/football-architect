@@ -57,7 +57,7 @@
       </nav>
       <script data-nav01-bootstrap>/* NAV-01: initialize static navigation before first paint; no career writes. */
 (()=>{'use strict';const nav=document.querySelector('.fc-shell-nav[data-nav01-static]');if(!nav)return;
-if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.faAppHref)link.href=window.faAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
+if(nav.dataset.nav01Bound==='true'){for(const link of nav.querySelectorAll('a[href]'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));window.fcSidebarPaint?.();return;}
 const lang={en:['World','Domestic','International','Explore','Clubs','Guide','Competitions','Players','Matches','History'],de:['Welt','National','International','Entdecken','Vereine','Handbuch','Wettbewerbe','Spieler','Spiele','Geschichte'],es:['Mundo','Nacionales','Internacionales','Explorar','Clubes','Guía','Competiciones','Jugadores','Partidos','Historia'],fr:['Monde','Nationales','Internationales','Explorer','Clubs','Guide','Compétitions','Joueurs','Matchs','Histoire'],it:['Mondo','Nazionali','Internazionali','Esplora','Club','Guida','Competizioni','Giocatori','Partite','Storia']};
 const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],de:['Start','Dashboard','Kalender','Einstellungen','Karriereseiten'],es:['Inicio','Panel','Calendario','Ajustes','Páginas de carrera'],fr:['Accueil','Tableau de bord','Calendrier','Paramètres','Pages de carrière'],it:['Inizio','Dashboard','Calendario','Impostazioni','Pagine della carriera']};
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
@@ -207,7 +207,7 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  compactClubName.addEventListener('change',paint);
  window.addEventListener('pageshow',event=>{if(event.persisted){drawer(false,false);paint()}});
  window.addEventListener('popstate',paint);
- window.addEventListener('fa:club-route-change',paint);
+ window.addEventListener('fc:club-route-change',paint);
  // The local Debug panel is a separate overlay outside the drawer.
  window.addEventListener('fc:debug-panel-open',()=>{if(phone.matches)drawer(false,false)});
  // Keep the drawer visible until a cross-document navigation commits.
@@ -321,52 +321,52 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
 })();</script></header>
       <div class="fc-shell-content-scroll">
       <main class="app-main" id="main-content" tabindex="-1">
-        <section id="app-dashboard" class="app-view fa-dashboard-overview" aria-labelledby="dashboard-title">
-          <div class="fa-dash-page-header">
+        <section id="app-dashboard" class="app-view fc-dashboard-overview" aria-labelledby="dashboard-title">
+          <div class="fc-dash-page-header">
             <h1 class="app-page-title" id="dashboard-title" data-app-i18n="dashboard">Dashboard</h1>
           </div>
-          <div class="fa-dash-statusbar" role="group" data-dash-aria="status">
+          <div class="fc-dash-statusbar" role="group" data-dash-aria="status">
             <span id="world-heading" class="sr-only" data-dash-text="world">World overview</span>
-            <div class="fa-dash-status-cell"><span data-dash-text="season">Season</span><strong data-dash-value="season"><span class="fa-dash-shimmer fa-dash-shimmer-small" aria-hidden="true"></span></strong></div>
-            <div class="fa-dash-status-cell"><span data-dash-text="day">Sporting day</span><strong data-dash-value="day"><span class="fa-dash-shimmer fa-dash-shimmer-medium" aria-hidden="true"></span></strong></div>
-            <div class="fa-dash-status-cell fa-dash-status-phase"><span data-dash-text="phase">World phase</span><strong><i class="fa-dash-status-light" aria-hidden="true"></i><span data-dash-value="phase"><span class="fa-dash-shimmer fa-dash-shimmer-medium" aria-hidden="true"></span></span></strong></div>
+            <div class="fc-dash-status-cell"><span data-dash-text="season">Season</span><strong data-dash-value="season"><span class="fc-dash-shimmer fc-dash-shimmer-small" aria-hidden="true"></span></strong></div>
+            <div class="fc-dash-status-cell"><span data-dash-text="day">Sporting day</span><strong data-dash-value="day"><span class="fc-dash-shimmer fc-dash-shimmer-medium" aria-hidden="true"></span></strong></div>
+            <div class="fc-dash-status-cell fc-dash-status-phase"><span data-dash-text="phase">World phase</span><strong><i class="fc-dash-status-light" aria-hidden="true"></i><span data-dash-value="phase"><span class="fc-dash-shimmer fc-dash-shimmer-medium" aria-hidden="true"></span></span></strong></div>
           </div>
-          <p class="fa-dash-world-context" data-dash-note="world" role="status" aria-live="polite"></p>
-          <div class="fa-dash-layout">
-            <section class="fa-dash-match-centre fa-dash-module" aria-labelledby="dashboard-match-centre-heading">
-              <div class="fa-dash-module-heading"><h2 id="dashboard-match-centre-heading" data-dash-text="matchCentre">Match centre</h2><a href="/matches" data-dash-text="matches">All matches</a></div>
-              <div class="fa-dash-scoreboards">
-                <section class="fa-dash-scoreboard" aria-labelledby="dashboard-recent-heading">
+          <p class="fc-dash-world-context" data-dash-note="world" role="status" aria-live="polite"></p>
+          <div class="fc-dash-layout">
+            <section class="fc-dash-match-centre fc-dash-module" aria-labelledby="dashboard-match-centre-heading">
+              <div class="fc-dash-module-heading"><h2 id="dashboard-match-centre-heading" data-dash-text="matchCentre">Match centre</h2><a href="/matches" data-dash-text="matches">All matches</a></div>
+              <div class="fc-dash-scoreboards">
+                <section class="fc-dash-scoreboard" aria-labelledby="dashboard-recent-heading">
                   <h3 id="dashboard-recent-heading" data-dash-text="recent">Recent results</h3>
-                  <ul class="fa-dashboard-list" data-dash-list="recent" aria-busy="true">
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
+                  <ul class="fc-dashboard-list" data-dash-list="recent" aria-busy="true">
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
                   </ul>
-                  <p class="fa-dashboard-note" data-dash-note="recent" aria-live="polite"></p>
+                  <p class="fc-dashboard-note" data-dash-note="recent" aria-live="polite"></p>
                 </section>
-                <section class="fa-dash-scoreboard" aria-labelledby="dashboard-next-heading">
+                <section class="fc-dash-scoreboard" aria-labelledby="dashboard-next-heading">
                   <h3 id="dashboard-next-heading" data-dash-text="next">Upcoming fixtures</h3>
-                  <ul class="fa-dashboard-list" data-dash-list="next" aria-busy="true">
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
-                    <li class="fa-dashboard-placeholder" aria-hidden="true"><span class="fa-dash-club-pair fa-dash-pair-skeleton"><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span><span class="fa-dash-club-crest fa-dash-crest-skeleton"></span></span><span class="fa-dash-match-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span><span class="fa-dash-shimmer fa-dash-shimmer-score"></span></li>
+                  <ul class="fc-dashboard-list" data-dash-list="next" aria-busy="true">
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
+                    <li class="fc-dashboard-placeholder" aria-hidden="true"><span class="fc-dash-club-pair fc-dash-pair-skeleton"><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span><span class="fc-dash-club-crest fc-dash-crest-skeleton"></span></span><span class="fc-dash-match-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span><span class="fc-dash-shimmer fc-dash-shimmer-score"></span></li>
                   </ul>
-                  <p class="fa-dashboard-note" data-dash-note="next" aria-live="polite"></p>
+                  <p class="fc-dashboard-note" data-dash-note="next" aria-live="polite"></p>
                 </section>
               </div>
-              <button type="button" class="fa-dashboard-retry" data-dash-retry hidden data-dash-text="retry">Retry</button>
+              <button type="button" class="fc-dashboard-retry" data-dash-retry hidden data-dash-text="retry">Retry</button>
             </section>
-            <aside class="fa-dash-agenda fa-dash-module" aria-labelledby="dashboard-events-heading">
-              <div class="fa-dash-module-heading"><h2 id="dashboard-events-heading" data-dash-text="events">World calendar</h2><a href="/calendar" data-dash-text="calendar">Calendar</a></div>
-              <ol class="fa-dashboard-list fa-dash-agenda-list" data-dash-list="events" aria-busy="true">
-                    <li class="fa-dashboard-placeholder fa-dash-agenda-placeholder" aria-hidden="true"><span class="fa-dash-agenda-date fa-dash-date-skeleton"><span class="fa-dash-shimmer"></span></span><span class="fa-dash-agenda-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span></li>
-                    <li class="fa-dashboard-placeholder fa-dash-agenda-placeholder" aria-hidden="true"><span class="fa-dash-agenda-date fa-dash-date-skeleton"><span class="fa-dash-shimmer"></span></span><span class="fa-dash-agenda-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span></li>
-                    <li class="fa-dashboard-placeholder fa-dash-agenda-placeholder" aria-hidden="true"><span class="fa-dash-agenda-date fa-dash-date-skeleton"><span class="fa-dash-shimmer"></span></span><span class="fa-dash-agenda-copy fa-dash-copy-skeleton"><span class="fa-dash-shimmer"></span><span class="fa-dash-shimmer fa-dash-shimmer-context"></span></span></li>
+            <aside class="fc-dash-agenda fc-dash-module" aria-labelledby="dashboard-events-heading">
+              <div class="fc-dash-module-heading"><h2 id="dashboard-events-heading" data-dash-text="events">World calendar</h2><a href="/calendar" data-dash-text="calendar">Calendar</a></div>
+              <ol class="fc-dashboard-list fc-dash-agenda-list" data-dash-list="events" aria-busy="true">
+                    <li class="fc-dashboard-placeholder fc-dash-agenda-placeholder" aria-hidden="true"><span class="fc-dash-agenda-date fc-dash-date-skeleton"><span class="fc-dash-shimmer"></span></span><span class="fc-dash-agenda-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span></li>
+                    <li class="fc-dashboard-placeholder fc-dash-agenda-placeholder" aria-hidden="true"><span class="fc-dash-agenda-date fc-dash-date-skeleton"><span class="fc-dash-shimmer"></span></span><span class="fc-dash-agenda-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span></li>
+                    <li class="fc-dashboard-placeholder fc-dash-agenda-placeholder" aria-hidden="true"><span class="fc-dash-agenda-date fc-dash-date-skeleton"><span class="fc-dash-shimmer"></span></span><span class="fc-dash-agenda-copy fc-dash-copy-skeleton"><span class="fc-dash-shimmer"></span><span class="fc-dash-shimmer fc-dash-shimmer-context"></span></span></li>
               </ol>
-              <p class="fa-dashboard-note" data-dash-note="events" aria-live="polite"></p>
+              <p class="fc-dashboard-note" data-dash-note="events" aria-live="polite"></p>
             </aside>
           </div>
         </section>

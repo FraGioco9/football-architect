@@ -18,7 +18,7 @@ for(const [text,category] of [
 ])test('taxonomy: '+category,()=>assert.equal(diagnose({text,command:['node','--test'],exitCode:1}).category,category));
 
 test('subprocess wrapper preserves nonzero exit and serializes first failure and expected/actual',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-diagnostics-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-diagnostics-'));
  try{
   const r=spawnSync(process.execPath,['tools/ci-run.mjs','injected-assertion','--',process.execPath,'-e',"require('node:assert/strict').equal(1,24,'controlled failure')"],{env:{...process.env,FC_CI_REPORT_DIR:root},encoding:'utf8'});
   assert.equal(r.status,1);assert.match(r.stderr,/First actionable failure/);
@@ -52,7 +52,7 @@ test('a runtime failure is never replayed as a pure Node test',()=>{
 });
 
 test('streamed TAP failure details include focused replay before the final artifact is written',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-streamed-details-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-streamed-details-'));
  try{
   const file=join(root,'stream.test.mjs');
   writeFileSync(file,"import test from 'node:test';import assert from 'node:assert/strict';test('score [stable]',()=>assert.equal(1,24));");
@@ -83,7 +83,7 @@ test('flaky candidates still compare the original suite after a failure gains a 
 });
 
 test('a focused nested-test replay cannot turn the original failure into a filtered green result',()=>{
- const root=mkdtempSync(join(tmpdir(),'fa-nested-replay-'));
+ const root=mkdtempSync(join(tmpdir(),'fc-nested-replay-'));
  try{
   const file=join(root,'nested.test.mjs'),env={...process.env};delete env.NODE_TEST_CONTEXT;
   writeFileSync(file,"import test from 'node:test';import assert from 'node:assert/strict';test('outer',async t=>{await t.test('child [score]',()=>assert.equal(1,24));});test('other',()=>{});");

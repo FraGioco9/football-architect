@@ -260,7 +260,7 @@ test('CLUB-ROSTER-01 clicking the already active main tab is inert without a Ros
  );
  const {handler,getSnapshot}=makeHandler(model,history,location,host,
   ()=>counters.paint++,()=>counters.history++,()=>counters.overview++,()=>counters.profile++,()=>counters.roster++,snapshot,
-  {dispatchEvent(event){assert.equal(event.type,'fa:club-route-change');counters.routeChange++;}});
+  {dispatchEvent(event){assert.equal(event.type,'fc:club-route-change');counters.routeChange++;}});
  const click=(view,{origin=location.origin,target='',download=false,ctrlKey=false,base='/clubs/it/1'}={})=>{
   let prevented=false;
   handler({target:{closest:()=>({href:origin+base+'/'+view,target,hasAttribute:name=>name==='download'&&download})},

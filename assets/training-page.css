@@ -343,8 +343,8 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 #training-page :is(button,[role=option],.training-dialog a){touch-action:manipulation}
 @media(max-width:720px){
  .training-table .training-positions-col,.training-table .training-age-col{font-variant-numeric:tabular-nums;white-space:nowrap}
- .training-table .training-positions-col .fa-positions-layout{gap:4px}
- .training-table .training-positions-col .fa-positions-more{touch-action:manipulation}
+ .training-table .training-positions-col .fc-positions-layout{gap:4px}
+ .training-table .training-positions-col .fc-positions-more{touch-action:manipulation}
  .training-dialog .app-search-close{min-width:36px;min-height:36px;touch-action:manipulation}
  .training-dialog-panel.app-search-panel{max-height:min(78dvh,560px);overscroll-behavior:contain}
  .training-group-actions .training-icon-action{width:32px;height:32px;min-height:32px}
@@ -396,8 +396,8 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 
 /* Mobile Positions tooltip uses the same motion timing as Info. */
 @media(hover:none) and (pointer:coarse){
- .fa-positions-popup[data-training-tooltip]{animation:training-touch-in 160ms ease-out both}
- .fa-positions-popup[data-training-tooltip].is-closing{animation:training-touch-out 140ms ease-in both}
+ .fc-positions-popup[data-training-tooltip]{animation:training-touch-in 160ms ease-out both}
+ .fc-positions-popup[data-training-tooltip].is-closing{animation:training-touch-out 140ms ease-in both}
 }
 
 .training-dialog[data-training-dialog-motion] .training-dialog-panel{animation:none!important}
@@ -448,7 +448,7 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 @media(prefers-reduced-motion:reduce){
  .training-help .training-info-button,.training-help-popup[data-training-tooltip-motion]{transition:none!important}
  .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,
- .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
+ .fc-positions-popup[data-training-tooltip],.fc-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }
 
 /* Compact copy follows the available table width. Keep abbreviated names on
@@ -469,7 +469,7 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 /* Reserve room below the baseline inside every ellipsis box. Do not clip
    descenders or underline decoration to a font-height-sized flex item.
    Row heights, trigger hitboxes and popup overflow remain unchanged. */
-.training-table :is(.training-player-name,.training-positions-text,.training-heading-text,.training-readonly-target,.training-target-label,.fa-positions-visible),
+.training-table :is(.training-player-name,.training-positions-text,.training-heading-text,.training-readonly-target,.training-target-label,.fc-positions-visible),
 .training-menu-control .training-target-label{
  box-sizing:border-box;line-height:1.45;padding-block:2px;
 }

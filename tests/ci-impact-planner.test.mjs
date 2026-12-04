@@ -67,7 +67,7 @@ test('raw Git evidence retains modes and rejects truncated and rename-shaped inp
 });
 
 test('exact planner uses actual Git history, checks both consumer boundaries and refuses stale checkout',()=>{
- const old=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fa-impact-planner-'));
+ const old=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fc-impact-planner-'));
  const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  const put=(path,content)=>{const file=join(dir,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);};
  const commit=message=>{git('add','-A');git('commit','-m',message);return git('rev-parse','HEAD');};
@@ -112,7 +112,7 @@ test('public inventory screen retains all actual tests and covers shared and dir
 test('public inventory exact Git scan checks both revisions, including previously referenced paths',async()=>{
  const {exactCandidateInventory}=await import('../tools/ci-public-inventory.mjs');
  const {essential}=await import('../tools/ci-selected.mjs');
- const previous=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fa-public-inventory-'));
+ const previous=process.cwd(),dir=mkdtempSync(join(tmpdir(),'fc-public-inventory-'));
  const git=(...args)=>execFileSync('git',args,{cwd:dir,encoding:'utf8',stdio:['ignore','pipe','pipe']}).trim();
  const put=(path,content)=>{const file=join(dir,path);mkdirSync(dirname(file),{recursive:true});writeFileSync(file,content);};
  const commit=message=>{git('add','-A');git('commit','-m',message);return git('rev-parse','HEAD');};

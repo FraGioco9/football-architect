@@ -93,7 +93,7 @@ test("DEBUG-SEASON-CONTROL: Debug seasons persist without changing the viewed ro
  assert.ok(source,'Season control must update the shared competition route');
  const changes=[],stored=new Map();
  const context={devWorldClock:{publish(){}},debugSeason:1,matchdays:0,progressRevision:0,SEASON_KEY:'season',DAY_KEY:'world-day',ROUNDS_KEY:'days',sessionStorage:{getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value)},
-  refreshProgress:async()=>true,window:{faCompetitionRoute:{set:next=>changes.push(next)}}};
+  refreshProgress:async()=>true,window:{fcCompetitionRoute:{set:next=>changes.push(next)}}};
  const setSeason=runWithModel(source+';setSeason',context);
  for(const season of [0,1,2,3,4])assert.equal(await setSeason(season),true);
  for(const season of [-1,5,1.5,NaN])assert.equal(await setSeason(season),false);
@@ -106,7 +106,7 @@ test("DEBUG-RESET-RACE: a delayed season refresh cannot disable the reset previe
  const events={};let season=1,finishBoot;
  const context={
   validPath:['/competitions/it-1','it-1'],indexPath:false,clubPath:false,syncCompetitionLinks(){},debugSeason:1,renderKey:()=>String(season),
-  window:{faCompetitionRoute:{get:()=>({season:String(season)})},addEventListener(name,fn){(events[name]??=[]).push(fn)}},
+  window:{fcCompetitionRoute:{get:()=>({season:String(season)})},addEventListener(name,fn){(events[name]??=[]).push(fn)}},
   document:{documentElement:{dataset:{}},querySelector:()=>null,querySelectorAll:()=>[]},
   selectedSeason:()=>season,availablePreviewSeasons:()=>[1,2,3,4],setSeason(){},
   waitForRows:()=>Promise.resolve(),registerDebugControls(){},createDebugWidget:()=>({}),
@@ -219,7 +219,7 @@ test("DEV-GATE-01: published artifact excludes all preview sources and private f
   for (const path of preview) assert.ok(!publicFiles.includes(path));
   assert.ok(publicFiles.includes("competitions/it-1/index.html"));
   assert.ok(publicFiles.includes("assets/theme.js"),"theme bootstrap must be published");
-  const folder = mkdtempSync(join(tmpdir(), "fa-standings-dev-"));
+  const folder = mkdtempSync(join(tmpdir(), "fc-standings-dev-"));
   try {
     const artifact = join(folder, "public");
     stagePublicArtifact(ROOT_PATH, artifact);
@@ -319,6 +319,8 @@ test("DEV-ROUTES: canonical slashless pages, assets and season links load direct
       for(const season of [2,3,4]){
         const response=await get(path+"?season="+season);
         assert.ok(response.body.includes('data-fc-dev-preview'),path+" season "+season);
+        assert.equal((response.body.match(/<script data-fc-competition-season-first-paint>/g)||[]).length,1,path+' DEV season hint');
+        assert.ok(!response.body.includes('data-'+'fa-'+'competition-season-first-paint'),path+' retired DEV season hint');
         assert.ok(response.body.includes('id="app-competition-season-value">'+season+'</span>'),path+" season "+season);
       }
       assert.equal((await get(path,{method:"HEAD"})).body,"");
@@ -342,12 +344,15 @@ test("PUBLIC-FIRST-PAINT: server embeds verified Season 2 before the body paints
    assert.equal(response.status,200);
    assert.ok(response.body.includes('id="app-competition-season-value">'+want+'</span>'),path);
    assert.match(response.body,/window\.fcCompetitionInitialSeason=2/);
+   assert.ok(!response.body.includes('data-fc-competition-season-first-paint'),path+' public response must not expose DEV season hint');
+   assert.ok(!response.body.includes('data-'+'fa-'+'competition-season-first-paint'),path+' public response must not expose retired DEV season hint');
+   assert.ok(!response.body.includes('data-fc-dev-preview'),path+' public response must not expose DEV preview marker');
    assert.match(response.body,/data-fc-competition-season-verified="true"/);
    assert.match(response.body,/document\.documentElement\.dataset\.fcCompetitionSeasonVerified="true"/);
    assert.doesNotMatch(response.body,/data-fa-competition-season-verified|dataset\.faCompetitionSeasonVerified/);
   }
   assert.equal(reads,4,'Each direct HTML gets an independent up-to-date public read');
- },{subdomains:true,readInitialWorld:async()=>{reads++;return world}});
+ },{subdomains:true,devPreview:false,readInitialWorld:async()=>{reads++;return world}});
 });
 test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displaying false latest",async()=>{
  await withServer(async get=>{
@@ -355,7 +360,9 @@ test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displ
   assert.equal(result.status,200);
   assert.match(result.body,/html:not\(\[data-fc-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
   assert.doesNotMatch(result.body,/window\.fcCompetitionInitialSeason=2/);
- },{subdomains:true,readInitialWorld:async()=>null});
+  assert.ok(!result.body.includes('data-fc-competition-season-first-paint'),'Unavailable public world must not expose DEV season hint');
+  assert.ok(!result.body.includes('data-fc-dev-preview'),'Unavailable public world must not expose DEV preview marker');
+ },{subdomains:true,devPreview:false,readInitialWorld:async()=>null});
 });
 
 test("DEV-GATE-04: server accepts only loopback + strict Host, rejects traversal", async () => {
@@ -514,7 +521,7 @@ test("DEV-M01: Debug mounts independently while preview waits for competition hy
     const operations = [];
     runWithModel(initializer, {
       validPath: ["/competitions/it-1/", "it-1"],indexPath:false,clubPath:false,syncCompetitionLinks(){},debugSeason:1,renderKey:()=>"1:1:0",
-      window: {faCompetitionRoute:{subscribe(){}},addEventListener(){}},
+      window: {fcCompetitionRoute:{subscribe(){}},addEventListener(){}},
       selectedSeason: () => 1,
       syncHistoryPreview: () => {},
       availablePreviewSeasons: () => [1,2,3,4],
@@ -856,7 +863,7 @@ test("DEV-FIXTURES-READY: restored preview waits for Fixtures runtime as well as
  const pending=wait().then(value=>{settled=true;return value});
  await new Promise(resolve=>setImmediate(resolve));
  const early=settled;
- window.faCompetitionRoute={get(){}};window.fcFixtures={prepare(){},snapshot(){}};
+ window.fcCompetitionRoute={get(){}};window.fcFixtures={prepare(){},snapshot(){}};
  notify();
  assert.equal(await pending,body);
  assert.equal(early,false,'standings rows alone must not release initial DEV hydration');
@@ -894,7 +901,7 @@ test("DEV-SAFARI-FIRST-PAINT: a season switch preserves visible standings and re
  const context={
   validPath:['/competitions/it-1','it-1'],indexPath:false,clubPath:false,syncCompetitionLinks(){},
   debugSeason:4,matchdays:30,renderKey:()=>String(season),
-  window:{faCompetitionRoute:{get:()=>({season:String(season)})},addEventListener(name,fn){(events[name]??=[]).push(fn)}},
+  window:{fcCompetitionRoute:{get:()=>({season:String(season)})},addEventListener(name,fn){(events[name]??=[]).push(fn)}},
   document:{documentElement:{dataset},querySelector:()=>null,querySelectorAll:()=>[]},
   availablePreviewSeasons:()=>[1,2,3,4],setSeason(){},waitForRows:()=>Promise.resolve(),
   registerDebugControls(){},createDebugWidget:()=>({}),setPreviewEnabled:()=>Promise.resolve(true),
@@ -972,11 +979,11 @@ test('club entry without a season uses the Debug season before and after router 
  const context={availablePreviewSeasons:()=>[1,2,3,4],routeSeasonOverride:null,debugSeason:3,URL,window:{location:{href:'http://app.localhost:2000/competitions/it-1/standings'}}};
  const select=runInNewContext(client.slice(from,to)+';selectedSeason',context);
  assert.equal(select(),3,'The initial request must match the current Debug season');
- context.window.faCompetitionRoute={get:()=>({season:'3'})};
+ context.window.fcCompetitionRoute={get:()=>({season:'3'})};
  assert.equal(select(),3,'Router readiness cannot invalidate initial hydration');
  context.window.location.href+='?season=1';assert.equal(select(),1,'Explicit season is preserved');
  context.routeSeasonOverride=2;assert.equal(select(),2,'A later routed season wins over the initial URL');
- context.routeSeasonOverride=null;context.window.location.href='http://app.localhost:2000/competitions/it-1/standings';delete context.window.faCompetitionRoute;context.debugSeason=0;assert.equal(select(),1);
+ context.routeSeasonOverride=null;context.window.location.href='http://app.localhost:2000/competitions/it-1/standings';delete context.window.fcCompetitionRoute;context.debugSeason=0;assert.equal(select(),1);
 });
 
 
