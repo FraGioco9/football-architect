@@ -105,7 +105,10 @@ html[data-theme=light] .training-table thead th{background:#E8F1EB;color:#31594A
 .training-individual-table .training-individual-control{z-index:auto}
 .training-individual-table .training-individual-control:has(.language-trigger[aria-expanded=true]){z-index:45}
 .training-draft-status{border-radius:var(--fc-radius-panel,14px);gap:8px 12px}
-.training-save-actions:has([data-training-save]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:calc(18rem + 8px);max-width:100%}
+.training-save-actions:has([data-training-save]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:max-content;max-width:100%}
+.training-save-actions[data-saving-label]::after{content:attr(data-saving-label);visibility:hidden;grid-area:1 / 2;align-self:center;pointer-events:none;padding-inline:20px 22px;font-size:12px;font-weight:700}
+.training-save-actions [data-training-discard]{grid-area:1 / 1}
+.training-save-actions [data-training-save]{grid-area:1 / 2}
 .training-save-actions:has([data-training-save])>button{width:100%;height:var(--fc-control-height-regular,44px);box-sizing:border-box;line-height:1.2}
 .training-save-actions [data-training-save]{background:var(--primary);border-color:var(--primary);color:#fff;font-weight:700;gap:6px}
 .training-save-actions [data-training-save]:enabled:hover{background:var(--primary-hover);border-color:var(--primary-hover)}

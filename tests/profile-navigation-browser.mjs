@@ -938,7 +938,7 @@ try{
   await page.locator('[data-training-view="individual"]').click();await target.waitFor();assert.match(await target.innerText(),/Shooting \(84\)/);
   await page.locator('[data-training-view="group"]').click();
   assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
-  page.once('dialog',dialog=>dialog.dismiss());await page.locator('[data-player-id="42"] a').click();assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
+  await page.locator('[data-player-id="42"] a').click();await page.locator('[data-training-stay]').click();await page.locator('[data-training-dialog]').waitFor({state:'detached'});assert.match(page.url(),/\/training/);assert.equal(await page.locator('[data-training-save]').isVisible(),true);
   page.on('dialog',dialog=>dialog.accept());
   const editedRow=await page.locator('[data-player-id="42"]').elementHandle();
   postMode='network';const saveAction=page.locator('[data-training-save]'),discardAction=page.locator('[data-training-discard]');
@@ -958,7 +958,13 @@ try{
   await page.locator('[data-training-save]').filter({hasText:'Retry same Save'}).waitFor();assert.equal(writes,1);postMode='ok';await page.locator('[data-training-save]').click();await page.locator('[data-training-draft-status]').waitFor({state:'hidden'});assert.equal(writes,2);assert.equal(reads,1);assert.equal(await editedRow.evaluate(node=>node.isConnected),true);
   await chooseTraining('[data-training-move="42"]','goalkeepers');postMode='conflict';await page.locator('[data-training-save]').click();await page.locator('[data-training-review]').waitFor();assert.equal(reads,2);await page.locator('[data-training-review]').click();await chooseTraining('[data-training-conflict="member:42"]','local');await page.locator('[data-training-review-done]').click();await page.locator('[data-training-group="goalkeepers"] [data-player-id="42"]').waitFor();assert.equal(writes,3);postMode='ok';await page.locator('[data-training-discard]').click();assert.equal(await page.locator('[data-training-dialog]').count(),0);await page.locator('[data-training-group="midfielders"] [data-player-id="42"]').waitFor();assert.equal(reads,2);
   configuration.assignments[0]={playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}};
-  mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
+  const trainingUrl=page.url();
+  await chooseTraining('[data-training-move="42"]','defenders');
+  await page.route('**/players/42',route=>route.fulfill({contentType:'text/html',body:'<title>Player</title>'}));
+  await page.locator('[data-player-id="42"] a').click();
+  await page.locator('[data-training-leave]').click();await page.waitForURL('**/players/42');
+  assert.equal(writes,3,'Leaving with a draft does not save it');
+  mode='read';await page.goto(trainingUrl);await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
   assert.equal(await page.locator('[data-training-grid] select,[data-training-grid] .language-trigger').count(),0);
   assert.equal(await page.locator('.training-grip').count(),0);

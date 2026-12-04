@@ -223,7 +223,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    if(dialogState!==state)return;
    clearTimeout(state.timer);state.panel.removeEventListener('animationend',state.finish);
    dialogState=null;if(state.dialog.open)state.dialog.close();state.dialog.remove();
-   if(!immediate){after?.();queueMicrotask(()=>host.querySelector(state.returnSelector)?.focus({preventScroll:true}))}
+   if(!immediate){after?.();queueMicrotask(()=>{const target=typeof state.returnSelector==='string'?host.querySelector(state.returnSelector):state.returnSelector;if(target?.isConnected)target.focus({preventScroll:true})})}
   };
   if(immediate||matchMedia('(prefers-reduced-motion: reduce)').matches){state.finish();return}
   state.dialog.classList.add('is-closing');
@@ -462,7 +462,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    const save=button(posting?sw(2):attempt&&!saving?sw(6):sw(1),()=>void saveDraft());
    save.classList.add('app-link-primary');save.dataset.trainingSave='';
    save.setAttribute('aria-busy',String(posting));save.disabled=saving||!csrf;
-   actions.append(discard,save);
+   actions.dataset.savingLabel=sw(2);actions.append(discard,save);
   }else{actions.append(button(w('cancel'),()=>{saveError='';renderSaveBar()}))}
   draftStatus.append(label,actions);
   if(review&&reviewOpen){
@@ -537,7 +537,23 @@ export function mountTrainingPage({transport,simulated=false}={}){
  host.addEventListener('click',e=>{for(const popup of host.querySelectorAll('.training-help-popup:not([hidden])'))if(!popup.parentElement.contains(e.target)){popup.hidden=true;popup.previousElementSibling.setAttribute('aria-expanded','false')}});
  window.addEventListener('popstate',()=>{dismissDialog(true);render()});
  const pending=()=>dirty()||!!attempt||!!review||!!resume||saving;
- document.addEventListener('click',e=>{const a=e.target.closest?.('a[href]');if(!a||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||a.target&&a.target!=='_self'||a.hasAttribute('download'))return;const url=new URL(a.href,location.href);if(url.pathname===location.pathname&&url.origin===location.origin)return;if(pending()){if(!confirm(sw(11))){e.preventDefault();e.stopImmediatePropagation()}else leaving=true}},true);
+ window.addEventListener('click',e=>{
+  const link=e.target.closest?.('a[href]');
+  if(!pending()||!link||e.defaultPrevented||e.button!==0||e.ctrlKey||e.metaKey||e.altKey||e.shiftKey||link.target&&link.target!=='_self'||link.hasAttribute('download'))return;
+  const url=new URL(link.href,location.href);
+  if(!['http:','https:'].includes(url.protocol)||url.origin===location.origin&&url.pathname===location.pathname)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  openTrainingDialog(sw(11),link,(panel,state)=>{
+   const actions=el('div','training-dialog-actions');
+   const stay=button(({en:'Stay',it:'Resta',de:'Bleiben',es:'Quedarme',fr:'Rester'})[locale()],()=>dismissDialog());
+   const leave=button(({en:'Leave',it:'Esci',de:'Verlassen',es:'Salir',fr:'Quitter'})[locale()],()=>{
+    if(state.closing)return;
+    dismissDialog(false,()=>{leaving=true;location.assign(url.href)});
+   });
+   stay.dataset.trainingStay='';leave.dataset.trainingLeave='';
+   actions.append(stay,leave);panel.append(actions);return stay;
+  });
+ },true);
  window.addEventListener('beforeunload',e=>{if(pending()&&!leaving){e.preventDefault();e.returnValue=''}});
  window.addEventListener('pagehide',e=>{const previous=e.persisted&&!leaving&&pending()?(stash()??resume):null;suspended=true;ticket++;controller?.abort();clearPrivate();resume=previous;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render()});
  window.addEventListener('pageshow',e=>{if(e.persisted){suspended=false;leaving=false;void load('restore')}});
