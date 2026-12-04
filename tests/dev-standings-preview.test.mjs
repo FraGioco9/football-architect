@@ -343,12 +343,14 @@ test("PUBLIC-FIRST-PAINT: server embeds verified Season 2 before the body paints
    assert.ok(response.body.includes('id="app-competition-season-value">'+want+'</span>'),path);
    assert.match(response.body,/window\.fcCompetitionInitialSeason=2/);
    assert.ok(!response.body.includes('data-fc-competition-season-first-paint'),path+' public response must not expose DEV season hint');
+   assert.ok(!response.body.includes('data-'+'fa-'+'competition-season-first-paint'),path+' public response must not expose retired DEV season hint');
+   assert.ok(!response.body.includes('data-fc-dev-preview'),path+' public response must not expose DEV preview marker');
    assert.match(response.body,/data-fc-competition-season-verified="true"/);
    assert.match(response.body,/document\.documentElement\.dataset\.fcCompetitionSeasonVerified="true"/);
    assert.doesNotMatch(response.body,/data-fa-competition-season-verified|dataset\.faCompetitionSeasonVerified/);
   }
   assert.equal(reads,4,'Each direct HTML gets an independent up-to-date public read');
- },{subdomains:true,readInitialWorld:async()=>{reads++;return world}});
+ },{subdomains:true,devPreview:false,readInitialWorld:async()=>{reads++;return world}});
 });
 test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displaying false latest",async()=>{
  await withServer(async get=>{
@@ -356,7 +358,9 @@ test("PUBLIC-FIRST-PAINT: unavailable world hides provisional 1 instead of displ
   assert.equal(result.status,200);
   assert.match(result.body,/html:not\(\[data-fc-competition-season-verified="true"\]\) #app-competition-season-value\{visibility:hidden\}/);
   assert.doesNotMatch(result.body,/window\.fcCompetitionInitialSeason=2/);
- },{subdomains:true,readInitialWorld:async()=>null});
+  assert.ok(!result.body.includes('data-fc-competition-season-first-paint'),'Unavailable public world must not expose DEV season hint');
+  assert.ok(!result.body.includes('data-fc-dev-preview'),'Unavailable public world must not expose DEV preview marker');
+ },{subdomains:true,devPreview:false,readInitialWorld:async()=>null});
 });
 
 test("DEV-GATE-04: server accepts only loopback + strict Host, rejects traversal", async () => {

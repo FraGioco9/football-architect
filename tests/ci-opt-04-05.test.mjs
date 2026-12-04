@@ -933,3 +933,48 @@ test('live gate recovers SHA-index omissions via bounded unfiltered repository l
 test('all-undiscovered evidence has a separate bounded deadline, never PASS',async()=>{
  await assert.rejects(verify({...fake({missing:true}),maxWaitMs:100,discoveryWaitMs:2}),/BLOCKED: no exact workflow runs discovered/);
 });
+
+test('gate retries a transient read and reobserves all required evidence',async()=>{
+ const args=fake(),original=args.github.paginate;
+ let failures=0;const messages=[];
+ args.maxWaitMs=10;args.core.info=message=>messages.push(JSON.parse(message));
+ args.github.paginate=async(method,opts)=>{
+  if(method==='runs'&&opts.workflow_id==='int24-browser-qa.yml'&&failures++===0)throw Object.assign(Error('Server Error'),{status:500});
+  return original(method,opts);
+ };
+ const rows=await verify(args);
+ assert.equal(rows.length,3);assert.ok(rows.every(r=>r.state==='PASS'));
+ assert.equal(messages.filter(m=>m.state==='UNAVAILABLE').length,1);
+});
+test('gate fails closed after four consecutive transient evidence errors',async()=>{
+ const args=fake();let calls=0;args.maxWaitMs=100;
+ args.github.paginate=async()=>{calls++;throw Object.assign(Error('unavailable'),{status:503});};
+ await assert.rejects(verify(args),/BLOCKED: GitHub evidence API unavailable/);
+ assert.equal(calls,4);
+});
+test('gate does not retry authentication or authorization errors',async()=>{
+ for(const status of [401,403,404,422]){
+  const args=fake();let calls=0;
+  args.github.paginate=async()=>{calls++;throw Object.assign(Error('denied'),{status});};
+  await assert.rejects(verify(args),/denied/);assert.equal(calls,1);
+ }
+});
+test('transient evidence errors cannot extend the overall observation deadline',async()=>{
+ const args=fake();let calls=0;args.maxWaitMs=1;
+ args.github.paginate=async()=>{calls++;throw Object.assign(Error('reset'),{code:'ECONNRESET'});};
+ await assert.rejects(verify(args),/BLOCKED: GitHub evidence API unavailable/);
+ assert.equal(calls,2);
+});
+test('gate revalidates the live HEAD after transient failure, never accepts stale evidence',async()=>{
+ const args=fake({stale:true});
+ args.github.paginate=async()=>{throw Error('Server Error');};
+ await assert.rejects(verify(args),/stale HEAD/);
+});
+test('gate cannot infer green from transient failure followed by absent evidence',async()=>{
+ const args=fake({missing:true}),original=args.github.paginate;let calls=0;
+ args.github.paginate=async(method,opts)=>{
+  if(calls++===0)throw Object.assign(Error('timeout'),{code:'ETIMEDOUT'});
+  return original(method,opts);
+ };
+ await assert.rejects(verify(args),/BLOCKED.*PENDING/);
+});
