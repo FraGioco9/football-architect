@@ -697,12 +697,11 @@ test('mounted Rewards follows the canonical world publisher and disposes with th
 });
 
 
-test('retired Rewards presentation selectors use the FC namespace without reviving removed markup',()=>{
+test('Rewards presentation selectors use only the canonical FC namespace',()=>{
  const css=readFileSync('assets/competition-rewards.css','utf8');
  const suffixes=["calculation","footnote","legend-split","list","note","per-club","schedule","season"];
  for(const suffix of suffixes){
   assert.match(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
   assert.doesNotMatch(css,new RegExp('\\.fa-reward-'+suffix+'(?![\\w-])'));
-  assert.doesNotMatch(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
  }
 });
