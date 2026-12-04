@@ -60,6 +60,7 @@ const retiredCssNames=new Set([
  "data-fa-dev-season-transition",
  "data-fa-dev-seasons",
  "data-fa-dev-standings-pending",
+ "fa-crest-loading",
  "fa-career-shell",
  "fa-dev-stats-card",
  "fa-dev-stats-closing",

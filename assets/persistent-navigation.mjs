@@ -524,12 +524,12 @@ async function installBrowserPilot(win,doc){
     const {publicClubIdentityCatalog}=await import('./match-public-context.mjs');
     const canonical=publicClubIdentityCatalog().clubCrests;
     const ids=Object.keys(canonical).sort();
-    const existing=win.faClubCrests;
+    const existing=win.fcClubCrests;
     if(existing!==undefined){
       const existingIds=Array.isArray(existing)?existing.slice().sort():Object.keys(existing||{}).sort();
       if(JSON.stringify(existingIds)!==JSON.stringify(ids)||(!Array.isArray(existing)&&ids.some(id=>existing[id]!==canonical[id])))
         throw Error('Incompatible crest catalogue');
-    }else win.faClubCrests=Object.freeze(ids);
+    }else win.fcClubCrests=Object.freeze(ids);
     if(!win.fcClubCrestRendererReady)await import('./club-crests.js');
     if(!win.fcClubCrestRendererReady)throw Error('Unavailable crest renderer');
     return canonical;

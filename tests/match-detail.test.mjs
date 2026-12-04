@@ -241,11 +241,11 @@ test('#577 never fabricates scores, lineups, competition branding or match outco
  assert.match(js,/title\.removeAttribute\('href'\);title\.removeAttribute\('target'\);title\.removeAttribute\('rel'\)/);
  assert.ok(read('assets/match-detail.css').includes('.app-match-side-link[href]:hover'));
  assert.ok(html.includes('src="/assets/club-crests.js" defer'));
- assert.ok(html.includes('window.faClubCrests='));
+ assert.ok(html.includes('window.fcClubCrests='));
  const publishedCrestIds=Object.keys(publicClubIdentityCatalog().clubCrests).sort();
  assert.ok(read('tools/generate-app-pages.mjs').includes('JSON.stringify(Object.keys(clubCrestAssets().catalog).sort())'));
- assert.ok(html.includes('window.faClubCrests='+JSON.stringify(publishedCrestIds)+';'));
- assert.doesNotMatch(html,/window\.faClubCrests=\{/);
+ assert.ok(html.includes('window.fcClubCrests='+JSON.stringify(publishedCrestIds)+';'));
+ assert.doesNotMatch(html,/window\.fcClubCrests=\{/);
  for(const fragment of [
   "function verifiedProjection(projection)",
   "projection.provenance?.kind==='authoritative'",

@@ -393,7 +393,7 @@ try{
       if(i===4){
        const identity=document.createElement('span');identity.className='app-player-matches-club';
        const mark=document.createElement('span');
-       mark.className=loading?'app-world-club-crest-placeholder fa-crest-loading app-player-matches-skeleton-crest':'app-players-club-mark app-player-matches-crest';
+       mark.className=loading?'app-world-club-crest-placeholder fc-crest-loading app-player-matches-skeleton-crest':'app-players-club-mark app-player-matches-crest';
        if(!loading&&!fallback){
         const img=document.createElement('img');img.className='app-players-club-crest';
         img.alt='';img.src=preloaded.src;mark.append(img);

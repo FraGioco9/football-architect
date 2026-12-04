@@ -151,7 +151,7 @@ function crestOnly(from,to){
       // No identities, rules, sporting data, or other manifest fields may change.
       if(!isDeepStrictEqual({...a,clubCrests:null},{...b,clubCrests:null}))return false;
     }
-    const pattern=/<script>window\.faClubCrests=(\[[^\r\n]*\]);<\/script>/g;
+    const pattern=/<script>window\.fcClubCrests=(\[[^\r\n]*\]);<\/script>/g;
     const a=normalizedCrestLine(read(from,crestShell),pattern,before);
     const b=normalizedCrestLine(read(to,crestShell),pattern,after);
     return a!==null&&a===b;

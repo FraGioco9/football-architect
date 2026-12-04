@@ -27,7 +27,7 @@ test('#579 History is contracts-only in generated public page; preview disabled'
   assert.equal((row.match(/class="app-player-contracts-season"/g)||[]).length,1);
   assert.equal((row.match(/width:64px;height:12px/g)||[]).length,1);
   assert.match(row,/<span class="app-player-history-identity"><span class="app-player-history-crest" aria-hidden="true"><\/span><span class="app-skeleton-bar" style="width:105px;height:12px"/);
-  assert.doesNotMatch(row,/fa-crest-loading|app-world-club-crest-placeholder/);
+  assert.doesNotMatch(row,/fc-crest-loading|app-world-club-crest-placeholder/);
  }
  assert.doesNotMatch(html,/data-player-history-(?:rows|title|heading|description|current)/);
  assert.doesNotMatch(html,/data-detail-view="history"[^>]*disabled/);

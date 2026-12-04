@@ -88,7 +88,7 @@
     crest.dataset.clubCrest=id;
     crest.setAttribute("aria-hidden","true");
     // Reserve a blank slot before initial rows paint or the image renderer loads.
-    if(Object.hasOwn(window.faClubCrests||{},id))crest.dataset.clubCrestPending="true";
+    if(Object.hasOwn(window.fcClubCrests||{},id))crest.dataset.clubCrestPending="true";
     return crest;
   }
 
@@ -1385,7 +1385,7 @@
     });
     document.getElementById("division-detail-name").textContent=definition.name;
     document.getElementById("app-competition-capacity").textContent=String(definition.capacity);
-    window.faClubCrests=manifest.clubCrests;
+    window.fcClubCrests=manifest.clubCrests;
     let suppliedMobile;
     if(division){
     // Only standings are enhanced; the original inline logo DOM is never replaced.
@@ -1407,7 +1407,7 @@
     tier.textContent = division.tier === 1 ? "First division" : "Second division";
     document.getElementById("app-competition-capacity").textContent = String(division.capacity);
     document.getElementById("app-competition-level").textContent = String(division.tier);
-    window.faClubCrests=manifest.clubCrests;
+    window.fcClubCrests=manifest.clubCrests;
     const tbody = document.getElementById("app-standings-body");
     const mobile = createMobileStandings();
     suppliedMobile=mobile;

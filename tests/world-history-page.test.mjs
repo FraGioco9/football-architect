@@ -404,7 +404,7 @@ test('#581: first paint and Debug transitions preserve accurately aligned skelet
  const rows=[...rendered.matchAll(/class="fc-world-history-skeleton-row fc-world-history-row"/g)];
  assert.equal(rows.length,18,'authoritative archive has 18 competitions in one completed season');
  assert.equal((rendered.match(/fc-world-history-skeleton-logo/g)||[]).length,18);
- assert.equal((rendered.match(/app-world-club-crest-placeholder fa-crest-loading fc-world-history-club-crest/g)||[]).length,18);
+ assert.equal((rendered.match(/app-world-club-crest-placeholder fc-crest-loading fc-world-history-club-crest/g)||[]).length,18);
  assert.match(rendered,/fc-world-history-skeleton fc-world-history-season"[^>]*aria-hidden="true"/);
  assert.match(css,/\.fc-world-history-skeleton-logo\{width:40px;height:40px\}/,'competition logo skeleton exactly matches 40px real logo');
  assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'History uses the shared club crest skeleton');
@@ -444,8 +444,8 @@ test("#753: club skeleton uses the site's neutral circular crest loading primiti
  assert.doesNotMatch(html,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in HTML');
  assert.doesNotMatch(renderer,/fc-world-history-skeleton-crest/,'no custom rectangle skeleton remains in template');
  assert.doesNotMatch(css,/fc-world-history-skeleton-crest/,'no obsolete custom crest styling remains');
- assert.equal((renderer.match(/class="app-world-club-crest-placeholder fa-crest-loading fc-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
- assert.match(shared,/\.app-world-club-crest-placeholder\.fa-crest-loading::before,/,
+ assert.equal((renderer.match(/class="app-world-club-crest-placeholder fc-crest-loading fc-world-history-club-crest" aria-hidden="true"/g)||[]).length,18);
+ assert.match(shared,/\.app-world-club-crest-placeholder\.fc-crest-loading::before,/,
   'reuse existing loading style from Standings, Clubs, Fixtures and Stats');
  assert.match(shared,/border-radius:50%;\s*clip-path:none;background:var\(--fc-crest-skeleton-fill\)/,
   'shared crest placeholder remains circular and neutral');

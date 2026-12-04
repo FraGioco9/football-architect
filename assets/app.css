@@ -850,16 +850,16 @@ html .app-world-club-crest-placeholder[data-club-crest-loaded="true"]{border-col
    Fixtures and Stats. Geometry is set by each containing slot. */
 /* This loading token is independent of the responsive postseason bracket rules. */
 :root{--fc-crest-skeleton-fill:color-mix(in srgb,var(--muted) 12%,var(--surface))}
-.app-world-club-crest-placeholder.fa-crest-loading,
+.app-world-club-crest-placeholder.fc-crest-loading,
 #competition-panel-fixtures .app-fixtures-skeleton-crest{display:grid;place-items:center}
-.app-world-club-crest-placeholder.fa-crest-loading::before,
-.app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-pending="true"]::before,
+.app-world-club-crest-placeholder.fc-crest-loading::before,
+.app-world-club-crest-placeholder.fc-crest-loading[data-club-crest-pending="true"]::before,
 #competition-panel-fixtures .app-fixtures-skeleton-crest::before{
  content:"";display:block;width:85%;height:auto;aspect-ratio:1;border-radius:50%;
  clip-path:none;background:var(--fc-crest-skeleton-fill);opacity:1;
 }
-.app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-loaded="true"]::before{display:none}
-.app-world-club-crest-placeholder.fa-crest-loading[data-club-crest-fallback="true"]::before{
+.app-world-club-crest-placeholder.fc-crest-loading[data-club-crest-loaded="true"]::before{display:none}
+.app-world-club-crest-placeholder.fc-crest-loading[data-club-crest-fallback="true"]::before{
  display:block;width:85%;height:90%;aspect-ratio:auto;border-radius:0;
  clip-path:var(--fc-crest-shield-shape);background:var(--fc-crest-shield-fill);opacity:.78;
 }

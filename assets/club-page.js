@@ -121,7 +121,7 @@
    if(JSON.stringify(Object.keys(manifest.clubCrests).sort())!==JSON.stringify(ids)||ids.some(id=>manifest.clubCrests[id]!==expectedCrests[id]))
     throw Error('Incompatible canonical Club crest catalogue');
   }
-  window.faClubCrests=manifest.clubCrests;
+  window.fcClubCrests=manifest.clubCrests;
   own(()=>{rosterMenuEvents?.abort();rosterStatActive?.removeAttribute('aria-describedby');rosterStatTip?.remove();});
   // Move already-loaded crest hosts rather than tearing down images on navigation,
   // locale changes or a sporting summary refresh. Match within the relevant panel:

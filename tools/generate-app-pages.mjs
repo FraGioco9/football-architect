@@ -95,14 +95,14 @@ const inlineCountryFlag = (country, id = null) => {
  // Keep original SVG defs and masks inside their own coordinate system.
  const inner=svg.slice(svg.indexOf(">")+1,svg.lastIndexOf("</svg>")).replace(/(<mask\b[^>]*>\s*<rect\b[^>]*?)\s+rx="[^"]+"\s+ry="[^"]+"/,'$1 rx="0" ry="0"')
   .replace(/(?:ns1|xlink):href=/g,'href=')
-  .replace(/id="([^"]+)"/g,(_,id)=>'id="fa-'+code+'-'+id+'"')
-  .replace(/url\(#([^)]+)\)/g,(_,id)=>'url(#fa-'+code+'-'+id+')')
-  .replace(/href="#([^"]+)"/g,(_,id)=>'href="#fa-'+code+'-'+id+'"');
+  .replace(/id="([^"]+)"/g,(_,id)=>'id="fc-'+code+'-'+id+'"')
+  .replace(/url\(#([^)]+)\)/g,(_,id)=>'url(#fc-'+code+'-'+id+')')
+  .replace(/href="#([^"]+)"/g,(_,id)=>'href="#fc-'+code+'-'+id+'"');
  const identity=(id?'id="'+id+'" ':"");
  return '<span class="app-world-flag-frame" aria-hidden="true">'+
   '<svg class="app-world-flag" '+identity+'aria-hidden="true" focusable="false" width="25" height="20" viewBox="0 0 5 4" xmlns="http://www.w3.org/2000/svg">'+
-  '<defs><clipPath id="fa-competition-flag-'+code+'"><rect width="5" height="4" rx="0.625" ry="0.625"/></clipPath></defs>'+
-  '<g clip-path="url(#fa-competition-flag-'+code+')"><svg x="0" y="0" width="5" height="4" viewBox="'+originalViewBox+'" preserveAspectRatio="none">'+inner+'</svg></g></svg></span>';
+  '<defs><clipPath id="fc-competition-flag-'+code+'"><rect width="5" height="4" rx="0.625" ry="0.625"/></clipPath></defs>'+
+  '<g clip-path="url(#fc-competition-flag-'+code+')"><svg x="0" y="0" width="5" height="4" viewBox="'+originalViewBox+'" preserveAspectRatio="none">'+inner+'</svg></g></svg></span>';
 };
 const indexContent = function indexContent(){
  const displayCountryOrder=["IT","ENG","ES","DE","FR","PT","NL","BR"];
@@ -416,7 +416,7 @@ for(const output of clubOutputs({template,replacements:worldPageReplacements(),c
    const code=countryId==='ENG'?'gb-eng':countryId.toLowerCase();
    const svg=inlineCountryFlag(countryById[countryId]);
    const content=svg.slice(svg.indexOf(">",svg.indexOf("<svg"))+1,svg.lastIndexOf("</svg>"));
-   return '<symbol id="fa-directory-flag-'+code+'" viewBox="0 0 5 4">'+content+'</symbol>';
+   return '<symbol id="fc-directory-flag-'+code+'" viewBox="0 0 5 4">'+content+'</symbol>';
   }).join('')+'</defs></svg>';
  const firstPaintCards="<div class=\"nav01-card nav01-skeleton-card\" aria-hidden=\"true\"><span class=\"nav01-crest nav01-skeleton-crest\"><span class=\"nav01-skeleton-crest-disc\"></span></span><span class=\"nav01-skeleton-copy\"><strong class=\"nav01-skeleton-name\"><span class=\"nav01-skeleton-bar nav01-skeleton-name-bar\"></span></strong><small class=\"nav01-club-location nav01-skeleton-location\"><span class=\"nav01-skeleton-bar nav01-skeleton-flag\"></span><span class=\"nav01-skeleton-bar nav01-skeleton-city\"></span></small></span></div>".repeat(16);
  const filteredFirstPaint=content.replace('<div class="nav01-grid" aria-busy="true">',directoryFlagSprite+'<div class="nav01-grid" aria-busy="true">')
@@ -489,7 +489,7 @@ writeOutput("assets/match-public-context.mjs",renderMatchPublicContext(clubData,
  html=html.replace('<title>Players — Football Conductor</title>','<title>Match — Football Conductor</title>')
   .replace('  <script src="/assets/players-directory.js" defer></script>','  <script src="/assets/match-detail.js" defer></script>')
   .replace('  <script src="/assets/players-nationality-tooltip.js" defer></script>\n','')
-  .replace('</head>',`  <script>window.faClubCrests=${JSON.stringify(Object.keys(clubCrestAssets().catalog).sort())};</script>\n  <script src="/assets/club-crests.js" defer></script>\n  <link rel="stylesheet" href="/assets/match-detail.css">\n</head>`)
+  .replace('</head>',`  <script>window.fcClubCrests=${JSON.stringify(Object.keys(clubCrestAssets().catalog).sort())};</script>\n  <script src="/assets/club-crests.js" defer></script>\n  <link rel="stylesheet" href="/assets/match-detail.css">\n</head>`)
   .replace('const selected=onPlayers?',"const selected=path.startsWith('/matches/')?null:onPlayers?");
  writeOutput("matches/_shared/index.html",html);
 }

@@ -294,7 +294,7 @@
   function identity(id,home,game){
     const club=clubs.get(id),name=participantName(id,game,home);
     const item=element('span','app-fixture-club'+(home?' app-fixture-home':'')+(!club?' app-fixture-club-pending':''));
-    const crest=element('span','app-world-club-crest-placeholder'+(club?' fa-crest-loading':''));
+    const crest=element('span','app-world-club-crest-placeholder'+(club?' fc-crest-loading':''));
     if(club){crest.dataset.clubCrest=rules.clubKey(club);crest.setAttribute('aria-hidden','true');}
     const label=element(club?'a':'span','app-fixture-name'+(club?' app-world-standing-club-link':''));
     label.setAttribute('aria-label',name.full);

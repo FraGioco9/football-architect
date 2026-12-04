@@ -416,13 +416,13 @@ test('CLUBS-CREST: shield fallback is only shown for absent or failed crest asse
 });
 test('PAGE-LOAD-04 B02: Club and Fixtures reuse the standings circular crest loading primitive',()=>{
  const shell=read('clubs/_shared/index.html'),styles=read('assets/app.css'),club=read('assets/club-model.js');
- assert.match(shell,/club-crest fa-crest-loading/,'anonymous Club header reserves a shared circular crest');
- assert.match(club,/club-crest fa-crest-loading/,'hydrated Club header keeps the loading slot');
+ assert.match(shell,/club-crest fc-crest-loading/,'anonymous Club header reserves a shared circular crest');
+ assert.match(club,/club-crest fc-crest-loading/,'hydrated Club header keeps the loading slot');
  assert.match(styles,/--fc-crest-skeleton-fill/,'shared token defines the circle');
  assert.match(styles,/app-fixtures-skeleton-crest::before/,'Fixtures uses the same primitive');
- assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fa-crest-loading':''"),
+ assert.ok(read('assets/competition-fixtures.js').includes("app-world-club-crest-placeholder'+(club?' fc-crest-loading':''"),
   'loaded Fixtures enable the shared circle only for known club crests');
- assert.match(read('assets/club-crests.js'),/fa-crest-loading/,'missing crests fall back to a shield only on confirmed absence');
+ assert.match(read('assets/club-crests.js'),/fc-crest-loading/,'missing crests fall back to a shield only on confirmed absence');
 });
 test('PAGE-LOAD-04 B02: Club History renders only verified seasons without guessed records',async()=>{
  const {default:model}=await import('../assets/club-model.js');
@@ -1006,7 +1006,7 @@ test('NAV-PERSIST-01 Club Detail aborts held identity and profile reads and fenc
  const reply=path=>({ok:true,json:async()=>{jsonReads.push(path);throw Error('stale payload must never be parsed')}});
  for(const req of requests.slice())req.resolve(reply(req.path));
  await new Promise(resolve=>setImmediate(resolve));
- assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.faClubCrests,undefined);
+ assert.equal(jsonReads.length,0);assert.equal(document.title,'Destination');assert.equal(window.fcClubCrests,undefined);
  dispose();dispose();assert.equal(requests[0].opts.signal.aborted,true);
  const next=window.fcMountClubDetail({});
  assert.equal(requests.length,4);assert.equal(requests[3].path,'/clubs/_profiles/IT-2.json');
