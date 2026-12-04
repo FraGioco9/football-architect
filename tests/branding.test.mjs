@@ -944,6 +944,7 @@ test('semantic namespace review covers case, fragments, encoded separators and f
  const {join}=await import('node:path');
  const {execFileSync}=await import('node:child_process');
  const root=mkdtempSync(join(tmpdir(),'fc-brand-semantic-'));
+ const git=(...args)=>execFileSync('git',['-C',root,...args],{encoding:'utf8'});
  const lower='f'+'a', mixed='F'+'a', upper='F'+'A', first='Football', second='Architect';
  try{
   git('init','-q');
