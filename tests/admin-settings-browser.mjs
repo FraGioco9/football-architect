@@ -1378,7 +1378,7 @@ try{
     assert.equal(r.request().method(),'GET');
     const q=new URL(r.request().url()).searchParams;reads.push(q.toString());if(hold)await gate;
     if(denied)return ok(r,{error:{code:'permission_denied'}},403);
-    return ok(r,{finance:false,total:2,nextCursor:null,rows:[{source:'operation',id:'audit-row-001',occurredAt:1770000000,category:'calendar',operation:'advance-admin-calendar-v1',outcome:'completed',player:null},{source:'operation',id:'audit-row-002',occurredAt:1769999999,category:'players',operation:'sign-opening-slot-v1',outcome:'completed',player:{id:59001,name:'Luca Rossi'}}]});
+    return ok(r,{finance:false,total:2,nextCursor:null,rows:[{source:'operation',id:'audit-row-001',occurredAt:1770172800,category:'calendar',operation:'advance-admin-calendar-v1',outcome:'completed',player:null},{source:'operation',id:'audit-row-002',occurredAt:1769999999,category:'players',operation:'sign-opening-slot-v1',outcome:'completed',player:{id:59001,name:'Luca Rossi'}}]});
    });
    await page.goto('http://app.localhost:2000/admin/audit',{waitUntil:'domcontentloaded'});
    const root=page.locator('[data-admin-audit]'),category=page.locator('[aria-controls="admin-audit-dropdown-0"]'),operation=page.locator('[aria-controls="admin-audit-dropdown-1"]');
@@ -1433,10 +1433,9 @@ try{
    assert.equal(reads.at(-1),'');assert.equal(new URL(page.url()).search,'');
    for(const name of ['category','operation','from','to','id'])assert.equal(await root.locator('[name="'+name+'"]').inputValue(),'');
    assert.equal(await root.locator('[data-audit-page]').innerText(),'Page 1 of 1');
-   const localePairs=[['it','it-IT'],['de','de-DE'],['es','es-ES'],['fr','fr-FR'],['en','en-GB']];
-   for(const [language,locale] of localePairs){
+   for(const language of ['it','de','es','fr','en']){
     await page.evaluate(value=>{document.documentElement.lang=value},language);
-    const expected=await page.evaluate(l=>new Intl.DateTimeFormat(l,{day:'2-digit',month:'2-digit',year:'numeric',timeZone:'UTC'}).format(new Date(1770000000*1000)),locale);
+    const expected='04/02/2026';
     assert.equal(await root.locator('[data-audit-rows] tr').first().locator('td:first-child span').first().innerText(),expected);
    }
    denied=true;await root.locator('[data-audit-refresh]').click();

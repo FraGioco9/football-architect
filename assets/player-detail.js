@@ -448,12 +448,12 @@
  }
  function contractSignedDate(signedAt,locale,compact){
   const timestamp=new Date(signedAt);
-  if(!compact)return new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp);
+  if(!compact)return new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
   const trigger=document.createElement('button');trigger.type='button';
   trigger.className='app-player-stats-header-trigger app-player-contract-date-trigger';
-  trigger.textContent=new Intl.DateTimeFormat(locale,{dateStyle:'medium'}).format(timestamp);
+  trigger.textContent=new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp);
   trigger.dataset.contractTime=new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp);
-  trigger.setAttribute('aria-label',new Intl.DateTimeFormat(locale,{dateStyle:'medium',timeStyle:'short'}).format(timestamp));
+  trigger.setAttribute('aria-label',new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{timeStyle:'short'}).format(timestamp));
   trigger.addEventListener('click',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('focus',()=>showContractTimeTooltip(trigger));
   trigger.addEventListener('blur',hideContractTimeTooltip);
@@ -554,7 +554,7 @@
   const season=valid(value.season,value.dateSource==='creation'?0:1,1000000000)?seasonLabel+' '+value.season:'—';
   const age=valid(value.age,16,40)?' ('+value.age+')':'';
   const timestamp=valid(value.occurredAt,1,8640000000000)?new Date(value.occurredAt*1000):null;
-  return {summary:season+age,timestamp:timestamp?new Intl.DateTimeFormat(locale,{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(timestamp):null};
+  return {summary:season+age,timestamp:timestamp?new Intl.DateTimeFormat('en-GB',{day:'2-digit',month:'2-digit',year:'numeric'}).format(timestamp)+', '+new Intl.DateTimeFormat(locale,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(timestamp):null};
  }
  function renderCareer(){
   if(preview)return;
