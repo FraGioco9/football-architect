@@ -15,6 +15,7 @@ import {prepareOrderedCutoffChain} from '../src/ordered-cutoff-chain.ts';
 import {prepareOrderedDailyOrderPin as pin} from '../src/ordered-contract-operation-fence.ts';
 import {ordinaryWriterReviewGzip} from './fixtures/ordinary-writer-review.ts';
 import {checkpointFactFences} from './fixtures/checkpoint-history-fences.ts';
+import {emptyReceiptParentReview} from './fixtures/receipt-pair.ts';
 
 const approvedDigest='e0d1b969a7920eaa5c59cec19ce2ada6c690ca11f2774491ead374a50ee8678b';
 async function exactReviewStatements(){
@@ -29,10 +30,13 @@ async function exactReviewStatements(){
 // Owner-approved isolated review only. Full repository migration chain,
 // including 0061/0062; synthetic S1/D33 coordinates, NOT a certified sporting
 // history or actual opening world. The review SQL is not an active migration.
-test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
+for(const reverse of [false,true])test('PC-F1 exact ordinary writer review on disposable native D1'+(reverse?' with reverse deferred receipt FK':''),async()=>{
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
+ // Same full writer suite on untouched and proposed empty-parent schemas.
+ // Install only in this isolated DB before any epoch/ordered fact exists.
+ if(reverse)await db.batch(emptyReceiptParentReview.map(s=>db.prepare(s)));
  const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const batch=crypto.randomUUID(),agentA=crypto.randomUUID(),agentB=crypto.randomUUID(),now=1800000000,h='a'.repeat(64);
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
@@ -134,6 +138,19 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  const digest=await canonicalHash(malformed);
  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectUnchanged(()=>raw(candidate,late,mode,malformed,digest));
  await rejectUnchanged(()=>db.batch([...candidate.statements,abortUnless(db,'SELECT 1 WHERE 0',[])]));
+ if(reverse){
+  // Fault injection: remove the exact INSERT-owned writer in the same
+  // transaction as a valid raw receipt. No caller postcondition is used:
+  // the reverse deferred FK alone must reject the incomplete commit.
+  const writerBefore=await rows("SELECT sql FROM sqlite_master WHERE name='pc_review_apply'");
+  expect(writerBefore).toHaveLength(1);
+  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+   const receipt=db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,candidate.result.operationOrder,late.operationKey,candidate.requestHash,candidate.result.observedTick,candidate.result.worldRevision,time,candidate.result.kind,JSON.stringify(candidate.result),candidate.resultDigest);
+   await rejectUnchanged(()=>db.batch([db.prepare('DROP TRIGGER pc_review_apply'),receipt]));
+   expect(await rows("SELECT sql FROM sqlite_master WHERE name='pc_review_apply'")).toEqual(writerBefore);
+  }
+  expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
+ }
  expect(await count('player_contract_clock_operations')).toBe(9);
  expect(await count('pc_clock_fact_obligations')).toBe(9);
  expect(await count('pc_clock_fact_completions')).toBe(9);
@@ -222,5 +239,5 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  expect(await rows('SELECT * FROM economic_transactions ORDER BY id')).toEqual(journal);
  expect(await count('payroll_canonical_proofs')).toBe(0);
  expect(await count('player_contract_day_cutoffs')).toBe(33);
- console.log('PC_F1_I54_EXACT_ORDINARY_REVIEW',JSON.stringify({digest:approvedDigest,statements:sql.length,ordinaryKinds:8,operations:9,cutoffs:33,historyFenceTriggers:fenceSql.length,worldUnchanged:true,journalUnchanged:true,reviewOnly:true}));
+ console.log('PC_F1_I54_EXACT_ORDINARY_REVIEW',JSON.stringify({digest:approvedDigest,statements:sql.length,ordinaryKinds:8,operations:9,cutoffs:33,historyFenceTriggers:fenceSql.length,reverseDeferredReceiptFK:reverse,worldUnchanged:true,journalUnchanged:true,reviewOnly:true}));
 },90000);
