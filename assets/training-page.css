@@ -33,3 +33,21 @@
 .training-draft-status{margin:12px 0;color:var(--muted)}
 @media(max-width:800px){.training-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:420px){.training-group{padding:8px}.training-table{font-size:.75rem}.training-table .training-positions-col{width:23%}.training-table .training-move-col{width:58px}.training-table .training-grip-col{width:18px}.training-grip{width:18px}.training-control{padding:4px}}
+
+/* D13-I05: one roster table; overlays never expand its rows. */
+.training-individual-toolbar{display:flex;align-items:center;min-height:36px;margin:10px 0}
+.training-individual-table .training-target-col{width:36%}
+.training-individual-table .training-positions-col{width:22%}
+.training-individual-table .training-age-col{width:40px}
+.training-sort{border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;text-align:inherit;padding:0;max-width:100%;overflow-wrap:anywhere}
+.training-sort-indicator{white-space:nowrap}
+.training-individual-control{width:100%;z-index:auto}
+.training-individual-control:has([aria-expanded=true]){z-index:45}
+.training-individual-control .language-trigger{box-sizing:border-box;width:100%;min-width:0;min-height:32px;height:32px;padding:4px 8px;gap:4px;font-size:inherit}
+.training-target-label{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.training-individual-control .language-menu{width:max(100%,180px);min-width:0;max-width:min(280px,85vw);text-align:left}
+.training-individual-menu[data-menu-placement=above]{top:auto;bottom:calc(100% + 6px)}
+.training-individual-menu .language-option{min-height:34px;padding:6px 8px;font-size:.8rem}
+.training-individual-menu .language-option[aria-disabled=true]{opacity:.5;cursor:default;background:transparent}
+.training-choice-heading{font-size:.75rem;font-weight:650;color:var(--muted);padding:6px 8px 2px}
+@media(max-width:420px){.training-individual-table .training-target-col{width:39%}.training-individual-table .training-positions-col{width:20%}.training-individual-table .training-age-col{width:28px}.training-individual-table .training-flag-col{width:24px}.training-individual-control .language-trigger{padding:3px 4px;gap:2px}.training-individual-menu .language-option{min-height:40px}}

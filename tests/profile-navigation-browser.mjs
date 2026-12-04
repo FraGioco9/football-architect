@@ -870,7 +870,7 @@ try{
   const programs=['General Training','Goalkeeping','Defending','Midfield Play','Attacking','Ball Control','Passing','Crossing','Finishing','Aerial Play','Defensive Duels','Tactical Awareness','Decision Making','Playing Under Pressure','Defensive Organisation','Speed Training','Strength Training','Endurance Training','Agility Training','Shot Stopping','Handling','Goalkeeping Positioning','Aerial Command'].map((id,i)=>({id,category:i===0?'general':i<5?'department':i<11?'technical':i<15?'mental_tactical':i<19?'physical':'goalkeeping',targetType:i===0?'natural_position':'attributes',attributes:i===0?[]:['passing']}));
   const configuration={status:'ready',groups:ids.map((id,i)=>({id,name:names[i],program:programs[i+1].id,permanent:true})),assignments:[{playerId:42,groupId:'forwards',individual:{mode:'Position',position:'ST'}}]};
   await page.route('**/api/player/permissions',r=>r.fulfill({json:{permissions:[],clubAuthority:{status:'available',clubKey:'IT-1',capabilities:['roster','training']}}}));
-  await page.route('**/api/player/clubs/*/training',r=>{reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({json:{clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],attributes:{}}],catalog:{programs}}})});
+  await page.route('**/api/player/clubs/*/training',r=>{reads++;assert.equal(r.request().method(),'GET');return mode==='denied'?r.fulfill({status:403,json:{error:{code:'training_access_denied'}}}):r.fulfill({json:{clubKey:'IT-1',authority:{canRead:true,canEdit:mode==='write'},version:{token:'a'.repeat(64),worldEpoch:'b'.repeat(64)},session:{status:'available',nextSession:{season:1,day:8},changesApplyFrom:{season:1,day:8}},configuration,roster:[{id:42,displayName:'Synthetic Player',nationality:'ITA',age:20,primaryPosition:'ST',secondaryPositions:['RW'],attributes:{"passing":99,"technique":50,"dribbling":50,"shooting":84,"crossing":50,"tackling":50,"marking":50,"heading":50,"vision":50,"positioning":50,"decisions":50,"composure":50,"speed":50,"strength":50,"stamina":50,"agility":50,"gk_reflexes":50,"gk_handling":50,"gk_positioning":50,"gk_aerial":50}}],catalog:{programs}}})});
   await page.goto('http://app.localhost:2000/dashboard');
   const nav=page.locator('[data-training-authority-link]');await nav.waitFor();
   assert.match(await nav.getAttribute('href'),/\/clubs\/it\/1\/training\?view=group/);
@@ -881,16 +881,28 @@ try{
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
   assert.equal(reads,1,'Group moves never call the API');
   await page.locator('[data-training-view="individual"]').click();
+  const target=page.locator('[data-individual-trigger="42"]');await target.waitFor();assert.match(await target.innerText(),/Position - ST/);
+  const row=page.locator('[data-individual-player="42"]'),height=await row.evaluate(el=>el.getBoundingClientRect().height);
+  await target.click();assert.equal(await page.locator('[data-menu-value="Focus:passing"]').getAttribute('aria-disabled'),'true');assert.equal(await page.locator('[data-menu-value="Position:CB"]').count(),0);
+  await page.locator('[data-menu-value="Focus:passing"]').click();assert.match(await target.innerText(),/Position - ST/);
+  await page.locator('[data-menu-value="Focus:shooting"]').click();assert.match(await target.innerText(),/Shooting \(84\)/);assert.equal(await row.evaluate(el=>el.getBoundingClientRect().height),height);
+  await page.locator('[data-training-individual-filter]').selectOption('Position');assert.equal(await row.count(),0);
+  await page.locator('[data-training-individual-filter]').selectOption('Focus');await row.waitFor();assert.equal(reads,1);
+  const sort=page.locator('[data-individual-sort="age"]');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'descending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'ascending');await sort.click();assert.equal(await sort.locator('..').getAttribute('aria-sort'),'none');
+  await target.focus();await target.press('Enter');assert.equal(await target.getAttribute('aria-expanded'),'true');await target.press('Escape');assert.equal(await target.getAttribute('aria-expanded'),'false');
   await page.locator('[data-training-view="group"]').click();
   await page.locator('[data-training-group="defenders"] [data-player-id="42"]').waitFor();
+  await page.locator('[data-training-view="individual"]').click();await target.waitFor();assert.match(await target.innerText(),/Shooting \(84\)/);
+  await page.locator('[data-training-view="group"]').click();
   assert.equal(reads,1,'Subview switches keep the shared in-memory draft');
   page.on('dialog',dialog=>dialog.accept());
   mode='read';await page.reload();await page.locator('[data-training-group="forwards"] [data-player-id="42"]').waitFor();
   assert.equal(await page.locator('[data-training-readonly]').isVisible(),true);
   assert.equal(await page.locator('[data-training-grid] select').count(),0);
   assert.equal(await page.locator('.training-grip').count(),0);
+  await page.locator('[data-training-view="individual"]').click();await page.locator('[data-individual-player="42"]').waitFor();assert.equal(await page.locator('[data-individual-trigger]').count(),0);assert.match(await page.locator('[data-individual-player="42"]').innerText(),/Position - ST/);
   mode='denied';await page.reload();await page.locator('[data-training-status]').filter({hasText:'Access denied'}).waitFor();
-  assert.equal(await page.locator('[data-player-id="42"]').count(),0);
+  assert.equal(await page.locator('[data-player-id="42"],[data-individual-player="42"]').count(),0);
   assert.equal(await page.locator('[data-training-authority-link]').count(),0);checks++;
  }finally{await trainingContext.close()}
  console.log('Profile sidebar browser matrix PASS: '+checks+' cases');

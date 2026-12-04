@@ -1,6 +1,6 @@
-/** D13-I04 Group view. No POST or browser persistence until shared I06 Save
+/** D13-I04/I05 Group and Individual views. No POST or browser persistence until shared I06 Save
  * and assisted conflict handling. The server alone determines permission. */
-import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows} from './training-group-model.mjs';
+import {PERMANENT_GROUPS,trainingSubview,createTrainingDraft,groupDraftDirty,editGroupDraft,trainingGroupRows,individualChoices,editIndividualDraft,individualKey,trainingIndividualRows,nextIndividualSort} from './training-group-model.mjs';
 import './routes-registry.js';
 const host=document.getElementById('training-page');
 const locale=()=>['en','de','es','fr','it'].includes(document.documentElement.lang)?document.documentElement.lang:'en';
@@ -14,6 +14,18 @@ const values={
 };
 const labels={en:['Goalkeepers','Defenders','Midfielders','Forwards'],it:['Portieri','Difensori','Centrocampisti','Attaccanti'],de:['Torhüter','Verteidiger','Mittelfeldspieler','Stürmer'],es:['Porteros','Defensas','Centrocampistas','Delanteros'],fr:['Gardiens','Défenseurs','Milieux','Attaquants']};
 const w=key=>values[locale()][keys.indexOf(key)]??key;
+const individualWords={en:['Individual Training','All','Position','Focus','Mental','No matching players'],it:['Allenamento individuale','Tutti','Posizione','Focus','Mentale','Nessun giocatore corrispondente'],de:['Einzeltraining','Alle','Position','Fokus','Mental','Keine passenden Spieler'],es:['Entrenamiento individual','Todos','Posición','Enfoque','Mental','No hay jugadores coincidentes'],fr:['Entraînement individuel','Tous','Poste','Cible','Mental','Aucun joueur correspondant']};
+const attributeKeys=['speed','strength','stamina','agility','passing','technique','dribbling','shooting','crossing','tackling','marking','heading','vision','positioning','decisions','composure','gk_reflexes','gk_handling','gk_positioning','gk_aerial'];
+const attributeWords={
+ en:'Speed|Strength|Stamina|Agility|Passing|Technique|Dribbling|Shooting|Crossing|Tackling|Marking|Heading|Vision|Positioning|Decisions|Composure|Reflexes|Handling|Goalkeeping positioning|Aerial',
+ it:'Velocità|Forza|Resistenza|Agilità|Passaggio|Tecnica|Dribbling|Tiro|Cross|Contrasto|Marcatura|Colpo di testa|Visione|Posizionamento|Decisioni|Freddezza|Riflessi|Presa|Posizionamento portiere|Uscite alte',
+ de:'Tempo|Stärke|Ausdauer|Beweglichkeit|Passen|Technik|Dribbling|Schuss|Flanken|Zweikampf|Deckung|Kopfball|Übersicht|Stellungsspiel|Entscheidungen|Ruhe|Reflexe|Fangen|Torwart-Stellungsspiel|Luftraum',
+ es:'Velocidad|Fuerza|Resistencia|Agilidad|Pases|Técnica|Regate|Tiro|Centros|Entradas|Marcaje|Cabeceo|Visión|Colocación|Decisiones|Serenidad|Reflejos|Blocaje|Colocación del portero|Juego aéreo',
+ fr:'Vitesse|Force|Endurance|Agilité|Passes|Technique|Dribble|Tir|Centres|Tacles|Marquage|Jeu de tête|Vision|Placement|Décisions|Sang-froid|Réflexes|Prise de balle|Placement du gardien|Jeu aérien'
+};
+const iw=i=>individualWords[locale()][i];
+const attrLabel=key=>attributeWords[locale()].split('|')[attributeKeys.indexOf(key)]??key;
+const targetLabel=(p,target)=>target.mode==='Position'?iw(2)+' - '+target.position:attrLabel(target.attribute)+' ('+p.attributes[target.attribute]+')';
 const groupName=g=>g.permanent?labels[locale()][PERMANENT_GROUPS.indexOf(g.id)]:g.name;
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n};
 const button=(text,action)=>{const n=el('button','training-control',text);n.type='button';n.onclick=action;return n};
@@ -25,11 +37,13 @@ function mount(){
  const grid=host.querySelector('[data-training-grid]'),status=host.querySelector('[data-training-status]'),toolbar=host.querySelector('[data-training-toolbar]'),sessionLabel=host.querySelector('[data-training-session]'),readOnly=host.querySelector('[data-training-readonly]'),individual=host.querySelector('[data-training-individual]'),draftStatus=host.querySelector('[data-training-draft-status]');
  const clubKey=route?.kind==='club-training'?route.base.split('/').slice(-2).join('-').toUpperCase():null;
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',editor=null,drag=null,suspended=false;
+ let filter='all',sort=null,order='desc',individualLifetime=null;
  const dirty=()=>!!base&&!!draft&&groupDraftDirty(base,draft);
  const editable=()=>!suspended&&phase==='ready'&&snapshot?.authority?.canEdit===true;
- function clearPrivate(){snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
+ function clearPrivate(){individualLifetime?.abort();individualLifetime=null;snapshot=null;base=null;draft=null;editor=null;drag=null;grid.replaceChildren();toolbar.replaceChildren();draftStatus.replaceChildren();draftStatus.hidden=true;individual.replaceChildren();readOnly.hidden=true;sessionLabel.textContent='—';window.fcClubTrainingNavigation?.clear()}
  function localized(){
   for(const node of host.querySelectorAll('[data-training-label]'))if(node!==status)node.textContent=w(node.dataset.trainingLabel);
+  for(const node of host.querySelectorAll('[data-individual-heading]'))node.textContent=iw(0);
   for(const node of host.querySelectorAll('[data-training-group-label]'))node.textContent=labels[locale()][PERMANENT_GROUPS.indexOf(node.dataset.trainingGroupLabel)];
  }
  function updateTabs(){
@@ -59,17 +73,69 @@ function mount(){
  function render(){
   localized();const view=updateTabs();
   if(phase==='loading'){status.textContent=w('loading');return}
-  grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();
+  individualLifetime?.abort();individualLifetime=null;
+  grid.setAttribute('aria-busy','false');grid.replaceChildren();toolbar.replaceChildren();individual.replaceChildren();individual.setAttribute('aria-busy','false');
   status.textContent=phase==='ready'?'':w(phase);
   if(phase!=='ready'){if(phase!=='denied'&&phase!=='auth')status.append(' ',button(w('reload'),()=>void load()));else if(phase==='auth'){const a=el('a','app-link',w('auth'));a.href='/account/login';status.replaceChildren(a)}return}
   sessionLabel.textContent=sessionText(snapshot.session);readOnly.hidden=snapshot.authority.canEdit===true;
-  if(view==='individual')individual.textContent=w('individualPending');
+  if(view==='individual')renderIndividual();
   toolbar.append(el('span','training-group-count',draft.groups.length+' / 8 '+w('groups')));
   if(editable()&&draft.groups.length<8)toolbar.append(button(w('newGroup'),()=>{editor={type:'create',groupId:'custom-'+crypto.randomUUID(),name:''};render();host.querySelector('[data-training-name-input]')?.focus()}));
   if(editor?.type==='create'&&editable())toolbar.append(nameEditor(editor));
   if(view==='group')for(const entry of trainingGroupRows(draft,snapshot.roster,locale()))grid.append(groupCard(entry));
   draftStatus.hidden=!dirty();draftStatus.replaceChildren();
   if(dirty())draftStatus.append(w('unsaved')+' ',button(w('discard'),()=>{if(confirm(w('confirm')))void load()}));
+ }
+ function renderIndividual(){
+  individualLifetime=new AbortController();const signal=individualLifetime.signal;
+  const controls=el('div','training-individual-toolbar'),picker=select(iw(0));picker.dataset.trainingIndividualFilter='';
+  for(const [key,label] of [['all',iw(1)],['Position',iw(2)],['Focus',iw(3)]])picker.append(option(key,label));
+  picker.value=filter;picker.onchange=()=>{filter=picker.value;render();individual.querySelector('[data-training-individual-filter]')?.focus({preventScroll:true})};
+  controls.append(picker);individual.append(controls);
+  const table=el('table','training-table training-individual-table');table.setAttribute('aria-label',iw(0));
+  const head=el('thead'),header=el('tr');
+  for(const [key,label,cls] of [['nationality',w('nationality'),'training-flag-col'],['name',w('player'),''],['positions',w('positions'),'training-positions-col'],['age',w('age'),'training-age-col'],['individual',iw(0),'training-target-col']]){
+   const th=el('th',cls);th.scope='col';
+   if(key==='individual'){th.textContent=label}else{
+    th.setAttribute('aria-sort',sort===key?(order==='desc'?'descending':'ascending'):'none');
+    const control=button(key==='nationality'?'⚑':label,()=>{({sort,order}=nextIndividualSort(sort,order,key));render();individual.querySelector('[data-individual-sort="'+key+'"]')?.focus({preventScroll:true})});
+    control.className='training-sort';control.dataset.individualSort=key;control.setAttribute('aria-label',label);
+    if(sort===key)control.append(el('span','training-sort-indicator',order==='desc'?' ↓':' ↑'));th.append(control);
+   }header.append(th);
+  }
+  head.append(header);const tbody=el('tbody');
+  for(const {player:p,individual:target} of trainingIndividualRows(draft,snapshot.roster,filter,sort??'positions',order)){
+   const row=el('tr');row.dataset.individualPlayer=String(p.id);
+   const flagCell=el('td','training-flag-col'),flagCode=window.fcPlayersNationality?.flags?.[p.nationality];
+   if(flagCode){const img=el('img');img.src='/assets/flags/'+flagCode+'.svg';img.alt=window.fcPlayersNationality.name(p.nationality);img.title=img.alt;flagCell.append(img)}else flagCell.textContent=p.nationality;
+   const playerCell=el('td'),link=el('a','',p.displayName);link.href='/players/'+p.id;playerCell.append(link);
+   const targetCell=el('td','training-target-col');
+   if(editable()&&typeof window.fcBindCompetitionMenu==='function'){
+    const wrapper=el('div','language-control training-individual-control'),trigger=el('button','language-trigger training-individual-trigger'),menu=el('div','language-menu training-individual-menu');
+    trigger.type='button';trigger.dataset.individualTrigger=String(p.id);trigger.id='training-individual-trigger-'+p.id;trigger.value=individualKey(target);
+    trigger.setAttribute('role','combobox');trigger.setAttribute('aria-haspopup','listbox');trigger.setAttribute('aria-expanded','false');trigger.setAttribute('aria-label',iw(0)+' · '+p.displayName);
+    menu.id='training-individual-menu-'+p.id;menu.hidden=true;menu.setAttribute('role','listbox');menu.setAttribute('aria-labelledby',trigger.id);trigger.setAttribute('aria-controls',menu.id);
+    trigger.append(el('span','training-target-label',targetLabel(p,target)),el('span','training-target-chevron','⌄'));
+    const enabled=[];
+    for(const group of individualChoices(p)){
+     const section=el('div','training-choice-group'),label=group.category==='position'?iw(2):group.category==='mental'?iw(4):w(group.category);
+     section.setAttribute('role','group');section.setAttribute('aria-label',label);const heading=el('div','training-choice-heading',label);heading.setAttribute('aria-hidden','true');section.append(heading);
+     for(const choice of group.options){
+      const label=choice.target.mode==='Position'?choice.target.position:targetLabel(p,choice.target);
+      const item=el('div','language-option',label);item.id=menu.id+'-'+choice.key.replace(':','-');item.dataset.menuValue=choice.key;item.setAttribute('role','option');item.setAttribute('aria-selected',String(choice.key===trigger.value));
+      if(choice.disabled)item.setAttribute('aria-disabled','true');else enabled.push(item);
+      section.append(item);
+     }menu.append(section);
+    }
+    wrapper.append(trigger,menu);targetCell.append(wrapper);
+    window.fcBindCompetitionMenu(trigger,menu,enabled,key=>{
+     try{draft=editIndividualDraft(draft,p,key,editable());render();queueMicrotask(()=>individual.querySelector('[data-individual-trigger="'+p.id+'"]')?.focus({preventScroll:true}))}catch{status.textContent=w('invalid')}
+    },wrapper,{signal,fitViewport:true,boundary:document.querySelector('.fc-shell-content-scroll')});
+   }else targetCell.textContent=targetLabel(p,target);
+   row.append(flagCell,playerCell,el('td','training-positions-col',[p.primaryPosition,...p.secondaryPositions].join(', ')),el('td','training-age-col',String(p.age)),targetCell);tbody.append(row);
+  }
+  if(!tbody.children.length){const row=el('tr'),td=el('td','training-empty',iw(5));td.colSpan=5;row.append(td);tbody.append(row)}
+  table.append(head,tbody);individual.append(table);
  }
  function nameEditor(info){
   const form=el('form','training-name-editor'),input=el('input','training-control');input.dataset.trainingNameInput='';input.value=info.name;input.required=true;input.setAttribute('aria-label',w('name'));
@@ -141,7 +207,7 @@ function mount(){
  function clearDrag(){drag=null;highlight(null)}
  async function load(){
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
-  if(phase!=='loading')clearPrivate();phase='loading';grid.setAttribute('aria-busy','true');render();
+  if(phase!=='loading')clearPrivate();phase='loading';grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
   if(!clubKey){phase='unavailable';render();return}
   try{
    const response=await fetch('/api/player/clubs/'+clubKey+'/training',{credentials:'same-origin',cache:'no-store',signal});
@@ -151,7 +217,10 @@ function mount(){
    if(value?.clubKey!==clubKey||value.authority?.canRead!==true||!Array.isArray(value.roster)||value.roster.some(p=>!Array.isArray(p.secondaryPositions)||typeof p.nationality!=='string'||!Number.isSafeInteger(p.age)))throw Error('invalid authorization');
    window.fcClubTrainingNavigation?.accept(value);
    if(value.configuration?.status==='reconciliation_required'){phase='reconcile';clearPrivate();window.fcClubTrainingNavigation?.accept(value);render();return}
-   base=createTrainingDraft(value);draft=createTrainingDraft(value);snapshot=value;phase='ready';render();
+   const nextBase=createTrainingDraft(value);
+   const eligible=new Map(value.roster.map(p=>[p.id,individualChoices(p).flatMap(g=>g.options)]));
+   if(nextBase.assignments.some(a=>!eligible.get(a.playerId)?.some(o=>o.key===individualKey(a.individual)&&!o.disabled)))throw Error('invalid committed target');
+   base=nextBase;draft=createTrainingDraft(value);snapshot=value;phase='ready';render();
   }catch{if(mine===ticket&&!suspended){clearPrivate();phase='unavailable';render()}}
  }
  host.querySelector('[data-training-tabs]').addEventListener('click',e=>{

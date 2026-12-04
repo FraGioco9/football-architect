@@ -50,3 +50,45 @@ export function trainingGroupRows(draft,roster,locale='en'){
  const sorted=[...draft.groups].sort((a,b)=>{const ai=permanent.indexOf(a.id),bi=permanent.indexOf(b.id);return (ai<0?4:ai)-(bi<0?4:bi)});
  return sorted.map(group=>({group,players:draft.assignments.filter(a=>a.groupId===group.id).map(a=>players.get(a.playerId)).sort((a,b)=>(ranks.get(a.primaryPosition)??99)-(ranks.get(b.primaryPosition)??99)||collator.compare(a.displayName,b.displayName)||a.id-b.id)}));
 }
+
+/** Individual target choices from the exact authorized roster projection. */
+const attributes=Object.freeze({"technical":["passing","technique","dribbling","shooting","crossing","tackling","marking","heading"],"mental":["vision","positioning","decisions","composure"],"physical":["speed","strength","stamina","agility"],"goalkeeping":["gk_reflexes","gk_handling","gk_positioning","gk_aerial"]});
+const individualRanks=new Map([["GK",14],["RB",13],["RWB",12],["CB",11],["LWB",10],["LB",9],["DM",8],["RM",7],["CM",6],["LM",5],["RW",4],["AM",3],["LW",2],["ST",1]]);
+export function individualChoices(player){
+ require(Array.isArray(player.secondaryPositions)&&individualRanks.has(player.primaryPosition)&&player.secondaryPositions.every(p=>individualRanks.has(p)),'invalid_position');
+ const positions=[...new Set([player.primaryPosition,...player.secondaryPositions])];
+ return [{category:'position',options:positions.map(position=>({key:'Position:'+position,target:{mode:'Position',position},disabled:false}))},
+ ...Object.entries(attributes).map(([category,keys])=>({category,options:keys.map(attribute=>{
+  const value=player.attributes[attribute];
+  require(Number.isInteger(value)&&value>=0&&value<=99,'invalid_attribute');
+  return {key:'Focus:'+attribute,target:{mode:'Focus',attribute},value,disabled:value===99};
+ })}))];
+}
+
+export function editIndividualDraft(draft,player,key,canEdit){
+ require(canEdit===true,'read_only');
+ const match=draft.assignments.find(a=>a.playerId===player.id);
+ require(match,'invalid_member');
+ const choice=individualChoices(player).flatMap(g=>g.options).find(o=>o.key===key);
+ require(choice&&!choice.disabled,'invalid_individual_target');
+ return {groups:draft.groups,assignments:draft.assignments.map(a=>a===match?{...a,individual:{...choice.target}}:a)};
+}
+
+export function individualKey(target){return target.mode==='Position'?'Position:'+target.position:'Focus:'+target.attribute}
+
+export function trainingIndividualRows(draft,roster,filter='all',sort='positions',order='desc'){
+ require(['all','Position','Focus'].includes(filter)&&['nationality','name','positions','age'].includes(sort)&&['asc','desc'].includes(order),'invalid_view');
+ const players=new Map(roster.map(p=>[p.id,p]));
+ const value=p=>sort==='positions'?individualRanks.get(p.primaryPosition):sort==='name'?p.displayName:p[sort];
+ return draft.assignments.filter(a=>filter==='all'||a.individual.mode===filter).map(a=>({player:players.get(a.playerId),individual:a.individual})).sort((a,b)=>{
+  const x=value(a.player),y=value(b.player);
+  const c=typeof x==='number'&&typeof y==='number'?Math.sign(x-y):String(x).localeCompare(String(y),'en',{sensitivity:'base'});
+  return c?(order==='desc'?-1:1)*c:a.player.id-b.player.id;
+ });
+}
+
+export function nextIndividualSort(current,order,key){
+ if(current!==key)return {sort:key,order:'desc'};
+ if(order==='desc')return {sort:key,order:'asc'};
+ return {sort:null,order:'desc'};
+}
