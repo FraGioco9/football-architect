@@ -72,6 +72,8 @@
     "backend/tests/effective-player-contracts-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-evidence-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-ordinary-review-runtime.test.ts": "backend-runtime",
+    "backend/tests/ordered-contract-ordinary-reverse-runtime.test.ts": "backend-runtime",
+    "backend/tests/fixtures/ordinary-writer-runtime-review.ts": "support",
     "backend/tests/email-identity.test.ts": "backend-contract",
     "backend/tests/fixtures/daily-progression.ts": "support",
     "backend/tests/fixtures/opening-funding.ts": "support",
