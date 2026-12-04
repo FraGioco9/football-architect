@@ -311,30 +311,33 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-menu-list[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:rgba(41,116,91,.15)}
 html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-option[aria-selected=true]:not([data-active=true]):hover{background:#DCEEE4}
 
-/* Exact Players widths whenever the four identity columns and a readable
-   target fit. Compress only in a narrow content pane; never introduce a
-   horizontal scrollbar just to keep the desktop widths. */
-@media(min-width:721px){
+/* Size Individual against the actual pane, not the viewport/sidebar breakpoint.
+   Fluid columns keep the player and target usable on either side of 720px and
+   around 1024px; the original Players widths return on a sufficiently wide pane. */
+.training-individual-table{
+ --training-flag-col-width:clamp(28px,calc(4.3334cqi + 15px),54px);
+ --training-age-col-width:clamp(34px,calc(7.5cqi + 10.5px),78px);
+ --training-positions-col-width:clamp(52px,calc(24cqi - 16px),200px);
+ --training-target-col-width:clamp(118px,calc(32cqi + 24px),400px);
+ --training-name-col-width:min(248px,calc(100cqi - var(--training-flag-col-width) - var(--training-age-col-width) - var(--training-positions-col-width) - var(--training-target-col-width)));
+ --training-spacer-col-width:auto;
+}
+.training-individual-table :is(th,td){padding-inline:clamp(4px,1cqi,16px)}
+.training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
+.training-individual-table :is(th,td).training-age-col{padding-inline:2px}
+@container(max-width:720px){
+ .training-individual-table{font-size:13px}
+ .training-individual-table .training-menu-compact .language-trigger{font-size:12px;padding-inline:5px;gap:3px}
+}
+@container(max-width:390px){
+ .training-individual-table{font-size:12px}
+ .training-individual-table :is(th,td){padding-inline:4px}
+ .training-individual-table :is(th,td).training-age-col{padding-inline:2px}
+}
+@container(min-width:900px){
+ .training-individual-table{--training-flag-col-width:var(--app-players-flag-width);--training-age-col-width:var(--app-players-age-width);--training-positions-col-width:var(--app-players-positions-width);--training-name-col-width:var(--app-players-name-width)}
  .training-individual-table :is(th,td){padding-inline:16px}
- .training-individual-table :is(th,td).training-flag-col{padding-inline:8px}
- .training-individual-table :is(th,td).training-age-col{padding-inline:8px}
- @container(max-width:727px){
-  .training-individual-table{--training-flag-col-width:32px;--training-age-col-width:40px;--training-positions-col-width:clamp(76px,18%,140px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(168px,34%,240px)}
-  .training-individual-table :is(th,td){padding-inline:6px}
- }
-}
-@media(max-width:720px){
- .training-individual-table :is(th,td){padding-inline:7px}
- .training-individual-table :is(th,td).training-flag-col{padding-inline:4px}
- .training-individual-table :is(th,td).training-age-col{padding-inline:4px}
- @container(max-width:481px){
-  .training-individual-table{--training-flag-col-width:28px;--training-age-col-width:32px;--training-positions-col-width:clamp(52px,17%,80px);--training-name-col-width:auto;--training-spacer-col-width:0px;--training-target-col-width:clamp(128px,45%,200px)}
-  .training-individual-table :is(th,td){padding-inline:4px}
- }
-}
-@media(max-width:420px){
- .training-individual-table :is(th,td){padding-inline:6px}
- @container(max-width:481px){.training-individual-table :is(th,td){padding-inline:4px}}
+ .training-individual-table :is(th,td).training-flag-col,.training-individual-table :is(th,td).training-age-col{padding-inline:8px}
 }
 
 /* Success replaces the Saving indicator without changing the action grid. */
@@ -346,8 +349,6 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
 .training-dialog-error{color:var(--danger,#d94f4f)}
 #training-page :is(button,[role=option],.training-dialog a){touch-action:manipulation}
 @media(max-width:720px){
- .training-full-label{display:none}
- .training-mobile-label{display:inline}
  .training-table .training-positions-col,.training-table .training-age-col{font-variant-numeric:tabular-nums;white-space:nowrap}
  .training-table .training-positions-col .fa-positions-layout{gap:4px}
  .training-table .training-positions-col .fa-positions-more{touch-action:manipulation}
@@ -457,3 +458,31 @@ html[data-theme="light"] .training-menu-list[data-pointer-scrolling] .language-o
  .training-dialog.is-closing .training-dialog-panel,.training-dialog-panel.app-search-panel,
  .fa-positions-popup[data-training-tooltip],.fa-positions-popup[data-training-tooltip].is-closing{animation:none!important}
 }
+
+/* Compact copy follows the available table width. Keep abbreviated names on
+   mobile even when Group has a single, relatively wide card. */
+@container(max-width:720px){
+ .training-individual-table .training-full-label{display:none}
+ .training-individual-table .training-mobile-label{display:inline}
+}
+@container(max-width:440px){
+ .training-group .training-full-label{display:none}
+ .training-group .training-mobile-label{display:inline}
+}
+@media(max-width:720px){
+ .training-group .training-full-label{display:none}
+ .training-group .training-mobile-label{display:inline}
+}
+
+/* Reserve room below the baseline inside every ellipsis box. Do not clip
+   descenders or underline decoration to a font-height-sized flex item.
+   Row heights, trigger hitboxes and popup overflow remain unchanged. */
+.training-table :is(.training-player-name,.training-positions-text,.training-heading-text,.training-readonly-target,.training-target-label,.fa-positions-visible),
+.training-menu-control .training-target-label{
+ box-sizing:border-box;line-height:1.45;padding-block:2px;
+}
+.training-table .training-player-name{line-height:1.45}
+.training-sort.app-players-sort-button{align-items:center;line-height:1.4}
+.training-table .training-age-col .training-sort .training-heading-text{max-width:calc(100% - 10px)}
+.training-table .training-positions-col{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.training-table .training-target-col .training-heading-text{margin-inline-start:auto}
