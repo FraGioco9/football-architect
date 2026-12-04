@@ -120,8 +120,24 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await plot.locator('.is-inspected[data-progression-point="start"]').count(),2);
    assert.equal(await tip.locator('.app-progression-tip-time').first().isVisible(),false);
    assert.equal(await tip.locator('.app-progression-tip-date').count(),0);
+   // Keyboard inspection replaces the tooltip entries. Wait for the new
+   // visible, accessible entry and the corresponding inspected SVG point,
+   // not the old card or an intermediate paint of the replacement.
+   const expectInspectedTitle=async(key,kind,title)=>{
+    const inspected=plot.locator('[data-progression-point="'+kind+'"][data-progression-attribute-key="'+key+'"].is-inspected');
+    const entry=tip.locator('.app-progression-tip-title').filter({hasText:title});
+    await inspected.waitFor({state:'visible'});
+    await entry.waitFor({state:'visible'});
+    await page.waitForFunction(({source,flags})=>{
+     const card=document.querySelector('[data-detail-progression] .app-progression-tooltip');
+     return card?.dataset.open==='true'&&card.getAttribute('aria-hidden')==='false'&&
+      [...card.querySelectorAll('.app-progression-tip-title')].some(el=>getComputedStyle(el).visibility==='visible'&&new RegExp(source,flags).test(el.innerText));
+    },{source:title.source,flags:title.flags});
+    assert.equal(await tip.getAttribute('aria-hidden'),'false');
+    assert.match(await entry.innerText(),title);
+   };
    await plot.press('ArrowRight');
-   assert.match(await tip.locator('.app-progression-tip-title').innerText(),/61 \(\+1\)/);
+   await expectInspectedTitle('passing','event',/61 \(\+1\)/);
    assert.match(await tip.locator('.app-progression-tip-time').innerText(),/^03\/12\/2026, \d{2}:\d{2}:\d{2}$/);
    assert.ok(await tip.locator('.app-progression-tip-sources').innerText());
    const card=await tip.boundingBox(),chartFrame=await panel.locator('.app-progression-frame').boundingBox();
@@ -148,8 +164,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    if(paint.above!==null)assert.equal(paint.above,true,'actual paint order above whole plot');
    const tipPlot=await plot.boundingBox();assert.ok(tipPlot&&Math.abs(tipPlot.height-bounds.height)<=1,'tooltip does not resize plot');
    assert.equal(await tip.locator('button').count(),0);
-   await plot.press('ArrowRight');assert.match(await tip.innerText(),/62 \(\+2\)/);
-   await plot.press('End');assert.match(await tip.locator('.app-progression-tip-title').innerText(),/: 62$/);
+   await plot.press('ArrowRight');await expectInspectedTitle('technique','event',/62 \(\+2\)/);
+   await plot.press('End');await expectInspectedTitle('technique','end',/: 62$/);
    await plot.press('Escape');
    await tip.waitFor({state:'hidden'});
    assert.equal(await tip.getAttribute('aria-hidden'),'true');
