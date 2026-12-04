@@ -82,7 +82,7 @@
       "name": "Ligue des Sociétés",
       "primaryLight": "#393F98",
       "primaryDark": "#A0A9FC",
-      "masterAvailable": false
+      "masterAvailable": true
     },
     {
       "id": "FR-2",
