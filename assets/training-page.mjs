@@ -452,12 +452,17 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const visible=snapshot?.authority?.canEdit===true&&(dirty()||saving||!!attempt||!!review||!!saveError);
   setSaveBarVisible(visible);if(!visible)return;
   draftStatus.replaceChildren();
-  const label=el('span','training-save-label',saving?sw(2):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
+  const verifying=saving&&saveError==='verifying';
+  const posting=saving&&!verifying;
+  const label=el('span','training-save-label',verifying?({en:'Checking saved changes…',it:'Verifica delle modifiche salvate…',de:'Gespeicherte Änderungen werden geprüft…',es:'Comprobando los cambios guardados…',fr:'Vérification des modifications enregistrées…'}[locale()]):posting?sw(0):review?sw(3):attempt?sw(22):saveError==='ambiguous'?sw(22):saveError||sw(0));
   const actions=el('div','training-save-actions');
   const discard=button(w('discard'),discardDraft);discard.disabled=saving;discard.dataset.trainingDiscard='';
   if(review){const control=button(sw(4),()=>{reviewOpen=!reviewOpen;renderSaveBar()});control.dataset.trainingReview='';actions.append(control,discard)}
   else if(dirty()||attempt){
-   const save=button(attempt?sw(6):sw(1),()=>void saveDraft());save.dataset.trainingSave='';save.disabled=saving||!csrf;actions.append(discard,save);
+   const save=button(posting?sw(2):attempt&&!saving?sw(6):sw(1),()=>void saveDraft());
+   save.classList.add('app-link-primary');save.dataset.trainingSave='';
+   save.setAttribute('aria-busy',String(posting));save.disabled=saving||!csrf;
+   actions.append(discard,save);
   }else{actions.append(button(w('cancel'),()=>{saveError='';renderSaveBar()}))}
   draftStatus.append(label,actions);
   if(review&&reviewOpen){
@@ -509,7 +514,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
   const old=previous;
   const mine=++ticket;controller?.abort();controller=new AbortController();const signal=controller.signal;
   if(mode==='verify-discard'||mode==='review'){
-   saving=true;renderSaveBar();
+   saving=true;saveError='verifying';renderSaveBar();
   }else{
    if(phase!=='loading')clearPrivate();resume=old;phase='loading';showNeutral();grid.setAttribute('aria-busy','true');individual.setAttribute('aria-busy','true');render();
   }
