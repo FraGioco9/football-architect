@@ -339,8 +339,8 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["tests/admin-page.test.mjs","negative retired admin session and runtime identifiers",[["~:admin:matches:last-request:v1",1],["~Admin",1],["~:admin-access",1]]],
   ["tests/admin-permissions-cache.test.mjs","negative legacy storage and cache globals",[["~:admin:permissions:v1",2],["~AdminPermissionsCache",1]]],
   ["tests/admin-world-lifecycle-browser.mjs","Phase 4 cookie contracts and negative DEV state",[["~_player_local",1],["~_admin",1],["~DevPreviewMode",1],["~DevCurrentSeason",1]]],
-  ["tests/dev-admin-api-proxy.test.mjs","Phase 4 protected cookie transport",[["~_admin_local",3],["~_player_local",15]]],
-  ["tests/shared-nonproduction-proxy.test.mjs","Phase 4 cookie and pool-header transport",[["~_player",10],["~_player_local",18],["x-~-expected-pool",6]]],
+  ["tests/dev-admin-api-proxy.test.mjs","Phase 4 protected cookie transport",[["~_admin_local",3],["~_player_local",17]]],
+  ["tests/shared-nonproduction-proxy.test.mjs","Phase 4 cookie and pool-header transport",[["~_player",12],["~_player_local",23],["x-~-expected-pool",6]]],
   ["tests/a05-08-dev-world-integration.test.mjs","negative retired world-clock event and global",[["~DevWorldClockSnapshot",1],["~:world-clock-snapshot",1]]],
   ["tests/canonical-world-state.test.mjs","negative retired source and invalidation events",[["~:source-change",1],["~:world-invalidated",1]]],
   ["tests/a05-10-final-consumer-evidence.test.mjs","negative retired clock dependency",[["~WorldClockSnapshot",2]]]
@@ -444,6 +444,7 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["tools/validate-provisional-allocations.mjs","hexadecimal regex, not a namespace",[["~M-f",1]]]
  ];
  const reviewedNonCodeRecords=[
+  ["docs/architecture/api-cleanup-01.md","currency transport #891/#894", [["X-~U-CC-Denomination",1]]],
   ["backend/docs-account-shared-controls-profile.md","Phase 5 historical design or behavioral evidence review",[["~LBindCompetitionMenu",1]]],
   ["backend/docs-auth-security-be-05.md","Phase 3/4 security and operator documentation",[["X-~U-Expected-Pool",1],["~L-admin-csrf-v1",1],["~L-player-csrf-v1",1],["~L_player",1],["~L_player_local",1]]],
   ["backend/docs-hosted-preview.md","#804/Phase 3 historical environment documentation",[["~L-preview-review",1]]],
