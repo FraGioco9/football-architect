@@ -564,6 +564,59 @@ export function planWitnessedOpposedRecoveryTarget({player,ball,velocity,unit,cy
   y:target.y-unit.y*rearLead+unit.x*sideLead});
 }
 
+// Movement-only recovery from the measured relative stopping envelope.
+export function planDirectionalOverrunRecovery({player,ball,velocity,configuration,requested,cycle,previousCycle,witnessTick}={}){
+ if(!requested||requested.stop||!Number.isSafeInteger(witnessTick)||witnessTick<=0||
+    cycle?.witnessTick!==witnessTick)return null;
+ const speed=Math.hypot(velocity.x,velocity.y),running=Math.hypot(player.vx,player.vy);
+ const b=configuration.brakingMps2,cap=configuration.maxSpeedMps;
+ const dx=ball.x-player.x,dy=ball.y-player.y,gap=Math.hypot(dx,dy);
+ if(speed<=.12||gap>1.35||!(b>0&&cap>0))return null;
+ const ux=velocity.x/speed,uy=velocity.y/speed;
+ const ahead=dx*ux+dy*uy,lateral=-dx*uy+dy*ux;
+ const runner=player.vx*ux+player.vy*uy,runnerSide=-player.vx*uy+player.vy*ux;
+ const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+ // Half-angle chord demand varies continuously with the live rolling and
+ // running directions. Use the existing attribute-calibrated braking
+ // capacity, not a phase-dependent speed threshold or prescribed turn.
+ const rollCos=clamp(ux*requested.heading.x+uy*requested.heading.y,-1,1);
+ const runCos=running>.12?clamp((player.vx*requested.heading.x+player.vy*requested.heading.y)/running,-1,1):1;
+ const demand=Math.sqrt((1-Math.min(rollCos,runCos))/2);
+ const closing=Math.max(0,runner-speed);
+ const requiredRoom=(closing**2+demand*runnerSide**2)/(2*b);
+ const room=Math.max(0,ahead-.30);
+ const prior=previousCycle?.directionalOverrunRecovery;
+ const continuing=previousCycle?.witnessTick===witnessTick&&prior&&
+  prior.roll.x*ux+prior.roll.y*uy>=.95&&
+  prior.heading.x*requested.heading.x+prior.heading.y*requested.heading.y>=1-1e-6;
+ const risk=ahead<.12||requiredRoom>room+1e-8;
+ if(!continuing&&(demand<=1e-6||!risk)||
+    continuing&&!risk&&ahead>=.34&&Math.abs(lateral)<=.20)return null;
+ // Remain in the live rolling frame. After a pass, establish a side
+ // lane before returning behind the sphere; never chase through its
+ // centre. Select the side from actual geometry or the requested turn.
+ const across=-uy*requested.heading.x+ux*requested.heading.y;
+ const side=continuing?prior.side:
+  Math.abs(lateral)>.035?-Math.sign(lateral):
+   Math.abs(runnerSide)>.035?Math.sign(runnerSide):Math.sign(across)||1;
+ const laneWeight=clamp((.34-ahead)/(.34-.12),0,1);
+ const sideError=side*.48*laneWeight+lateral;
+ let forwardError=ahead-.42;
+ if(ahead<.12&&-side*lateral<.35)forwardError=Math.max(0,forwardError);
+ // Relative stopping-distance requests in both axes; match the moving
+ // ball rather than stop at a stale world coordinate. The canonical
+ // free mover still owns turn braking, acceleration and actual position.
+ const correction=e=>Math.sign(e)*Math.sqrt(2*b*Math.abs(e));
+ let vf=clamp(speed+correction(forwardError),0,cap),vs=correction(sideError);
+ const norm=Math.hypot(vf,vs);
+ if(norm>cap){vf*=cap/norm;vs*=cap/norm;}
+ const desired=Math.hypot(vf,vs),distance=desired**2/(2*b);
+ const scale=desired>1e-8?distance/desired:0;
+ const target=Object.freeze({x:player.x+(ux*vf-uy*vs)*scale,y:player.y+(uy*vf+ux*vs)*scale});
+ return Object.freeze({target,requestedSpeedMps:desired,requiredRoomM:requiredRoom,turnDemand:demand,
+  roll:Object.freeze({x:ux,y:uy}),heading:requested.heading,side});
+}
+
 export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,phase=null,previousPhase=null,attackPolarity=1,playerAttributes=uniformSoloCarryAttributes(50),sprintLeadM=0.25,historicalFixedCarry=false,previousCycle=null,witnessTick=null,carryIntent=null,priorBrakeApproach=false}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&historicalFixedCarry)throw new TypeError('Explicit Carry intent is current physics only');
@@ -695,6 +748,13 @@ export function planNativeOpenCarryMotion({player,ball,velocity,opponent=null,ph
       Math.min(configuration.maxSpeedMps,Math.sqrt(2*configuration.brakingMps2*close)),target}),target});
   }
   if(requested){
+   const overrun=planDirectionalOverrunRecovery({player,ball,velocity,configuration,requested,cycle,previousCycle,witnessTick});
+   if(overrun){
+    const target=nativeCarryPursuitTarget({target:overrun.target,player,ball,unit,team:player.team,polarity:attackPolarity});
+    return Object.freeze({phase:selected,configuration,carryIntent:requested,target,
+     cycle:Object.freeze({...cycle,target,stage:'acquire',strikeReady:false,rearRecovery:true,
+      requestedSpeedMps:overrun.requestedSpeedMps,directionalOverrunRecovery:overrun})});
+   }
    // Ordinary carry acquisition/release/interception. When acquiring
    // against a live roll, keep facing the sphere through strike preparation
    // instead of switching back to lateral running orientation at handoff.
