@@ -1099,6 +1099,10 @@ try{
    const programOptions=page.locator('[id="'+await programTrigger.getAttribute('aria-controls')+'"]').locator('[role=option]');
    assert.ok(await programOptions.count()>0);
    assert.ok(await programOptions.evaluateAll(nodes=>nodes.every(n=>parseFloat(getComputedStyle(n).minHeight)===28&&n.getBoundingClientRect().height>=27)),'Program option compact height '+width);
+   const programList=page.locator('[id="'+await programTrigger.getAttribute('aria-controls')+'"]');
+   await programList.evaluate(n=>{n.scrollTop=n.scrollHeight;n.dispatchEvent(new Event('scroll'))});
+   assert.equal(await programList.locator('[data-active=true]').count(),0);
+   assert.equal(await programList.getAttribute('data-pointer-scrolling'),'');
    await programTrigger.press('Escape');
    const edgeInfo=page.locator('[data-training-info]').last();
    await edgeInfo.click();const edgePopup=page.locator('[id="'+await edgeInfo.getAttribute('aria-controls')+'"]');await edgePopup.waitFor();

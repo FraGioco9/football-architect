@@ -58,12 +58,13 @@
   const max=Math.max(0,width-viewport),scrollable=max>1;
   return {left:scrollable&&offset>1,right:scrollable&&offset<max-1};
  };
+ let refreshTraining=()=>{};
  function mount(win){
   const doc=win.document;
   if(doc.getElementById('fa-positions-popup'))return;
   const start=()=>{
    const known=new Map(),positionCells=new WeakMap();
-   const regionSelector='.app-players-table-scroll,#training-page .training-group,#training-page [data-training-individual]';
+   const regionSelector='.app-players-table-scroll';
    const popup=doc.createElement('div');
    popup.className='fa-positions-popup';popup.id='fa-positions-popup';
    popup.setAttribute('role','tooltip');popup.hidden=true;
@@ -147,6 +148,11 @@
      if(!hidden&&activeButton&&cell.contains(activeButton))closePopup();
     }
    };
+   refreshTraining=host=>{
+    if(activeButton&&!activeButton.isConnected)closePopup();
+    if(!host?.isConnected)return;
+    for(const region of host.querySelectorAll('.training-group,[data-training-individual]'))if(region.clientWidth)updatePositions(region);
+   };
    const mobile=()=>!!win.matchMedia?.('(max-width:720px)').matches;
    const updateFade=(region,measurePositions=true)=>{
     // Keep the first-paint CSS right fade while a table is still unmeasurable.
@@ -200,5 +206,5 @@
   if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',start,{once:true});
   else start();
  }
- return {abbreviate,scrollState,positionsNeedCompact,positionCodes,visiblePositionPlan,tooltipPlacement,updatePositionCompact,mount};
+ return {abbreviate,scrollState,positionsNeedCompact,positionCodes,visiblePositionPlan,tooltipPlacement,updatePositionCompact,mount,refreshTraining:host=>refreshTraining(host)};
 });

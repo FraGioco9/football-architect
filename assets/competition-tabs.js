@@ -5,7 +5,7 @@
   if(!window.fcBindCompetitionMenu)window.fcBindCompetitionMenu=(trigger,menu,options,choose,control,config={})=>{
     let active=0,lastPointer=null,keyboardPaint=false;
     const {search,empty,boundary,scrollSafeHighlight}=config;
-    const visible=()=>options.filter(option=>!option.hidden);
+    const visible=()=>options.filter(option=>!option.hidden&&option.getAttribute('aria-disabled')!=='true');
     const normalize=value=>String(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase(document.documentElement.lang).trim();
     function position(){
       if(!config.fitViewport||menu.hidden)return;
@@ -84,16 +84,17 @@
     if(scrollSafeHighlight){
       const clearPaint=()=>options.forEach(option=>delete option.dataset.active);
       menu.addEventListener('pointermove',event=>{
+        if(event.pointerType==='touch'||event.buttons)return;
         const point=[event.clientX,event.clientY];if(lastPointer&&point.every((v,i)=>v===lastPointer[i]))return;
         lastPointer=point;keyboardPaint=false;delete menu.dataset.pointerScrolling;clearPaint();
-        const option=event.target.closest('[role=option]'),index=visible().indexOf(option);
+        const option=event.target.closest?.('[role=option]'),index=visible().indexOf(option);
         if(index>=0){active=index;highlight(false,false)}
       },{signal:config.signal});
       const pointerScroll=()=>{keyboardPaint=false;menu.dataset.pointerScrolling='';clearPaint()};
       for(const type of ['wheel','touchmove'])menu.addEventListener(type,pointerScroll,{passive:true,signal:config.signal});
       menu.addEventListener('pointerdown',event=>{if(event.target===menu)pointerScroll()},{signal:config.signal});
       menu.addEventListener('scroll',()=>{if(!keyboardPaint)pointerScroll()},{passive:true,signal:config.signal});
-      menu.addEventListener('pointerleave',()=>{if(!keyboardPaint)clearPaint();delete menu.dataset.pointerScrolling;lastPointer=null},{signal:config.signal});
+      menu.addEventListener('pointerleave',()=>{if(!keyboardPaint)clearPaint();lastPointer=null},{signal:config.signal});
     }
     document.addEventListener('pointerdown',event=>{
       if(control.contains(event.target))return;

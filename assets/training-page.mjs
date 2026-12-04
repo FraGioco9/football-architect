@@ -75,7 +75,7 @@ function trainingTargetText(player,target){
 }
 function trainingPlayerCell(player,simulated){
  const cell=el('td','training-name-col'),name=el(simulated?'span':'a','training-player-name');
- name.append(el('span','training-full-label',player.displayName),el('span','training-mobile-label',window.fcPlayersMobile?.abbreviate(player.displayName)??player.displayName));
+ name.append(el('span','training-full-label',player.displayName),el('span','training-mobile-label',window.fcPlayersMobile?.abbreviate?.(player.displayName)??player.displayName.replace(/^(\S+)\s+(.+)$/u,(_,first,last)=>/^\p{L}\.$/u.test(first)?first+' '+last:Array.from(first)[0]+'. '+last)));
  name.setAttribute('aria-label',player.displayName);
  if(!simulated)name.href='/players/'+player.id;
  cell.append(name);return cell;
@@ -116,7 +116,7 @@ function trainingMenu(id,label,value,sections,choose,{signal,compact=false,inlin
   for(const o of section.options){const item=el('div','language-option',o.label);item.id=menu.id+'-'+enabled.length+'-'+parent.children.length;item.dataset.menuValue=o.key;item.setAttribute('role','option');item.setAttribute('aria-selected',String(o.key===value));if(o.disabled)item.setAttribute('aria-disabled','true');else enabled.push(item);parent.append(item)}
  }
  trigger.disabled=!enabled.length;wrapper.append(trigger,menu);
- window.fcBindCompetitionMenu(trigger,menu,enabled,choose,wrapper,{signal,fitViewport:!inline,boundary:document.querySelector('.fc-shell-content-scroll')});
+ window.fcBindCompetitionMenu(trigger,menu,enabled,choose,wrapper,{signal,fitViewport:!inline,scrollSafeHighlight:true,boundary:document.querySelector('.fc-shell-content-scroll')});
  return {wrapper,trigger};
 }
 // The normal public entrypoint always uses the authenticated HTTP transport.
@@ -133,7 +133,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  let snapshot=null,base=null,draft=null,controller=null,ticket=0,phase='loading',dialogState=null,drag=null,suspended=false;
  let renderedEditable=false;
  let sort=null,order='desc',viewLifetime=null,reviewLifetime=null;
- let barAnimation=null;
+ let barAnimation=null,mobileFrame=null,mobileWidth=-1;
  let csrf='',saving=false,saveError='',attempt=null,review=null,reviewOpen=false,leaving=false,resume=null,savedCount=null,savedTimer=null;
  const endpoint='/api/player/clubs/'+clubKey+'/training';
  // Clone only the generated neutral shell, never an authorized DOM.
@@ -200,6 +200,10 @@ export function mountTrainingPage({transport,simulated=false}={}){
    popup.style.setProperty('--training-tooltip-shift',(fitted-center)+'px');
   }
  }
+ function refreshMobile(){
+  if(mobileFrame!==null)cancelAnimationFrame(mobileFrame);
+  mobileFrame=requestAnimationFrame(()=>{mobileFrame=null;if(!suspended&&phase==='ready')window.fcPlayersMobile?.refreshTraining?.(host)});
+ }
  function render(){
   const scrollPane=document.querySelector('.fc-shell-content-scroll')??document.scrollingElement;
   const scrollTop=scrollPane?.scrollTop??0;
@@ -208,6 +212,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
    // deleting a group makes the page shorter than the previous scroll range.
    fitTrainingTooltips();
    if(scrollPane){scrollPane.scrollTop=scrollTop;scrollPane.scrollLeft=0}
+   refreshMobile();
   }
  }
  function renderView(){
@@ -698,7 +703,7 @@ export function mountTrainingPage({transport,simulated=false}={}){
  window.addEventListener('fc:inbox-session-invalidated',()=>{ticket++;controller?.abort();clearPrivate();if(!suspended)void load()});
  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
  const pane=document.querySelector('.fc-shell-content-scroll')??host;
- const positionBar=()=>{const rect=pane.getBoundingClientRect(),left=rect.left+pane.clientLeft,width=pane.clientWidth;host.style.setProperty('--training-popup-center',(left+width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,width-24)+'px');fitTrainingTooltips()};
+ const positionBar=()=>{const rect=pane.getBoundingClientRect(),left=rect.left+pane.clientLeft,width=pane.clientWidth;if(width!==mobileWidth){mobileWidth=width;refreshMobile()}host.style.setProperty('--training-popup-center',(left+width/2)+'px');host.style.setProperty('--training-popup-width',Math.max(0,width-24)+'px');fitTrainingTooltips()};
  new ResizeObserver(positionBar).observe(pane);window.addEventListener('resize',positionBar);positionBar();
  localized();updateTabs();void load();
  // Mode switches are full document navigations; never carry a real or
