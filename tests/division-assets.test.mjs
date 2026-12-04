@@ -12,17 +12,17 @@ const canonical=JSON.parse(readFileSync(join(root,'data/divisions.json'),'utf8')
 test('ASSET-01: canonical original and theme-specific SVGs use deterministic paths and exact blob integrity',()=>{
  const verified=validateDivisionAssets();
  assert.deepEqual([...verified.divisions.keys()],[...canonical.map(d=>d.id),'int-1','int-2']);
- assert.equal(verified.paths.size,70);
+ assert.equal(verified.paths.size,72);
  assert.equal(existsSync(join(root,"docs/divisions/legacy-original")),false,"replaced originals must not remain in the working tree");
  for(const d of canonical)for(const variant of ['primary','compact']){
   const path=divisionAssetPath(d,variant);
   assert.equal(isAllowlistedPublicPath(path),true);
   const source=readFileSync(join(root,path),'utf8');
-  if(["IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1","DE-2","PT-1","NL-1","NL-2","PT-2","BR-1"].includes(d.id))assert.equal(verified.divisions.get(d.id)[variant],validateModernSvg(source,d.id,variant,"light"));
+  if(["IT-1","IT-2","ES-1","ES-2","FR-1","FR-2","ENG-1","ENG-2","DE-1","DE-2","PT-1","NL-1","NL-2","PT-2","BR-1","BR-2"].includes(d.id))assert.equal(verified.divisions.get(d.id)[variant],validateModernSvg(source,d.id,variant,"light"));
   else assert.equal(verified.divisions.get(d.id)[variant],source.replace(/^<\?xml[^?]+\?>\s*/,"").trim());
  }
  for(const path of ['assets/competitions/IT-2/test.png','assets/competitions/IT-1/manifest.json',
-  'assets/competitions/IT-1/source.psd','assets/competitions/BR-2/primary-dark.svg',
+  'assets/competitions/IT-1/source.psd','assets/competitions/BR-2/unknown-dark.svg',
   'assets/divisions/it-1-lega-federale/compact.svg'])
   assert.equal(isAllowlistedPublicPath(path),false,path);
 });
@@ -31,7 +31,7 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
  const verified=validateDivisionAssets(),temp=mkdtempSync(join(tmpdir(),'fa-division-svg-'));
  try{
   for(const path of verified.paths){const dest=join(temp,path);mkdirSync(dirname(dest),{recursive:true});copyFileSync(join(root,path),dest);}
-  assert.equal(validateDivisionAssets(temp).paths.size,70);
+  assert.equal(validateDivisionAssets(temp).paths.size,72);
   const first=[...verified.paths][0],path=join(temp,first),original=readFileSync(path);
   writeFileSync(path,Buffer.concat([original,Buffer.from('\n')]));
   assert.throws(()=>validateDivisionAssets(temp),/integrity/);
@@ -48,7 +48,10 @@ test('ASSET-02: missing, changed, extra and symlinked assets fail closed',()=>{
 });
 
 test('ASSET-03: unsafe XML, CSS, references, text, colors and viewBoxes are rejected',()=>{
- const d=canonical.find(d=>d.id==="BR-2"),original=validateDivisionAssets().divisions.get(d.id).compact;
+ const d=canonical.find(d=>d.id==="BR-2");
+ const projected=validateDivisionAssets().divisions.get(d.id).compact;
+ const original=projected.replace(/^(<svg [^>]+>)/,'$1<style>.s0 { fill: #626D22 } .s1 { fill: #243039 }</style>').replaceAll('fill="#626D22"','class="s0"').replaceAll('fill="#243039"','class="s1"');
+ validateDivisionSvg(original,d,{modern:true});
  const attacks=[
   s=>s.replace('<g>','<script>alert(1)</script><g>'),
   s=>s.replace('<g>','<foreignObject/><g>'),
@@ -65,7 +68,7 @@ test('ASSET-03: unsafe XML, CSS, references, text, colors and viewBoxes are reje
   s=>s.replace(/viewBox="[^"]+"/,'viewBox="0 0 0 10"'),
   s=>'<!DOCTYPE svg>'+s
  ];
- for(const attack of attacks)assert.throws(()=>validateDivisionSvg(attack(original),d),/Division assets invalid/);
+ for(const attack of attacks)assert.throws(()=>validateDivisionSvg(attack(original),d,{modern:true}),/Division assets invalid/);
 });
 
 test('ASSET-04: scoped inline source, contextual accessibility and reserved-space ID fallback',()=>{

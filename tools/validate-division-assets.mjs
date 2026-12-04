@@ -8,13 +8,14 @@ const ROOT=fileURLToPath(new URL("../",import.meta.url));
 const CANONICAL=JSON.parse(readFileSync(new URL("../data/divisions.json",import.meta.url),"utf8"));
 // Pin remaining original files to exact blob identities from the pre-rework
 // approved main tree. Replaced assets no longer require archived copies.
-const ORIGINAL_PINS=Object.freeze({
-  "BR-2": {
-    "compact": "3af1edf7845bce087ee098b7e734c5c6825142e6",
-    "primary": "1a5de51993d884c9be775b0809243ba54687d82a"
-  }
-});
+const ORIGINAL_PINS=Object.freeze({});
 const NEW_PINS=Object.freeze({
+  "BR-2": {
+    "primary": "69f4eeea3e3a21fb15a088fb32e6e8f7638f0143",
+    "primary-dark": "05cad58fe0e61c0ea47587954c46eed2c792f201",
+    "compact": "9a19618dbd171d2f1e1b199e8c52ee8f749d9627",
+    "compact-dark": "36847bf871ba3e3de70dffddd7a7a53e1ae0eb91"
+  },
   "BR-1": {
     "primary": "c767da67192ea0835c4b922d310171204deb7083",
     "primary-dark": "910b5c41f31c6a5b1a9e09bd85187d791007c996",
@@ -193,6 +194,7 @@ export function validateModernSvg(raw,id,variant,theme){
  if((graph.match(/<g id="Symbol"/g)||[]).length!==1||(graph.match(/<g id="Wordmark"/g)||[]).length!==(variant==="primary"?1:0))fail("new SVG groups");
  graph=graph.replace(/(<g) id="(?:Symbol|Wordmark)(?:Primary|Secondary)?"/g,"$1");
  // Strip only the exact pinned FR-1 semantic IDs from the inline projection.
+ if(id==="BR-2")graph=graph.replace(/(<g) id="(?:Symbol|Wordmark)-(?:Primary|Secondary)"/g,"$1");
  if(id==="FR-1")graph=graph.replace(/(<path) id="Symbol-(?:Primary|Secondary)"/g,"$1").replace(/(<g) id="Wordmark-(?:Primary|Secondary)"/g,"$1");
  // Strip only ENG-1 IDs from its exact blob-pinned projection.
  if(id==="ENG-1")graph=graph.replace(/(<path) id="(?:Blade|BladeAccent|Crossguard|GripLower|GripUpper|Pommel)"/g,"$1").replace(/(<g) id="(?:SWORD|LEAGUE)"/g,"$1");

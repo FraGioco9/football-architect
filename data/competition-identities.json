@@ -132,7 +132,7 @@
       "name": "Liga das Regiões",
       "primaryLight": "#626D22",
       "primaryDark": "#BDCE67",
-      "masterAvailable": false
+      "masterAvailable": true
     }
   ]
 }

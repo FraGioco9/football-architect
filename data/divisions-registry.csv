@@ -1,6 +1,6 @@
 id,countryId,countryName,tier,name,capacity,primaryHex,secondaryHex,ivoryHex
 BR-1,BR,Brazil,1,Liga das Associações,16,#365E26,#243039,#F5F1E8
-BR-2,BR,Brazil,2,Liga das Regiões,16,#4B7651,#243039,#F5F1E8
+BR-2,BR,Brazil,2,Liga das Regiões,16,#626D22,#243039,#F5F1E8
 DE-1,DE,Germany,1,Meisterliga,16,#444D59,#243039,#F5F1E8
 DE-2,DE,Germany,2,Vereinsliga,16,#64696A,#243039,#F5F1E8
 ENG-1,ENG,England,1,Sword League,16,#A52644,#243039,#F5F1E8
