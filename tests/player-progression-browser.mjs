@@ -295,6 +295,12 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    const selectAll=panel.locator('[data-progression-action="all"]'),clearAll=panel.locator('[data-progression-action="clear"]');
    assert.equal(await selectAll.isEnabled(),true);
    assert.equal(await clearAll.isVisible(),false);
+   const actionHeadingSize=()=>panel.locator('.app-progression-actions strong').evaluate(heading=>{
+    const probe=document.createElement('span');probe.style.fontSize='var(--fc-text-panel-heading)';heading.append(probe);
+    const actual=getComputedStyle(heading).fontSize,expected=getComputedStyle(probe).fontSize;probe.remove();
+    return {actual,expected};
+   });
+   const headingSize=await actionHeadingSize();assert.equal(headingSize.actual,headingSize.expected,'standard panel heading size');
    const actionRowGeometry=()=>panel.locator('.app-progression-actions').evaluate(bar=>{
     const nodes=[bar.querySelector('strong'),...bar.querySelectorAll('[data-progression-action="key"],[data-progression-action="supporting"]'),bar.querySelector('.app-progression-bulk')];
     const rects=nodes.map(n=>n.getBoundingClientRect()),bounds=bar.getBoundingClientRect();
@@ -304,6 +310,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    if(width<500){
     const viewport=page.viewportSize();
     await page.setViewportSize({...viewport,width:320});
+    const narrowHeading=await actionHeadingSize();assert.equal(narrowHeading.actual,narrowHeading.expected,'mobile heading retains standard size');
     assert.deepEqual(await actionRowGeometry(),{singleRow:true,fits:true,nowrap:true});
     await page.setViewportSize(viewport);
    }

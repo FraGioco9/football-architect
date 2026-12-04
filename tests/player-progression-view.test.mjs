@@ -374,6 +374,8 @@ test('D12 bulk attribute actions use the same compact text style before and afte
  assert.equal(progressionWords('en').keyAttributes,'Key');assert.equal(progressionWords('it').keyAttributes,'Chiave');
  assert.match(css,/\.app-progression-text-action\{[^}]*border:0;[^}]*background:transparent/);
  assert.equal(progressionWords('en').all,'All');
+ assert.match(css,/\.app-progression-actions strong\{[^}]*font-size:var\(--fc-text-panel-heading\)/);
+ assert.doesNotMatch(css,/\.app-progression-actions strong\{[^}]*font-size:\d/);
 });
 
 test('D12 default keys share the existing primary-role mapping and reload resets only progression parameters',()=>{

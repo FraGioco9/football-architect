@@ -87,7 +87,7 @@ html[data-theme="light"] .app-progression-swatch{background:var(--progression-li
 .app-progression-bulk>.app-progression-text-action{grid-area:1/1}
 .app-progression-bulk>.app-progression-text-action[hidden]{display:inline-flex!important;visibility:hidden;pointer-events:none}
 .app-progression-text-action[aria-pressed="true"]{color:var(--text);text-decoration:underline;text-underline-offset:3px}
-@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
+@media(max-width:620px){.app-progression-actions{flex-wrap:nowrap;gap:4px}.app-progression-actions strong{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.app-progression-actions .app-progression-text-action{font-size:11px;padding-inline:1px}.app-progression-bulk{flex:0 0 auto}}
 .app-progression-text-action:not(:disabled):hover,.app-progression-text-action:not(:disabled):focus-visible{color:var(--text);text-decoration:underline;text-underline-offset:3px}
 .app-progression-text-action:disabled{opacity:.45;cursor:default}
 .app-progression-groups{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(12px,1.5vw,22px)}
