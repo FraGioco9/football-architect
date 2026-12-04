@@ -4,7 +4,8 @@ import type {Database} from '../../database.ts';
 import {abortUnless} from '../../atomic-guard.ts';
 import type {WorldV1} from '../../types.ts';
 import {canonicalHash} from '../../catalogue-snapshot.ts';
-import {readDailyAdmissionPage} from './daily-event-admission.ts';
+import {readDailyAdmissionPage,readDailyAdmissionSource} from './daily-event-admission.ts';
+import {prepareOrderedDailyManifestHeader} from './ordered-daily-manifest-header.ts';
 import {beginDailyManifest,appendDailyManifestPage,completeDailyManifest,nextDailyBoundary,DAILY_MANIFEST_PAGE_SIZE,reconcileDailyManifestPage,proposeDailyCompletion} from './daily-event-policy.ts';
 import {verifyIsolatedDestinationPage,reconcileIsolatedDestinationMember} from './natural-event-repository.ts';
 import type {NaturalNumericalRules} from './natural-development.ts';
@@ -14,6 +15,19 @@ type Header={event_id:string;source_revision:number;scope_hash:string;expected_c
 type Member={player_id:number;request_hash:string;before_hash:string;after_hash:string;history_hash:string;derived_hash:string;change_count:number;training_freeze_hash:string|null};
 const check=(v:unknown,m:string)=>{if(!v)throw Error(m);};
 const header=(db:Database,id:string)=>db.prepare('SELECT * FROM progression_daily_events WHERE event_id=?').bind(id).first<Header>();
+/** Ordered-only REVIEW preparation. Returns the complete batch plan but
+ * never executes it; the existing v1 open/seal/receipt paths remain unchanged.
+ * Only isolated native F4 rehearsal may consume this after all dependent
+ * historical member and phase guards are ready. */
+export async function prepareOrderedIsolatedDailyManifestOpen(db:Database,source:WorldV1,context:ProgressionContext){
+ const a=await readDailyAdmissionSource(db,source,context);
+ return prepareOrderedDailyManifestHeader(db,{
+  boundary:{...a.boundary.target,sourceRevision:a.world.revision},
+  baseScopeHash:a.scopeHash,snapshot:a.stored,
+  generationPin:{rulesetVersion:a.bound.rules.version,keyVersion:a.bound.keyVersion,keyCheck:a.bound.keyCheck,rulesetHash:a.bound.rulesetHash},
+  guards:a.guards
+ });
+}
 export async function openIsolatedDailyManifest(db:Database,source:WorldV1,context:ProgressionContext){
  const a=await readDailyAdmissionPage(db,source,context,0,1),b=requirePrivateProgressionContext(context),id=a.boundary.eventId;
  const prior=await header(db,id);
