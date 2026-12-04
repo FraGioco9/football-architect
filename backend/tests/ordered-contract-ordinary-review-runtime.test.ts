@@ -75,10 +75,14 @@ test('PC-F1 exact ordinary writer review on disposable native D1',async()=>{
  // baseline. Install the same test-only triggers used by the SQLite suite
  // against actual migrated D1 tables before executing the approved writer.
  await db.batch([
-  db.prepare('CREATE TABLE pc_review_checkpoints(sequence INTEGER PRIMARY KEY,checkpoint_json TEXT NOT NULL,population_high_id INTEGER NOT NULL)'),
-  db.prepare('CREATE TABLE pc_review_checkpoint_completions(sequence INTEGER PRIMARY KEY)'),
-  db.prepare('INSERT INTO pc_review_checkpoints VALUES(1,?,5)').bind(JSON.stringify({scope:{watermark:0},lastSeal:[32,0,34,now*1000]})),
-  db.prepare('INSERT INTO pc_review_checkpoint_completions VALUES(1)')
+  db.prepare('CREATE TABLE pc_review_checkpoints(generation TEXT NOT NULL,sequence INTEGER NOT NULL,digest TEXT NOT NULL,checkpoint_json TEXT NOT NULL,population_high_id INTEGER NOT NULL,PRIMARY KEY(generation,sequence,digest))'),
+  db.prepare('CREATE TABLE pc_review_checkpoint_completions(generation TEXT NOT NULL,sequence INTEGER NOT NULL,digest TEXT NOT NULL,PRIMARY KEY(generation,sequence,digest))'),
+  db.prepare('INSERT INTO pc_review_checkpoints VALUES(?,1,?,?,5)').bind(gen,h,JSON.stringify({scope:{watermark:0},lastSeal:[32,0,34,now*1000]})),
+  db.prepare('INSERT INTO pc_review_checkpoint_completions VALUES(?,1,?)').bind(gen,h),
+  // An unrelated completed generation with a larger sequence/watermark
+  // must not shadow the current synthetic anchor or stop legitimate writes.
+  db.prepare('INSERT INTO pc_review_checkpoints VALUES(?,99,?,?,99999)').bind('00000000-0000-4000-8000-000000000099',h,JSON.stringify({scope:{watermark:99999},lastSeal:[99999,0,34,now*1000]})),
+  db.prepare('INSERT INTO pc_review_checkpoint_completions VALUES(?,99,?)').bind('00000000-0000-4000-8000-000000000099',h)
  ]);
  const fenceSql=checkpointFactFences();await db.batch(fenceSql.map(s=>db.prepare(s)));
  expect(await rows("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'review_fence_*'")).toHaveLength(fenceSql.length);

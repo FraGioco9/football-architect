@@ -220,6 +220,7 @@ const checkpointReviewSql=`CREATE TABLE pc_review_checkpoints(
  FOREIGN KEY(generation,sequence,digest) REFERENCES pc_review_checkpoints(generation,sequence,digest));
  CREATE TRIGGER pc_review_checkpoint_append BEFORE INSERT ON pc_review_checkpoints BEGIN
  SELECT CASE WHEN EXISTS(SELECT 1 FROM pc_review_checkpoints WHERE generation=NEW.generation AND (sequence=NEW.sequence OR digest=NEW.digest))
+ OR EXISTS(SELECT 1 FROM pc_review_checkpoints c WHERE c.generation=NEW.generation AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoint_completions p WHERE p.generation=c.generation AND p.sequence=c.sequence AND p.digest=c.digest))
  OR NEW.sequence<>COALESCE((SELECT MAX(sequence) FROM pc_review_checkpoints WHERE generation=NEW.generation),0)+1
  OR NEW.previous_digest IS NOT COALESCE((SELECT digest FROM pc_review_checkpoints WHERE generation=NEW.generation ORDER BY sequence DESC LIMIT 1),(SELECT baseline_digest FROM player_contract_clock_epochs WHERE generation=NEW.generation))
  OR NOT EXISTS(SELECT 1 FROM world_state WHERE id=1 AND generation=NEW.generation)
@@ -362,6 +363,27 @@ scenario('checkpoint predecessor allows receipted season boundary closures witho
 
 import {checkpointFactFences} from './fixtures/checkpoint-history-fences.ts';
 const checkpointFactFencesSql=()=>checkpointFactFences().join('\n');
+scenario('checkpoint fences reject mutation and second append while current-generation completion is pending',async f=>{
+ const a=await checkpointFixture(f);
+ await f.db.batch((await admit(f.db,a.manifest,checkpointScope)).statements);
+ f.s.exec(checkpointFactFencesSql());
+ const scope=advanceReviewDay(f),next=await admit(f.db,a.manifest,scope);
+ const insert='INSERT INTO pc_review_checkpoints(generation,sequence,digest,previous_digest,checkpoint_json,population_high_id) VALUES(?,?,?,?,?,?)';
+ f.s.exec('BEGIN');
+ try{
+  f.run(insert,generation,2,next.digest,next.checkpoint.previousDigest,JSON.stringify(next.checkpoint),1);
+  assert.throws(()=>f.run('UPDATE world_state SET revision=6503'),/checkpoint history fence/);
+  assert.throws(()=>f.run("UPDATE generated_players SET payload_json='{}' WHERE id=1"),/checkpoint history fence/);
+  const third={...next.checkpoint,sequence:3,previousDigest:next.digest};
+  assert.throws(()=>f.run(insert,generation,3,'f'.repeat(64),next.digest,JSON.stringify(third),1),/invalid review checkpoint append/);
+  await assert.rejects(admit(f.db,a.manifest,scope),/ordered_checkpoint_review_admission_invalid/);
+  assert.throws(()=>f.run('INSERT INTO pc_review_checkpoint_completions VALUES(?,?,?)',generation,2,'e'.repeat(64)),/invalid review completion/);
+  f.run('INSERT INTO pc_review_checkpoint_completions VALUES(?,?,?)',generation,2,next.digest);
+  f.run("UPDATE generated_players SET payload_json='{}' WHERE id=1");
+  f.s.exec('COMMIT');
+ }catch(e){f.s.exec('ROLLBACK');throw e}
+ assert.equal(f.s.prepare('SELECT COUNT(*) n FROM pc_review_checkpoint_completions').get()!.n,2);
+});
 scenario('checkpoint fences prohibit historical update delete replace and backdated append',async f=>{
  const a=await checkpointFixture(f);newPlayer(f,2);newBatch(f,1);
  await f.db.batch((await admit(f.db,a.manifest,checkpointScope)).statements);f.s.exec(checkpointFactFencesSql());
@@ -408,9 +430,13 @@ scenario('checkpoint fences permit only prospective ordered facts and freeze the
  assert.throws(()=>writeOp(2,'gap'),/checkpoint history fence/);
  assert.throws(()=>f.run('UPDATE player_signed_contracts SET clock_end_tick=56,clock_end_order=1,clock_end_event_order=1,clock_end_kind=\'release\' WHERE id=1'),/checkpoint history fence/);
  writeOp(1,'release');
+ assert.throws(()=>writeOp(2,'next'),/checkpoint history fence/);
+ assert.throws(()=>f.run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',generation),/checkpoint history fence/);
  f.run("UPDATE player_signed_contracts SET clock_end_tick=56,clock_end_order=1,clock_end_event_order=1,clock_end_kind='release' WHERE id=1");
  assert.throws(()=>f.run("UPDATE player_signed_contracts SET clock_end_tick=57 WHERE id=1"),/checkpoint history fence/);
- f.run('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',generation);f.run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',generation);
+ f.run('INSERT INTO pc_clock_fact_obligations VALUES(?,1)',generation);
+ assert.throws(()=>writeOp(2,'next'),/checkpoint history fence/);
+ f.run('INSERT INTO pc_clock_fact_completions VALUES(?,1)',generation);
  assert.throws(()=>writeOp(2,'release'),/checkpoint history fence/);
  for(const sql of ['UPDATE player_contract_clock_operations SET result_json=result_json','DELETE FROM player_contract_clock_operations','INSERT OR REPLACE INTO player_contract_clock_operations SELECT * FROM player_contract_clock_operations','INSERT INTO pc_contract_term_events VALUES(\''+generation+"',1,1,'release',56,1,NULL,NULL)",'DELETE FROM pc_clock_fact_completions','INSERT OR REPLACE INTO pc_clock_fact_obligations SELECT * FROM pc_clock_fact_obligations'])assert.throws(()=>f.s.exec(sql),/checkpoint history fence/,sql);
  assert.equal(f.s.prepare('SELECT clock_end_event_order FROM player_signed_contracts WHERE id=1').get()!.clock_end_event_order,1);

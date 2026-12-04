@@ -24,6 +24,8 @@ const sealSql=`SELECT COALESCE(json_group_array(json(row_json)),'[]') AS snapsho
 const scopeSql=`SELECT 1 FROM world_state w JOIN player_contract_clock_epochs e ON e.generation=w.generation
  WHERE w.id=1 AND w.generation=? AND w.revision=? AND w.season_number=? AND w.day=? AND w.phase=?
  AND e.first_tick=? AND e.baseline_revision=? AND e.baseline_digest=? AND e.policy_version='contract-clock-v2'
+ AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoints c WHERE c.generation=w.generation
+  AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoint_completions p WHERE p.generation=c.generation AND p.sequence=c.sequence AND p.digest=c.digest))
  AND (SELECT COUNT(*) FROM player_contract_clock_operations WHERE generation=w.generation)=?
  AND (SELECT COALESCE(MAX(operation_order),0) FROM player_contract_clock_operations WHERE generation=w.generation)=?
  AND (SELECT COUNT(*) FROM player_contract_day_cutoffs WHERE generation=w.generation)=?

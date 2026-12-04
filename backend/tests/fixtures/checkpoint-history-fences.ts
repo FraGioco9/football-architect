@@ -1,21 +1,26 @@
-// Disposable review fences: active only after a completed checkpoint exists.
+// Disposable review fences: fail closed while a checkpoint is incomplete.
 // This models a single fenced generation, deliberately blocks reset, and is
 // NOT an activation migration. Receipt-specific validation still belongs to
 // the atomic writer; these triggers are necessary, not sufficient, for reuse.
 export function checkpointFactFences(){
- const active='EXISTS(SELECT 1 FROM pc_review_checkpoint_completions)';
- const head='(SELECT checkpoint_json FROM pc_review_checkpoints ORDER BY sequence DESC LIMIT 1)';
- const high='(SELECT population_high_id FROM pc_review_checkpoints ORDER BY sequence DESC LIMIT 1)';
  const g="(SELECT generation FROM world_state WHERE id=1)";
+ // Global activation remains conservative (no reset); only the current
+ // generation's exact completed tuple can supply the historical coordinates.
+ const active='(EXISTS(SELECT 1 FROM pc_review_checkpoints) OR EXISTS(SELECT 1 FROM pc_review_checkpoint_completions))';
+ const completed=`FROM pc_review_checkpoints c JOIN pc_review_checkpoint_completions p USING(generation,sequence,digest) WHERE c.generation=${g}`;
+ const head=`(SELECT c.checkpoint_json ${completed} ORDER BY c.sequence DESC LIMIT 1)`;
+ const high=`(SELECT c.population_high_id ${completed} ORDER BY c.sequence DESC LIMIT 1)`;
+ const pending=`EXISTS(SELECT 1 FROM pc_review_checkpoints c WHERE c.generation=${g} AND NOT EXISTS(SELECT 1 FROM pc_review_checkpoint_completions p WHERE p.generation=c.generation AND p.sequence=c.sequence AND p.digest=c.digest))`;
+ const blocked=`(NOT EXISTS(SELECT 1 ${completed}) OR ${pending})`;
  const watermark=`json_extract(${head},'$.scope.watermark')`;
  const seal=`json_extract(${head},'$.lastSeal[0]')`;
  const futureOrder=(order:string,gen:string)=>`(${gen}=${g} AND ${order}>${watermark} AND EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=${gen} AND o.operation_order=${order}) AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions c WHERE c.generation=${gen} AND c.operation_order=${order}))`;
  const sql:string[]=[];
- const guard=(table:string,event:'INSERT'|'UPDATE'|'DELETE',rule='1')=>sql.push(`CREATE TRIGGER review_fence_${table}_${event.toLowerCase()} BEFORE ${event} ON ${table} WHEN ${active} AND (${rule}) BEGIN SELECT RAISE(ABORT,'checkpoint history fence'); END;`);
+ const guard=(table:string,event:'INSERT'|'UPDATE'|'DELETE',rule='1')=>sql.push(`CREATE TRIGGER review_fence_${table}_${event.toLowerCase()} BEFORE ${event} ON ${table} WHEN ${active} AND (${blocked} OR (${rule})) BEGIN SELECT RAISE(ABORT,'checkpoint history fence'); END;`);
  const append=(table:string,admission:string)=>{guard(table,'UPDATE');guard(table,'DELETE');guard(table,'INSERT',`(${admission}) IS NOT TRUE`)};
- append('player_contract_clock_operations',`NEW.generation=${g} AND NEW.operation_order>${watermark} AND NEW.operation_order=COALESCE((SELECT MAX(operation_order) FROM player_contract_clock_operations WHERE generation=NEW.generation),0)+1 AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations WHERE generation=NEW.generation AND operation_key=NEW.operation_key)`);
+ append('player_contract_clock_operations',`NEW.generation=${g} AND NEW.operation_order>${watermark} AND NEW.operation_order=COALESCE((SELECT MAX(operation_order) FROM player_contract_clock_operations WHERE generation=NEW.generation),0)+1 AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations WHERE generation=NEW.generation AND operation_key=NEW.operation_key) AND (NEW.operation_order=1 OR EXISTS(SELECT 1 FROM pc_clock_fact_obligations b JOIN pc_clock_fact_completions c USING(generation,operation_order) WHERE b.generation=NEW.generation AND b.operation_order=NEW.operation_order-1))`);
  append('player_contract_day_cutoffs',`NEW.generation=${g} AND NEW.tick>${seal} AND NEW.tick=1+(SELECT MAX(tick) FROM player_contract_day_cutoffs WHERE generation=NEW.generation) AND NEW.world_revision>(SELECT MAX(world_revision) FROM player_contract_day_cutoffs WHERE generation=NEW.generation)`);
- for(const table of ['pc_clock_fact_obligations','pc_clock_fact_completions'])append(table,`${futureOrder('NEW.operation_order','NEW.generation')} AND NOT EXISTS(SELECT 1 FROM ${table} WHERE generation=NEW.generation AND operation_order=NEW.operation_order)`);
+ for(const table of ['pc_clock_fact_obligations','pc_clock_fact_completions'])append(table,`${futureOrder('NEW.operation_order','NEW.generation')} AND NOT EXISTS(SELECT 1 FROM ${table} WHERE generation=NEW.generation AND operation_order=NEW.operation_order)${table==='pc_clock_fact_completions'?' AND EXISTS(SELECT 1 FROM pc_clock_fact_obligations WHERE generation=NEW.generation AND operation_order=NEW.operation_order)':''}`);
  append('pc_contract_term_events',`${futureOrder('NEW.operation_order','NEW.generation')} AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events WHERE generation=NEW.generation AND ((operation_order=NEW.operation_order AND contract_id=NEW.contract_id) OR (NEW.kind='renewal' AND kind='renewal' AND successor_contract_id=NEW.successor_contract_id) OR (NEW.kind='renewal_cancel' AND kind='renewal_cancel' AND contract_id=NEW.contract_id AND retracts_renewal_order=NEW.retracts_renewal_order)))`);
  append('player_contract_clock_renewal_overrides',`${futureOrder('NEW.event_order','NEW.generation')} AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides WHERE contract_id=NEW.contract_id)`);
  for(const [table,order,key,legacy,fields] of [
