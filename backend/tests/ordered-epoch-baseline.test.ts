@@ -546,7 +546,12 @@ scenario('bounded V3 candidate atomically renews and retracts through a disposab
  assert.equal(v2.kind,'fresh');if(v2.kind!=='fresh')throw Error('expected fresh V2 candidate');
  assert.deepEqual(v2.result,r);assert.equal(v2.requestHash,requestHash);assert.equal(v2.resultDigest,await canonicalHash(r));
  await assert.rejects(f.db.batch(v2.statements));assert.equal(count(),3);
- await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'mutual_release'}},2000004),/kind_hold/);
+ // Release is now supported, but not for a free agent or a binding
+ // pending V3 renewal. Distinguish invalid scope from unsupported kind.
+ await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'mutual_release'}},2000004),/release_scope/);
+ await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,playerId:1,action:{kind:'mutual_release'}},2000004),/release_scope/);
+ await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'precontract_dissolve'}},2000004),/kind_hold/);
+ assert.equal(count(),3);
  await assert.rejects(makeV2(scope3,{...v2Request,playerId:1}));
  await assert.rejects(makeV2({...scope3,watermark:2}));
  await assert.rejects(makeV2(scope3,{...v2Request,action:{kind:'mandate_acquire',accountId:'missing'}}));
