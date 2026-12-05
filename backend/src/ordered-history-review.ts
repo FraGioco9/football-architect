@@ -64,9 +64,8 @@ export async function prepareOrderedHistoryPopulation(db:Database,baseline:Basel
  const digest=await canonicalHash(['contract-current-identities-v1',g,rows,batches]);
  return {byId,rows,batches,digest,count:rows.length,laterCount:rows.length-baseline.players.length,guards};
 }
-export async function prepareOrderedHistoryReview(db:Database,input:BaselineManifest,scopeInput:Scope,playerIds:readonly number[],targetInput:Target={kind:'latest'}){
- if(!Array.isArray(playerIds)||playerIds.length<1||playerIds.length>MAX_SELECTED||playerIds.some(id=>!whole(id,1))||new Set(playerIds).size!==playerIds.length||!targetInput||!['latest','sealed'].includes(targetInput.kind))return invalid();
- const selected=[...playerIds].sort((a,b)=>a-b),target:Target=targetInput.kind==='sealed'?{kind:'sealed',tick:targetInput.tick}:{kind:'latest'};
+/** Full pinned shared evidence. Not an authenticated persisted checkpoint. */
+export async function prepareOrderedHistoryContext(db:Database,input:BaselineManifest,scopeInput:Scope){
  const manifest=structuredClone(input),scope={...scopeInput};
  const baseline=await verifyOrderedBaseline(db,manifest),prefix=await prepareOrderedOperationPrefix(db,scope);
  if(baseline.source.generation!==prefix.scope.generation||baseline.source.revision!==prefix.epoch.baselineRevision||baseline.firstTick!==prefix.epoch.firstTick||baseline.digest!==prefix.epoch.baselineDigest)return invalid();
@@ -80,6 +79,12 @@ export async function prepareOrderedHistoryReview(db:Database,input:BaselineMani
    if(o.events.some(e=>!eligible(e.playerId,season))||o.mandateClosures.some(([,id])=>!eligible(id,season)))return invalid();
   }else if(!eligible(o.playerId,Math.floor(o.observedTick/56)+1))return invalid();
  }
+ return {manifest,baseline,prefix,chain,cohort};
+}
+export async function prepareOrderedHistoryReview(db:Database,input:BaselineManifest,scopeInput:Scope,playerIds:readonly number[],targetInput:Target={kind:'latest'}){
+ if(!Array.isArray(playerIds)||playerIds.length<1||playerIds.length>MAX_SELECTED||playerIds.some(id=>!whole(id,1))||new Set(playerIds).size!==playerIds.length||!targetInput||!['latest','sealed'].includes(targetInput.kind))return invalid();
+ const selected=[...playerIds].sort((a,b)=>a-b),target:Target=targetInput.kind==='sealed'?{kind:'sealed',tick:targetInput.tick}:{kind:'latest'};
+ const {manifest,baseline,prefix,chain,cohort}=await prepareOrderedHistoryContext(db,input,scopeInput);
  const original=new Set(manifest.players.map(r=>r[0]));
  const cutoff=target.kind==='sealed'?chain.cutoffs.find(c=>c[0]===target.tick):null;
  if(target.kind==='sealed'&&!cutoff)return invalid();

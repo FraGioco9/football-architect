@@ -61,6 +61,7 @@
     "backend/tests/ordered-contract-v2-root-changed-mandate-resign-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-v2-sole-original-resign-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-resource-profile-runtime.test.ts": "backend-runtime",
+    "backend/tests/ordered-contract-checkpoint-review-runtime.test.ts": "backend-runtime",
     "backend/tests/fixtures/v3-writer-review.ts": "support",
     "backend/tests/fixtures/v3-writer-runtime-review.ts": "support",
     "backend/tests/fixtures/v2-mixed-candidate-runtime-review.ts": "support",

@@ -14,8 +14,9 @@ import {prepareOrderedStructuralReceiptBatch,type StructuralRequest,type Structu
 import {profileReviewDatabase} from './ordered-resource-profile.ts';
 import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
+import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -71,6 +72,32 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const tables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides','economic_transactions','world_state'];
  const facts=()=>Promise.all(tables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1')));
  const reject=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
+ const checkpoints=checkpointProbe?checkpointSession(db,baseline.manifest):null;
+ const checkpointAt=async(s:typeof scope)=>{
+  if(!checkpoints)throw Error('checkpoint fixture disabled');
+  const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
+  const preview=await checkpoints.prepare(s);
+  expect(preview.players).toEqual(reference.players);expect(preview.historyDigest).toBe(reference.digest);
+  expect(preview.prefixDigest).toBe(reference.prefixDigest);expect(preview.cutoffDigest).toBe(reference.cutoffDigest);
+  expect(preview.checkpoint.roots.population).toBe(reference.populationDigest);
+  expect(preview.checkpoint.roots.authority).toBe(h);
+  expect(preview.populationCount).toBe(2);
+  const prior=checkpoints.current();
+  expect(preview.checkpoint.previousDigest).toBe(prior?.digest??baseline.digest);
+  expect(preview.checkpoint.sequence).toBe((prior?.checkpoint.sequence??0)+1);
+  // Independently rebuild the exact full scope, not from checkpoint state.
+  const fresh=checkpointSession(db,baseline.manifest),full=await fresh.prepare(s);
+  expect(full.checkpoint.roots).toEqual(preview.checkpoint.roots);expect(full.players).toEqual(preview.players);
+  expect(full.historyDigest).toBe(preview.historyDigest);await fresh.accept(full);
+  await reject(()=>checkpoints.accept(full)); // foreign session object
+  const corrupted=await checkpoints.prepare(s);corrupted.checkpoint={...corrupted.checkpoint,roots:{...corrupted.checkpoint.roots,terms:'f'.repeat(64)}};
+  await reject(()=>checkpoints.accept(corrupted));expect(checkpoints.current()).toEqual(prior);
+  const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
+  await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
+  expect(await facts()).toEqual(before);
+  return accepted;
+ };
+ if(checkpoints)await checkpointAt(scope);
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
@@ -574,6 +601,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   }
  }
  if(genealogyProbe){
+  if(checkpoints)await checkpointAt({...scope,watermark:3});
   // Canonical multi-day mixed history: original -> effective first renewal
   // -> canceled second renewal -> effective replacement, with a different
   // current human mandate. Never rewrite a historical signature.
@@ -598,10 +626,12 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await reject(()=>planV3({...next,request:{...next.request,terms:{...next.request.terms,signedMandateId:first.acquiredMandateId}}},4));
   await reject(()=>planV3({...next,request:{...next.request,oldContractId:old}},4));
   await reject(()=>planV3({...next,request:{...next.request,terms:{...next.request.terms,durationSeasons:2}}},4));
+  const staleCheckpoint=checkpoints?await checkpoints.prepare({...day2,watermark:4}):null;
   const nextPlan=await planV3(next,4),nextRace=await planV3(next,4);expect(nextPlan.kind).toBe('fresh');
   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent2);await reject(()=>planV3(next,4));await reject(()=>db.batch(nextPlan.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent2);
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy renewal fault'); END"),...nextPlan.statements]));
   await db.batch(nextPlan.statements);await reject(()=>db.batch(nextRace.statements));
+  if(checkpoints&&staleCheckpoint){const prior=checkpoints.current();await reject(()=>checkpoints.accept(staleCheckpoint));expect(checkpoints.current()).toEqual(prior);await checkpointAt({...day2,watermark:5});}
   const pending=await review(db,baseline.manifest,{...day2,watermark:5},[1,2]);await db.batch(pending.guards);
   expect(pending.players[0].current?.id).toBe(old+1);expect(pending.players[0].current?.end).toEqual({tick:2,order:0});expect(pending.players[0].future?.id).toBe(old+2);expect(pending.players[0].episodeId).toBe(old);
   const close:StructuralRequest={generation:gen,playerId:1,operationKey:'genealogy-close-hold',consentDigest:h,action:{kind:'mutual_release'}};
@@ -612,6 +642,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const retractPlan=await planV3(retract,5);expect(retractPlan.kind).toBe('fresh');
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_retract_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy retract fault'); END"),...retractPlan.statements]));
   await db.batch(retractPlan.statements);
+  if(checkpoints)await checkpointAt({...day2,watermark:6});
   const retracted=await review(db,baseline.manifest,{...day2,watermark:6},[1,2]);await db.batch(retracted.guards);
   expect(retracted.players[0].current?.id).toBe(old+1);expect(retracted.players[0].current?.end).toEqual({tick:112,order:0});expect(retracted.players[0].future).toBeNull();expect(retracted.players[0].mandate?.id).toBe(newMandate);
   // A changed current mandate is not the historical signing mandate.
@@ -627,6 +658,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await run('UPDATE world_state SET day=3,revision=6404 WHERE id=1');
   await run("INSERT INTO player_contract_day_cutoffs VALUES(?,2,7,6404,?,'contract-clock-v2')",gen,now*1000+9);
   const day3={...scope,day:3,revision:6404,watermark:7};
+  if(checkpoints)await checkpointAt(day3);
   const latest=await review(db,baseline.manifest,day3,[1,2]);await db.batch(latest.guards);
   expect(latest.players[0].current?.id).toBe(old+3);expect(latest.players[0].current?.start).toEqual({tick:2,order:0});expect(latest.players[0].current?.end).toEqual({tick:168,order:0});expect(latest.players[0].future).toBeNull();expect(latest.players[0].episodeId).toBe(old);expect(latest.players[0].mandate?.id).toBe(newMandate);
   const seal1=await review(db,baseline.manifest,day3,[1,2],{kind:'sealed',tick:0});await db.batch(seal1.guards);expect(seal1.players).toEqual(sealed.players);
@@ -676,6 +708,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
     const again=await make3(resign,10,13);expect(again.kind).toBe('replay');expect(again.result).toEqual(expectedSign);await db.batch(again.statements);
    }
    const finalWatermark=genealogyAction==='resign'?10:9;
+   if(checkpoints){const result=await checkpointAt({...day3,watermark:finalWatermark});expect(result.checkpoint.sequence).toBe(6);await reject(()=>checkpoints.prepare({...day3,watermark:finalWatermark}));}
    const historical=await review(db,baseline.manifest,{...day3,watermark:finalWatermark},[1,2],{kind:'sealed',tick:2});await db.batch(historical.guards);expect(historical.players).toEqual(latest.players);
    for(const historicalRequest of [renewal,next,retract,replacement]){const past=await v3(db,baseline.manifest,{...day3,watermark:finalWatermark},historicalRequest);expect(past.kind).toBe('replay');expect(past.result).toEqual(historicalRequest);await db.batch(past.statements);}
    expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(frozenEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates3);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(world3);

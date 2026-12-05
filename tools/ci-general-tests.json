@@ -92,6 +92,7 @@
     "backend/tests/ordered-contract-v2-root-changed-mandate-transfer-runtime.test.ts",
     "backend/tests/ordered-contract-v2-root-changed-mandate-resign-runtime.test.ts",
     "backend/tests/ordered-contract-v2-sole-original-resign-runtime.test.ts",
-    "backend/tests/ordered-contract-resource-profile-runtime.test.ts"
+    "backend/tests/ordered-contract-resource-profile-runtime.test.ts",
+    "backend/tests/ordered-contract-checkpoint-review-runtime.test.ts"
   ]
 }

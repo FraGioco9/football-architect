@@ -25,7 +25,7 @@ const snapshotSql=`SELECT json_array(p.id,p.world_generation,p.entry_season,json
 const cutoffSql=`SELECT json_array(d.sealed_order,d.world_revision,d.sealed_at_ms,d.policy_version) AS snapshot FROM player_contract_day_cutoffs d
  WHERE d.generation=? AND d.tick=? AND d.sealed_order<=? AND d.world_revision<=? AND d.world_revision>?
  AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=d.generation AND ((o.operation_order<=d.sealed_order AND (o.observed_tick>d.tick OR o.world_revision>=d.world_revision)) OR (o.operation_order>d.sealed_order AND o.world_revision<d.world_revision)))`;
-export async function prepareOrderedPlayerHistory(db:Database,prefix:Prefix,playerId:number,target:Target={kind:'latest'}){
+export async function prepareOrderedPlayerHistoryEvidence(db:Database,prefix:Prefix,playerId:number,target:Target={kind:'latest'}){
  if(!whole(playerId,1)||!target||!['latest','sealed'].includes(target.kind))return invalid();
  const {scope,epoch}=prefix,g=scope.generation,w=scope.watermark,latestTick=(scope.seasonNumber-1)*56+scope.day-1;
  const args=[playerId,g];
@@ -83,7 +83,8 @@ export async function prepareOrderedPlayerHistory(db:Database,prefix:Prefix,play
  // derive the requested immutable cutoff without current career-status rules.
  const latest=project({tick:latestTick,order:w},w);
  if(s[3]==='retired'&&(latest.current||latest.future||latest.mandate))return invalid();
- if(target.kind==='latest')return {...latest,point:{tick:latestTick,order:w},watermark:w,guards};
+ const evidence={entrySeason:entry,careerStatus:s[3],termRows:s[4],mandateRows:s[5]};
+ if(target.kind==='latest')return {history:{...latest,point:{tick:latestTick,order:w},watermark:w},evidence,guards};
  if(!whole(target.tick,epoch.firstTick)||target.tick>latestTick||entry>Math.floor(target.tick/56)+1)return invalid();
  const cutArgs=[g,target.tick,w,scope.revision,epoch.baselineRevision];
  const cut=await db.prepare(cutoffSql).bind(...cutArgs).first<{snapshot:string}>();
@@ -92,5 +93,8 @@ export async function prepareOrderedPlayerHistory(db:Database,prefix:Prefix,play
  if(watermark>w||c[3]!=='contract-clock-v2')return invalid();
  const point={tick:target.tick,order:watermark};
  guards.push(abortUnless(db,`SELECT 1 FROM (${cutoffSql}) WHERE snapshot=?`,[...cutArgs,cut.snapshot]));
- return {...project(point,watermark),point,watermark,guards};
+ return {history:{...project(point,watermark),point,watermark},evidence,guards};
+}
+export async function prepareOrderedPlayerHistory(db:Database,prefix:Prefix,playerId:number,target:Target={kind:'latest'}){
+ const {history,guards}=await prepareOrderedPlayerHistoryEvidence(db,prefix,playerId,target);return {...history,guards};
 }
