@@ -1,6 +1,6 @@
 # CI-ARCH-02 — general CI migration (#785)
 
-**Candidate only, Draft/HOLD.** Existing required workflow identities and preview verifier remain in force. No ruleset, deployment or database changes. New workflow runs on PRs to main (including drafts) and main pushes without inspecting changed paths or PR body. Native dependencies require actual success for every lane. Exact source SHA, read-only token, local fixtures, locked backend/engine npm dependencies, pinned Chromium image. The browser package is version pinned (as existing browser CI); no remote application calls are intended.
+**Historical phase 1 candidate (superseded by the cutover section below).** Existing required workflow identities and preview verifier remained in force during phase 1. No ruleset, deployment or database changes. New workflow runs on PRs to main (including drafts) and main pushes without inspecting changed paths or PR body. Native dependencies require actual success for every lane. Exact source SHA, read-only token, local fixtures, locked backend/engine npm dependencies, pinned Chromium image. The browser package is version pinned (as existing browser CI); no remote application calls are intended.
 
 General coverage: all backend pure contracts, migrations, typecheck and import audit; selected broad local Worker access/data invariants; all engine package tests; fixed desktop navigation/auth smoke; general site contracts and tracked frontend JS syntax/generated pages. The explicit general inventory is a stable purpose-based selection, not a feature-specific impact plan. Other tests remain in legacy FULL workflows until migration; no claim that general smoke equals exhaustive coverage. The new browser uses synthetic HTTP for UI access; the runtime lane tests actual disposable local Worker/D1. Existing weekly/manual FULL and operational workflows remain unchanged during comparison.
 
@@ -26,3 +26,14 @@ The owner-only Cloudflare DEV Preview verifier now requires a successful exact-m
 
 ## Phase 1E — scale diagnostic after #991
 #991 has merged (main `fcdac32`), so the former branch-specific D12-F4 scale push workflow is retired. Its original 256-club / 6,400-player local Miniflare command, canonical FC_ flags, pinned dependency lock, 55-minute timeout, pipefail and artifact retention are now the fixed `progression-scale` choice of owner-only `ci-diagnostics.yml`. No public-read extension or remote action is enabled. No ordinary PR/push/schedule trigger. Existing historical acceptance remains anchored to its actual run; this migration is not a new scale certification. Candidate contains 11 workflow files; final target is 6 after four legacy core workflows and the FULL evidence observer are retired. All legacy required checks still run until coordinated cutover.
+
+
+## Phase 2 — final cutover candidate
+
+Owner confirmed the two-stage ruleset update: add `CI Result` while keeping the legacy contexts, then remove `landing` and `CI FULL exact-head evidence` after exact-main and PR General evidence. Ruleset read/write is not available in the connector, so this is owner-reported, not an independent settings audit. Strict up-to-date and other protections must remain unchanged.
+
+On exact main `cbac36fc67bda28c3e86459f154be2d47cd8a27f`, General [47464460370](https://github.com/FraGioco9/football-conductor/actions/runs/47464460370) and standalone FULL [47464504319](https://github.com/FraGioco9/football-conductor/actions/runs/47464504319) passed, including all 12 primary jobs and the native result. Optional parity was not requested. PR #998 and #995 also had all six General jobs green on current main ancestry.
+
+This candidate removes the five executable legacy workflows from .github/workflows, leaving exactly six. The independent FULL and General implementations and test ownership remain intact. Historical receipt/selector tests are retained against immutable, non-executable text fixtures from the pre-cutover main (see legacy-workflow-fixtures/README.md). Live tests target the current General/FULL topology, exhaustive commands, exact source and fail-closed gates. Preview checks only General; foreign, stale, failed, missing, duplicate and changed-attempt evidence is still rejected, with no legacy fallback. No Cloudflare release or database operation is dispatched.
+
+Pending: hosted candidate General + FULL, owner-approved integration, exact-main evidence, reconciliation of open PRs (especially #943/#976 ownership changes) and representative queue/wall-time benchmark. Do not equate this static migration with a measured speedup.

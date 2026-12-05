@@ -21,7 +21,8 @@ test('Cloudflare DEV Preview package remains behind an owner-only manual exact-h
  assert.match(workflow,/GITHUB_REF.*refs\/heads\/main/);
  assert.match(workflow,/EXPECTED_SHA.*GITHUB_SHA/);
  assert.match(workflow,/Verify main CI and build immutable public Worker package/);
- assert.match(workflow,/const workflows = \['ci-general\.yml', 'landing-checks\.yml', 'int24-browser-qa\.yml'\]/);
+ assert.match(workflow,/const workflows = \['ci-general\.yml'\]/);
+ assert.doesNotMatch(workflow,/landing-checks\.yml|int24-browser-qa\.yml/);
  assert.match(workflow,/ref: \$\{\{ inputs\.expected_sha \}\}/);
  assert.match(workflow,/persist-credentials: false/);
  assert.match(workflow,/prepare-preview\.mts/);
@@ -103,7 +104,7 @@ function jobEvidence(r=g){
  return {total_count:generalNames.length,jobs:generalNames.map((name,i)=>({name,id:100+i,run_id:r.id,
   run_attempt:r.run_attempt,head_sha:r.head_sha,status:'completed',conclusion:'success'}))};
 }
-function check({indexed={},pages=[[g,s,b]],direct=[g,s,b],errorAt=null,evidence,secondGeneral}={}){
+function check({indexed={},pages=[[g]],direct=[g],errorAt=null,evidence,secondGeneral}={}){
  const log=[], calls=[];let generalReads=0;
  const api=endpoint=>{
   calls.push(endpoint);
@@ -130,49 +131,45 @@ function check({indexed={},pages=[[g,s,b]],direct=[g,s,b],errorAt=null,evidence,
 }
 test('DEV Preview exact-head discovery recovers unfiltered runs with direct verification',()=>{
  const {log,calls}=check();
- assert.equal(log.length,3);
- assert.ok(log.every(line=>line.includes('source=unfiltered')));
- for(const id of [10,11,12])assert.ok(calls.some(url=>url.endsWith('/runs/'+id)));
+ assert.equal(log.length,1);
+ assert.ok(log[0].includes('source=unfiltered'));
+ assert.ok(calls.some(url=>url.endsWith('/runs/10')));
  assert.ok(calls.some(url=>url.endsWith('/runs/10/attempts/1/jobs?per_page=100')));
- const indexed=check({indexed:{[general]:[g],[site]:[s],[browser]:[b]}});
- assert.ok(indexed.log.every(line=>line.includes('source=indexed')));
+ assert.ok(calls.filter(url=>url.endsWith('/runs/10')).length===2);
+ assert.ok(!calls.some(url=>url.includes(site)||url.includes(browser)));
+ assert.ok(check({indexed:{[general]:[g]}}).log[0].includes('source=indexed'));
 });
 test('DEV Preview discovery reaches later pages and fails closed at its bound',()=>{
  const noise=Array.from({length:100},(_,i)=>run(site,1000+i,{head_sha:'b'.repeat(40)}));
- assert.equal(check({pages:[noise,[g,s,b]]}).log.length,3);
- assert.throws(()=>check({indexed:{[general]:[g],[site]:[s],[browser]:[b]},pages:[noise,noise,noise]}),/recent listing bound reached/);
+ assert.equal(check({pages:[noise,[g]]}).log.length,1);
+ assert.throws(()=>check({indexed:{[general]:[g]},pages:[noise,noise,noise]}),/recent listing bound reached/);
 });
-test('DEV Preview discovery never substitutes foreign, stale, wrong event or wrong workflow runs',()=>{
- for(const r of [g,s,b]){
-  const other=[g,s,b].filter(x=>x!==r);
-  const wf=r.path.split('/').at(-1);
-  for(const bad of [
-   {...r,head_sha:'b'.repeat(40)}, {...r,event:'workflow_dispatch'}, {...r,head_branch:'topic'},
-   {...r,path:'.github/workflows/other.yml'}, {...r,repository:{...identity,id:1}},
-   {...r,head_repository:{...identity,id:1}}, {...r,run_attempt:0}
-  ])assert.throws(()=>check({indexed:{[wf]:[bad]},pages:[[bad,...other]]}),/no matching run/);
- }
+test('DEV Preview discovery never substitutes foreign, stale, wrong event or legacy runs',()=>{
+ for(const bad of [
+  {...g,head_sha:'b'.repeat(40)}, {...g,event:'workflow_dispatch'}, {...g,head_branch:'topic'},
+  {...g,path:'.github/workflows/other.yml'}, {...g,repository:{...identity,id:1}},
+  {...g,head_repository:{...identity,id:1}}, {...g,run_attempt:0}
+ ])assert.throws(()=>check({indexed:{[general]:[bad]},pages:[[bad,s,b]]}),/no matching run/);
  assert.throws(()=>check({pages:[[s,b]],direct:[s,b]}),/ci-general.yml.*no matching run/);
+ // Unrelated legacy failures do not block genuine General evidence.
+ assert.equal(check({pages:[[g,{...s,conclusion:'failure'},{...b,conclusion:'failure'}]]}).log.length,1);
 });
 test('DEV Preview discovery blocks newer failures, pending runs and conflicting same-attempt evidence',()=>{
- for(const r of [g,s,b]){
-  const wf=r.path.split('/').at(-1),other=[g,s,b].filter(x=>x!==r);
-  for(const bad of [
-   run(wf,13,{conclusion:'failure'}), run(wf,13,{status:'in_progress',conclusion:null}),
-   {...r,run_attempt:2,conclusion:'failure'}, {...r,conclusion:'cancelled'}
-  ])assert.throws(()=>check({indexed:{[wf]:[r]},pages:[[bad,...other]],direct:[r,...other,bad]}),/latest run not successful/);
-  const retry={...r,run_attempt:2};
-  assert.equal(check({indexed:{[wf]:[r]},pages:[[retry,...other]],direct:[retry,...other]}).log.length,3);
- }
+ for(const bad of [
+  run(general,13,{conclusion:'failure'}), run(general,13,{status:'in_progress',conclusion:null}),
+  {...g,run_attempt:2,conclusion:'failure'}, {...g,conclusion:'cancelled'}
+ ])assert.throws(()=>check({indexed:{[general]:[g]},pages:[[bad]],direct:[g,bad]}),/latest run not successful/);
+ const retry={...g,run_attempt:2};
+ assert.equal(check({indexed:{[general]:[g]},pages:[[retry]],direct:[retry]}).log.length,1);
 });
 test('DEV Preview discovery rejects direct mismatch, newly pending attempt and API errors',()=>{
- for(const bad of [{...s,head_branch:'other'},{...s,run_attempt:2,status:'in_progress',conclusion:null},{...s,conclusion:'failure'}])
-  assert.throws(()=>check({direct:[g,bad,b]}),/direct run mismatch/);
+ for(const bad of [{...g,head_branch:'other'},{...g,run_attempt:2,status:'in_progress',conclusion:null},{...g,conclusion:'failure'}])
+  assert.throws(()=>check({direct:[bad]}),/direct run mismatch/);
  assert.throws(()=>check({errorAt:'repos/'+repository+'/actions/runs?per_page=100&page=1'}),/API error/);
 });
 test('DEV Preview requires all six actual general CI jobs on the exact latest attempt',()=>{
  const pristine=jobEvidence();
- assert.equal(check({evidence:pristine}).log.length,3);
+ assert.equal(check({evidence:pristine}).log.length,1);
  for(const name of generalNames){
   for(const patch of [{conclusion:'failure'},{conclusion:'skipped'},{conclusion:'cancelled'},{status:'in_progress'},{head_sha:'b'.repeat(40)},{run_attempt:2},{run_id:99},{id:0}]){
    const jobs=pristine.jobs.map(j=>j.name===name?{...j,...patch}:j);

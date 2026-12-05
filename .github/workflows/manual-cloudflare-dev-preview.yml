@@ -40,9 +40,8 @@ jobs:
           [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq '.sha')" == "$EXPECTED_SHA" ]] || { echo "main advanced"; exit 1; }
           node <<'EXACT_HEAD_CI_NODE'
           function verifyExactHead(api, sha, repository, repositoryId, report = console.log) {
-            // Transition: require general CI as well as both existing main-push checks.
-            // Remove the two legacy entries only in the coordinated final cutover.
-            const workflows = ['ci-general.yml', 'landing-checks.yml', 'int24-browser-qa.yml'];
+            // The sole active main-push gate; legacy evidence never substitutes for General.
+            const workflows = ['ci-general.yml'];
             const generalJobs = ['General source and site', 'General backend contracts and migrations',
               'General local Worker and data integrity', 'General match engine', 'General desktop browser', 'CI Result'];
             const positive = n => Number.isSafeInteger(n) && n > 0;
@@ -83,7 +82,7 @@ jobs:
               // Confirm the exact run directly, including its latest attempt. Do not trust a stale green listing.
               const direct = api(prefix + 'runs/' + latest.id);
               if (!exact(direct, wf) || rank(direct, latest) !== 0 || !successful(direct)) fail('direct run mismatch');
-              if (wf === 'ci-general.yml') {
+              {
                 // Check the actual six jobs from the exact successful attempt, not merely a green workflow.
                 const evidence = api(prefix + 'runs/' + direct.id + '/attempts/' + direct.run_attempt + '/jobs?per_page=100');
                 const jobs = evidence?.jobs;
