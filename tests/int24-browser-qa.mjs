@@ -913,15 +913,14 @@ try {
     assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
     assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0);
     assert.equal(await page.locator('#competition-panel-stats [data-stats-view]').count(),3,'one settled Stats navigation');
-     await page.locator('[data-stats-view="teams"]').click();
-    assert.equal(await page.locator('.fc-dev-stats-team-card').count(),7);
-    assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
-    await page.locator('[data-stats-view="players"]').click();
-    assert.equal(await page.locator('.fc-dev-stats-leader-card').count(),8);
-    await screenshot(page,cup+'-'+width+'-empty-stats.png');
-    await page.locator('[data-stats-view="players"]').focus();await page.keyboard.press('Home');
-    assert.equal(await page.locator('[data-stats-view="overview"]').evaluate(el=>document.activeElement===el),true);
+    const emptyNav=page.locator('#competition-panel-stats [data-stats-view]');
+    assert.equal(await emptyNav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false'&&n.tabIndex===-1)),true);
+    await emptyNav.nth(1).evaluate(n=>n.click());
+    await emptyNav.nth(2).dispatchEvent('keydown',{key:'Home'});
     assert.equal(await page.locator('.fc-dev-stats-card').count(),3);
+    assert.equal(await page.locator('.fc-dev-stats-team-card,.fc-dev-stats-leader-card').count(),0);
+    assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
+    await screenshot(page,cup+'-'+width+'-empty-stats.png');
     checks++;
    }
    checks++;
@@ -1009,7 +1008,8 @@ try {
    return !!panel&&!panel.hidden&&panel.dataset.fcContentState==='available'&&
     !panel.querySelector('[data-competition-skeleton-root]')&&
     root?.querySelectorAll('.app-competition-stat-value').length===3&&
-    panel.querySelectorAll('[data-stats-view="overview"]').length===1;
+    panel.getAttribute('aria-busy')==='false'&&panel.querySelectorAll('[data-stats-view="overview"]').length===1&&
+    [...root.querySelectorAll('[data-stats-view]')].every(button=>!button.disabled);
   });
   await page.locator('[data-stats-view="overview"]').click();
   assert.deepEqual(await page.locator('#competition-panel-stats .app-competition-stat-value').allTextContents(),['12','36','3.00']);
