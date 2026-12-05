@@ -1,4 +1,4 @@
-/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original release, club transfer, precontract signing and dissolution on mixed history.
+/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original/effective V3 release, club transfer, precontract signing and dissolution on mixed history.
  * No session, negotiation, treasury, or live writer authority. The caller
  * must consume every guard in one atomic batch with approved SQL.
  * No change to the existing V2 fresh admission or deployed HOLDs. */
@@ -6,6 +6,7 @@ import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {prepareOrderedMixedAdmission} from './ordered-mixed-admission.ts';
+import {readOrderedRenewalReceipt} from './ordered-renewal-receipt.ts';
 import {normalizeOrderedStructuralRequest,prepareOrderedStructuralReceiptBatch,prepareOrderedV2ReceiptEvidence,type StructuralRequest,type StructuralReceipt} from './ordered-contract-fact-plan.ts';
 type Manifest=Parameters<typeof prepareOrderedMixedAdmission>[1];
 type Scope=Parameters<typeof prepareOrderedMixedAdmission>[2];
@@ -74,7 +75,24 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
   if(action.kind==='transfer'&&(!('terms' in action)||current.clubKey===action.terms.clubKey||!(scope.day<=12||scope.day>=32&&scope.day<=34)))return invalid('transfer_scope');
   if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
   else guards.push(await guard(vacantSql,[generation,playerId]));
-  guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
+  // A separate bounded source proof for release of a single effective V3
+  // successor. Transfer, canceled siblings and arbitrary lineage stay HOLD.
+  const source=await db.prepare('SELECT clock_signed_order FROM player_signed_contracts WHERE id=? AND world_generation=? AND player_id=?').bind(current.id,generation,playerId).first<{clock_signed_order:number}>();
+  if(!source)return invalid('stale_or_locked');
+  if(action.kind==='mutual_release'&&source.clock_signed_order>0){
+   if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid('renewed_release_scope');
+   const proof=await readOrderedRenewalReceipt(db,generation,source.clock_signed_order),p=proof.receipt,q=p.request;
+   if(q.kind!=='renewal'||q.playerId!==playerId||q.clubKey!==current.clubKey||p.successorContractId!==current.id||q.terms.signedMandateId!==mandate.id||p.observedTick+1!==current.start.tick||current.start.tick>tick||current.end.tick<=tick)return invalid('renewed_release_scope');
+   guards.push(...proof.guards);
+   guards.push(await guard(`SELECT 1 FROM player_signed_contracts c JOIN player_signed_contracts a ON a.world_generation=c.world_generation AND a.player_id=c.player_id AND a.id<>c.id
+    WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=? AND c.clock_signed_order=? AND c.clock_start_order=0 AND c.start_tick=? AND c.scheduled_end_tick=?
+    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL
+    AND a.id=? AND a.club_key=c.club_key AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.clock_end_tick IS NULL AND a.clock_end_order IS NULL AND a.clock_end_event_order IS NULL
+    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=2
+    AND (SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id IN (a.id,c.id) OR e.successor_contract_id IN (a.id,c.id)))=1
+    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (a.id,c.id))`,
+    [current.id,generation,playerId,current.clubKey,source.clock_signed_order,current.start.tick,current.end.tick,q.oldContractId]));
+  }else guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
    AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.scheduled_end_tick>?
    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=1
