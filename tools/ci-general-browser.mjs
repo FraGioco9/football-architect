@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {verifyCrestRendering} from './club-crest-rendering-browser.mjs';
 import {verifyScoreboardSB23} from './scoreboard-sb23-browser.mjs';
 import {createPreviewServer} from './dev-standings-preview.mjs';
 import {areaRoutes,verifyArea} from '../tests/ci-opt-01-browser-cases.mjs';
@@ -68,5 +69,6 @@ try{
    assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
   });
  });
+ await verifyCrestRendering(browser);
  await verifyScoreboardSB23(browser);
 }finally{await browser.close();}

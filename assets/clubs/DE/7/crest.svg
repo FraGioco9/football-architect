@@ -1,7 +1,9 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" width="1024" height="1024" viewBox="0 0 1024 1024" version="1.1" role="img" aria-labelledby="crest-title crest-description" preserveAspectRatio="xMidYMid meet">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 1024 1024" version="1.1" width="1024" height="1024" id="de-7-crest" role="img" aria-labelledby="crest-title crest-description" preserveAspectRatio="xMidYMid meet">
   <title id="crest-title">VfB Frankfurt-West</title>
-  <desc id="crest-description">Heraldic football club crest of VfB Frankfurt-West, featuring a six-spoked wheel inspired by the historic arms of Höchst, medieval fortifications, paired oak sprigs and traditional club lettering in the official white and deep blue colors.</desc>
+  <desc id="crest-description">DE-7 — Verein für Bewegungsspiele Frankfurt-West, Frankfurt am Main, Germany. Höchst-inspired six-spoked wheel and medieval fortifications. Official colors: #FFFFFF and #00306B. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
+  
+  
   <g id="shield" inkscape:groupmode="layer" inkscape:label="01 - Outer shield">
     <path id="shield-silhouette" fill="#00306B" d="M 512 51.2 C 426 73 326 95 241 110 C 237 148 205 177 157 185 C 155 271 155 421 156 486 C 161 694 268 886 512 972.8 C 756 886 863 694 868 486 C 869 421 869 271 867 185 C 819 177 787 148 783 110 C 698 95 598 73 512 51.2 Z"/>
   </g>

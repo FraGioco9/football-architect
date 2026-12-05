@@ -24,6 +24,7 @@ test('canonical club SVG metadata and palette contract',()=>{
   const expected=[...new Set([c.primaryColor,c.secondaryColor,...(exceptions[id]||[])])].sort();
   assert.deepEqual(paintColors(s),expected,id+' palette (new accents require explicit exception)');
   assert.doesNotMatch(s,/\b(?:fill|stroke)\s*(?:=\s*["']|:\s*)#[\da-f]{3}(?=[\s"';}])/i,id+' abbreviated HEX');
+  for(const m of s.matchAll(/\b(?:fill|stroke)\s*(?:=\s*["']|:\s*)(#[\da-f]{6})(?=[\s"';}])/gi))assert.equal(m[1],m[1].toUpperCase(),id+' uppercase HEX');
   assert.doesNotMatch(s,/<metadata\b/,id+' redundant metadata');
  }
  for(const id of Object.keys(exceptions))assert.ok(catalog[id],id+' orphan paint exception');
