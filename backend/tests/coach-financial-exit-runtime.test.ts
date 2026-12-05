@@ -16,6 +16,7 @@ import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
 import {changeClubLicense} from '../src/club-licenses.ts';
 import {readClubAuthority,readAccountClubAuthority,prepareClubCapabilityGuard,sessionClubAuthority} from '../src/club-role-authority.ts';
 import {prepareAccountRoleDeletion} from '../src/club-role-account-deletion.ts';
+import type {ClubCapability} from '../src/club-role-policy.ts';
 import {hashPassword} from '../src/passwords.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {sendCoachInvitation,resolveCoachInvitationWithoutPayment} from '../src/club-coach-invitation-commands.ts';
@@ -66,6 +67,21 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   'SELECT * FROM economic_transactions ORDER BY id','SELECT * FROM economic_available_balances ORDER BY id'
  ].map(async sql=>(await q(sql).all()).results));
  const balance=async(id:string)=>(await q('SELECT balance_cc FROM economic_available_balances WHERE id=?',id).first<{balance_cc:number}>())!.balance_cc;
+ // CRA-04: independent expected sets, never derive the oracle from the
+ // production capability constants. This verifies the actual guarded batch,
+ // not just a UI hint or authorization by name.
+ const presidentCapabilities=['license','finances','club-contracts','academy','coach-appointment','roster'] as const;
+ const coachCapabilities=['lineup','tactics','training','roster'] as const;
+ const allCapabilities:readonly ClubCapability[]=[...presidentCapabilities,'lineup','tactics','training'];
+ const checkCapabilities=async(who:typeof president,club:string,at:number,allowed:readonly ClubCapability[])=>{
+  for(const capability of allCapabilities){
+   if(allowed.includes(capability)){
+    const proof=await prepareClubCapabilityGuard(db,who,club,capability,at);
+    expect(proof.capabilities).toEqual(allowed);
+    await db.batch(proof.guards);
+   }else await expect(prepareClubCapabilityGuard(db,who,club,capability,at)).rejects.toMatchObject({code:'club_role_forbidden'});
+  }
+ };
  const term=await appoint(2,now+2),initial=await snapshot(),at=now+3;
  const dismissal={contractId:term,expectedVersion:1,action:'dismissed' as const,requestKey:crypto.randomUUID(),confirmed:true};
  await expect(executeCoachFinancialExit(db,outsider,dismissal,at)).rejects.toMatchObject({code:'club_role_forbidden'});
@@ -202,6 +218,13 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const afterHttp=await snapshot();
  expect(await (await post(exitPath,president,body,exitKey)).json()).toEqual({contractId:replacedZero.contractId,kind:'dismissed',version:2});
  expect(await snapshot()).toEqual(afterHttp);
+ // With no distinct Coach, the President has both capability sets. The
+ // candidate has no sporting authority until actual acceptance.
+ const fallbackAt=Math.floor(Date.now()/1000);
+ await checkCapabilities(president,'IT-1',fallbackAt,allCapabilities);
+ await checkCapabilities(next,'IT-1',fallbackAt,[]);
+ const fallbackProof=await prepareClubCapabilityGuard(db,president,'IT-1','tactics',fallbackAt);
+ expect(await snapshot()).toEqual(afterHttp);
  const offerBody={clubKey:'IT-1',username:'exit_next',terms:{initialSeasons:1,annualSalaryBase:2,autoRenew:false}};
  expect((await post('invitations',president,{...offerBody,intent:'amendment'},crypto.randomUUID())).status).toBe(422);
  expect((await post('invitations',president,{...offerBody,amountBase:3},crypto.randomUUID())).status).toBe(422);
@@ -228,6 +251,26 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   .toEqual({annual_salary_base:2,coach_id:'exit-next',closed_at:null});
  const afterSigned=await snapshot();
  expect(await (await post(acceptPath,next,{},httpKey)).json()).toEqual(acceptedHttp);
+ expect(await snapshot()).toEqual(afterSigned);
+ // The accepted distinct Coach takes the sporting capabilities, not the
+ // President-only functions. The old fallback proof is no longer usable.
+ const splitAt=Math.floor(Date.now()/1000);
+ await expect(db.batch(fallbackProof.guards)).rejects.toThrow();
+ await checkCapabilities(president,'IT-1',splitAt,presidentCapabilities);
+ await checkCapabilities(next,'IT-1',splitAt,coachCapabilities);
+ await checkCapabilities(outsider,'IT-1',splitAt,[]);
+ await checkCapabilities(president,'IT-2',splitAt,[]);
+ await checkCapabilities(next,'IT-2',splitAt,[]);
+ // Inspect the existing private Profile projection, not a new domain route.
+ const privateRoles=async(who:typeof president)=>{
+  const response=await handlePlayer(new Request(origin+'/api/account/club-roles',{headers:{Cookie:fixtureCookie(who.token)}}),httpEnv);
+  expect(response.status).toBe(200);
+  expect(response.headers.get('Cache-Control')).toContain('private');
+  return response.json();
+ };
+ expect(await privateRoles(president)).toMatchObject({authority:{clubKey:'IT-1',effectivePresident:true,effectiveCoach:false,capabilities:presidentCapabilities},contract:{id:acceptedHttp.contractId}});
+ expect(await privateRoles(next)).toMatchObject({authority:{clubKey:'IT-1',effectivePresident:false,effectiveCoach:true,capabilities:coachCapabilities},contract:{id:acceptedHttp.contractId},outgoingInvitation:null,canInvite:false});
+ expect(await privateRoles(outsider)).toMatchObject({authority:{clubKey:null,capabilities:[]},contract:null,outgoingInvitation:null,canInvite:false});
  expect(await snapshot()).toEqual(afterSigned);
  expect((await reconcileEconomy(db,[economicAssert(db,'SELECT 1')])).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
@@ -342,9 +385,15 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await expect(prepareClubCapabilityGuard(db,president,clubKey,'club-contracts',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
  await db.batch((await prepareClubCapabilityGuard(db,next,clubKey,'training',roleNow)).guards);
  expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:null,presidentAccount:null,formalCoach:coachId,coachAccount:coachId});
+ await checkCapabilities(president,clubKey,roleNow,[]);
+ await checkCapabilities(next,clubKey,roleNow,coachCapabilities);
+ expect(await privateRoles(president)).toMatchObject({authority:{clubKey:null,capabilities:[]},contract:null,outgoingInvitation:null,canInvite:false});
+ expect(await snapshot()).toEqual(afterRevocation);
  await custody(replacementPresident.actor.id,null,2);
  expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:replacementPresident.actor.id,presidentAccount:replacementPresident.actor.id,formalCoach:coachId,coachAccount:coachId});
  expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
+ await checkCapabilities(replacementPresident,clubKey,roleNow,presidentCapabilities);
+ await checkCapabilities(next,clubKey,roleNow,coachCapabilities);
  expect((await readAccountClubAuthority(db,president.actor.id,roleNow)).clubKey).toBeNull();
  await expect(db.batch(presidentProof.guards)).rejects.toThrow();
  await db.batch((await prepareClubCapabilityGuard(db,replacementPresident,clubKey,'club-contracts',roleNow)).guards);
@@ -513,6 +562,9 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   const readAccount=(path:string,who:typeof owner)=>handlePlayer(new Request(origin+'/api/account/'+path,{headers:{Cookie:fixtureCookie(who.token)}}),httpEnv);
   const inactive={status:'available',clubKey:club,formalCoach:true,effectiveCoach:false,coachStatus:'inactive',capabilities:[]};
   const untouched=await snapshot(),termBefore=await readTerm();
+  // Inactivity reserves the formal Coach job: no fallback sporting grant.
+  await checkCapabilities(historicalCoach,club,wallNow,[]);
+  await checkCapabilities(owner,club,wallNow,presidentCapabilities);
   for(const path of ['session','permissions']){
    const response=await readAccount(path,historicalCoach);
    expect(response.status).toBe(200);
@@ -556,6 +608,8 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   expect(activity).toBeGreaterThanOrEqual(reactivationStart);expect(activity).toBeLessThanOrEqual(reactivationEnd);
   expect(await readTerm()).toEqual({version:2,auto_renew:1,renewal_disabled_at:threshold,renewal_disabled_reason:'inactivity',closed_at:null,annual_salary_base:0});
   expect((await readClubAuthority(db,club,reactivationEnd)).authority).toMatchObject({formalCoach:coachId,coachAccount:coachId,coachStatus:'active',presidentAccount:ownerId});
+  await checkCapabilities(historicalCoach,club,reactivationEnd,coachCapabilities);
+  await checkCapabilities(owner,club,reactivationEnd,presidentCapabilities);
   const events=(await q('SELECT id,kind,occurred_at FROM club_coach_events WHERE contract_id=? ORDER BY kind',term).all<{id:string;kind:string;occurred_at:number}>()).results;
   expect(events.map(e=>({kind:e.kind,occurred_at:e.occurred_at}))).toEqual([{kind:'inactive',occurred_at:threshold},{kind:'reactivated',occurred_at:activity},{kind:'renewal_disabled',occurred_at:threshold}]);
   for(const e of events){
