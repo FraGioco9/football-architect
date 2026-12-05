@@ -19,10 +19,11 @@ import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
 import {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
 import {createReviewReconciler} from './ordered-checkpoint-reconciliation.ts';
+import {prepareOrderedMixedAdmission,type MixedAdmissionIdentity} from '../../src/ordered-mixed-admission.ts';
 import {buildOrderedPlayerIndex,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
 import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false,reconcileProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false,reconcileProbe=false,admissionProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -90,9 +91,42 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const publisher=reconciler?.publish??durable?.publish;
  const recoverTrusted=async()=>{if(!trust)throw Error('trust fixture disabled');const records=trust.read(),tips=await trust.verifyCurrent(records);const result=await recoverDurableCheckpoint(db,tips[tips.length-1],tips);await trust.verifyCurrent(records);return result;};
  let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',publisher):null;
+ const compareIndexedAdmission=async(session:NonNullable<typeof checkpoints>,s:typeof scope,i:MixedAdmissionIdentity)=>{
+  const prior=session.current();if(!prior)throw Error('missing admission checkpoint');
+  const proof=JSON.parse(JSON.stringify(session.playerProof(i.playerId))) as PlayerIndexProof;
+  const fullProfile=profileReviewDatabase(db),full=await prepareOrderedMixedAdmission(fullProfile.db,baseline.manifest,s,i);
+  const fullReads=fullProfile.snapshot().readCalls,start=checkpointProfile.snapshot().readCalls;
+  const indexed=await session.admit(s,i,proof),indexedReads=checkpointProfile.snapshot().readCalls-start;
+  expect(indexed.kind).toBe(full.kind);expect(indexed.guards.length).toBe(full.guards.length);
+  if(full.kind==='fresh'&&indexed.kind==='fresh'){
+   const {guards:fg,...fh}=full.history,{guards:ig,...ih}=indexed.history;
+   expect(ih).toEqual(fh);expect(ig.length).toBe(fg.length);
+   expect(indexed.identity).toEqual(full.identity);expect(indexed.operationOrder).toBe(full.operationOrder);expect(indexed.observedTick).toBe(full.observedTick);
+  }else if(full.kind==='replay'&&indexed.kind==='replay'){
+   expect(indexed.version).toBe(full.version);expect(indexed.receipt).toEqual(full.receipt);
+  }else throw Error('indexed admission mismatch');
+  if(prior.checkpoint.scope.watermark>0)expect(indexedReads).toBeLessThan(fullReads);else expect(indexedReads).toBe(fullReads);
+  const before=await facts();await fullProfile.db.batch(full.guards);await checkpointProfile.db.batch(indexed.guards);expect(await facts()).toEqual(before);
+  await reject(()=>session.admit(s,i,{...proof,evidence:{...proof.evidence,careerStatus:proof.evidence.careerStatus==='active'?'retired':'active'}}));
+  await reject(()=>session.admit(s,{...i,playerId:3-i.playerId},proof));
+  if(prior.checkpoint.scope.watermark>0){
+   // Even cached historical evidence is pinned in the final batch.
+   checkpointFaultTriggers=(await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results;
+   expect(checkpointFaultTriggers.length).toBeGreaterThan(0);
+   checkpointFault=true;try{await reject(()=>checkpointProfile.db.batch(indexed.guards));}finally{checkpointFault=false;}
+   expect(await facts()).toEqual(before);
+  }
+  console.log('PC_F1_CHECKPOINT_ADMISSION '+JSON.stringify({kind:indexed.kind,version:i.version,watermark:s.watermark,previous:prior.checkpoint.scope.watermark,playerId:i.playerId,fullReads,indexedReads,guards:indexed.guards.length}));
+ };
  const checkpointAt=async(s:typeof scope)=>{
   const session=checkpoints;
   if(!session)throw Error('checkpoint fixture disabled');
+  if(admissionProbe&&session.current()){
+   await compareIndexedAdmission(session,s,{generation:gen,playerId:1,operationKey:'indexed-fresh-v2-'+s.watermark,requestHash:h,version:'v2',kind:'mutual_release'});
+   await compareIndexedAdmission(session,s,{generation:gen,playerId:2,operationKey:'indexed-fresh-v3-'+s.watermark,requestHash:h,version:'v3',kind:'renewal'});
+   const request=acquire(1,'canonical-before-v3'),requestHash=await canonicalHash(['contract-structural-request-v2',request]);
+   await compareIndexedAdmission(session,s,{generation:gen,playerId:1,operationKey:request.operationKey,requestHash,version:'v2',kind:'mandate_acquire'});
+  }
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
   const initialReads=checkpointProfile.snapshot().readCalls,preview=await session.prepare(s),incrementalReads=checkpointProfile.snapshot().readCalls-initialReads;
   expect(preview.players).toEqual(reference.players);expect(preview.historyDigest).toBe(reference.digest);
@@ -247,6 +281,10 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
      await reject(()=>session.accept(preview));await reject(()=>restarted.accept(preview));checkpoints=restarted;
     }
    }
+  }
+  if(admissionProbe){
+   await compareIndexedAdmission(session,s,{generation:gen,playerId:1,operationKey:'indexed-exact-'+s.watermark,requestHash:h,version:'v2',kind:'mutual_release'});
+   if(s.watermark>0)await reject(()=>session.admit({...s,watermark:s.watermark-1},{generation:gen,playerId:1,operationKey:'indexed-stale',requestHash:h,version:'v2',kind:'mutual_release'},session.playerProof(1)));
   }
   await reject(()=>session.accept(preview));expect(session.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);

@@ -12,6 +12,7 @@ import type {OperationPrefix} from './ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistoryEvidence} from './ordered-player-history.ts';
 import {buildOrderedCheckpoint,type Header,type Seal} from './ordered-checkpoint-protocol.ts';
 import {buildOrderedPlayerIndex,verifyOrderedPlayerIndexProof,type PlayerEvidence,type PlayerIndexProof} from './ordered-checkpoint-player-index.ts';
+import {prepareOrderedMixedAdmission,type MixedAdmissionIdentity} from './ordered-mixed-admission.ts';
 type Scope=Parameters<typeof prepareOrderedHistoryContext>[2];
 type Built=Awaited<ReturnType<typeof buildOrderedCheckpoint>>;
 type Player=Awaited<ReturnType<typeof prepareOrderedPlayerHistoryEvidence>>['history']&{playerId:number;entrySeason:number};
@@ -126,5 +127,25 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   const result=await verifyOrderedPlayerIndexProof(accepted.artifact.checkpoint,accepted.artifact.digest,accepted.index.anchorDigest,id,proof);
   if(head!==accepted)return invalid();return result;
  };
- return {prepare,accept,restore,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
+ // REVIEW ONLY: structural admission through a locally accepted index.
+ // After restore the prefix capability is absent; a full new certification
+ // is required before using this path. No durable proof replaces SQL facts.
+ const admit=async(scopeInput:Scope,input:MixedAdmissionIdentity,proof:PlayerIndexProof)=>{
+  const accepted=head,scope={...scopeInput},identity={...input};
+  if(mode!=='indexed-review'||accepting||!accepted?.index||!accepted.prefix||identity.generation!==scope.generation||scope.generation!==accepted.artifact.checkpoint.epoch.generation)return invalid();
+  const evidence=await verifyOrderedPlayerIndexProof(accepted.artifact.checkpoint,accepted.artifact.digest,accepted.index.anchorDigest,identity.playerId,proof);
+  if(head!==accepted||accepting)return invalid();
+  const result=await prepareOrderedMixedAdmission(db,manifest,scope,identity,accepted.prefix);
+  // A current-scope membership proof must agree with the fresh projection.
+  // For a later scope all player rows are independently re-read/projected;
+  // the old proof is only a membership anchor, never the current roster.
+  const {generation,...coordinate}=scope;
+  if(result.kind==='fresh'&&await canonicalHash(coordinate)===await canonicalHash(accepted.artifact.checkpoint.scope)){
+   const player=result.history.players[0],{playerId,entrySeason,...projection}=player;
+   if(playerId!==evidence.playerId||entrySeason!==evidence.identity[1]||await canonicalHash(projection)!==await canonicalHash(evidence.history))return invalid();
+  }
+  if(head!==accepted||accepting)return invalid();
+  return result;
+ };
+ return {prepare,accept,restore,admit,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
 }

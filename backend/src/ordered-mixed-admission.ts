@@ -7,12 +7,13 @@
 import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {prepareOrderedHistoryReview} from './ordered-history-review.ts';
+import type {OperationPrefix} from './ordered-operation-prefix.ts';
 import {prepareOrderedV2ReceiptEvidence} from './ordered-contract-fact-plan.ts';
 import {readOrderedRenewalReceipt} from './ordered-renewal-receipt.ts';
 import type {OrdinaryClockKind} from './ordered-contract-operation-fence.ts';
 type Manifest=Parameters<typeof prepareOrderedHistoryReview>[1];
 type Scope=Parameters<typeof prepareOrderedHistoryReview>[2];
-type Identity=Readonly<{generation:string;playerId:number;operationKey:string;requestHash:string}&({version:'v2';kind:OrdinaryClockKind}|{version:'v3';kind:'renewal'|'renewal_cancel'})>;
+export type MixedAdmissionIdentity=Readonly<{generation:string;playerId:number;operationKey:string;requestHash:string}&({version:'v2';kind:OrdinaryClockKind}|{version:'v3';kind:'renewal'|'renewal_cancel'})>;
 const kinds:readonly string[]=['free_agent_sign','renewal','transfer','mutual_release','precontract_sign','precontract_dissolve','mandate_acquire','mandate_transfer'];
 const invalid=(why:string):never=>{throw Error('ordered_mixed_admission_'+why)};
 const int=(x:unknown,min=0):x is number=>typeof x==='number'&&Number.isSafeInteger(x)&&x>=min;
@@ -22,13 +23,15 @@ const unlockedSql=`SELECT 1 FROM world_state w WHERE w.id=1 AND w.generation=? A
  AND w.day BETWEEN 1 AND 55 AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation
  AND (d.phase<>'Completed' OR (d.season=w.season_number AND d.day=w.day+1)))
  AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations WHERE generation=w.generation AND operation_key=?)`;
-export async function prepareOrderedMixedAdmission(db:Database,manifest:Manifest,scopeInput:Scope,input:Identity){
+export async function prepareOrderedMixedAdmission(db:Database,manifest:Manifest,scopeInput:Scope,input:MixedAdmissionIdentity,previous?:OperationPrefix){
  if(!input||!scopeInput||typeof input.generation!=='string'||input.generation!==scopeInput.generation||!int(input.playerId,1)||
  typeof input.operationKey!=='string'||input.operationKey.length<1||input.operationKey.length>240||/[\u0000-\u001f\u007f]/.test(input.operationKey)||
  typeof input.requestHash!=='string'||!/^[a-f0-9]{64}$/.test(input.requestHash)||
  !(input.version==='v2'&&kinds.includes(input.kind)||input.version==='v3'&&(input.kind==='renewal'||input.kind==='renewal_cancel')))return invalid('identity');
  const i={...input},scope={...scopeInput};
- const history=await prepareOrderedHistoryReview(db,manifest,scope,[i.playerId]);
+ // Optional retained prefix is a private reader capability; the prefix
+ // reader rejects foreign identity/DB/epoch and retains all old guards.
+ const history=await prepareOrderedHistoryReview(db,manifest,scope,[i.playerId],{kind:'latest'},previous);
  const keyArgs=[i.generation,i.operationKey];
  const saved=await db.prepare(keySql).bind(...keyArgs).first<{operation_order:number;kind:string;request_hash:string;result_json:string}>();
  if(saved){

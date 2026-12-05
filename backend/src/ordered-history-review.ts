@@ -81,10 +81,10 @@ export async function prepareOrderedHistoryContext(db:Database,input:BaselineMan
  }
  return {manifest,baseline,prefix,chain,cohort};
 }
-export async function prepareOrderedHistoryReview(db:Database,input:BaselineManifest,scopeInput:Scope,playerIds:readonly number[],targetInput:Target={kind:'latest'}){
+export async function prepareOrderedHistoryReview(db:Database,input:BaselineManifest,scopeInput:Scope,playerIds:readonly number[],targetInput:Target={kind:'latest'},previous?:OperationPrefix){
  if(!Array.isArray(playerIds)||playerIds.length<1||playerIds.length>MAX_SELECTED||playerIds.some(id=>!whole(id,1))||new Set(playerIds).size!==playerIds.length||!targetInput||!['latest','sealed'].includes(targetInput.kind))return invalid();
  const selected=[...playerIds].sort((a,b)=>a-b),target:Target=targetInput.kind==='sealed'?{kind:'sealed',tick:targetInput.tick}:{kind:'latest'};
- const {manifest,baseline,prefix,chain,cohort}=await prepareOrderedHistoryContext(db,input,scopeInput);
+ const {manifest,baseline,prefix,chain,cohort}=await prepareOrderedHistoryContext(db,input,scopeInput,previous);
  const original=new Set(manifest.players.map(r=>r[0]));
  const cutoff=target.kind==='sealed'?chain.cutoffs.find(c=>c[0]===target.tick):null;
  if(target.kind==='sealed'&&!cutoff)return invalid();
