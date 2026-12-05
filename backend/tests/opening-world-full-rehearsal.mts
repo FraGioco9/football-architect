@@ -6,6 +6,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {openLocalDatabase} from '../tools/operator-local.mts';
 import {prepareSeason} from '../src/commands.ts';
+import {prepareOrderedBaselineCapture} from '../src/ordered-epoch-baseline.ts';
+import {createOrderedReviewBudget} from '../src/ordered-review-budget.ts';
 import {resetWorld} from '../src/reset-world-command.ts';
 import {captureRetainedOpeningEvidence,verifyRetainedOpeningEvidence,rebaseLocalRetainedPlayers} from '../src/opening-world-retained.ts';
 import {readWorld} from '../src/world-repository.ts';
@@ -51,6 +53,8 @@ import type {AdminSession} from '../src/auth.ts';
 
 if(process.env.FA_RUN_OPENING_WORLD_FULL_REHEARSAL!==undefined)throw Error('Retired rehearsal setting; use FC_RUN_OPENING_WORLD_FULL_REHEARSAL');
 if(process.env.FC_RUN_OPENING_WORLD_FULL_REHEARSAL!=='1')throw Error('Explicit Opening World rehearsal authorization required');
+const pcBaselineReview=process.env.FC_RUN_PC_F1_OPENING_BASELINE_REVIEW==='1';
+if(process.env.FC_RUN_PC_F1_OPENING_BASELINE_REVIEW!==undefined&&!pcBaselineReview)throw Error('PC-F1 opening baseline review requires explicit value 1');
 
 /** Measure the actual canonical calls inside the isolated adapter, without changing
  * SQL, bypassing guards or accessing a network binding. Prepared guards not
@@ -292,6 +296,7 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
   const started=await prepareSeason(db,session,{expectedGeneration:published.world.generation,expectedRevision:published.world.revision},'opening-full-prepare-after-publication',catalogue,now);
   assert.equal(started.world.seasonNumber,1);assert.equal(started.world.phase,'preparing');
   console.log('opening full fixture: PASS 150 retained / 6250 new / 320 funded / 6400 signed / 256 full rosters / publication and restart');
+  if(pcBaselineReview)await rehearsePcOpeningBaseline(db,after,active);
   // #779: continue the SAME published local D1 (no second population, no
   // direct signing, no artificial expiry/retirement, no eligibility changes).
   await rehearsePublishedLifecycle(db,session,now,after,catalogue,planSource);
@@ -301,6 +306,58 @@ test('opening world end-to-end: audited 150 + 6250, all 320 treasuries, 6400 ter
  }
 });
 
+
+/** PC-F1 Q1: actual canonical opening signatures, on the very same isolated
+ * persisted DB after Prepare Season 1. Capture only; no epoch insertion,
+ * trigger changes, activation, trusted authority or partial checkpoint.
+ * Separate explicit opt-in preserves the existing manual rehearsal by default.
+ */
+async function rehearsePcOpeningBaseline(db:Database,opening:Awaited<ReturnType<typeof readOpeningObservation>>,active:ReadonlySet<string>){
+ const world=await readWorld(db);
+ assert.equal(world.seasonNumber,1);assert.equal(world.day,0);assert.equal(world.phase,'preparing');
+ assert.equal(active.size,256);
+ const source={generation:world.generation,revision:world.revision,seasonNumber:world.seasonNumber};
+ const row=(sql:string)=>db.prepare(sql).bind(world.generation).first<{n:number}>();
+ const counts=async()=>Promise.all([
+  row('SELECT COUNT(*) AS n FROM generated_players WHERE world_generation=?'),
+  row('SELECT COUNT(*) AS n FROM player_signed_contracts WHERE world_generation=?'),
+  row('SELECT COUNT(*) AS n FROM player_agent_mandates WHERE world_generation=?'),
+  row('SELECT COUNT(*) AS n FROM player_contract_clock_epochs WHERE generation=?'),
+  row('SELECT COUNT(*) AS n FROM player_contract_clock_operations WHERE generation=?'),
+  row('SELECT COUNT(*) AS n FROM player_contract_day_cutoffs WHERE generation=?'),
+  row('SELECT COUNT(*) AS n FROM pc_contract_term_events WHERE generation=?')
+ ]);
+ const expected=[6400,6400,0,0,0,0,0];
+ assert.deepEqual((await counts()).map(r=>r?.n),expected);
+ const clubs=(await db.prepare('SELECT club_key,COUNT(*) AS n,COUNT(DISTINCT player_id) AS unique_players FROM player_signed_contracts WHERE world_generation=? GROUP BY club_key ORDER BY club_key').bind(world.generation).all<{club_key:string;n:number;unique_players:number}>()).results;
+ assert.deepEqual(clubs.map(c=>c.club_key),[...active].sort());
+ assert.ok(clubs.every(c=>c.n===25&&c.unique_players===25));
+ assert.equal((await row('SELECT COUNT(DISTINCT player_id) AS n FROM player_signed_contracts WHERE world_generation=?'))?.n,6400);
+ const journal=async()=>(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first<{n:number}>())?.n;
+ const initialJournal=await journal();
+ // Explicitly NON-authoritative test-domain anchor: proof of capture only.
+ // Never export it as a production authority or cutover certificate.
+ const reviewDigest=await snapshots.canonicalHash(['pc-f1-disposable-opening-baseline-review-v1',source,opening.idHighWater,clubs]);
+ const capture=async()=>{
+  const meter=createOrderedReviewBudget(db,{maxCalls:1000,maxBatchStatements:1000,maxBatchPayloadBytes:8000000});
+  const started=performance.now(),a=await prepareOrderedBaselineCapture(meter.db,source,reviewDigest);
+  assert.equal(a.manifest.firstTick,0);assert.equal(a.manifest.players.length,6400);
+  assert.equal(a.manifest.terms.count,6400);assert.equal(a.manifest.mandates.count,0);
+  assert.equal(a.manifest.authorityDigest,reviewDigest);assert.deepEqual(a.manifest.source,source);
+  assert.deepEqual(a.manifest.players.map(([id,entry,batch])=>[id,entry,batch]),opening.rawRows.map(r=>[r.id,r.entry_season,r.batch_id]));
+  assert.equal(a.guards.length,133);
+  await meter.finish(a.guards);
+  const metrics=meter.metrics();assert.equal(metrics.finished,true);assert.equal(metrics.largestBatch,133);
+  console.log('PC_F1_REAL_OPENING_BASELINE '+JSON.stringify({population:6400,terms:6400,clubs:256,guards:a.guards.length,digest:a.digest,elapsedMs:Math.round(performance.now()-started),metrics,authority:'disposable-review-only'}));
+  return {digest:a.digest,manifest:a.manifest};
+ };
+ const first=await capture(),second=await capture();
+ assert.deepEqual(second,first);
+ assert.deepEqual(await readWorld(db),world);assert.deepEqual((await counts()).map(r=>r?.n),expected);
+ assert.equal(await journal(),initialJournal);
+ assert.equal((await db.prepare('PRAGMA foreign_key_check').all()).results.length,0);
+ console.log('PC_F1_REAL_OPENING_BASELINE_RESULT '+JSON.stringify({population:6400,terms:6400,clubs:256,repeat:'identical',scope:'S1-D0',epoch:'absent',authority:'not-certified',activation:'HOLD'}));
+}
 
 /** #779: actual full-opening local fixture, not an estimate from slot intents.
  * All monetary operations use the same isolated D1 and canonical services.
