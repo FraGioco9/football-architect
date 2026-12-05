@@ -83,16 +83,17 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  let trustTip:ReviewTrustTip|null=null;
  let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
  const checkpointAt=async(s:typeof scope)=>{
-  if(!checkpoints)throw Error('checkpoint fixture disabled');
+  const session=checkpoints;
+  if(!session)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
-  const initialReads=checkpointProfile.snapshot().readCalls,preview=await checkpoints.prepare(s),incrementalReads=checkpointProfile.snapshot().readCalls-initialReads;
+  const initialReads=checkpointProfile.snapshot().readCalls,preview=await session.prepare(s),incrementalReads=checkpointProfile.snapshot().readCalls-initialReads;
   expect(preview.players).toEqual(reference.players);expect(preview.historyDigest).toBe(reference.digest);
   expect(preview.prefixDigest).toBe(reference.prefixDigest);expect(preview.cutoffDigest).toBe(reference.cutoffDigest);
   expect(preview.checkpoint.roots.population).toBe(reference.populationDigest);
   expect(preview.checkpoint.roots.authority).toBe(h);
   expect(preview.populationCount).toBe(2);
-  const prior=checkpoints.current(),priorIndex=checkpoints.currentIndex();
-  const priorProof=indexedProbe&&priorIndex?checkpoints.playerProof(1):null;
+  const prior=session.current(),priorIndex=session.currentIndex();
+  const priorProof=indexedProbe&&priorIndex?session.playerProof(1):null;
   expect(preview.checkpoint.previousDigest).toBe(prior?.digest??baseline.digest);
   expect(preview.checkpoint.sequence).toBe((prior?.checkpoint.sequence??0)+1);
   // Independently rebuild the exact full scope, not from checkpoint state.
@@ -103,9 +104,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   }
   expect(full.checkpoint.roots).toEqual(preview.checkpoint.roots);expect(full.players).toEqual(preview.players);
   expect(full.historyDigest).toBe(preview.historyDigest);await fresh.accept(full);
-  await reject(()=>checkpoints.accept(full)); // foreign session object
-  const corrupted=await checkpoints.prepare(s);corrupted.checkpoint={...corrupted.checkpoint,roots:{...corrupted.checkpoint.roots,terms:'f'.repeat(64)}};
-  await reject(()=>checkpoints.accept(corrupted));expect(checkpoints.current()).toEqual(prior);
+  await reject(()=>session.accept(full)); // foreign session object
+  const corrupted=await session.prepare(s);corrupted.checkpoint={...corrupted.checkpoint,roots:{...corrupted.checkpoint.roots,terms:'f'.repeat(64)}};
+  await reject(()=>session.accept(corrupted));expect(session.current()).toEqual(prior);
   if(incrementalProbe&&(prior?.checkpoint.scope.watermark??0)>0){
    // Tamper with a COVERED raw V2 receipt inside the same transaction.
    // No order/revision change; retained exact guards detect the mutation.
@@ -113,40 +114,40 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    expect(checkpointFaultTriggers.length).toBeGreaterThan(0);
    expect(checkpointFaultTriggers.every(t=>/^[a-zA-Z0-9_]+$/.test(t.name))).toBe(true);
    checkpointFault=true;
-   try{await reject(()=>checkpoints.accept(preview));}finally{checkpointFault=false;}
-   expect(checkpoints.current()).toEqual(prior);
+   try{await reject(()=>session.accept(preview));}finally{checkpointFault=false;}
+   expect(session.current()).toEqual(prior);
    expect((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results).toEqual(checkpointFaultTriggers);
   }
   if(durable){
    const stored=await durableFacts();durable.injectFailure(true);
-   try{await reject(()=>checkpoints.accept(preview));}finally{durable.injectFailure(false);}
-   expect(await durableFacts()).toEqual(stored);expect(checkpoints.current()).toEqual(prior);
+   try{await reject(()=>session.accept(preview));}finally{durable.injectFailure(false);}
+   expect(await durableFacts()).toEqual(stored);expect(session.current()).toEqual(prior);
   }
   const beforeAccept=checkpointProfile.snapshot();
-  const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
+  const accepted=await session.accept(preview);expect(accepted.digest).toBe(preview.digest);
   if(packedProbe)console.log('PC_F1_CHECKPOINT_PACKED '+JSON.stringify({watermark:s.watermark,statements:checkpointProfile.snapshot().batchStatements-beforeAccept.batchStatements}));
   if(indexedProbe){
-   const index=checkpoints.currentIndex();expect(index).not.toBeNull();expect(index!.anchor.context.checkpointDigest).toBe(accepted.digest);expect(index!.anchor.count).toBe(2);
-   if(priorProof)await reject(()=>checkpoints.verifyPlayer(1,priorProof));
+   const index=session.currentIndex();expect(index).not.toBeNull();expect(index!.anchor.context.checkpointDigest).toBe(accepted.digest);expect(index!.anchor.count).toBe(2);
+   if(priorProof)await reject(()=>session.verifyPlayer(1,priorProof));
    for(const id of [1,2]){
-    const proof=JSON.parse(JSON.stringify(checkpoints.playerProof(id)));
-    const evidence=await checkpoints.verifyPlayer(id,proof);
+    const proof=JSON.parse(JSON.stringify(session.playerProof(id)));
+    const evidence=await session.verifyPlayer(id,proof);
     const {playerId,entrySeason,...projection}=reference.players[id-1];
     expect(evidence.history).toEqual(projection);expect(evidence.identity[0]).toBe(playerId);expect(evidence.identity[1]).toBe(entrySeason);
-    await reject(()=>checkpoints.verifyPlayer(3-id,proof));
-    await reject(()=>checkpoints.verifyPlayer(id,{...proof,evidence:{...proof.evidence,careerStatus:'retired'}}));
-    await reject(()=>checkpoints.verifyPlayer(id,{...proof,siblings:['f'.repeat(64)]}));
-    await reject(()=>checkpoints.verifyPlayer(id,{...proof,anchor:{...proof.anchor,count:3}}));
+    await reject(()=>session.verifyPlayer(3-id,proof));
+    await reject(()=>session.verifyPlayer(id,{...proof,evidence:{...proof.evidence,careerStatus:'retired'}}));
+    await reject(()=>session.verifyPlayer(id,{...proof,siblings:['f'.repeat(64)]}));
+    await reject(()=>session.verifyPlayer(id,{...proof,anchor:{...proof.anchor,count:3}}));
    }
-   expect(()=>checkpoints.playerProof(3)).toThrow('ordered_checkpoint_player_index_invalid');
-   console.log('PC_F1_CHECKPOINT_INDEX '+JSON.stringify({watermark:s.watermark,count:index!.anchor.count,proofDepth:checkpoints.playerProof(1).siblings.length}));
+   expect(()=>session.playerProof(3)).toThrow('ordered_checkpoint_player_index_invalid');
+   console.log('PC_F1_CHECKPOINT_INDEX '+JSON.stringify({watermark:s.watermark,count:index!.anchor.count,proofDepth:session.playerProof(1).siblings.length}));
    if(durable){
     const n=accepted.checkpoint.sequence,stored=await durableFacts();
     expect(stored.map(x=>x.length)).toEqual([n,n*2,n,1]);
     for(const id of [1,2]){
      const recovered=await readDurableCheckpointPlayer(db,gen,id);
      expect(recovered.checkpoint).toEqual(accepted.checkpoint);expect(recovered.digest).toBe(accepted.digest);expect(recovered.anchorDigest).toBe(index!.anchorDigest);
-     expect(recovered.evidence).toEqual(await checkpoints.verifyPlayer(id,checkpoints.playerProof(id)));
+     expect(recovered.evidence).toEqual(await session.verifyPlayer(id,session.playerProof(id)));
     }
     await reject(()=>readDurableCheckpointPlayer(db,gen,3));
     await reject(()=>readDurableCheckpointPlayer(db,crypto.randomUUID(),1));
@@ -154,7 +155,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
     await reject(()=>run('DELETE FROM review_cp_completion WHERE generation=? AND sequence=?',gen,n));
     await reject(()=>run('UPDATE review_cp_head SET sequence=? WHERE generation=?',n-1,gen));
     // Simulate a competing writer replaying the previously accepted CAS.
-    const competing=await durable.publish(db,{previous:prior,artifact:accepted,anchorDigest:index!.anchorDigest,proofs:[checkpoints.playerProof(1),checkpoints.playerProof(2)]});
+    const competing=await durable.publish(db,{previous:prior,artifact:accepted,anchorDigest:index!.anchorDigest,proofs:[session.playerProof(1),session.playerProof(2)]});
     await reject(()=>db.batch(competing));
     expect(await durableFacts()).toEqual(stored);
     console.log('PC_F1_CHECKPOINT_DURABLE '+JSON.stringify({watermark:s.watermark,sequence:n,artifacts:n,proofs:n*2,completions:n,head:1}));
@@ -171,16 +172,16 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
      const restarted=checkpointSession(checkpointProfile.db,baseline.manifest,'indexed-review',durable.publish);
      await restarted.restore(()=>recoverDurableCheckpoint(db,nextTip));
      expect(restarted.current()).toEqual(accepted);expect(restarted.currentIndex()).toEqual(index);
-     for(const id of [1,2])expect(await restarted.verifyPlayer(id,restarted.playerProof(id))).toEqual(await checkpoints!.verifyPlayer(id,checkpoints!.playerProof(id)));
+     for(const id of [1,2])expect(await restarted.verifyPlayer(id,restarted.playerProof(id))).toEqual(await session.verifyPlayer(id,session.playerProof(id)));
      await reject(()=>restarted.restore(()=>recoverDurableCheckpoint(db,nextTip)));
      trustTip=nextTip;
      console.log('PC_F1_CHECKPOINT_RECOVERY '+JSON.stringify({watermark:s.watermark,sequence:n,headers:recovered.headers.length,seals:recovered.seals.length,proofs:recovered.proofs.length}));
      // Replace only after replay/negative checks on original session.
-     await reject(()=>checkpoints!.accept(preview));checkpoints=restarted;
+     await reject(()=>session.accept(preview));await reject(()=>restarted.accept(preview));checkpoints=restarted;
     }
    }
   }
-  await reject(()=>checkpoints!.accept(preview));expect(checkpoints.current()).toEqual(accepted);
+  await reject(()=>session.accept(preview));expect(session.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);
   return accepted;
  };
@@ -767,7 +768,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent2);await reject(()=>planV3(next,4));await reject(()=>db.batch(nextPlan.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent2);
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy renewal fault'); END"),...nextPlan.statements]));
   await db.batch(nextPlan.statements);await reject(()=>db.batch(nextRace.statements));
-  if(checkpoints&&staleCheckpoint){const prior=checkpoints.current();await reject(()=>checkpoints.accept(staleCheckpoint));expect(checkpoints.current()).toEqual(prior);await checkpointAt({...day2,watermark:5});}
+  if(checkpoints&&staleCheckpoint){const session=checkpoints,prior=session.current();await reject(()=>session.accept(staleCheckpoint));expect(session.current()).toEqual(prior);await checkpointAt({...day2,watermark:5});}
   const pending=await review(db,baseline.manifest,{...day2,watermark:5},[1,2]);await db.batch(pending.guards);
   expect(pending.players[0].current?.id).toBe(old+1);expect(pending.players[0].current?.end).toEqual({tick:2,order:0});expect(pending.players[0].future?.id).toBe(old+2);expect(pending.players[0].episodeId).toBe(old);
   const close:StructuralRequest={generation:gen,playerId:1,operationKey:'genealogy-close-hold',consentDigest:h,action:{kind:'mutual_release'}};
@@ -844,7 +845,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
     const again=await make3(resign,10,13);expect(again.kind).toBe('replay');expect(again.result).toEqual(expectedSign);await db.batch(again.statements);
    }
    const finalWatermark=genealogyAction==='resign'?10:9;
-   if(checkpoints){const result=await checkpointAt({...day3,watermark:finalWatermark});expect(result.checkpoint.sequence).toBe(6);await reject(()=>checkpoints.prepare({...day3,watermark:finalWatermark}));}
+   if(checkpoints){const result=await checkpointAt({...day3,watermark:finalWatermark});expect(result.checkpoint.sequence).toBe(6);const session=checkpoints;await reject(()=>session.prepare({...day3,watermark:finalWatermark}));}
    const historical=await review(db,baseline.manifest,{...day3,watermark:finalWatermark},[1,2],{kind:'sealed',tick:2});await db.batch(historical.guards);expect(historical.players).toEqual(latest.players);
    for(const historicalRequest of [renewal,next,retract,replacement]){const past=await v3(db,baseline.manifest,{...day3,watermark:finalWatermark},historicalRequest);expect(past.kind).toBe('replay');expect(past.result).toEqual(historicalRequest);await db.batch(past.statements);}
    expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(frozenEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates3);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(world3);
