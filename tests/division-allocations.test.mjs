@@ -62,7 +62,7 @@ test("REGISTRY-01: CSV and JSON use the same flat division fields and records",(
 });
 
 test("ALLOCATION-01: preserve v1 data and 320 identities; use 16+16+8 national groups",()=>{
-  assert.equal(manifest.schema,"football-architect-season-one-preview-v1");
+  assert.equal(manifest.schema,"football-conductor-season-one-preview-v1");
   assert.equal(manifest.status,"provisional");
   assert.equal(manifest.approved,false);
   const verified=validateProvisionalAllocations(manifest,divisions,clubs);
@@ -90,6 +90,7 @@ test("ALLOCATION-02: invalid memberships, origin and identities fail closed",()=
   };
   reject(x=>{x.approved=true;});
   reject(x=>{x.schema="invalid-schema";});
+  reject(x=>{x.schema="football-architect-season-one-preview-v1";});
   reject(x=>{x.status="approved";});
   reject(x=>{x.source="other.json";});
   reject(x=>{x.allocations[0].clubIds.pop();});
