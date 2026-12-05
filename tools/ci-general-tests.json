@@ -103,6 +103,7 @@
     "backend/tests/ordered-contract-checkpoint-trust-runtime.test.ts",
     "backend/tests/ordered-contract-checkpoint-reconciliation-runtime.test.ts",
     "backend/tests/ordered-contract-checkpoint-admission-runtime.test.ts",
+    "backend/tests/ordered-contract-checkpoint-candidate-runtime.test.ts",
     "backend/tests/cloudflare-preview-delivery-runtime.test.ts"
   ]
 }
