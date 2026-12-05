@@ -20,7 +20,40 @@ export function resolveNativeRefereeTouch({tick,foot,aerialEvidence=[],aerialCon
  const aerial=(aerialEvidence??[]).filter(s=>s.contact);
  const glove=keeperDive?.contact===true||keeperDive?.contactStarted===true||keeperDive?.catchState?.active===true||keeperDive?.distribution!=null||keeperDive?.boundedRelease!=null;
  const sources=Number(foot.active.length>0||foot.started.length>0)+Number(aerial.length>0)+Number(bodyActive.length>0)+Number(glove);
- if(keeperContactConflict||sources>1||aerial.length>1||bodyActive.length>1||foot.active.length>1||foot.started.length>1)return null;
+ if(keeperContactConflict||bodyActive.length>1||foot.active.length>1||foot.started.length>1)return null;
+ // Attribution is not action authorization. A verified new contact can
+ // identify one player across surfaces without claiming an exclusive kick,
+ // header, control or keeper distribution. The callers' aerialConflict
+ // also describes lower-leg/keeper overlap, not necessarily another actor.
+ if(sources>1||aerial.length>1){
+  if(keeperRelease||aerialConflict&&!(bodyActive.length||glove))return null;
+  if(foot.started.some(id=>!foot.active.includes(id))||bodyStarts.length>1||
+     bodyStarts.some(id=>!bodyActive.includes(id)))return null;
+  const ids=new Set([...foot.active,...foot.started,...bodyActive,...bodyStarts,
+   ...aerial.map(s=>s.actorId),...(glove?[keeperDive.keeperId]:[])]);
+  if(ids.size!==1)return null;
+  const [playerId]=ids,team=playerId?.split('-')[0];
+  if(!knownIds.has(playerId)||!['home','away'].includes(team))return null;
+  if(aerial.some(s=>s.tick!==tick||s.team!==team||s.actualNativeSolverContact!==true||
+     s.sameOriginalRapierWorld!==true||typeof s.contactStarted!=='boolean'||
+     !['me-628-native-aerial-head-v1','me-628-native-aerial-control-v1'].includes(s.version)||
+     s.version==='me-628-native-aerial-control-v1'&&!['chest','foot'].includes(s.surface)))return null;
+  if(glove&&(keeperDive.tick!==tick||keeperDive.version!=='me-628-native-keeper-dive-v1'||
+     keeperDive.source!=='native-rapier-solver-manifold'||playerId!==team+'-1'||
+     keeperDive.distribution!=null||keeperDive.boundedRelease!=null||
+     keeperDive.contactStarted===true&&keeperDive.contact!==true))return null;
+  if(foot.started.length&&!hasExclusiveNativeShoeStart(foot,playerId))return null;
+  const surfaces=[],starts=[];
+  function add(surface,started){surfaces.push(surface);if(started)starts.push(surface);}
+  if(foot.active.length)add('shoe',foot.started.length===1);
+  if(bodyActive.length)add('lower-leg',bodyStarts.length===1);
+  for(const s of aerial)add(s.version==='me-628-native-aerial-head-v1'?'head':'aerial-'+s.surface,s.contactStarted);
+  if(glove)add('glove',keeperDive.contactStarted===true);
+  if(new Set(surfaces).size!==surfaces.length)return null;
+  if(!starts.length)return undefined;
+  return Object.freeze({tick,playerId,team,nativeSameActorMultiSurfaceContact:true,
+   nativeContactSurfaces:Object.freeze(surfaces.sort()),nativeContactStarts:Object.freeze(starts.sort())});
+ }
  if(aerial.length){
   const hit=exclusiveNativeAerialStart(aerialEvidence,foot.started,foot.active,aerialConflict);
   if(hit)return Object.freeze({tick,playerId:hit.actorId,team:hit.team,...(hit.version==='me-628-native-aerial-head-v1'?{nativeHeadContact:true}:{nativeAerialControlContact:true,surface:hit.surface})});

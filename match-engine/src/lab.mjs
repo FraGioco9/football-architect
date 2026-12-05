@@ -380,6 +380,7 @@ function advance() {
   if(activeLab){
     const old=activeLab.snapshot();
     if(carryExerciseFinished(old)){playing=false;say(carryCompleteMessage(old));return;}
+    if(activeScene.carryMovementLab==='change-pace'&&old.physicsTick>=CARRY_MOVEMENT_LABS.find(s=>s.id==='change-pace').durationTicks){playing=false;say('Exercise complete · Reset for another attempt');return;}
     if(activeScene.kind==='action'&&(old.refereeEvidence?.lastEvent||keeperSingleShotFinished(old))){
       playing=false;return;
     }
@@ -402,6 +403,8 @@ function advance() {
     if(history.length>1400)history.shift();
     if(carryExerciseFinished(observed)){
       playing=false;say(carryCompleteMessage(observed));
+    }else if(activeScene.carryMovementLab==='change-pace'&&observed.physicsTick>=CARRY_MOVEMENT_LABS.find(s=>s.id==='change-pace').durationTicks){
+      playing=false;say('Exercise complete · Reset for another attempt');
     }else if(keeperSingleShotFinished(observed)){
       playing=false;say('Exercise complete · Reset for another attempt');
     }else if(observed.keeperDive?.catchState?.active&&observed.keeperDive.catchState.confirmedTick!==null){
@@ -781,6 +784,11 @@ function renderActiveMetrics(f){
      ['Old-line player drift',n(t?.peakOldLinePlayerM,' m')],
      ['Old-line ball drift',n(t?.peakOldLineBallM,' m')],
     ['First redirection',n(t?.firstRedirectTick!=null?(t.firstRedirectTick-t.requestTick+1)*FIXED_DT:null,' s')]);
+  }else if(activeScene.carryMovementLab==='change-pace'){
+   const phaseLabel=phase=>phase?phase[0].toUpperCase()+phase.slice(1):'—';
+   entries.push(['Requested pace',phaseLabel(o?.requested.phase)],['Accepted pace',phaseLabel(o?.appliedPhase)],
+    ['Peak acceleration',n(m?.peakAccelerationMps2,' m/s²')],['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
+    ['Effective touches',count(m?.effectiveTouches)]);
   }else entries.push(['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
    ['Longest joint rest',n(m?m.longestJointRestTicks*FIXED_DT:null,' s')],
    ['Effective touches',count(m?.effectiveTouches)]);

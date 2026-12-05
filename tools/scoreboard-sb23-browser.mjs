@@ -1,13 +1,42 @@
-// SB-23 / #956: dedicated offline desktop browser audit of the approved V7.2 HTML.
+// SB-23 / #956: permanent offline desktop regression of the competition scoreboard.
+// Run against current checked-out source and canonical assets; optional SHA-256 pin for a design review.
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
-import {fileURLToPath} from 'node:url';
 import {join} from 'node:path';
 
 const source=new URL('../docs/matches/scoreboard-pilot-v1.html',import.meta.url);
-const expectedHash='f8c37705aecffa494e3e6bc46b0e7ebe926611d07082fb4f57f3efd5bd37ae93';
-const expectedBlob='df3a47739ab75aa671662acbe7801afca460484a';
+const registrySource=new URL('../data/competition-identities.json',import.meta.url);
+const assetsRoot=new URL('../assets/competitions/',import.meta.url);
+const expectedIds=['int-1','int-2','IT-1','IT-2','ENG-1','ENG-2','ES-1','ES-2','DE-1','DE-2','FR-1','FR-2','PT-1','PT-2','NL-1','NL-2','BR-1','BR-2'];
+const requiredScenarios=['pending','scheduled','prematch','first','firstAdded','ht','live','liveAgg','partial','added','end90','et1','etHT','et2','endET','pen','ft','agg','aet','ftpen','postponed','cancelled','suspended','unavailable','kitTwo','kitThree','kitStripes','kitContrast','stress'];
+const svgPrefix='data:image/svg+xml;charset=utf-8,';
+const gitBlob=bytes=>createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
+function canonicalCollection(bytes){
+ const registry=JSON.parse(readFileSync(registrySource,'utf8')).competitions;
+ assert.deepEqual(registry.map(p=>p.id).sort(),[...expectedIds].sort(),'canonical competition coverage');
+ // The offline gallery embeds its collection as JSON; no execution of source is needed here.
+ const match=bytes.toString('utf8').match(/^const PILOTS=(.+);$/m);
+ assert.ok(match,'standalone collection JSON missing');
+ const rows=JSON.parse(match[1]);
+ assert.deepEqual(rows.map(p=>p.id).sort(),[...expectedIds].sort(),'embedded identity coverage');
+ const expected=[];
+ for(const p of rows){
+  const c=registry.find(x=>x.id===p.id);
+  assert.equal(p.name,c.name,p.id+' name');
+  assert.equal(p.light,c.primaryLight,p.id+' light palette');
+  assert.equal(p.dark,c.primaryDark,p.id+' dark palette');
+  for(const theme of ['light','dark']){
+   const asset=p.logos[theme],filename='compact'+(theme==='dark'?'-dark':'')+'.svg';
+   const canonical=readFileSync(new URL(p.id+'/'+filename,assetsRoot));
+   assert.ok(asset.uri.startsWith(svgPrefix),p.id+' '+theme+' SVG URI');
+   assert.deepEqual(Buffer.from(decodeURIComponent(asset.uri.slice(svgPrefix.length)),'utf8'),canonical,p.id+' '+theme+' canonical SVG bytes');
+   assert.equal(asset.sha,gitBlob(canonical),p.id+' '+theme+' Git blob');
+   expected.push({id:p.id,name:p.name,theme,color:p[theme],uri:asset.uri});
+  }
+ }
+ return expected;
+}
 const dir='general-browser-artifacts/sb23';
 const near=(a,b,t=.8)=>Math.abs(a-b)<=t;
 async function snapshot(page){
@@ -29,11 +58,15 @@ async function set(page,id,value){
 }
 async function ready(page){await page.evaluate(async()=>{await Promise.all([...document.querySelectorAll('.logo img')].map(i=>i.decode()));await document.fonts.ready;});}
 export async function verifyScoreboardSB23(browser){
- const bytes=readFileSync(source),hash=createHash('sha256').update(bytes).digest('hex'),blob=createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
- assert.equal(hash,expectedHash,'approved scoreboard SHA-256');
- assert.equal(blob,expectedBlob,'approved scoreboard Git blob');
+ const bytes=readFileSync(source),hash=createHash('sha256').update(bytes).digest('hex'),blob=gitBlob(bytes);
+ const pin=process.env.SB23_EXPECTED_HTML_SHA256;
+ if(pin!==undefined){
+  assert.match(pin,/^[a-f0-9]{64}$/,'optional SB-23 SHA-256 pin format');
+  assert.equal(hash,pin,'explicit design-review SHA-256');
+ }
+ const expected=canonicalCollection(bytes);
  mkdirSync(dir,{recursive:true});
- const report={head:process.env.EXPECTED_SHA||null,approvedHtmlSha256:hash,gitBlob:blob,bytes:bytes.length,browser:browser.version(),desktopCases:0,eventCases:0,filterCases:0,checks:0,failures:[],screenshots:[]};
+ const report={head:process.env.EXPECTED_SHA||null,htmlSha256:hash,expectedHtmlSha256:pin??null,gitBlob:blob,bytes:bytes.length,canonicalAssets:expected.length,browser:browser.version(),desktopCases:0,eventCases:0,filterCases:0,checks:0,failures:[],screenshots:[]};
  const check=(ok,label,details={})=>{report.checks++;if(!ok)report.failures.push({label,...details});};
  async function shot(page,name,locator){
   const path=join(dir,name+'.png');const png=locator?await locator.screenshot({path,animations:'disabled'}):await page.screenshot({path,fullPage:true,animations:'disabled'});
@@ -87,13 +120,15 @@ export async function verifyScoreboardSB23(browser){
    try{
     await page.goto(source.href,{waitUntil:'load'});await ready(page);
     const ids=await page.locator('#competition option').evaluateAll(ns=>ns.map(n=>n.value)),scenarios=await page.locator('#scenario option').evaluateAll(ns=>ns.map(n=>n.value));
-    check(ids.length===19&&ids[0]==='all'&&new Set(ids).size===19,'identity coverage',{width});
-    check(scenarios.length===29,'scenario coverage',{width});
+    check(ids[0]==='all'&&ids.length===expectedIds.length+1&&JSON.stringify(ids.slice(1).sort())===JSON.stringify([...expectedIds].sort()),'identity coverage',{width});
+    check(new Set(scenarios).size===scenarios.length&&requiredScenarios.every(s=>scenarios.includes(s)),'required scenario coverage (additional scenarios allowed)',{width});
+    const painted=await page.locator('.scoreboard').evaluateAll(ns=>ns.map(n=>({label:n.getAttribute('aria-label'),color:n.style.getPropertyValue('--brand'),uri:n.querySelector('.logo img').getAttribute('src')})));
+    check(painted.length===expected.length&&expected.every(e=>painted.some(b=>b.label===e.name+' fictional scoreboard, '+e.theme+' theme'&&b.color===e.color&&b.uri===e.uri)),'rendered canonical assets and palettes',{width});
     for(const long of [false,true]){
      await set(page,'names',long?'long':'short');
      for(const scenario of scenarios){
       await set(page,'scenario',scenario);await ready(page);const boards=await snapshot(page);
-      check(boards.length===36,'full collection',{width,scenario,long});
+      check(boards.length===expected.length,'full collection',{width,scenario,long});
       for(const b of boards){report.desktopCases++;verify(b,width+'/'+scenario+'/'+(long?'long':'short'),long);}
      }
     }
