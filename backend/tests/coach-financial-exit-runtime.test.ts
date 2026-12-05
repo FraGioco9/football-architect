@@ -14,7 +14,7 @@ import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../
 import {readWorld} from '../src/world-repository.ts';
 import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
 import {changeClubLicense} from '../src/club-licenses.ts';
-import {readClubAuthority,readAccountClubAuthority,prepareClubCapabilityGuard} from '../src/club-role-authority.ts';
+import {readClubAuthority,readAccountClubAuthority,prepareClubCapabilityGuard,sessionClubAuthority} from '../src/club-role-authority.ts';
 import {prepareAccountRoleDeletion} from '../src/club-role-account-deletion.ts';
 import {hashPassword} from '../src/passwords.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
@@ -402,8 +402,10 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const expired=await prepareClubCapabilityGuard(db,expiring,winnerClub,'training',raceAt+1);
  await expect(db.batch(expired.guards)).rejects.toThrow();
  const revoked=await prepareClubCapabilityGuard(db,raceCandidate,winnerClub,'training',raceAt);
+ expect(await sessionClubAuthority(db,raceCandidate,raceAt)).toMatchObject({status:'available',clubKey:winnerClub,formalCoach:true,effectiveCoach:true,capabilities:['lineup','tactics','training','roster']});
  await db.batch(revoked.guards);
  await q('DELETE FROM player_sessions WHERE token_digest=?',raceCandidate.digest).run();
+ expect(await sessionClubAuthority(db,raceCandidate,raceAt)).toEqual({status:'unavailable',clubKey:null,capabilities:[]});
  await expect(db.batch(revoked.guards)).rejects.toThrow();
  expect((await readClubAuthority(db,winnerClub,raceAt)).authority.coachAccount).toBe(raceCandidate.actor.id);
  const staleCredential=await sessionAt(1,raceAt+3600);

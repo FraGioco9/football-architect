@@ -71,7 +71,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
  });
 
  it('rejects a stale club session proof after real logout and rolls back earlier batch effects (#855 CRA-01)',async()=>{
-  const {clubSessionGuard}=await import('../src/club-role-authority.ts');
+  const {clubSessionGuard,sessionClubAuthority}=await import('../src/club-role-authority.ts');
   const {digestOpaqueToken}=await import('../src/session-tokens.ts');
   const signed=await login();
   expect(signed.status).toBe(200);
@@ -79,6 +79,8 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   const identity={actor:{id:'player-1'},digest:await digestOpaqueToken(c.split('=')[1]),csrfDigest:await digestOpaqueToken(data.csrfToken)};
   const now=Math.floor(Date.now()/1000);
   const guard=clubSessionGuard(db,identity,now);
+  expect(await sessionClubAuthority(db,identity,now)).toMatchObject({status:'available',clubKey:null,capabilities:[]});
+  expect(await sessionClubAuthority(db,{...identity,csrfDigest:'0'.repeat(64)},now)).toEqual({status:'unavailable',clubKey:null,capabilities:[]});
   const readMarker=async()=>(await db.prepare("SELECT updated_at FROM player_accounts WHERE id='player-1'").first<{updated_at:number}>())!.updated_at;
   const marker=()=>db.prepare("UPDATE player_accounts SET updated_at=updated_at+1 WHERE id='player-1'");
   const initial=await readMarker();
@@ -90,6 +92,7 @@ describe('PLAYER-AUTH-01 Worker+D1 scoped login foundation',()=>{
   expect(await readMarker()).toBe(initial+1);
   expect((await request('/api/account/logout',{}, {Cookie:c,'X-CSRF-Token':data.csrfToken})).status).toBe(200);
   expect((await request('/api/account/session',undefined,{Cookie:c})).status).toBe(401);
+  expect(await sessionClubAuthority(db,identity,now)).toEqual({status:'unavailable',clubKey:null,capabilities:[]});
   const afterLogout=await readMarker();
   await expect(db.batch([marker(),guard])).rejects.toThrow();
   expect(await readMarker()).toBe(afterLogout);
