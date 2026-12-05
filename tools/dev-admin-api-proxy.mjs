@@ -185,7 +185,14 @@ export async function proxyAdminApi(req,res,{target=process.env.FC_ADMIN_API_TAR
     if(inbox&&response.headers['content-security-policy'])out['Content-Security-Policy']=response.headers['content-security-policy'];
     for(const key of anonymousRead?[]:['set-cookie','retry-after','allow'])if(response.headers[key]!==undefined)out[key]=response.headers[key];
     if(training&&typeof response.headers['x-csrf-token']==='string')out['X-CSRF-Token']=response.headers['x-csrf-token'];
-    if(singlePlayer&&response.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
+    if(singlePlayer){
+     const canonical=response.headers['x-fc-cc-denomination'],legacy=response.headers['x-fa-cc-denomination'];
+     const version='cc-denomination-v2';
+     if((canonical===undefined||canonical===version)&&(legacy===undefined||legacy===version)){
+      if(canonical===version)out['X-FC-CC-Denomination']=version;
+      if(legacy===version)out['X-FA-CC-Denomination']=version;
+     }
+    }
     res.writeHead(response.statusCode||503,out);res.end(Buffer.concat(parts));resolve(true);
    });
    response.on('error',()=>{if(!res.writableEnded)reply(res,503,'admin_unavailable');resolve(true)});

@@ -125,7 +125,14 @@ export async function proxySharedNonproduction(req,res,{target,path,body,publicR
    for(const key of ['retry-after','allow'])if(typeof result.headers[key]==='string')out[key]=result.headers[key];
    if(isTrainingTransportPath(path)&&typeof result.headers['x-csrf-token']==='string')out['X-CSRF-Token']=result.headers['x-csrf-token'];
   }
-  if(publicRead&&/^\/api\/players\/[1-9][0-9]*$/.test(path)&&result.headers['x-fa-cc-denomination']==='cc-denomination-v2')out['X-FA-CC-Denomination']='cc-denomination-v2';
+  if(publicRead&&/^\/api\/players\/[1-9][0-9]*$/.test(path)){
+     const canonical=result.headers['x-fc-cc-denomination'],legacy=result.headers['x-fa-cc-denomination'];
+     const version='cc-denomination-v2';
+     if((canonical===undefined||canonical===version)&&(legacy===undefined||legacy===version)){
+      if(canonical===version)out['X-FC-CC-Denomination']=version;
+      if(legacy===version)out['X-FA-CC-Denomination']=version;
+     }
+    }
   res.writeHead(result.status,out);res.end(result.body);return true;
  }catch{return fail(res)}
 }
