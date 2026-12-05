@@ -1,4 +1,4 @@
-/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original/effective V3 release, club transfer, precontract signing, dissolution and bounded effective-renewal re-sign on mixed history.
+/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original/effective V3 release, club transfer, precontract signing, dissolution and bounded effective-renewal re-sign and original-term closure after a single V3 retraction on mixed history.
  * No session, negotiation, treasury, or live writer authority. The caller
  * must consume every guard in one atomic batch with approved SQL.
  * No change to the existing V2 fresh admission or deployed HOLDs. */
@@ -92,13 +92,40 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
     AND (SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id IN (a.id,c.id) OR e.successor_contract_id IN (a.id,c.id)))=1
     AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (a.id,c.id))`,
     [current.id,generation,playerId,current.clubKey,source.clock_signed_order,current.start.tick,current.end.tick,q.oldContractId]));
-  }else guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
+  }else{
+   // A single explicitly retracted V3 renewal may leave the original term
+   // active. Certify the pair, not just the absence of a projected future.
+   // Multiple siblings and precontract on this history remain HOLD.
+   const canceledSql=`SELECT n.id AS successor_id,e.operation_order AS renewal_order,z.operation_order AS cancel_order,e.effective_tick AS start_tick
+    FROM player_signed_contracts c JOIN player_signed_contracts n ON n.world_generation=c.world_generation AND n.player_id=c.player_id AND n.id<>c.id
+    JOIN pc_contract_term_events e ON e.generation=c.world_generation AND e.contract_id=c.id AND e.successor_contract_id=n.id AND e.operation_order=n.clock_signed_order
+    JOIN pc_contract_term_events z ON z.generation=e.generation AND z.retracts_renewal_order=e.operation_order AND z.contract_id=c.id AND z.successor_contract_id=n.id
+    WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
+    AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.scheduled_end_tick>?
+    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
+    AND n.clock_signed_order>0 AND n.clock_start_order=0 AND n.club_key=c.club_key AND n.start_tick=e.effective_tick
+    AND n.closed_tick IS NULL AND n.close_reason IS NULL AND n.clock_end_tick IS NULL AND n.clock_end_order IS NULL AND n.clock_end_event_order IS NULL AND n.clock_end_kind IS NULL
+    AND e.kind='renewal' AND e.effective_order=0 AND e.retracts_renewal_order IS NULL
+    AND z.kind='renewal_cancel' AND z.operation_order>e.operation_order AND z.operation_order<? AND z.effective_order=z.operation_order AND z.effective_tick<=?
+    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=2
+    AND (SELECT COUNT(*) FROM pc_contract_term_events x WHERE x.generation=c.world_generation AND (x.contract_id IN (c.id,n.id) OR x.successor_contract_id IN (c.id,n.id)))=2
+    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (c.id,n.id))`;
+   const canceledArgs=[current.id,generation,playerId,current.clubKey,current.start.tick,tick,current.end.tick,tick,order,tick];
+   const canceled=action.kind==='precontract_sign'?null:await db.prepare(canceledSql).bind(...canceledArgs).first<{successor_id:number;renewal_order:number;cancel_order:number;start_tick:number}>();
+   if(canceled){
+    if(!mandate||!Number.isSafeInteger(canceled.renewal_order)||!Number.isSafeInteger(canceled.cancel_order))return invalid('canceled_scope');
+    const origin=await readOrderedRenewalReceipt(db,generation,canceled.renewal_order),p=origin.receipt,q=p.request;
+    const retract=await readOrderedRenewalReceipt(db,generation,canceled.cancel_order),v=retract.receipt,w=v.request;
+    if(q.kind!=='renewal'||w.kind!=='renewal_cancel'||q.playerId!==playerId||w.playerId!==playerId||q.oldContractId!==current.id||w.oldContractId!==current.id||q.clubKey!==current.clubKey||w.clubKey!==current.clubKey||q.terms.signedMandateId!==mandate.id||p.successorContractId!==canceled.successor_id||v.successorContractId!==canceled.successor_id||w.renewalOrder!==canceled.renewal_order||p.observedTick+1!==canceled.start_tick||v.observedTick!==p.observedTick||v.observedTick>tick)return invalid('canceled_scope');
+    guards.push(...origin.guards,...retract.guards,await guard('SELECT 1 FROM ('+canceledSql+') WHERE successor_id=? AND renewal_order=? AND cancel_order=? AND start_tick=?',[...canceledArgs,canceled.successor_id,canceled.renewal_order,canceled.cancel_order,canceled.start_tick]));
+   }else guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
    AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.scheduled_end_tick>?
    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=1
    AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id=c.id OR e.successor_contract_id=c.id))
    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id=c.id)`,
    [current.id,generation,playerId,current.clubKey,current.start.tick,tick,current.end.tick,tick]));
+  }
   if(action.kind!=='precontract_sign'){result.oldContractId=current.id;result.termClosure={id:current.id,tick,order,kind:action.kind==='transfer'?'transfer':'release',storage:'primary'};}
   if((action.kind==='transfer'||action.kind==='precontract_sign')&&'terms' in action){
    const t=action.terms;

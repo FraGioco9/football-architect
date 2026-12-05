@@ -9,10 +9,10 @@ import {prepareOrderedMixedV2WriteCandidate as candidate} from '../../src/ordere
 import {prepareOrderedV3WriteCandidate as v3} from '../../src/ordered-v3-write-candidate.ts';
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-review.ts';
-import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview} from './v3-writer-review.ts';
+import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview} from './v3-writer-review.ts';
 import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|null=null){
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
@@ -70,7 +70,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
- await db.batch((effectiveResign?boundedMixedEffectiveRenewalResignReview():effectiveTransfer?boundedMixedIntegratedRenewalTransferReview():effectiveRelease?boundedMixedIntegratedRenewalReleaseReview():dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
+ await db.batch((canceledAction?boundedMixedCanceledRenewalTransferReview():effectiveResign?boundedMixedEffectiveRenewalResignReview():effectiveTransfer?boundedMixedIntegratedRenewalTransferReview():effectiveRelease?boundedMixedIntegratedRenewalReleaseReview():dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
@@ -95,6 +95,44 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const live=await review(db,baseline.manifest,{...scope,watermark:3},[1,2]);expect(live.players[0].future?.id).toBe(old+1);expect(live.players[1].mandate?.id).toBe(proof.acquiredMandateId);await db.batch(live.guards);
  const sealed=await review(db,baseline.manifest,{...scope,watermark:3},[1,2],{kind:'sealed',tick:0});expect(sealed.players[0].future).toBeNull();expect(sealed.players[1].mandate).toBeNull();await db.batch(sealed.guards);
  expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+ if(canceledAction){
+  const move=canceledAction==='transfer';
+  const moveTerms={clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null};
+  const close:StructuralRequest={generation:gen,playerId:1,operationKey:'canonical-canceled-'+canceledAction,consentDigest:h,action:move?{kind:'transfer',terms:moveTerms}:{kind:'mutual_release'}};
+  await reject(()=>make(close,3,4));
+  const retract={schema:'contract-renewal-facts-v3' as const,operationOrder:4,observedTick:0,worldRevision:6402,recordedAtMs:now*1000+4,successorContractId:old+1,
+   request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'canonical-v3-retract',consentDigest:h,oldContractId:old,kind:'renewal_cancel' as const,renewalOrder:2,successorContractId:old+1}};
+  const cancel=await v3(db,baseline.manifest,{...scope,watermark:3},retract);expect(cancel.kind).toBe('fresh');await db.batch(cancel.statements);
+  const canceled=await review(db,baseline.manifest,{...scope,watermark:4},[1,2]);await db.batch(canceled.guards);
+  expect(canceled.players[0].current?.id).toBe(old);expect(canceled.players[0].current?.end).toEqual({tick:56,order:0});expect(canceled.players[0].future).toBeNull();
+  const priorTerms=await rows('SELECT * FROM player_signed_contracts ORDER BY id'),priorEdges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order'),mandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
+  expect(priorTerms).toEqual(terms);expect(priorEdges.length).toBe(2);
+  const planned=await make(close,4,5),race=await make(close,4,5);if(planned.kind!=='fresh')throw Error('fresh canceled-history closure required');
+  const expectedClose={schema:'contract-facts-v2',generation:gen,playerId:1,kind:move?'transfer':'mutual_release',operationOrder:5,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:old,oldMandateId:null,termClosure:{id:old,tick:0,order:5,kind:move?'transfer':'release',storage:'primary'},mandateClosure:null,newTerm:move?[1,'IT-2',0,5,2,112,100,40,100,200,'contract-draft-v1',first.acquiredMandateId,null]:null,newMandate:null,signingKey:move?'pc-clock:'+gen+':5:term':null,acquisitionKey:null};
+  expect(planned.result).toEqual(expectedClose);expect(planned.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',close]));expect(planned.resultDigest).toBe(await canonicalHash(expectedClose));
+  await reject(()=>make(close,3,5));await reject(()=>make({...close,playerId:2},4,5));
+  if(move){
+   await reject(()=>make({...close,action:{kind:'transfer',terms:{...moveTerms,clubKey:'IT-1'}}},4,5));
+   await reject(()=>make({...close,action:{kind:'transfer',terms:{...moveTerms,annualSalaryCc:125,aiDemandCc:125}}},4,5));
+  }
+  await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>make(close,4,5));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+  await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",agent);await reject(()=>make(close,4,5));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,agent);
+  await reject(()=>db.batch([db.prepare('DROP TRIGGER '+(move?'review_mixed_transfer_writer':'review_mixed_release_writer')),...planned.statements]));
+  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_canceled_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled closure completion fault'); END"),...planned.statements]));
+  if(move)await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_canceled_sign_fault BEFORE INSERT ON player_signed_contracts BEGIN SELECT RAISE(FAIL,'canceled closure signature fault'); END"),...planned.statements]));
+  await db.batch(planned.statements);await reject(()=>db.batch(race.statements));
+  const closed=await verifyV2(db,gen,5);expect(closed.receipt).toEqual(expectedClose);await db.batch(closed.guards);
+  const latest=await review(db,baseline.manifest,{...scope,watermark:5},[1,2]);await db.batch(latest.guards);
+  if(move){expect(closed.successorContractId).not.toBeNull();expect(latest.players[0].current?.id).toBe(closed.successorContractId);expect(latest.players[0].current?.start).toEqual({tick:0,order:5});expect(latest.players[0].current?.clubKey).toBe('IT-2');}
+  else{expect(closed.successorContractId).toBeNull();expect(latest.players[0].current).toBeNull();}
+  expect(latest.players[0].future).toBeNull();expect(latest.players[0].mandate).toEqual(canceled.players[0].mandate);expect(latest.players[1]).toEqual({...canceled.players[1],point:{tick:0,order:5},watermark:5});
+  const oldSeal=await review(db,baseline.manifest,{...scope,watermark:5},[1,2],{kind:'sealed',tick:0});await db.batch(oldSeal.guards);expect(oldSeal.players).toEqual(sealed.players);
+  const again=await make(close,5,6);expect(again.kind).toBe('replay');expect(again.result).toEqual(expectedClose);await db.batch(again.statements);
+  for(const request of [renewal,retract]){const replay=await v3(db,baseline.manifest,{...scope,watermark:5},request);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(request);await db.batch(replay.statements);}
+  await reject(()=>make({...close,operationKey:close.operationKey+'-again'},5,6));await reject(()=>make({...close,consentDigest:'c'.repeat(64)},5,6));
+  const finalTerms=await rows('SELECT * FROM player_signed_contracts ORDER BY id');expect(finalTerms.length).toBe(priorTerms.length+(move?1:0));expect(finalTerms.filter(c=>c.id!==closed.successorContractId)).toEqual(priorTerms.map(c=>c.id===old?{...c,clock_end_tick:0,clock_end_order:5,clock_end_event_order:5,clock_end_kind:move?'transfer':'release'}:c));
+  expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(priorEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);
+ }
  if(transfer){
   const target=crypto.randomUUID();
   await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",target,target+'@example.invalid','fixture',now,now,now);
