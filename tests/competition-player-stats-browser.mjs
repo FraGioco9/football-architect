@@ -81,7 +81,13 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
      assert.equal(active.background,'rgb(23, 109, 97)',theme+' selected Stats is green at rest');
      assert.equal(inactive.background,'rgba(0, 0, 0, 0)',theme+' unselected Stats is neutral at rest');
      await nav.nth(1).hover();
-     await page.waitForFunction(()=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');const probe=document.createElement('span');probe.style.color='var(--fc-field-hover-bg)';b.append(probe);const expected=getComputedStyle(probe).color;probe.remove();return b.matches(':hover')&&getComputedStyle(b).backgroundColor===expected;});
+     await page.waitForFunction(()=>{
+      const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');
+      const token=getComputedStyle(b).getPropertyValue('--fc-field-hover-bg').trim();
+      const rgb=token.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+      const expected=rgb?'rgb('+rgb.slice(1).map(hex=>parseInt(hex,16)).join(', ')+')':token;
+      return b.matches(':hover')&&getComputedStyle(b).backgroundColor===expected;
+     });
      assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
      await nav.nth(0).hover();
      await page.waitForFunction(()=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=overview]');return b.matches(':hover')&&b.getAttribute('aria-pressed')==='true'&&getComputedStyle(b).backgroundColor==='rgb(23, 109, 97)';});
