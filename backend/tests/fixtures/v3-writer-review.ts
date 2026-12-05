@@ -528,7 +528,7 @@ export function boundedMixedPrecontractReview(){
  // Pending renewal release, override, arbitrary later history remain HOLD.
  export function boundedMixedEffectiveRenewalReleaseReview(){
   const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('effective renewal release anchor '+a);return s.replace(a,b)};
-  const source=(c:string,tick:string,order:string)=>`${c}.clock_signed_order>0 AND ${c}.clock_signed_order<${order} AND ${c}.clock_start_order=0
+  const candidate=(c:string,tick:string)=>`${c}.clock_signed_order>0 AND ${c}.clock_start_order=0
    AND ${c}.start_tick<=${tick} AND ${c}.scheduled_end_tick>${tick} AND ${c}.closed_tick IS NULL AND ${c}.close_reason IS NULL
    AND EXISTS(SELECT 1 FROM player_contract_clock_operations v JOIN pc_contract_term_events e USING(generation,operation_order)
     JOIN pc_clock_fact_completions f USING(generation,operation_order) JOIN pc_clock_fact_obligations b USING(generation,operation_order)
@@ -552,7 +552,19 @@ export function boundedMixedPrecontractReview(){
    AND (SELECT COUNT(*) FROM player_signed_contracts a WHERE a.world_generation=${c}.world_generation AND a.player_id=${c}.player_id AND a.clock_signed_order=0)=1
    AND EXISTS(SELECT 1 FROM player_agent_mandates m JOIN player_accounts a ON a.id=m.account_id WHERE m.world_generation=${c}.world_generation AND m.player_id=${c}.player_id
     AND m.id=${c}.signed_mandate_id AND m.end_tick IS NULL AND m.clock_end_kind IS NULL AND m.start_tick<=${tick} AND a.status='active' AND a.email_verified_at IS NOT NULL)`;
-  return boundedMixedPrecontractDissolutionReview().map(s=>{
+  // DISTINCT blocks flattening of the independent, read-only eligibility
+  // query into the enclosing correlated trigger expression. The view uses
+  // the live isolated-world coordinate and exposes only identity and order.
+  // All receipt-bound checks still execute in the writer's atomic batch.
+  const tick='((w.season_number-1)*56+w.day-1)';
+  const view=`CREATE VIEW review_effective_renewal_release_sources AS
+   SELECT DISTINCT c.id,c.world_generation,c.player_id,c.clock_signed_order,${tick} AS tick
+   FROM player_signed_contracts c JOIN world_state w ON w.id=1 AND w.generation=c.world_generation
+   WHERE ${candidate('c',tick)}`;
+  const source=(c:string,tick:string,order:string)=>`EXISTS(SELECT 1 FROM review_effective_renewal_release_sources s
+   WHERE s.id=${c}.id AND s.world_generation=${c}.world_generation AND s.player_id=${c}.player_id
+   AND s.tick=${tick} AND s.clock_signed_order=${c}.clock_signed_order AND s.clock_signed_order<${order})`;
+  return [view,...boundedMixedPrecontractDissolutionReview().map(s=>{
    if(s.startsWith('CREATE TRIGGER review_mixed_release_admission ')){
     const from=s.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
     const to=s.indexOf(' OR EXISTS(SELECT 1 FROM player_agent_mandates m LEFT JOIN',from);
@@ -575,5 +587,5 @@ export function boundedMixedPrecontractReview(){
       AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=o.generation AND f.operation_order=o.operation_order)))`+s.slice(to);
    }
    return s;
-  });
+  })];
  }

@@ -108,3 +108,7 @@ Exact HEAD `3e28449` native human-represented precontract lifecycle PASS (160/16
 ### Native D1 expression-depth repair (effective renewal release)
 
 Exact HEAD `7562997`, General 47475560442 runtime job 145534049534: 160/161 PASS, one new scenario failed with SQLite expression-tree maximum depth 100 at first V3 receipt, before the effective release. Split the new fixture's immutable signature and closure scope checks into separate aborting SELECTs and split common release admission from predecessor scope; group signature comparisons and receipt binding conjunctions. Same predicates, no bypass, no migration or runtime changes; every rejection still aborts the same atomic batch. Fresh exact-head CI required; not locally executed.
+
+### Native D1 depth repair 2 — independently evaluated eligibility view
+
+Exact HEAD `f3e7ec6`, General 47475872473 completed FAIL; Worker 160/161, same maximum expression depth 100 at first V3 receipt, all other lanes PASS. Extract the effective-renewal eligibility predicate into a disposable read-only DISTINCT view (non-flattenable query), correlated by term identity, generation, player, live tick and prior signing order. Same original source conditions; no persisted authorization, no changes to migrations or runtime. Assert exact candidate identity in the native scenario before release. This is a new candidate requiring exact-head native CI, not a certified fix; no local full D1 execution.
