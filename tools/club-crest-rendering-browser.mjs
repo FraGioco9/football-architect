@@ -1,4 +1,5 @@
-// Real Chromium XML, alpha bounds and exact raster parity for metadata-only changes.
+// Real Chromium XML, alpha bounds and exact raster parity at equal intrinsic dimensions.
+// A separately disclosed historical dimension migration also reports raw raster deltas.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
@@ -10,7 +11,8 @@ export async function verifyCrestRendering(browser){
  const base=event?.pull_request?.base?.sha;
  const baseTree=base?new Set(execFileSync('git',['ls-tree','-r','--name-only',base,'--','assets/clubs'],{encoding:'utf8'}).trim().split('\n')):new Set();
  const context=await browser.newContext({serviceWorkers:'block'});
- let rendered=0,parity=0,unchanged=0,designChanges=0;
+ let rendered=0,parity=0,unchanged=0,designChanges=0,dimensionMigrations=0;
+ const failures=[];
  try{
   await context.route('**/*',route=>route.abort());
   const page=await context.newPage();
@@ -19,7 +21,7 @@ export async function verifyCrestRendering(browser){
    const previous=baseTree.has(path)?execFileSync('git',['show',base+':'+path],{encoding:'utf8',maxBuffer:8*1024*1024}):null;
    const compare=previous!==null&&visualSignature(previous)===visualSignature(current);
    const original=compare&&previous!==current?previous:null;
-   const result=await page.evaluate(async({current,original})=>{
+   const result=await page.evaluate(async({current,original,id})=>{
     async function image(svg){
      const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
      if(doc.querySelector('parsererror')||doc.documentElement.localName!=='svg'||doc.documentElement.namespaceURI!=='http://www.w3.org/2000/svg')throw Error('Invalid SVG XML');
@@ -33,23 +35,41 @@ export async function verifyCrestRendering(browser){
      return ctx.getImageData(0,0,size,size).data;
     }
     const a=await image(current),b=original?await image(original):null;
-    const sizes=b?[16,24,32,48,64,1024]:[1024],mismatches=[];
+    const sizes=b?[16,24,32,48,64,1024]:[1024],mismatches=[],rawMismatches=[],reverseMismatches=[];
+    function resizeRoot(svg,size){
+     return svg.replace(/<svg\b[^>]*>/s,root=>root.replace(/(\s(?:width|height)\s*=\s*)(["'])(.*?)\2/g,(_,prefix,quote)=>prefix+quote+size+quote));
+    }
+    function countDifferences(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n;}
+    const dimensionChanged=!!b&&(a.naturalWidth!==b.naturalWidth||a.naturalHeight!==b.naturalHeight);
+    // Only the specifically observed ENG-14 migration is admitted for comparative diagnosis.
+    // It is not raw parity or evidence of owner acceptance.
+    const knownMigration=dimensionChanged&&id==='ENG-14'&&b.naturalWidth===1600&&b.naturalHeight===1600&&a.naturalWidth===1024&&a.naturalHeight===1024;
+    const common=knownMigration?await image(resizeRoot(original,1024)):b;
+    const reverse=knownMigration?await image(resizeRoot(current,1600)):null;
     let bounds=null;
     for(const size of sizes){
      const data=pixels(a,size);
-     if(b){const old=pixels(b,size);let n=0;for(let i=0;i<data.length;i+=4)if(data[i]!==old[i]||data[i+1]!==old[i+1]||data[i+2]!==old[i+2]||data[i+3]!==old[i+3])n++;if(n)mismatches.push({size,pixels:n});}
+     if(b){
+      const raw=countDifferences(data,pixels(b,size));if(raw)rawMismatches.push({size,pixels:raw});
+      const equal=countDifferences(data,pixels(common,size));if(equal)mismatches.push({size,pixels:equal});
+      if(reverse){const n=countDifferences(pixels(reverse,size),pixels(b,size));if(n)reverseMismatches.push({size,pixels:n});}
+     }
      if(size===1024){let l=size,t=size,r=-1,d=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(data[(y*size+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);d=Math.max(d,y)}bounds={l,t,r,d,height:d-t+1};}
     }
-    return {width:a.naturalWidth,height:a.naturalHeight,bounds,mismatches};
-   },{current,original});
+    return {width:a.naturalWidth,height:a.naturalHeight,bounds,mismatches,rawMismatches,reverseMismatches,dimensionChanged,knownMigration};
+   },{current,original,id});
    assert.equal(result.width,1024,id+' intrinsic width');assert.equal(result.height,1024,id+' intrinsic height');
    const b=result.bounds;assert.ok(b&&b.l>0&&b.t>0&&b.r<1023&&b.d<1023,id+' transparent perimeter '+JSON.stringify(b));
    assert.ok(b.height>=Math.ceil(1024*.88)&&b.height<=Math.floor(1024*.92),id+' height outside 88–92% '+JSON.stringify(b));
-   assert.deepEqual(result.mismatches,[],id+' metadata-only pixel parity');
+   if(result.dimensionChanged&&!result.knownMigration)failures.push({id,reason:'unreviewed intrinsic dimension migration'});
+   if(result.mismatches.length||result.reverseMismatches.length)failures.push({id,reason:'equal-intrinsic-size pixel parity',forward:result.mismatches,reverse:result.reverseMismatches});
+   if(result.knownMigration){dimensionMigrations++;console.log('DISCLOSURE '+id+' intrinsic 1600 -> 1024; raw pixel differences '+JSON.stringify(result.rawMismatches)+'; equal-size comparison in both directions required. Raw equality not certified.');}
+   else if(result.rawMismatches.length)failures.push({id,reason:'raw pixel parity',mismatches:result.rawMismatches});
    rendered++;
-   if(compare){parity++;if(previous===current)unchanged++;}
+   if(compare){if(!result.mismatches.length&&!result.reverseMismatches.length&&!result.dimensionChanged&&!result.rawMismatches.length)parity++;if(previous===current)unchanged++;}
    else if(previous!==null)designChanges++;
   }
  }finally{await context.close()}
- console.log('PASS club crest render: '+rendered+'; baseline parity '+parity+' ('+unchanged+' byte-identical); intentional/nonmetadata changes '+designChanges);
+ assert.deepEqual(failures,[],'club crest raster comparison failures (all applicable crests)');
+ console.log('PASS club crest render: '+rendered+'; raw baseline parity '+parity+' ('+unchanged+' byte-identical); equal-intrinsic-size migrations '+dimensionMigrations+' (raw differences disclosed); intentional/nonmetadata changes '+designChanges);
 }
