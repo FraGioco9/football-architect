@@ -12,13 +12,20 @@ function plus(a,b){const n=a+b;requireClock(nonnegative(n),'Clock counter overfl
 
 function sourceId(x){return typeof x==='string'&&x.trim().length>0;}
 
+// A frozen shape alone is not an authenticated reducer checkpoint.
+const checkpoints=new WeakSet(),terminalDecisions=new WeakMap(),endReceipts=new WeakMap();
+function checkpoint(value){const s=F(value);checkpoints.add(s);return s;}
+function isCheckpoint(s){return checkpoints.has(s);}
+function dense(a,predicate){return Array.isArray(a)&&Array.from({length:a.length},(_,i)=>i).every(i=>Object.hasOwn(a,i)&&predicate(a[i]));}
+function dataRecord(value){return value!==null&&typeof value==='object'&&[Object.prototype,null].includes(Object.getPrototypeOf(value))&&Reflect.ownKeys(value).every(k=>typeof k==='string'&&Object.hasOwn(Object.getOwnPropertyDescriptor(value,k),'value'));}
+
 export function createClockState({policyVersion,nominalPeriodTicks,ordinaryAllowanceTicks}={}){
  requireClock(sourceId(policyVersion),'Explicit immutable policy version required');
- requireClock(Array.isArray(nominalPeriodTicks)&&nominalPeriodTicks.length>=1&&nominalPeriodTicks.length<=4&&nominalPeriodTicks.every(n=>nonnegative(n)&&n>0),'Explicit positive nominal period ticks required');
- requireClock(ordinaryAllowanceTicks!==null&&typeof ordinaryAllowanceTicks==='object'&&!Array.isArray(ordinaryAllowanceTicks)&&Object.keys(ordinaryAllowanceTicks).every(k=>KINDS.includes(k)&&nonnegative(ordinaryAllowanceTicks[k])),'Explicit known per-kind allowances required');
+ requireClock(Array.isArray(nominalPeriodTicks)&&nominalPeriodTicks.length>=1&&nominalPeriodTicks.length<=4&&dense(nominalPeriodTicks,n=>nonnegative(n)&&n>0),'Explicit positive nominal period ticks required');
+ requireClock(dataRecord(ordinaryAllowanceTicks)&&Object.keys(ordinaryAllowanceTicks).every(k=>KINDS.includes(k)&&nonnegative(ordinaryAllowanceTicks[k])),'Explicit known per-kind allowances required');
  const policy=F({version:policyVersion,nominalPeriodTicks:F([...nominalPeriodTicks]),ordinaryAllowanceTicks:F({...ordinaryAllowanceTicks})});
  policy.nominalPeriodTicks.reduce(plus,0);
- return F({version:VERSION,policy,phase:'awaiting-period',physicalTick:0,periodIndex:-1,
+ return checkpoint({version:VERSION,policy,phase:'awaiting-period',physicalTick:0,periodIndex:-1,
   periodStartTick:null,periodStartSource:null,nominalTicks:null,periodSportingTicks:0,periodLiveTicks:0,
   totalSportingTicks:0,totalLiveTicks:0,qualifyingLossTicks:0,extraordinaryLossTicks:0,ordinaryExcessTicks:0,
   initialAnnouncedMinutes:null,initialRecoveryTicks:null,additionalRecoveryLossTicks:0,minimumTargetTicks:null,
@@ -33,21 +40,22 @@ export function roundedRecoveryMinutes(ticks){
 
 export function advanceClock(state,observation={}){
  const {tick,kind,boundaryKind=null,episodeTick=null,take=false,extraordinarySources=[],startSource=null}=observation;
- requireClock(state?.version===VERSION&&state.phase!=='complete','Active diagnostic clock state required');
+ requireClock(isCheckpoint(state)&&state.phase!=='complete','Active diagnostic clock state required');
+ requireClock(dataRecord(observation)&&Object.keys(observation).every(k=>['tick','kind','boundaryKind','episodeTick','take','extraordinarySources','startSource'].includes(k)),'Explicit interval fields required');
  requireClock(nonnegative(tick)&&tick===plus(state.physicalTick,1),'Consecutive original physical ticks required');
  requireClock(['outside','period-start','live','dead-ball'].includes(kind)&&typeof take==='boolean','Known interval classification required');
- requireClock(Array.isArray(extraordinarySources)&&extraordinarySources.every(sourceId)&&new Set(extraordinarySources).size===extraordinarySources.length,'Distinct extraordinary source identities required');
+ requireClock(dense(extraordinarySources,sourceId)&&new Set(extraordinarySources).size===extraordinarySources.length,'Distinct extraordinary source identities required');
  const reasons=F([...extraordinarySources].sort());
  const interval=F({tick,kind,boundaryKind,episodeTick,take,extraordinarySources:reasons,startSource});
  if(kind==='outside'||kind==='period-start'){
   requireClock(state.phase==='awaiting-period'&&boundaryKind===null&&episodeTick===null&&!take&&!reasons.length,'Only authenticated non-sporting interval before period start');
   if(kind==='outside'){
    requireClock(startSource===null,'Outside interval cannot start period');
-   return F({...state,physicalTick:tick,lastInterval:interval});
+   return checkpoint({...state,physicalTick:tick,lastInterval:interval});
   }
   const i=state.periodIndex+1;
   requireClock(sourceId(startSource)&&i<state.policy.nominalPeriodTicks.length&&!state.periodReceipts.some(r=>r.startSource===startSource),'Unique authenticated period start required');
-  return F({...state,phase:'period-active',physicalTick:tick,periodIndex:i,periodStartTick:tick,periodStartSource:startSource,nominalTicks:state.policy.nominalPeriodTicks[i],
+  return checkpoint({...state,phase:'period-active',physicalTick:tick,periodIndex:i,periodStartTick:tick,periodStartSource:startSource,nominalTicks:state.policy.nominalPeriodTicks[i],
    periodSportingTicks:0,periodLiveTicks:0,qualifyingLossTicks:0,extraordinaryLossTicks:0,ordinaryExcessTicks:0,
    initialAnnouncedMinutes:null,initialRecoveryTicks:null,additionalRecoveryLossTicks:0,minimumTargetTicks:null,
    episode:null,lastClosedEpisode:null,periodEnd:null,lastInterval:interval});
@@ -90,7 +98,7 @@ export function advanceClock(state,observation={}){
   target=plus(plus(state.nominalTicks,initial),additional);
  }
  const live=kind==='live'?1:0;
- return F({...state,physicalTick:tick,periodSportingTicks:elapsed,periodLiveTicks:plus(state.periodLiveTicks,live),
+ return checkpoint({...state,physicalTick:tick,periodSportingTicks:elapsed,periodLiveTicks:plus(state.periodLiveTicks,live),
   totalSportingTicks:plus(state.totalSportingTicks,1),totalLiveTicks:plus(state.totalLiveTicks,live),
   qualifyingLossTicks:totalLoss,extraordinaryLossTicks:plus(state.extraordinaryLossTicks,extraordinary),ordinaryExcessTicks:plus(state.ordinaryExcessTicks,ordinary),
   initialAnnouncedMinutes:announced,initialRecoveryTicks:initial,additionalRecoveryLossTicks:additional,minimumTargetTicks:target,
@@ -100,7 +108,7 @@ export function advanceClock(state,observation={}){
 export function recordPeriodEnd(state,{tick,decisionSource}={}){
  // This records an externally adjudicated diagnostic end; it is not a whistle,
  // threat, penalty-completion or physical-provenance decision. P3 owns that gate.
- requireClock(state?.version===VERSION&&state.phase==='period-active'&&tick===state.physicalTick&&sourceId(decisionSource),'Current diagnostic period end decision required');
+ requireClock(isCheckpoint(state)&&state.phase==='period-active'&&tick===state.physicalTick&&sourceId(decisionSource),'Current diagnostic period end decision required');
  requireClock(state.minimumTargetTicks!==null&&state.periodSportingTicks>=state.minimumTargetTicks,'Minimum sporting target not reached');
  requireClock(!state.periodReceipts.some(r=>r.decisionSource===decisionSource),'Duplicate period end identity');
  requireClock(state.episode?.kind!=='penalty','Pending penalty requires separate completion authority');
@@ -110,7 +118,7 @@ export function recordPeriodEnd(state,{tick,decisionSource}={}){
   extraordinaryLossTicks:state.extraordinaryLossTicks,ordinaryExcessTicks:state.ordinaryExcessTicks,initialAnnouncedMinutes:state.initialAnnouncedMinutes,
   initialRecoveryTicks:state.initialRecoveryTicks,additionalRecoveryLossTicks:state.additionalRecoveryLossTicks,minimumTargetTicks:state.minimumTargetTicks,
   cancelledEpisode:state.episode?closed:null,officialMatchAuthority:false});
- return F({...state,phase:state.periodIndex+1===state.policy.nominalPeriodTicks.length?'complete':'awaiting-period',
+ return checkpoint({...state,phase:state.periodIndex+1===state.policy.nominalPeriodTicks.length?'complete':'awaiting-period',
   episode:null,lastClosedEpisode:closed,periodEnd:receipt,periodReceipts:F([...state.periodReceipts,receipt])});
 }
 
@@ -118,10 +126,10 @@ export function recordPeriodEnd(state,{tick,decisionSource}={}){
 // fixtures or authenticated adapter observations, never a production law.
 export function evaluateDiagnosticTerminal(state,{classification='unknown',threat=null,continuation=null,
  maxContinuationTicks,pendingPenalty=false}={}){
- requireClock(state?.version===VERSION&&state.phase==='period-active'&&
+ requireClock(isCheckpoint(state)&&state.phase==='period-active'&&
   nonnegative(maxContinuationTicks)&&typeof pendingPenalty==='boolean','Explicit diagnostic terminal policy required');
  requireClock(['boundary','dead-ball','neutral','threat','unknown'].includes(classification),'Unknown terminal classification');
- const result=(decision,reason,nextContinuation=null)=>F({decision,reason,continuation:nextContinuation});
+ const result=(decision,reason,nextContinuation=null)=>{const d=F({decision,reason,continuation:nextContinuation});terminalDecisions.set(d,state);return d;};
  if(state.minimumTargetTicks===null||state.periodSportingTicks<state.minimumTargetTicks)
   return result('continue','below-minimum');
  if(pendingPenalty||state.episode?.kind==='penalty')return result('blocked','mandatory-penalty-authority-missing');
@@ -140,26 +148,48 @@ export function evaluateDiagnosticTerminal(state,{classification='unknown',threa
  return result('continue','diagnostic-existing-threat',first);
 }
 export function createDiagnosticEndReceipt(clock,decision,boundaryEvent=null){
- requireClock(clock?.version===VERSION&&decision?.decision==='end'&&sourceId(decision.reason),'Diagnostic terminal decision required');
+ requireClock(isCheckpoint(clock)&&terminalDecisions.get(decision)===clock&&decision?.decision==='end'&&sourceId(decision.reason),'Diagnostic terminal decision required');
  const ended=recordPeriodEnd(clock,{tick:clock.physicalTick,decisionSource:decision.reason+':'+clock.physicalTick});
  const receipt=ended.periodEnd,cancel=receipt.cancelledEpisode;
- requireClock(cancel?boundaryEvent?.tick===cancel.eventTick&&boundaryEvent.restart?.type===cancel.kind:
+ requireClock(cancel?boundaryEvent?.tick===cancel.eventTick&&boundaryEvent.restart?.type===cancel.kind&&Object.isFrozen(boundaryEvent)&&Object.isFrozen(boundaryEvent.restart):
   boundaryEvent===null,'End receipt must preserve exact cancelled boundary identity');
  const endReceipt=F({version:'a3-diagnostic-end-v1',clockReceipt:receipt,tick:receipt.endTick,
   periodIndex:receipt.periodIndex,playedTicks:ended.totalLiveTicks,reason:decision.reason,
   boundaryEvent,diagnosticOnly:true,officialMatchAuthority:false});
+ endReceipts.set(endReceipt,ended);
  return F({state:ended,endReceipt});
 }
 // Consumers authenticate against the private read-only session view and
 // their own current physics/event references; no independent whistle logic.
 export function requireDiagnosticEndReceipt(read,receipt,tick,playedTicks,periodIndex,event){
  const view=typeof read==='function'?read():null;
- requireClock(view?.endReceipt===receipt&&receipt?.version==='a3-diagnostic-end-v1'&&
+ requireClock(!view?.blocked&&view?.endReceipt===receipt&&endReceipts.get(receipt)===view.state&&receipt?.version==='a3-diagnostic-end-v1'&&
   receipt.diagnosticOnly===true&&receipt.officialMatchAuthority===false&&
   receipt.tick===tick&&receipt.playedTicks===playedTicks&&receipt.periodIndex===periodIndex&&
   view.state?.physicalTick===tick&&view.state.totalLiveTicks===playedTicks&&
   view.state.periodEnd===receipt.clockReceipt&&
-  view.state.phase===(periodIndex===0?'awaiting-period':'complete')&&
+  view.state.phase===(periodIndex+1===view.state.policy.nominalPeriodTicks.length?'complete':'awaiting-period')&&
   (!receipt.boundaryEvent||receipt.boundaryEvent===event),'A3 requires exact shared current diagnostic period end receipt');
  return receipt;
+}
+
+// Internal exact-tick projection, not a public clock or official result.
+// Nominal offsets deliberately exclude recovery in preceding periods.
+export function projectDiagnosticSportingClock(state){
+ requireClock(isCheckpoint(state),'Authentic clock checkpoint required for projection');
+ const i=state.periodIndex,active=i>=0;
+ const offset=active?state.policy.nominalPeriodTicks.slice(0,i).reduce(plus,0):0;
+ const local=state.periodSportingTicks,nominal=state.nominalTicks;
+ const base=plus(offset,active?Math.min(local,nominal):0);
+ const added=active?Math.max(0,local-nominal):0;
+ const label=ticks=>{const seconds=Math.floor(ticks/60);return String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');};
+ return F({version:'a3-sporting-projection-v1',policyVersion:state.policy.version,phase:state.phase,
+  periodIndex:i,periodId:active?['regulation-1','regulation-2','extra-time-1','extra-time-2'][i]:null,
+  physicalTick:state.physicalTick,periodStartTick:state.periodStartTick,nominalPeriodTicks:nominal,
+  nominalOffsetTicks:offset,periodSportingTicks:local,periodLiveTicks:state.periodLiveTicks,
+  nominalDisplayTicks:base,addedDisplayTicks:added,display:label(base)+(added>0?' + '+label(added):''),
+  qualifyingLossTicks:state.qualifyingLossTicks,initialAnnouncedMinutes:state.initialAnnouncedMinutes,
+  initialRecoveryTicks:state.initialRecoveryTicks,additionalRecoveryLossTicks:state.additionalRecoveryLossTicks,
+  minimumTargetTicks:state.minimumTargetTicks,totalSportingTicks:state.totalSportingTicks,totalLiveTicks:state.totalLiveTicks,
+  diagnosticOnly:true,officialMatchAuthority:false});
 }

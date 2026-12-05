@@ -4205,3 +4205,68 @@ test('ME02-A3-P3b explicit native clock authority: period boundary, placed cance
   }finally{session.dispose();mirror.dispose();}
  }
 });
+
+test('ME02-A3-P4 native terminal and blocked evidence matrix',{timeout:240000},async()=>{
+ const R=await initializeRapier(rapier);
+ const policy={policyVersion:'p4-test-only',ordinaryAllowanceTicks:{'throw-in':120,corner:180,'goal-kick':120,kickoff:120},
+  physicalBudgetTicks:9000,maxContinuationTicks:0,neutralEnvelope:{maxAbsX:53,maxAbsY:35,maxHeight:100,maxSpeed:1000}};
+ const cases=[
+  {id:'take-at-target',side:'away',half:457,second:120},
+  {id:'final-boundary',side:'home',half:600,second:425},
+  {id:'later-crossing',side:'away',half:261,second:1200},
+  {id:'missing-allowance',side:'away',half:261,second:261,overrides:{ordinaryAllowanceTicks:{}}},
+  {id:'unknown-neutral',side:'home',half:120,second:120,overrides:{neutralEnvelope:{maxAbsX:0,maxAbsY:0,maxHeight:0,maxSpeed:0}}},
+  {id:'budget',side:'home',half:120,second:120,overrides:{physicalBudgetTicks:240}}
+ ];
+ for(const c of cases){
+  const options={side:c.side,researchHalfTicks:c.half,nativeOpeningRequired:true,diagnosticPeriodAuthorityPolicy:{...policy,secondPeriodTicks:c.second,...c.overrides}};
+  const a=createNativeFullFieldSession(R,options),b=createNativeFullFieldSession(R,options);
+  const receipts=[],boundaries=new Set();let half=null;
+  try{
+   for(let i=0;i<10000;i++){
+    const prev=a.snapshot(),phase=prev.phase;
+    if(['full-time','diagnostic-clock-blocked'].includes(phase))break;
+    const method=phase==='opening-awaiting-native-placement'?'placeOpening':phase==='half-time-awaiting-native-restart'?'placeSecondHalf':
+     phase==='dead-ball-awaiting-native-restart'?'placeRestart':phase==='dead-ball-placed-awaiting-native-take'?'advanceRestart':'step';
+    if(method==='placeSecondHalf')half=prev;
+    const x=a[method](),y=b[method]();
+    assert.deepEqual(x,y,'P4 replay '+c.id+' '+method+' '+x.tick);
+    const cc=x.a3ClockComparison,proj=cc.projection;
+    assert.equal(proj.totalSportingTicks,cc.state.totalSportingTicks);assert.equal(proj.totalLiveTicks,cc.state.totalLiveTicks);
+    assert.equal(proj.officialMatchAuthority,false);assert.equal(x.officialMatchResult,null);
+    if(!cc.blocked){assert.equal(proj.physicalTick,x.tick);assert.equal(proj.totalLiveTicks,x.playedTicks);}
+    if(method.startsWith('place')){assert.equal(x.tick,prev.tick);assert.equal(cc.state,prev.a3ClockComparison.state);}
+    const event=x.referee.lastEvent;if(event)boundaries.add(event.tick);
+    if(cc.endReceipt&&receipts.at(-1)!==cc.endReceipt)receipts.push(cc.endReceipt);
+   }
+   const end=a.snapshot(),cc=end.a3ClockComparison;
+   assert.ok(['full-time','diagnostic-clock-blocked'].includes(end.phase),'native bounded matrix must end or block');
+   for(const method of ['step','placeRestart','advanceRestart','placeSecondHalf','placeOpening'])assert.throws(()=>a[method]());
+   assert.equal(a.snapshot(),end);
+   if(c.id==='take-at-target'){
+    assert.ok(half);const r=half.a3ClockComparison.endReceipt;
+    assert.equal(half.tick,547);assert.equal(half.playedTicks,261);assert.equal(r.clockReceipt.sportingTicks,457);
+    assert.equal(r.boundaryEvent,null);assert.equal(r.clockReceipt.cancelledEpisode,null);
+    assert.equal(half.timeline.lastPhysicalSetPiece.tick,547);assert.equal(half.timeline.lastPhysicalSetPiece.sourceEventTick,351);
+    assert.equal(r.clockReceipt.qualifyingLossTicks,76);assert.equal(half.a3ClockComparison.state.lastClosedEpisode.closure,'authenticated-take');
+    assert.equal(end.phase,'full-time');
+   }else if(c.id==='final-boundary'){
+    assert.ok(half);assert.equal(half.tick,601);assert.equal(end.phase,'full-time');
+    assert.equal(cc.endReceipt.boundaryEvent.tick,2157);assert.equal(cc.endReceipt.clockReceipt.sportingTicks,425);
+    assert.equal(end.referee.lastEvent,cc.endReceipt.boundaryEvent);assert.equal(end.timeline.lastNativeBoundaryEvent,end.referee.lastEvent);
+    assert.equal(end.timeline.lastPhysicalSetPiece,null);assert.equal(end.pendingRestart,null);assert.equal(end.timeline.outstandingDeadBall,false);
+   }else if(c.id==='later-crossing'){
+    assert.ok(half);assert.equal(half.a3ClockComparison.endReceipt.boundaryEvent.tick,351);
+    assert.equal(half.timeline.lastPhysicalSetPiece,null);assert.equal(half.timeline.outstandingDeadBall,false);
+    // Later natural events are observations, not injected prerequisites.
+    if(boundaries.size>1)assert.ok(end.timeline.matchEvents.some(e=>e.originalRapierCrossing&&e.tick>351));
+   }else{
+    assert.equal(end.phase,'diagnostic-clock-blocked');assert.equal(end.timeline.fullTimeVerified,false);
+    assert.equal(cc.blocked.reason,{'missing-allowance':'unclassified-native-boundary','unknown-neutral':'terminal-classification-missing',budget:'diagnostic-physical-budget-exhausted'}[c.id]);
+    assert.equal(cc.blocked.sourcePhysicsTick,end.tick);assert.equal(cc.blocked.lastAcceptedClockTick,cc.state.physicalTick);
+    if(c.id==='missing-allowance'){assert.equal(cc.blocked.originalBoundaryEvent,end.referee.lastEvent);assert.equal(cc.state.physicalTick+1,end.tick);assert.equal(cc.state.totalLiveTicks+1,end.playedTicks);}
+   }
+   process.stdout.write('ME02_A3_P4_NATIVE '+JSON.stringify({id:c.id,phase:end.phase,tick:end.tick,blocked:cc.blocked?.reason??null,boundaries:[...boundaries],receipts:receipts.map(r=>({index:r.periodIndex,tick:r.tick,live:r.clockReceipt.liveTicks,sporting:r.clockReceipt.sportingTicks,loss:r.clockReceipt.qualifyingLossTicks,additional:r.clockReceipt.additionalRecoveryLossTicks,cancelled:r.boundaryEvent?.tick??null})),officialMatchAuthority:false})+'\n');
+  }finally{a.dispose();b.dispose();}
+ }
+});

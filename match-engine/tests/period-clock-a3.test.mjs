@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createClockState,roundedRecoveryMinutes,advanceClock,recordPeriodEnd,evaluateDiagnosticTerminal,createDiagnosticEndReceipt,requireDiagnosticEndReceipt} from '../src/period-clock-a3.mjs';
+import {createClockState,roundedRecoveryMinutes,advanceClock,recordPeriodEnd,evaluateDiagnosticTerminal,createDiagnosticEndReceipt,requireDiagnosticEndReceipt,projectDiagnosticSportingClock} from '../src/period-clock-a3.mjs';
 
 function registerTests(test,assert){
  const state=(nominal=[10,10],allowances={'throw-in':2,corner:1,'goal-kick':0,kickoff:3,'free-kick':2,penalty:2})=>createClockState({policyVersion:'explicit-test-only',nominalPeriodTicks:nominal,ordinaryAllowanceTicks:allowances});
@@ -108,4 +108,45 @@ test('A3-P3b shared receipt preserves authentic cancellation identity and reject
  assert.throws(()=>requireDiagnosticEndReceipt(read,r,3,1,0,event));
  assert.throws(()=>requireDiagnosticEndReceipt(read,r,2,1,0,{...event}));
  assert.throws(()=>requireDiagnosticEndReceipt(read,r,2,2,0,event));
+});
+
+test('A3-P4 projection preserves exact nominal offsets after initial and additional recovery, including ET fixtures',()=>{
+ const create=()=>createClockState({policyVersion:'projection-fixture',nominalPeriodTicks:[1800,120,60,60],ordinaryAllowanceTicks:{}});
+ const next=(s,kind,fields={})=>advanceClock(s,{tick:s.physicalTick+1,kind,...fields});
+ let s=create();const zero=projectDiagnosticSportingClock(s);assert.equal(zero.periodId,null);assert.equal(zero.display,'00:00');
+ s=next(s,'period-start',{startSource:'one'});for(let i=0;i<1800;i++)s=next(s,'dead-ball',{extraordinarySources:['a','b']});
+ s=next(s,'dead-ball',{extraordinarySources:['a']});
+ for(let i=0;i<3600;i++)s=next(s,'live');
+ const p=projectDiagnosticSportingClock(s);assert.equal(p.nominalDisplayTicks,1800);assert.equal(p.addedDisplayTicks,3601);
+ assert.equal(p.initialAnnouncedMinutes,1);assert.equal(p.additionalRecoveryLossTicks,1);assert.equal(p.minimumTargetTicks,5401);
+ assert.equal(p.display,'00:30 + 01:00');assert.ok(Object.isFrozen(p));
+ s=recordPeriodEnd(s,{tick:s.physicalTick,decisionSource:'first-end'});s=next(s,'outside');
+ assert.equal(projectDiagnosticSportingClock(s).display,p.display);
+ s=next(s,'period-start',{startSource:'two'});const second=projectDiagnosticSportingClock(s);
+ assert.equal(second.periodId,'regulation-2');assert.equal(second.nominalOffsetTicks,1800);assert.equal(second.totalSportingTicks,5401);
+ assert.equal(second.periodSportingTicks,0);assert.equal(second.display,'00:30');assert.equal(second.initialAnnouncedMinutes,null);
+ for(let i=0;i<120;i++)s=next(s,'live');
+ s=recordPeriodEnd(s,{tick:s.physicalTick,decisionSource:'second-end'});s=next(s,'period-start',{startSource:'three'});
+ assert.equal(projectDiagnosticSportingClock(s).periodId,'extra-time-1');assert.equal(projectDiagnosticSportingClock(s).nominalOffsetTicks,1920);
+ for(let i=0;i<60;i++)s=next(s,'live');s=recordPeriodEnd(s,{tick:s.physicalTick,decisionSource:'third-end'});s=next(s,'period-start',{startSource:'four'});
+ assert.equal(projectDiagnosticSportingClock(s).periodId,'extra-time-2');assert.equal(projectDiagnosticSportingClock(s).nominalOffsetTicks,1980);
+ assert.equal(projectDiagnosticSportingClock(s).officialMatchAuthority,false);
+});
+test('A3-P4 rejects sparse policy/reasons, forged checkpoint/decision and blocked receipt without mutation',()=>{
+ const make=(nominal=[2],allowance={'throw-in':2})=>createClockState({policyVersion:'hardening',nominalPeriodTicks:nominal,ordinaryAllowanceTicks:allowance});
+ assert.throws(()=>make(Array(2)));assert.throws(()=>make([2,,2]));assert.throws(()=>make([2],new Date()));
+ assert.throws(()=>make([2],Object.defineProperty({},'throw-in',{get:()=>2,enumerable:true})));
+ let s=make();assert.throws(()=>projectDiagnosticSportingClock({...s}));assert.throws(()=>advanceClock({...s},{tick:1,kind:'period-start',startSource:'one'}));
+ s=advanceClock(s,{tick:1,kind:'period-start',startSource:'one'});const before=s;
+ assert.throws(()=>advanceClock(s,{tick:2,kind:'dead-ball',extraordinarySources:Array(1)}));
+ assert.throws(()=>advanceClock(s,{tick:2,kind:'live',unexpected:true}));assert.equal(s,before);
+ s=advanceClock(s,{tick:2,kind:'live',boundaryKind:'throw-in'});s=advanceClock(s,{tick:3,kind:'dead-ball',episodeTick:2,take:true});
+ const decision=evaluateDiagnosticTerminal(s,{classification:'dead-ball',maxContinuationTicks:0});
+ assert.equal(decision.decision,'end');assert.equal(s.lastClosedEpisode.closure,'authenticated-take');
+ assert.throws(()=>createDiagnosticEndReceipt(s,{...decision}));
+ const other=advanceClock(s,{tick:4,kind:'live'});assert.throws(()=>createDiagnosticEndReceipt(other,decision));
+ const end=createDiagnosticEndReceipt(s,decision);assert.equal(end.endReceipt.boundaryEvent,null);assert.equal(end.state.periodEnd.cancelledEpisode,null);
+ assert.equal(requireDiagnosticEndReceipt(()=>end,end.endReceipt,3,1,0,null),end.endReceipt);
+ assert.throws(()=>requireDiagnosticEndReceipt(()=>({...end,blocked:{reason:'fixture'}}),end.endReceipt,3,1,0,null));
+ assert.throws(()=>requireDiagnosticEndReceipt(()=>({state:{...end.state},endReceipt:end.endReceipt}),end.endReceipt,3,1,0,null));
 });

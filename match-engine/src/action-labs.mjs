@@ -23,7 +23,7 @@ import {createNativeControlEvidenceGateM29}
 import {createRealBallReleaseAuditM30} from './real-ball-release-audit-m30.mjs';
 import {createBasicMatchRefereeB05,nativeRefereeKeeperEvidence} from './basic-match-referee-b05.mjs';
 import {createBasicMatchTimelineB06,basicMatchClockB06,B06_HALF_TICKS} from './basic-match-clock-score-b06.mjs';
-import {createClockState,advanceClock,recordPeriodEnd,evaluateDiagnosticTerminal,createDiagnosticEndReceipt} from './period-clock-a3.mjs';
+import {createClockState,advanceClock,recordPeriodEnd,evaluateDiagnosticTerminal,createDiagnosticEndReceipt,projectDiagnosticSportingClock} from './period-clock-a3.mjs';
 import {createBasicReceiveDribbleObserverB04}
  from './basic-receive-dribble-b04.mjs';
 import {createRealOpponentBallContestAuditM31}
@@ -56,19 +56,23 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     Object.keys(diagnosticPeriodClockPolicy).some(k=>!['policyVersion','ordinaryAllowanceTicks'].includes(k))))
   throw new TypeError('A3 diagnostic clock requires authenticated opening and explicit policy');
  const a=diagnosticPeriodAuthorityPolicy;
+ // Explicit asymmetric lengths are bounded diagnostic fixtures only; the
+ // legacy live-tick gates and all official period lengths remain unchanged.
+ const secondPeriodTicks=a?.secondPeriodTicks??researchHalfTicks;
  if(a!==null&&(!nativeOpeningRequired||diagnosticPeriodClockPolicy!==null||!a||typeof a!=='object'||Array.isArray(a)||
-    Object.keys(a).some(k=>!['policyVersion','ordinaryAllowanceTicks','physicalBudgetTicks','neutralEnvelope','maxContinuationTicks'].includes(k))||
-    !Number.isSafeInteger(a.physicalBudgetTicks)||a.physicalBudgetTicks<2*researchHalfTicks||
+    Object.keys(a).some(k=>!['policyVersion','ordinaryAllowanceTicks','physicalBudgetTicks','neutralEnvelope','maxContinuationTicks','secondPeriodTicks'].includes(k))||
+    !Number.isSafeInteger(secondPeriodTicks)||secondPeriodTicks<120||secondPeriodTicks>B06_HALF_TICKS||
+    !Number.isSafeInteger(a.physicalBudgetTicks)||a.physicalBudgetTicks<researchHalfTicks+secondPeriodTicks||
     !Number.isSafeInteger(a.maxContinuationTicks)||a.maxContinuationTicks<0||!a.neutralEnvelope||
     Object.keys(a.neutralEnvelope).length!==4||!['maxAbsX','maxAbsY','maxHeight','maxSpeed'].every(k=>Number.isFinite(a.neutralEnvelope[k])&&a.neutralEnvelope[k]>=0)))
   throw new TypeError('A3 authority requires exclusive bounded test policy and explicit neutral envelope');
  const authority=a===null?null:Object.freeze({physicalBudgetTicks:a.physicalBudgetTicks,maxContinuationTicks:a.maxContinuationTicks,neutralEnvelope:Object.freeze({...a.neutralEnvelope})});
- let comparisonClock=a!==null?createClockState({policyVersion:a.policyVersion,ordinaryAllowanceTicks:a.ordinaryAllowanceTicks,nominalPeriodTicks:[researchHalfTicks,researchHalfTicks]}):diagnosticPeriodClockPolicy===null?null:createClockState({
+ let comparisonClock=a!==null?createClockState({policyVersion:a.policyVersion,ordinaryAllowanceTicks:a.ordinaryAllowanceTicks,nominalPeriodTicks:[researchHalfTicks,secondPeriodTicks]}):diagnosticPeriodClockPolicy===null?null:createClockState({
   ...diagnosticPeriodClockPolicy,nominalPeriodTicks:[researchHalfTicks,researchHalfTicks]});
- let comparisonBlocked=null,endReceipt=null,continuation=null;
- const authorityRead=authority?()=>Object.freeze({state:comparisonClock,blocked:comparisonBlocked,endReceipt,physicalBudgetTicks:authority.physicalBudgetTicks}):null;
+ let comparisonBlocked=null,endReceipt=null,continuation=null,stagedEnd=null;
+ const authorityRead=authority?()=>Object.freeze({state:stagedEnd?.state??comparisonClock,blocked:comparisonBlocked,endReceipt:stagedEnd?.endReceipt??endReceipt,physicalBudgetTicks:authority.physicalBudgetTicks}):null;
  function comparisonSnapshot(){
-  return Object.freeze({state:comparisonClock,blocked:comparisonBlocked,
+  return Object.freeze({state:comparisonClock,projection:projectDiagnosticSportingClock(comparisonClock),blocked:comparisonBlocked,
    diagnosticOnly:true,controlsNativePhases:authority!==null,lawfulWhistleVerified:false,
    ...(authority?{endReceipt}:{} )});
  }
@@ -91,7 +95,9 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    const prior=comparisonClock;
    // Unknown native ownership or allowance stops this comparison only.
    const block=(reason,eventTick=null)=>{
-    comparisonBlocked=Object.freeze({reason,sourcePhysicsTick:tick,eventTick});
+    comparisonBlocked=Object.freeze({reason,sourcePhysicsTick:tick,eventTick,
+     lastAcceptedClockTick:comparisonClock.physicalTick,lastAcceptedLiveTicks:comparisonClock.totalLiveTicks,
+     observedNativeLiveTicks:playedTicks,originalBoundaryEvent:eventTick===evidence.lastEvent?.tick?evidence.lastEvent:null});
     if(authority)phase='diagnostic-clock-blocked';
    };
    let input;
@@ -134,19 +140,26 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
      // source exists yet; outside this envelope the diagnostic fails closed.
      const neutral=!comparisonClock.episode&&Math.abs(ball.position.x)<=env.maxAbsX&&
       Math.abs(ball.position.y)<=env.maxAbsY&&ball.position.z<=env.maxHeight&&Math.hypot(...Object.values(ball.velocity))<=env.maxSpeed;
-     const classification=fresh?'boundary':comparisonClock.episode?'dead-ball':neutral?'neutral':'unknown';
+     // A verified take on the target interval is already executed, not a
+     // newly entitled attack and not a cancelled restart. Count it once.
+     const classification=fresh?'boundary':comparisonClock.lastInterval.kind==='dead-ball'?'dead-ball':neutral?'neutral':'unknown';
      const decision=evaluateDiagnosticTerminal(comparisonClock,{classification,continuation,maxContinuationTicks:authority.maxContinuationTicks});
      continuation=decision.continuation;
      if(decision.decision==='blocked'){block(decision.reason,fresh?.tick??null);return;}
      if(decision.decision==='end'){
       const cancelled=comparisonClock.episode?timeline.lastNativeBoundaryEvent:null;
       const terminal=createDiagnosticEndReceipt(comparisonClock,decision,cancelled);
-      comparisonClock=terminal.state;endReceipt=terminal.endReceipt;
+      // Stage the same immutable receipt for validation by every consumer.
+      // Do not publish a completed clock if either consumer rejects it.
+      stagedEnd=terminal;
       try{
-       engine.recordDiagnosticPeriodEnd(endReceipt,{validateOnly:true});
-       ledger.recordDiagnosticPeriodEnd(endReceipt,{validateOnly:true});
-       engine.recordDiagnosticPeriodEnd(endReceipt);ledger.recordDiagnosticPeriodEnd(endReceipt);
-      }catch(error){block('shared-period-end-receipt-rejected');throw error;}
+       engine.recordDiagnosticPeriodEnd(terminal.endReceipt,{validateOnly:true});
+       ledger.recordDiagnosticPeriodEnd(terminal.endReceipt,{validateOnly:true});
+      }catch(error){stagedEnd=null;block('shared-period-end-receipt-rejected',cancelled?.tick??null);return;}
+      try{
+       engine.recordDiagnosticPeriodEnd(terminal.endReceipt);ledger.recordDiagnosticPeriodEnd(terminal.endReceipt);
+      }catch(error){stagedEnd=null;block('shared-period-end-commit-failed',cancelled?.tick??null);return;}
+      comparisonClock=terminal.state;endReceipt=terminal.endReceipt;stagedEnd=null;
       phase=comparisonClock.phase==='complete'?'full-time':'half-time-awaiting-native-restart';
      }
     }

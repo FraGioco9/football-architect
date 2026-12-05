@@ -1,10 +1,12 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" version="1.2" viewBox="0 0 1024 1024" width="1024" height="1024" id="br6-uniao-farroupilha-crest" role="img" aria-labelledby="crest-title crest-description">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 1024 1024" version="1.1" width="1024" height="1024" id="br-6-crest" role="img" aria-labelledby="crest-title crest-description" preserveAspectRatio="xMidYMid meet">
   <title id="crest-title">União Farroupilha</title>
-  <desc id="crest-description">Football Conductor club BR-6: União Farroupilha Futebol Clube, Porto Alegre. Two-color flat vector crest with heraldic scrollwork, Porto Alegre waterfront, horse and cross; official colors #6F0021 and #F2EDE4.</desc>
+  <desc id="crest-description">BR-6 — União Farroupilha Futebol Clube, Porto Alegre, Brazil. Porto Alegre waterfront, horse, cross and heraldic scrollwork. Official colors: #6F0021 and #F2EDE4. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
+  
+  
   <style>
-		.s0 { fill: #6f0021 } 
-		.s1 { fill: #f2ede4 } 
+		.s0 { fill: #6F0021 } 
+		.s1 { fill: #F2EDE4 } 
 	</style>
   <g id="layer-shield-foundation" inkscape:groupmode="layer" inkscape:label="01 - Shield Foundation">
 		<g id="group-shield-outer" inkscape:label="Outer Shield">

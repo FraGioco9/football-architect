@@ -24,7 +24,8 @@
     "tests/backend-test-discovery.test.mjs",
     "tests/ci-general-contract.test.mjs",
     "tests/cloudflare-preview-package-workflow.test.mjs",
-    "tests/g10-access-03.test.mjs"
+    "tests/g10-access-03.test.mjs",
+    "tests/club-crest-metadata.test.mjs"
   ],
   "runtime": [
     "backend/tests/auth-boundaries-runtime.test.ts",
