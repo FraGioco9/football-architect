@@ -6,7 +6,7 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedCanceledRenewalReleaseReview} from './v3-writer-review.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false,pendingRenewal=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false,pendingRenewal=false,canceledRelease=false){
+ if(canceledRelease&&!pendingRenewal)throw Error('canceled release requires pending renewal fixture');
  if(pendingRenewal&&!renewalTransfer)throw Error('pending renewal review requires integrated transfer fixture');
  if(renewalTransfer&&!integratedRelease)throw Error('renewed transfer requires integrated fixture');
  if(integratedRelease&&!renewalRelease)throw Error('integrated release requires renewed-term fixture');
@@ -111,7 +112,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=renewalTransfer?boundedMixedIntegratedRenewalTransferReview():integratedRelease?boundedMixedIntegratedRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=canceledRelease?boundedMixedCanceledRenewalReleaseReview():renewalTransfer?boundedMixedIntegratedRenewalTransferReview():integratedRelease?boundedMixedIntegratedRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -263,6 +264,32 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
     for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){const duplicate=await write(retract,mode);await rejectPending(()=>db.batch([duplicate.insert]));}
     expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(frozen);
     expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(beforeMandates);
+    if(canceledRelease){
+     const q10={generation:gen,playerId:1,operationKey:'release-after-retractions',consentDigest:h,action:{kind:'mutual_release' as const}};
+     const r10={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'mutual_release',operationOrder:10,observedTick:0,worldRevision:2,consentDigest:h,oldContractId:old,oldMandateId:null,termClosure:{id:old,tick:0,order:10,kind:'release',storage:'primary'},mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
+     const close=async(mode='',result:unknown=r10)=>db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,10,q10.operationKey,await canonicalHash(['contract-structural-request-v2',q10]),0,2,now*1000+10,r10.kind,JSON.stringify(result),await canonicalHash(result));
+     for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+      for(const id of [old+1,old+2,old+3])await rejectPending(async()=>db.batch([await close(mode,{...r10,oldContractId:id,termClosure:{...r10.termClosure,id}})]));
+      await rejectPending(async()=>db.batch([await close(mode,{...r10,termClosure:{...r10.termClosure,storage:'override'}})]));
+      await rejectPending(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_release_writer'),await close(mode)]));
+     }
+     await run("UPDATE player_accounts SET status='disabled' WHERE id=?",target);
+     await rejectPending(async()=>db.batch([await close()]));
+     await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
+     await rejectPending(async()=>db.batch([db.prepare("CREATE TRIGGER review_canceled_release_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled release fault'); END"),await close()]));
+     const edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
+     await db.batch([await close()]);
+     const proof10=await verifyV2(db,gen,10);expect(proof10.receipt).toEqual(r10);await db.batch(proof10.guards);
+     const finalPrefix=await prefix(db,{...scope,watermark:10}),released=await history(db,finalPrefix,1);
+     expect(released.current).toBeNull();expect(released.future).toBeNull();expect(released.mandate).toEqual(canceled.mandate);await db.batch(released.guards);
+     const finalSeal=await history(db,finalPrefix,1,{kind:'sealed',tick:0});expect(finalSeal.current).toEqual(sealed.current);expect(finalSeal.future).toBeNull();await db.batch(finalSeal.guards);
+     expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(frozen.map(row=>row.id===old?{...row,clock_end_tick:0,clock_end_order:10,clock_end_event_order:10,clock_end_kind:'release'}:row));
+     expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+     expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(beforeMandates);
+     expect((await read(db,gen,8)).receipt).toEqual(renewal);expect((await read(db,gen,9)).receipt).toEqual(retract);
+     const replay=await prepareV2(db,q10,now*1000+11);expect(replay.kind).toBe('replay');await db.batch(replay.statements);
+     for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectPending(async()=>db.batch([await close(mode)]));
+    }
     expect(await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")).toEqual(installed);
     expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);
     expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);

@@ -668,3 +668,53 @@ export function boundedMixedPrecontractReview(){
   });
   return [...common,admission,update];
  }
+
+ // Original term release after all its V3 renewals were explicitly retracted.
+ // No pending or effective successor, non-V3 history, override or re-signing.
+ export function boundedMixedCanceledRenewalReleaseReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('canceled renewal release anchor '+a);return s.replace(a,b)};
+  const mixed=boundedMixedIntegratedRenewalTransferReview();
+  const pick=mixed.filter(s=>s.startsWith('CREATE TRIGGER review_mixed_release_admission '));
+  if(pick.length!==1)throw Error('canceled renewal source');
+  const scope=`EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.contract_id=${p('oldContractId')})`;
+  const base=pick[0];
+  const common=mixed.map(s=>s===base?exact(s,' BEGIN\n SELECT RAISE(ABORT,',' AND NOT ('+scope+') BEGIN\n SELECT RAISE(ABORT,'):s);
+  let admission=exact(base,'review_mixed_release_admission','review_canceled_renewal_release_admission');
+  admission=exact(admission,' BEGIN\n SELECT RAISE(ABORT,',' AND ('+scope+') BEGIN\n SELECT RAISE(ABORT,');
+  admission=exact(admission,` OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})<>1`,'');
+  admission=exact(admission,` AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id=c.id OR e.successor_contract_id=c.id))`,'');
+  // Require exact completed V3 renewal/retraction pairs for every signed
+  // successor, not merely the existence of a cancellation somewhere.
+  const paired=`EXISTS(SELECT 1 FROM pc_contract_term_events e
+   JOIN player_contract_clock_operations v USING(generation,operation_order)
+   JOIN pc_clock_fact_completions f USING(generation,operation_order)
+   JOIN pc_clock_fact_obligations b USING(generation,operation_order)
+   JOIN pc_contract_term_events z ON z.generation=e.generation AND z.retracts_renewal_order=e.operation_order
+   JOIN player_contract_clock_operations w ON w.generation=z.generation AND w.operation_order=z.operation_order
+   JOIN pc_clock_fact_completions g ON g.generation=z.generation AND g.operation_order=z.operation_order
+   JOIN pc_clock_fact_obligations k ON k.generation=z.generation AND k.operation_order=z.operation_order
+   WHERE e.generation=c.world_generation AND e.contract_id=${p('oldContractId')} AND e.successor_contract_id=c.id
+   AND e.kind='renewal' AND e.operation_order=c.clock_signed_order AND e.effective_tick=c.start_tick AND e.effective_order=0
+   AND z.kind='renewal_cancel' AND z.contract_id=e.contract_id AND z.successor_contract_id=c.id
+   AND z.operation_order>e.operation_order AND z.operation_order<NEW.operation_order AND z.effective_tick=v.observed_tick AND z.effective_order=z.operation_order
+   AND w.observed_tick=v.observed_tick AND v.kind='renewal' AND w.kind='renewal_cancel'
+   AND json_extract(v.result_json,'$.schema') IS 'contract-renewal-facts-v3' AND json_extract(w.result_json,'$.schema') IS 'contract-renewal-facts-v3'
+   AND json_extract(v.result_json,'$.request.oldContractId')=e.contract_id AND json_extract(v.result_json,'$.successorContractId')=c.id
+   AND json_extract(w.result_json,'$.request.oldContractId')=e.contract_id AND json_extract(w.result_json,'$.successorContractId')=c.id
+   AND json_extract(w.result_json,'$.request.renewalOrder')=e.operation_order)`;
+  admission=exact(admission,'\n END',`\n SELECT RAISE(ABORT,'canceled renewal release scope') WHERE
+   (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND c.clock_signed_order=0)<>1
+   OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND c.id<>${p('oldContractId')})
+   OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.successor_contract_id=${p('oldContractId')});
+  SELECT RAISE(ABORT,'canceled renewal release successor') WHERE EXISTS(SELECT 1 FROM player_signed_contracts c
+   WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND c.id<>${p('oldContractId')}
+   AND (c.clock_signed_order<=0 OR c.clock_start_order<>0 OR c.closed_tick IS NOT NULL OR c.clock_end_kind IS NOT NULL
+    OR c.club_key IS NOT (SELECT club_key FROM player_signed_contracts WHERE id=${p('oldContractId')})
+    OR NOT (${paired})));
+  SELECT RAISE(ABORT,'canceled renewal release unexpected edge') WHERE EXISTS(SELECT 1 FROM pc_contract_term_events e
+   WHERE e.generation=NEW.generation AND e.contract_id=${p('oldContractId')} AND (
+    e.kind NOT IN ('renewal','renewal_cancel') OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.id=e.successor_contract_id AND c.world_generation=e.generation AND c.player_id=${p('playerId')} AND c.clock_signed_order>0)
+    OR (e.kind='renewal' AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.retracts_renewal_order=e.operation_order AND z.kind='renewal_cancel' AND z.operation_order<NEW.operation_order))));
+ END`);
+  return [...common,admission];
+ }
