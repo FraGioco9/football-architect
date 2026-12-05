@@ -7,7 +7,7 @@ import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import {annualRewardHoldId,rewardCalendarEnrollment} from '../src/reward-calendar-gate.ts';
 import {rewardCalendarBudget} from '../src/reward-settlement-plan.mjs';
 import {readWorld} from '../src/world-repository.ts';
-import {readPrivateFinanceActualCc,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
+import {readPrivateFinanceActualCc,readPrivateFinanceCcBalance,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
 import {economicAssert,postEconomicOperation,readEconomicBalance,reconcileEconomy,reserveEconomicFunds} from '../src/economic-ledger.ts';
 import {planEconomicGenesis,planGenesisRewardHold} from '../src/economic-genesis-plan.mjs';
 import {prepareEconomicGenesis,stepEconomicGenesis,completeEconomicGenesis,earmarkNextRewardBudget,readGenesisClubFunding,requireEconomicGenesisGuard,type OpeningContractForecast} from '../src/economic-genesis.ts';
@@ -86,7 +86,12 @@ it('funds only the local fixture, resumes and seals via full annual hold',async(
  expect(foreignOpening).not.toBeNull();
  await expect(readPrivateFinanceCcReceipt(db,session,scope,foreignOpening!.id,now)).rejects.toMatchObject({status:404});
  await expect(readPrivateFinanceActualCc(db,session,{kind:'club',clubKey:active[1]},new URLSearchParams(),now)).rejects.toMatchObject({status:403});
- if(ownOpening!.generation===null)expect(own.unassignedClubMovements).toMatchObject({count:1,netCc:String(opening.amountBaseCc*1000)});
+ expect((await readPrivateFinanceCcBalance(db,session,scope,now)).current).toEqual(own.current);
+ if(ownOpening!.generation===null){
+  expect(own.unassignedClubMovements).toMatchObject({count:1,netCc:String(opening.amountBaseCc*1000)});
+  expect(own.unassignedClubTransactions).toMatchObject({rows:[{receiptRef:ownOpening!.id,sporting:null,category:'initial-capital'}],hasMore:false,nextCursor:null});
+  expect(own.transactions.rows.some(r=>r.receiptRef===ownOpening!.id)).toBe(false);
+ }
  await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(clubKey).run();
  await expect(readPrivateFinanceCcReceipt(db,session,scope,ownOpening!.id,now)).rejects.toMatchObject({status:403});
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toMatchObject({n:321});

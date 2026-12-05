@@ -173,6 +173,16 @@ async function guardedRead(db:Database,s:OwnedScope,reads:Statement[]){
  }
 }
 const dto=(scope:PrivateFinanceScope,now:number)=>({schemaVersion:1,ccDenomination:CC_DENOMINATION.version,scope:scope.kind==='club'?{kind:'club' as const,clubKey:scope.clubKey}:{kind:'wallet' as const},observedAt:now,checkpoint:null,checkpointStatus:'unavailable' as const});
+function currentPosition(m:Meta){
+ return {status:m.status,balance:m.balance,outstandingCc:null,restrictedCc:null,netFinancialPositionCc:null};
+}
+/** Independent current position: a heavy or unavailable history must not
+ * prevent a certified balance read. No HTTP registration or new capability. */
+export async function readPrivateFinanceCcBalance(db:Database,session:ClubSessionIdentity,scope:PrivateFinanceScope,now:number){
+ const s=await prepareScope(db,session,scope,now);
+ const [meta]=await guardedRead(db,s,[metaStatement(db,s,null)]);
+ return {...dto(scope,now),current:currentPosition(projectMeta(meta.results,scope))};
+}
 /** First page + matched actual totals + current balance in one guarded batch.
  * No cursor accepted: complete restore epoch/token/order proof is not certified.
  * Do not present matched totals as a complete sporting season statement. */
@@ -181,17 +191,20 @@ export async function readPrivateFinanceActualCc(db:Database,session:ClubSession
  const f=filtered(scope,q),bind=[...ownedArgs(s),...f.args];
  const key=q.sort==='date'?'occurred_at':q.sort==='amount'?'amount_cc':'category';
  const order=q.order==='asc'?'ASC':'DESC';
- const [meta,page,totals,groups,unassigned]=await guardedRead(db,s,[
+ const [meta,page,totals,groups,...nonseason]=await guardedRead(db,s,[
   metaStatement(db,s,q.season),
   db.prepare(scopedCte+' SELECT '+selection+' FROM classified'+f.sql+' ORDER BY '+key+' '+order+',id '+order+' LIMIT 51').bind(...bind),
   db.prepare(scopedCte+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql).bind(...bind),
   db.prepare(scopedCte+" SELECT category,COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql+" GROUP BY category ORDER BY category").bind(...bind),
-  db.prepare(scopedCte+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified WHERE generation IS NULL").bind(...ownedArgs(s))
+  ...(scope.kind==='club'?[
+  db.prepare(scopedCte+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified WHERE generation IS NULL").bind(...ownedArgs(s)),
+  db.prepare(scopedCte+' SELECT '+selection+' FROM classified WHERE generation IS NULL ORDER BY occurred_at DESC,id DESC LIMIT 51').bind(...ownedArgs(s))
+ ]:[])
  ]);
  const m=projectMeta(meta.results,scope);
  const period=scope.kind==='club'?{season:m.selectedSeason}:{from:q.from,untilExclusive:q.until};
- const common={...dto(scope,now),period,current:{status:m.status,balance:m.balance,outstandingCc:null,restrictedCc:null,netFinancialPositionCc:null},openingBalanceCc:null,closingBalanceCc:null,completeSeasonStatement:false,classificationCoverage:'journal-purpose-only' as const};
- if(m.status!=='available'||scope.kind==='club'&&!m.seasonKnown)return {...common,unassignedClubMovements:null,transactions:{status:m.status==='uninitialized'?'uninitialized':'unavailable',rows:[],totals:null,categoryTotals:null,limit,hasMore:null,nextCursor:null,continuationStatus:'unavailable' as const}};
+ const common={...dto(scope,now),period,current:currentPosition(m),openingBalanceCc:null,closingBalanceCc:null,completeSeasonStatement:false,classificationCoverage:'journal-purpose-only' as const};
+ if(m.status!=='available'||scope.kind==='club'&&!m.seasonKnown)return {...common,unassignedClubMovements:null,unassignedClubTransactions:null,transactions:{status:m.status==='uninitialized'?'uninitialized':'unavailable',rows:[],totals:null,categoryTotals:null,limit,hasMore:null,nextCursor:null,continuationStatus:'unavailable' as const}};
  const summary=projectTotals(totals.results);
  const categoryTotals=groups.results.map(r=>{
   if(!categories.includes(r.category as Category))throw unavailable();
@@ -202,11 +215,21 @@ export async function readPrivateFinanceActualCc(db:Database,session:ClubSession
   (['incomingCc','outgoingCc','netCc'] as const).some(k=>categoryTotals.reduce((sum,r)=>sum+BigInt(r[k]),0n)!==BigInt(summary[k])))throw unavailable();
  // Explicit nonseason group; not included in selected-season totals, and not
  // a certified opening balance. Its totals are independent of list filters.
- const unassignedClubMovements=scope.kind==='club'?projectTotals(unassigned.results):null;
+ const unassignedClubMovements=scope.kind==='club'?projectTotals(nonseason[0].results):null;
+ let unassignedClubTransactions:null|{
+  rows:ReturnType<typeof projectRow>[];limit:number;hasMore:boolean;nextCursor:null;continuationStatus:'unavailable';
+ }=null;
+ if(unassignedClubMovements){
+  const unassignedRows=nonseason[1].results.map(projectRow);
+  if(unassignedRows.length!==Math.min(limit+1,unassignedClubMovements.count)||
+   new Set(unassignedRows.map(r=>r.receiptRef)).size!==unassignedRows.length||
+   unassignedRows.some(r=>r.sporting!==null))throw unavailable();
+  unassignedClubTransactions={rows:unassignedRows.slice(0,limit),limit,hasMore:unassignedRows.length>limit,nextCursor:null,continuationStatus:'unavailable'};
+ }
  if(page.results.length!==Math.min(limit+1,summary.count))throw unavailable();
  const rows=page.results.map(projectRow);
  if(new Set(rows.map(r=>r.receiptRef)).size!==rows.length)throw unavailable();
- return {...common,unassignedClubMovements,transactions:{status:rows.length?'available':'empty',rows:rows.slice(0,limit),totals:summary,categoryTotals,limit,hasMore:rows.length>limit,nextCursor:null,continuationStatus:'unavailable' as const}};
+ return {...common,unassignedClubMovements,unassignedClubTransactions,transactions:{status:rows.length?'available':'empty',rows:rows.slice(0,limit),totals:summary,categoryTotals,limit,hasMore:rows.length>limit,nextCursor:null,continuationStatus:'unavailable' as const}};
 }
 /** Receipt references are candidate internal UUID lookups, not authorization.
  * Always scope the account leg BEFORE projecting the receipt or original. */

@@ -5,7 +5,7 @@ import type {Database} from '../src/database.ts';
 import {economicAssert,postEconomicOperation,provisionClubAccounts,provisionWallet,readEconomicBalance,reconcileEconomy,economicReconciliationGuard,reserveEconomicFunds,releaseEconomicFunds,financeSessionGuard,reconcileAndFreezeEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
 import {parseEconomyPage,readAdminEconomyLedger} from '../src/admin-inspection.ts';
-import {parsePrivateFinanceQuery,readPrivateFinanceActualCc,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
+import {parsePrivateFinanceQuery,readPrivateFinanceActualCc,readPrivateFinanceCcBalance,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../src/reward-settlement-plan.mjs';
 
 const binding=env as any,db=binding.DB as Database;
@@ -193,6 +193,15 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  // D01-M02: only the disposable canonical runtime fixture. An ordinary
  // authenticated user need not have Admin permissions to read their own wallet.
  const session={actor:{id},digest,csrfDigest:csrf},wallet={kind:'wallet'} as const;
+ // Create a bounded same-second history using only the existing synthetic
+ // ledger fixture. Paired reversals preserve stock and both balances.
+ const preScaleWallet=await balance('user:'+id),preScaleClub=await balance('club:IT-1');
+ for(let i=0;i<26;i++){
+  const tx=await post(intent('d01-page-'+i,'PAYROLL_HUMAN','club:IT-1','user:'+id,1));
+  await post({...intent('d01-page-reverse-'+i,'REVERSAL','user:'+id,'club:IT-1',1),reversalOf:tx.id});
+ }
+ expect(await balance('user:'+id)).toBe(preScaleWallet);
+ expect(await balance('club:IT-1')).toBe(preScaleClub);
  const beforeJournal=await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first();
  const own=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams(),now);
  const ledgerBalance=await readEconomicBalance(db,'user:'+id,access());
@@ -203,7 +212,10 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  expect(own.ccDenomination).toBe('cc-denomination-v2');
  expect(own.checkpoint).toBeNull();
  expect(own.completeSeasonStatement).toBe(false);
- expect(own.transactions.rows.length).toBeGreaterThan(0);
+ expect(own.transactions.rows).toHaveLength(50);
+ expect(own.transactions.hasMore).toBe(true);
+ expect(own.transactions.continuationStatus).toBe('unavailable');
+ expect((await readPrivateFinanceCcBalance(db,session,wallet,now)).current).toEqual(own.current);
  expect(own.transactions.rows.every(r=>r.balanceAfterCc===null)).toBe(true);
  expect(own.transactions.nextCursor).toBeNull();
  const expectedOwn=(await db.prepare('SELECT t.id,e.amount_cc FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? ORDER BY t.occurred_at DESC,t.id DESC LIMIT 50').bind('user:'+id).all<{id:string;amount_cc:number}>()).results;
@@ -216,6 +228,15 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  await expect(readPrivateFinanceCcReceipt(db,session,wallet,foreign!.id,now)).rejects.toMatchObject({status:404});
  const outgoing=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('direction=out&sort=amount&order=asc'),now);
  expect(outgoing.transactions.rows.every(r=>Number(r.amountCc)<0)).toBe(true);
+ const byAmount=(await db.prepare('SELECT t.id,e.amount_cc FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? AND e.amount_cc<0 ORDER BY e.amount_cc ASC,t.id ASC LIMIT 50').bind('user:'+id).all<{id:string;amount_cc:number}>()).results;
+ expect(outgoing.transactions.rows.map(r=>[r.receiptRef,r.amountCc])).toEqual(byAmount.map(r=>[r.id,String(r.amount_cc*1000)]));
+ const asc=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('order=asc'),now);
+ const byDateAsc=(await db.prepare('SELECT t.id FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? ORDER BY t.occurred_at ASC,t.id ASC LIMIT 50').bind('user:'+id).all<{id:string}>()).results;
+ expect(asc.transactions.rows.map(r=>r.receiptRef)).toEqual(byDateAsc.map(r=>r.id));
+ const payroll=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('category=player-payroll&q=payroll'),now);
+ expect(payroll.transactions.totals?.count).toBeGreaterThanOrEqual(52);
+ expect(payroll.transactions.rows.every(r=>r.category==='player-payroll')).toBe(true);
+ expect(payroll.transactions.rows.some(r=>r.reversalOf!==null)).toBe(true);
  const empty=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('from=2099-01-01'),now);
  expect(empty.transactions).toMatchObject({status:'empty',rows:[],totals:{count:0,incomingCc:'0',outgoingCc:'0',netCc:'0'}});
  await expect(readPrivateFinanceActualCc(db,{...session,digest:'c'.repeat(64)},wallet,new URLSearchParams(),now)).rejects.toMatchObject({status:503});
@@ -233,15 +254,18 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  await expect(readPrivateFinanceActualCc(db,{...session,actor:{id:otherId}},wallet,new URLSearchParams(),now)).rejects.toMatchObject({status:503});
  const absent=await readPrivateFinanceActualCc(db,other,wallet,new URLSearchParams(),now);
  expect(absent.current).toMatchObject({status:'uninitialized',balance:null});
+ expect((await readPrivateFinanceCcBalance(db,other,wallet,now)).current).toEqual(absent.current);
  expect(absent.transactions).toMatchObject({status:'uninitialized',rows:[],totals:null});
  expect(await readEconomicBalance(db,'user:'+otherId,access())).toBeNull();
  await expect(readPrivateFinanceCcReceipt(db,other,wallet,expectedOwn[0].id,now)).rejects.toMatchObject({status:404});
  await provisionWallet(db,otherId,now,access());
  const zero=await readPrivateFinanceActualCc(db,other,wallet,new URLSearchParams(),now);
  expect(zero.current).toMatchObject({status:'available',balance:{balanceCc:'0',heldCc:'0',availableCc:'0'}});
+ expect((await readPrivateFinanceCcBalance(db,other,wallet,now)).current).toEqual(zero.current);
  expect(zero.transactions).toMatchObject({status:'empty',rows:[],totals:{count:0,netCc:'0'}});
  await db.prepare('DELETE FROM player_sessions WHERE token_digest=?').bind(otherDigest).run();
  await expect(readPrivateFinanceActualCc(db,other,wallet,new URLSearchParams(),now)).rejects.toMatchObject({status:503});
+ await expect(readPrivateFinanceCcBalance(db,other,wallet,now)).rejects.toMatchObject({status:503});
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual(beforeJournal);
 
  const guard=()=>[financeSessionGuard(db,id,digest,csrf,'read',now)];
