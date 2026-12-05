@@ -1,8 +1,10 @@
+// Historical pre-cutover workflow contracts use inert source fixtures, not active CI.
+// Live workflow topology and coverage are checked in ci-general-contract.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 
-const workflow=readFileSync(new URL('../.github/workflows/admin-world-checks.yml',import.meta.url),'utf8');
+const workflow=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt',import.meta.url),'utf8');
 const count=(needle)=>workflow.split(needle).length-1;
 
 test('CI-OPT-02 keeps exact-head, secure checkout and conservative production boundaries',()=>{
@@ -33,7 +35,7 @@ test('CI-OPT-02 avoids duplicate historical Vitest and protects cached installs'
  assert.match(workflow,/playwright\" install --with-deps chromium/);
 });
 test('pinned Playwright browser jobs use the supported Ubuntu 24.04 image instead of a moving latest alias',()=>{
- const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const browser=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  for(const [source,name] of [[workflow,'password-policy'],[workflow,'operator-final'],[browser,'chromium']]){
   const block=source.split('\n  '+name+':')[1]?.split(/\n  [a-z][a-z-]*:/)[0];assert.ok(block,name);
   assert.match(block,/runs-on: ubuntu-24\.04\b/,name);
@@ -41,7 +43,7 @@ test('pinned Playwright browser jobs use the supported Ubuntu 24.04 image instea
 });
 
 test('browser FULL runner provisions both Playwright engines once and tolerates slow Ubuntu mirrors',()=>{
- const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const browser=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  const block=browser.split('\n  chromium:')[1]?.split(/\n  [a-z][a-z-]*:/)[0];
  assert.ok(block);
  assert.match(block,/timeout-minutes: 45/);
@@ -52,7 +54,7 @@ test('browser FULL runner provisions both Playwright engines once and tolerates 
 
 test('explicit final verification on a Draft PR opts Site and Browser into full coverage without changing ordinary Draft impact mode',()=>{
  for(const path of ['landing-checks.yml','int24-browser-qa.yml']){
-  const source=readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8');
+  const source=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/'+path+'.txt',import.meta.url),'utf8');
   const classifier=source.split('      - name: Classify fast-safe changes')[1]?.split('      - name:')[0];
   assert.ok(classifier,'missing classifier '+path);
   assert.match(classifier,/github\.event_name.*pull_request/);
@@ -67,7 +69,7 @@ test('explicit final verification on a Draft PR opts Site and Browser into full 
 
 test('CI browser provisioning limits OS mirror stalls but still runs real pinned engines',()=>{
  const admin=workflow;
- const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const browser=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-player-browser\/node_modules\/\.bin\/playwright" install --with-deps "\$ENGINE"/);
  assert.match(admin,/timeout 120s "\$RUNNER_TEMP\/fc-lifecycle-browser\/node_modules\/\.bin\/playwright" install --with-deps chromium/);
  assert.match(browser,/timeout 120s npx playwright install --with-deps chromium webkit/);
@@ -78,7 +80,7 @@ test('CI browser provisioning limits OS mirror stalls but still runs real pinned
 });
 
 test('FULL WebKit and Chromium jobs use the pinned official browser image with native dependencies',()=>{
- const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const browser=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  const account=workflow.split('\n  account-browser:')[1]?.split('\n  operator-final:')[0];
  const full=browser.split('\n  chromium:')[1]?.split('\n  [a-z][a-z-]*:')[0];
  for(const block of [account,full]){
@@ -93,7 +95,7 @@ test('FULL WebKit and Chromium jobs use the pinned official browser image with n
 });
 
 test('pinned Playwright containers trust only exact checkout workspace for git ownership',()=>{
- const browser=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const browser=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  const browserStep=browser.split('      - name: Assert exact PR checkout')[1]?.split('      - name:')[0];
  const adminStep=workflow.split('  account-browser:')[1]?.split('      - name: Verify exact head')[1]?.split('      - name:')[0];
  for(const block of [browserStep,adminStep]){
@@ -143,7 +145,7 @@ test('CI-ARCH-01 first active decision comes from the trusted base and defaults 
 
 test('public workflows no longer search historical economic receipts',()=>{
  for(const path of ['landing-checks.yml','int24-browser-qa.yml']){
-  const source=readFileSync(new URL('../.github/workflows/'+path,import.meta.url),'utf8');
+  const source=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/'+path+'.txt',import.meta.url),'utf8');
   assert.doesNotMatch(source,/economicSource\(|steps\.certified|CERTIFIED_BASE|Certified impacted suites/);
   assert.match(source,/Record exact-head dependency impact plan/);
  }
@@ -213,7 +215,7 @@ test('C03b canonical diagnostic opt-ins preserve isolated boundaries and reject 
 });
 
 test('C03c separates private runner paths from retained evidence protocols',()=>{
- const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const read=path=>readFileSync(new URL('../'+([".github/workflows/landing-checks.yml",".github/workflows/admin-world-checks.yml",".github/workflows/int24-browser-qa.yml",".github/workflows/match-engine-01.yml",".github/workflows/ci-opt-03-full-gate.yml"].includes(path)?'docs/ci/legacy-workflow-fixtures/'+path.split('/').at(-1)+'.txt':path),import.meta.url),'utf8');
  const legacy='f'+'a-',legacyUpper='F'+'A_';
  for(const [path,pairs] of [
   ['landing-checks.yml',[['impact-plan',3],['public-inventory',3],['historical-player',2]]],

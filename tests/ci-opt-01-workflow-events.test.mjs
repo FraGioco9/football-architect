@@ -1,3 +1,5 @@
+// Historical pre-cutover workflow contracts use inert source fixtures, not active CI.
+// Live workflow topology and coverage are checked in ci-general-contract.test.mjs.
 // Execute the checked-in workflow shell, not a reimplementation of its conditions.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +11,7 @@ import {spawnSync,execFileSync} from 'node:child_process';
 const workflows=['landing-checks.yml','int24-browser-qa.yml'];
 const fe02Browsers=['tests/fe-02-responsive-browser.mjs','tests/fe-02-responsive-browser.mjs'];
 const fe05Browsers=['tests/fe-05-visual-browser.mjs'];
-const read=name=>readFileSync(new URL('../.github/workflows/'+name,import.meta.url),'utf8');
+const read=name=>readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/'+name+'.txt',import.meta.url),'utf8');
 function stepScript(source,name){
  const lines=source.split('\n');
  const start=lines.indexOf('      - name: '+name);
