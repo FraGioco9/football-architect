@@ -743,8 +743,14 @@
     // The app owns the world request; importing its adapter does not start another read.
     let canonical=globalThis.fcWorldState;
     if(!canonical){try{await import('/assets/world-clock-adapter.js');}catch{}canonical=globalThis.fcWorldState;}
+    if(!active()||ticket!==request)throw Error('error');
     if(canonical?.get?.().source==='authoritative'&&canonical.get().worldStatus==='pending'){
-     try{await canonical.waitForWorld({signal});}catch{}
+     // The shared world fetch normally settles within eight seconds.
+     const worldWait=new AbortController(),cancelWait=()=>worldWait.abort();
+     signal.addEventListener('abort',cancelWait,{once:true});
+     const timeout=window.setTimeout(cancelWait,8500);
+     try{await canonical.waitForWorld({signal:worldWait.signal});}catch{}
+     finally{window.clearTimeout(timeout);signal.removeEventListener('abort',cancelWait);}
     }
     if(!active()||ticket!==request)throw Error('error');
     const before=canonical?.get?.(),fence=profileFence;

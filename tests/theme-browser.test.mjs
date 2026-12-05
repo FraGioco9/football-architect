@@ -1209,7 +1209,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await snap('CLUB-CRESTS FIXTURES '+width,width,900);
     }
     await run("window.fcCompetitionRoute.set({view:'stats'})");
-    await wait("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button').length===3");
+    await wait("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button:enabled').length===3&&document.querySelector('#competition-panel-stats')?.getAttribute('aria-busy')==='false'");
     await run("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')[1].click()");
     await wait("!!document.querySelector('#fc-dev-stats .fc-dev-stats-expand')");
     await run("document.querySelector('#fc-dev-stats .fc-dev-stats-expand').click()");

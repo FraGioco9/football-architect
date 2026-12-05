@@ -186,11 +186,20 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
      assert.deepEqual(emptySizes,filledSizes,'every card must keep exactly the same dimensions without players');
      assert.equal((await goals.boundingBox()).height,before.height,'empty leaderboard keeps its populated height');
      if(mode==='no-games'){
-      await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
-      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-card'),overviewFilled,'Overview box dimensions must match with and without data');
-      await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
-      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-team-card'),teamsFilled,'Teams box dimensions must match with and without data');
-      await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
+      const nav=page.locator('#fc-dev-stats [data-stats-view]');
+      assert.equal(await nav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false')),true);
+      await nav.nth(0).evaluate(n=>n.click());
+      assert.equal(await cards.count(),8,'empty navigation must not change the stored Players view');
+      for(const [view,selector,filled] of [['overview','#fc-dev-stats .fc-dev-stats-card',overviewFilled],['teams','#fc-dev-stats .fc-dev-stats-team-card',teamsFilled]]){
+       await page.evaluate(()=>window.__stats643Supply('real'));
+       await page.locator('#fc-dev-stats [data-stats-view="'+view+'"]').click();
+       await page.evaluate(()=>window.__stats643Supply('no-games'));
+       assert.equal(await nav.evaluateAll(nodes=>nodes.every(n=>n.disabled)),true);
+       assert.deepEqual(await cardSizes(selector),filled,view+' box dimensions must match with and without data');
+      }
+      await page.evaluate(()=>window.__stats643Supply('real'));
+      await nav.nth(2).click();
+      await page.evaluate(()=>window.__stats643Supply('no-games'));
      }
     }
     else {
