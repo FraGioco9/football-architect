@@ -11,6 +11,8 @@ import {CC_DENOMINATION,baseToCc} from '../../assets/cc-denomination.mjs';
 export type PrivateFinanceScope={kind:'club';clubKey:string}|{kind:'wallet'};
 const categories=['initial-capital','rewards','player-payroll','coach-payroll','coach-dismissal','coach-resignation','other'] as const;
 type Category=typeof categories[number];
+// Same explicit stable rank as G08 V1; generated only from trusted constants.
+const categoryRank='CASE category '+categories.map((c,i)=>`WHEN '${c}' THEN ${i}`).join(' ')+' ELSE '+categories.length+' END';
 const sorts=['date','amount','category'] as const;
 const directions=['all','in','out'] as const;
 type FinanceQuery={season:number|null;from:number|null;until:number|null;category:Category|null;direction:typeof directions[number];search:string;sort:typeof sorts[number];order:'asc'|'desc'};
@@ -204,13 +206,13 @@ export async function readPrivateFinanceCcBalance(db:Database,session:ClubSessio
 export async function readPrivateFinanceActualCc(db:Database,session:ClubSessionIdentity,scope:PrivateFinanceScope,params:URLSearchParams,now:number){
  const s=await prepareScope(db,session,scope,now),q=parsePrivateFinanceQuery(scope,params);
  const f=filtered(scope,q),bind=[...ownedArgs(s),...f.args];
- const key=q.sort==='date'?'occurred_at':q.sort==='amount'?'amount_cc':'category';
+ const key=q.sort==='date'?'occurred_at':q.sort==='amount'?'amount_cc':categoryRank;
  const order=q.order==='asc'?'ASC':'DESC';
  const [meta,page,totals,groups,...nonseason]=await guardedRead(db,s,[
   metaStatement(db,s,q.season),
   db.prepare(scopedHistory+' SELECT '+selection+' FROM classified'+f.sql+' ORDER BY '+key+' '+order+',id '+order+' LIMIT 51').bind(...bind),
   db.prepare(scopedHistory+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql).bind(...bind),
-  db.prepare(scopedHistory+" SELECT category,COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql+" GROUP BY category ORDER BY category").bind(...bind),
+  db.prepare(scopedHistory+" SELECT category,COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql+" GROUP BY category ORDER BY "+categoryRank).bind(...bind),
   ...(scope.kind==='club'?[
   db.prepare(scopedHistory+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified WHERE generation IS NULL").bind(...ownedArgs(s)),
   db.prepare(scopedHistory+' SELECT '+selection+' FROM classified WHERE generation IS NULL ORDER BY occurred_at DESC,id DESC LIMIT 51').bind(...ownedArgs(s))

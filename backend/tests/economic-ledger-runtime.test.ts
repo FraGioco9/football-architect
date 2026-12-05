@@ -234,6 +234,29 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  const asc=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('order=asc'),now);
  const byDateAsc=(await db.prepare('SELECT t.id FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? ORDER BY t.occurred_at ASC,t.id ASC LIMIT 50').bind('user:'+id).all<{id:string}>()).results;
  expect(asc.transactions.rows.map(r=>r.receiptRef)).toEqual(byDateAsc.map(r=>r.id));
+ // D01: G08 V1's explicit category rank, not SQL lexical ordering.
+ const ranks=['initial-capital','rewards','player-payroll','coach-payroll','coach-dismissal','coach-resignation','other'];
+ const categoryAsc=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('sort=category&order=asc'),now);
+ const categoryDesc=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('sort=category&order=desc'),now);
+ const expectedCategories=(categoryAsc.transactions.categoryTotals??[]).map(r=>r.category);
+ expect(expectedCategories).toEqual([...expectedCategories].sort((a,b)=>ranks.indexOf(a)-ranks.indexOf(b)));
+ expect(expectedCategories).toContain('player-payroll');
+ expect(expectedCategories).toContain('other');
+ // Build an independent ordered reference via one filtered page per category,
+ // with the same-direction immutable UUID tie break. No offset or cursor.
+ for(const order of ['asc','desc'] as const){
+  const wanted=order==='asc'?ranks:[...ranks].reverse();
+  const expected:string[]=[];
+  for(const category of wanted){
+   const filtered=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams({category,sort:'category',order}),now);
+   expected.push(...filtered.transactions.rows.map(r=>r.receiptRef));
+  }
+  const actual=order==='asc'?categoryAsc:categoryDesc;
+  expect(actual.transactions.rows.map(r=>r.receiptRef)).toEqual(expected.slice(0,50));
+  expect(actual.transactions.rows.every((row,i,rows)=>i===0||(order==='asc'
+   ?ranks.indexOf(rows[i-1].category)<ranks.indexOf(row.category)||rows[i-1].category===row.category&&rows[i-1].receiptRef<row.receiptRef
+   :ranks.indexOf(rows[i-1].category)>ranks.indexOf(row.category)||rows[i-1].category===row.category&&rows[i-1].receiptRef>row.receiptRef))).toBe(true);
+ }
  const payroll=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('category=player-payroll&q=payroll'),now);
  expect(payroll.transactions.totals?.count).toBeGreaterThanOrEqual(52);
  expect(payroll.transactions.rows.every(r=>r.category==='player-payroll')).toBe(true);
