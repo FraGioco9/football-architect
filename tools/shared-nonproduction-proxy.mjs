@@ -34,20 +34,20 @@ function targetOrigin(target){
 function localCookie(value){
  if(value===undefined)return '';
  if(typeof value!=='string')throw Error('invalid cookie');
- const cookies=value.split(';').map(v=>v.trim()).filter(v=>v.startsWith('fa_player_local='));
- if(cookies.length>1||cookies.length===1&&!/^fa_player_local=[a-f0-9]{64}$/.test(cookies[0]))throw Error('invalid cookie');
- return cookies.length?'__Host-fa_player='+cookies[0].slice('fa_player_local='.length):'';
+ const cookies=value.split(';').map(v=>v.trim()).filter(v=>v.startsWith('fa_player_local=')||v.startsWith('fc_player_local='));
+ if(cookies.length>1||cookies.length===1&&!/^f[ac]_player_local=[a-f0-9]{64}$/.test(cookies[0]))throw Error('invalid cookie');
+ return cookies.length?(cookies[0].startsWith('fc_player_local=')?'__Host-fc_player=':'__Host-fa_player=')+cookies[0].split('=')[1]:'';
 }
 function responseCookie(values){
  if(values===undefined)return undefined;
  if(!Array.isArray(values)||values.length!==1)throw Error('unexpected cookie');
  const parts=values[0].split(';').map(v=>v.trim());
- if(parts.length!==6||!/^__Host-fa_player=(?:[a-f0-9]{64})?$/.test(parts[0]))throw Error('invalid cookie');
+ if(parts.length!==6||!/^__Host-f[ac]_player=(?:[a-f0-9]{64})?$/.test(parts[0]))throw Error('invalid cookie');
  const attrs=parts.slice(1);
  if(new Set(attrs).size!==5||!['Secure','HttpOnly','SameSite=Strict','Path=/'].every(v=>attrs.includes(v)))throw Error('unsafe cookie');
  const age=attrs.find(v=>/^Max-Age=(?:0|2592000)$/.test(v));
- if(!age||(parts[0]==='__Host-fa_player=')!==(age==='Max-Age=0'))throw Error('invalid lifetime');
- return [`fa_player_local=${parts[0].slice('__Host-fa_player='.length)}; HttpOnly; SameSite=Strict; Path=/; ${age}`];
+ if(!age||(parts[0].endsWith('='))!==(age==='Max-Age=0'))throw Error('invalid lifetime');
+ return [`${parts[0].startsWith('__Host-fc_player=')?'fc_player_local':'fa_player_local'}=${parts[0].split('=')[1]}; HttpOnly; SameSite=Strict; Path=/; ${age}`];
 }
 function validResponse(response,limit){
  if(!response||!Number.isInteger(response.status)||response.status<200||response.status>=300&&response.status<400||response.status>599||!Buffer.isBuffer(response.body)||response.body.length>limit)throw Error('invalid response');

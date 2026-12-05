@@ -1,5 +1,5 @@
 import {requestPlayerEmailChange} from './player-email-change.ts';
-import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from './http-contract.ts';
+import {httpJson,httpError,routeMethod,readCompatibleSessionCookie,readJsonBody} from './http-contract.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
 import {ApiError} from './errors.ts';
 import {changePlayerPassword,revokeOtherSessions,deletePlayerAccount,updatePlayerProfile,ensureObject} from './player-account-management.ts';
@@ -20,7 +20,7 @@ import {savePrivateTraining,trainingWriteError} from './domain/progression/train
 import {parseTrainingSaveRequest,TRAINING_SAVE_MAX_BYTES} from './domain/progression/training-save-request.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
-import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfFor} from './player-auth.ts';
+import {playerLogin,playerAuthenticate,playerRequireCsrf,playerCsrfForSession} from './player-auth.ts';
 import {inboxRoute,listInbox,getInboxMessage,setInboxRead,sessionInboxCount,inboxSchemaMissing} from './inbox.ts';
 export interface PlayerEnv {DB?:unknown;PLAYER_MODE?:string;PLAYER_ORIGIN?:string;PLAYER_TRUSTED_SOURCE?:string;PLAYER_VERIFICATION_DELIVERY?:VerificationDelivery;PLAYER_RESET_DELIVERY?:VerificationDelivery}
 const json=(status:number,body:unknown,extra:Record<string,string>={})=>httpJson('account',status,body,extra);
@@ -37,10 +37,10 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
  try{
   const c=await resolveAccountConfiguration(request,env,'player_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
   if(method==='POST'||request.headers.has('Origin'))requireMutationOrigin(request.headers.get('Origin'),c.origin);
-  const token=readSessionCookie(request,c.cookie);
+  const {name:cookieName,token}=readCompatibleSessionCookie(request,c.cookie,c.canonicalCookie);
   const unexpectedQuery=!!new URL(request.url).search;
   if(unexpectedQuery&&isPublicAccountCommand(path))throw new ApiError(422,'invalid_account_request');
-  const set=(value:string,clear=false)=>`${c.cookie}=${value}; ${c.flags}; Max-Age=${clear?0:2592000}`;
+  const set=(value:string,clear=false)=>`${cookieName}=${value}; ${c.flags}; Max-Age=${clear?0:2592000}`;
   if(path==='/api/account/password-reset/request'){
    if(typeof env.PLAYER_RESET_DELIVERY!=='function')throw new ApiError(503,'reset_unavailable');
    return json(202,await requestPasswordReset(db,await readJsonBody(request),c.source,now,env.PLAYER_RESET_DELIVERY,request.headers.get('Accept-Language')??'en'));
@@ -85,7 +85,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
     if(unexpectedQuery)throw new ApiError(400,'invalid_training_request');
     const trainingView=await readPrivateTraining(db,session,training[1],now);
     // Same authenticated, no-store response; no redundant session GET.
-    return json(200,trainingView,trainingView.authority.canEdit?{'X-CSRF-Token':await playerCsrfFor(token)}:{});
+    return json(200,trainingView,trainingView.authority.canEdit?{'X-CSRF-Token':await playerCsrfForSession(token,session.csrfDigest)}:{});
    }
    await playerRequireCsrf(session.csrfDigest,request.headers.get('X-CSRF-Token'));
    if(unexpectedQuery)throw new ApiError(400,'invalid_training_request');
@@ -153,7 +153,7 @@ export async function handlePlayer(request:Request,env:PlayerEnv):Promise<Respon
    return json(200,{sessions:rows.results.map(row=>({current:row.token_digest===session.digest,createdAt:row.created_at,lastSeenAt:row.last_seen_at,expiresAt:row.expires_at}))});
   }
   if(path==='/api/account/permissions')return json(200,{permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
-  return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfFor(token),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
+  return json(200,{actor:session.actor,profile:session.profile,authenticated:true,csrfToken:await playerCsrfForSession(token,session.csrfDigest),permissions:await readAccountPermissions(db,session.actor.id),inboxUnreadCount:await sessionInboxCount(db,session.actor.id),clubAuthority:await sessionClubAuthority(db,session.actor.id,now)});
  }catch(error){
   if(training)return httpError('account',method==='POST'?trainingWriteError(error):trainingReadError(error),'training_unavailable');
   if(inbox&&inboxSchemaMissing(error))return json(503,{error:{code:'inbox_schema_unavailable'}});

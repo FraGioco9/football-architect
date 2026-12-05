@@ -66,3 +66,11 @@ export async function playerRequireCsrf(digest:string,token:string|null){
 }
 
 export const playerCsrfFor=async(token:string)=>hashText('fa-player-csrf-v1:'+token);
+
+/** Reader bridge only: match the authenticated stored digest; login stays legacy. */
+export async function playerCsrfForSession(token:string,storedDigest:string):Promise<string>{
+ for(const candidate of [await playerCsrfFor(token),await hashText('fc-player-csrf-v2:'+token)]){
+  if(await digestOpaqueToken(candidate)===storedDigest)return candidate;
+ }
+ throw new ApiError(403,'csrf_forbidden');
+}

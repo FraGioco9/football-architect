@@ -388,3 +388,18 @@ test('#1007 shared proxy preserves valid denomination headers only on detail rea
   }
  }
 });
+
+test('shared bridge preserves canonical cookie name and rejects ambiguous aliases',async()=>{
+ let n=0;
+ const canonical=await run(req({headers:{cookie:'fc_player_local='+token}}),async(url,options)=>{
+  if(++n===1)return context();
+  assert.equal(options.headers.cookie,'__Host-fc_player='+token);
+  return {status:200,headers:{'set-cookie':['__Host-fc_player=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']},body:Buffer.from('{}')};
+ });
+ assert.equal(canonical.status,200);
+ assert.deepEqual(canonical.headers['set-cookie'],['fc_player_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']);
+ for(const cookie of ['fc_player_local=bad','fc_player_local='+token+'; fa_player_local='+token,'fc_player_local='+token+'; fc_player_local='+token]){
+  let calls=0;const blocked=await run(req({headers:{cookie}}),async()=>{calls++;return context()});
+  assert.equal(blocked.status,403);assert.equal(calls,0);
+ }
+});
