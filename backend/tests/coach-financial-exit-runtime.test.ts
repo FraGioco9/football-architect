@@ -14,7 +14,7 @@ import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../
 import {readWorld} from '../src/world-repository.ts';
 import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
 import {changeClubLicense} from '../src/club-licenses.ts';
-import {readClubAuthority,readAccountClubAuthority} from '../src/club-role-authority.ts';
+import {readClubAuthority,readAccountClubAuthority,prepareClubCapabilityGuard} from '../src/club-role-authority.ts';
 import {prepareAccountRoleDeletion} from '../src/club-role-account-deletion.ts';
 import {hashPassword} from '../src/passwords.ts';
 import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
@@ -276,12 +276,29 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await expect(prepareAccountRoleDeletion(db,president.actor.id,roleNow)).rejects.toMatchObject({code:'account_active_roles'});
  expect(await snapshot()).toEqual(roleBefore);
  expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({presidentAccount:president.actor.id,coachAccount:coachId});
+ // CRA-01: an earlier capability proof is not an entitlement to a later batch.
+ const presidentProof=await prepareClubCapabilityGuard(db,president,clubKey,'club-contracts',roleNow);
+ const coachProof=await prepareClubCapabilityGuard(db,next,clubKey,'training',roleNow);
+ await db.batch(presidentProof.guards);
+ await db.batch(coachProof.guards);
+ await expect(prepareClubCapabilityGuard(db,president,clubKey,'training',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await expect(prepareClubCapabilityGuard(db,next,clubKey,'club-contracts',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await expect(prepareClubCapabilityGuard(db,outsider,clubKey,'roster',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ const wrongCredential=await prepareClubCapabilityGuard(db,{...next,digest:president.digest},clubKey,'training',roleNow);
+ await expect(db.batch(wrongCredential.guards)).rejects.toThrow();
  await custody(null,president.actor.id,1);
+ await expect(db.batch(presidentProof.guards)).rejects.toThrow();
+ await expect(db.batch(coachProof.guards)).rejects.toThrow(); // custody evidence changed, even for the retained Coach
+ await expect(prepareClubCapabilityGuard(db,president,clubKey,'club-contracts',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await db.batch((await prepareClubCapabilityGuard(db,next,clubKey,'training',roleNow)).guards);
  expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:null,presidentAccount:null,formalCoach:coachId,coachAccount:coachId});
  await custody(replacementPresident.actor.id,null,2);
  expect((await readClubAuthority(db,clubKey,roleNow)).authority).toMatchObject({formalPresident:replacementPresident.actor.id,presidentAccount:replacementPresident.actor.id,formalCoach:coachId,coachAccount:coachId});
  expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
  expect((await readAccountClubAuthority(db,president.actor.id,roleNow)).clubKey).toBeNull();
+ await expect(db.batch(presidentProof.guards)).rejects.toThrow();
+ await db.batch((await prepareClubCapabilityGuard(db,replacementPresident,clubKey,'club-contracts',roleNow)).guards);
+ await db.batch((await prepareClubCapabilityGuard(db,next,clubKey,'training',roleNow)).guards);
  // A deletion plan that saw no pending offer cannot remove an account
  // after a concurrent invitation. Retain the immutable historical evidence.
  const candidate=await session('exit-delete-candidate');
