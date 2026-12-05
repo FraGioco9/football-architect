@@ -5,6 +5,7 @@ import type {Database} from '../src/database.ts';
 import {economicAssert,postEconomicOperation,provisionClubAccounts,provisionWallet,readEconomicBalance,reconcileEconomy,economicReconciliationGuard,reserveEconomicFunds,releaseEconomicFunds,financeSessionGuard,reconcileAndFreezeEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
 import {parseEconomyPage,readAdminEconomyLedger} from '../src/admin-inspection.ts';
+import {parsePrivateFinanceQuery,readPrivateFinanceActualCc,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../src/reward-settlement-plan.mjs';
 
 const binding=env as any,db=binding.DB as Database;
@@ -189,6 +190,38 @@ it('#776 consumes synthetic annual Rewards hold, resumes missing intents and rec
 it('checks dedicated live capability, blocks reset after initialization, reconciles and freezes',async()=>{
  const digest='a'.repeat(64),csrf='b'.repeat(64),id='economy-fixture';
  await db.prepare('INSERT INTO player_sessions VALUES(?,?,?,?,?,?,?)').bind(digest,id,1,csrf,now,now,now+1000).run();
+ // D01-M02: only the disposable canonical runtime fixture. An ordinary
+ // authenticated user need not have Admin permissions to read their own wallet.
+ const session={actor:{id},digest,csrf},wallet={kind:'wallet'} as const;
+ const beforeJournal=await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first();
+ const own=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams(),now);
+ const ledgerBalance=await readEconomicBalance(db,'user:'+id,access());
+ expect(ledgerBalance).not.toBeNull();
+ expect(own.current).toMatchObject({status:'available',balance:{
+  balanceCc:String(ledgerBalance!.balance_cc*1000),heldCc:String(ledgerBalance!.reserved_cc*1000),availableCc:String(ledgerBalance!.available_cc*1000)
+ },outstandingCc:null,restrictedCc:null,netFinancialPositionCc:null});
+ expect(own.ccDenomination).toBe('cc-denomination-v2');
+ expect(own.checkpoint).toBeNull();
+ expect(own.completeSeasonStatement).toBe(false);
+ expect(own.transactions.rows.length).toBeGreaterThan(0);
+ expect(own.transactions.rows.every(r=>r.balanceAfterCc===null)).toBe(true);
+ expect(own.transactions.nextCursor).toBeNull();
+ const expectedOwn=(await db.prepare('SELECT t.id,e.amount_cc FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? ORDER BY t.occurred_at DESC,t.id DESC LIMIT 50').bind('user:'+id).all<{id:string;amount_cc:number}>()).results;
+ expect(own.transactions.rows.map(r=>[r.receiptRef,r.amountCc])).toEqual(expectedOwn.map(r=>[r.id,String(r.amount_cc*1000)]));
+ const receipt=await readPrivateFinanceCcReceipt(db,session,wallet,expectedOwn[0].id,now);
+ expect(receipt.receipt.amountCc).toBe(String(expectedOwn[0].amount_cc*1000));
+ for(const forbidden of ['account_id','owner_id','actor_id','business_key','request_key','lines_json','source_id','generation'])expect(receipt.receipt).not.toHaveProperty(forbidden);
+ const foreign=await db.prepare("SELECT t.id FROM economic_transactions t WHERE NOT EXISTS(SELECT 1 FROM economic_entries e WHERE e.transaction_id=t.id AND e.account_id=?) LIMIT 1").bind('user:'+id).first<{id:string}>();
+ expect(foreign).not.toBeNull();
+ await expect(readPrivateFinanceCcReceipt(db,session,wallet,foreign!.id,now)).rejects.toMatchObject({status:404});
+ const outgoing=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('direction=out&sort=amount&order=asc'),now);
+ expect(outgoing.transactions.rows.every(r=>Number(r.amountCc)<0)).toBe(true);
+ const empty=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('from=2099-01-01'),now);
+ expect(empty.transactions).toMatchObject({status:'empty',rows:[],totals:{count:0,incomingCc:'0',outgoingCc:'0',netCc:'0'}});
+ await expect(readPrivateFinanceActualCc(db,{...session,digest:'c'.repeat(64)},wallet,new URLSearchParams(),now)).rejects.toMatchObject({status:503});
+ await expect(readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('accountId=reserve'),now)).rejects.toMatchObject({status:422});
+ expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual(beforeJournal);
+
  const guard=()=>[financeSessionGuard(db,id,digest,csrf,'read',now)];
  await expect(readEconomicBalance(db,'reserve',guard())).rejects.toThrow();
  await db.prepare("INSERT INTO account_permissions(account_id,permission,granted_at,granted_by) VALUES(?,'admin.access',?,'fixture')").bind(id,now).run();
@@ -224,4 +257,16 @@ it('canonical ledger rejects ARC or mixed input while preserving V1 journal byte
  }
  const {encodeLedgerLinesV1}=await import('../src/economic-evidence-codec.mjs');
  expect(encodeLedgerLinesV1(good.lines)).toBe(JSON.stringify([{accountId:'club:IT-1',amountArc:-1},{accountId:'reserve',amountArc:1}]));
+});
+
+it('D01-M02 validates scope-specific UTC periods and rejects unsupported continuation or unsafe selectors',()=>{
+ const wallet={kind:'wallet'} as const,club={kind:'club',clubKey:'IT-1'} as const;
+ expect(parsePrivateFinanceQuery(wallet,new URLSearchParams('from=2026-12-05&to=2026-12-05&direction=in&q=REWARD'))).toMatchObject({
+  from:Date.parse('2026-12-05T00:00:00Z')/1000,until:Date.parse('2026-12-06T00:00:00Z')/1000,direction:'in',search:'reward'
+ });
+ expect(parsePrivateFinanceQuery(club,new URLSearchParams('season=3&category=rewards&sort=category&order=asc'))).toMatchObject({season:3,category:'rewards',sort:'category',order:'asc'});
+ for(const q of ['season=3','from=2026-02-30','from=2026-12-06&to=2026-12-05','direction=in&direction=out','sort=amount_cc','category=ARC_ACQUISITION','q='+('x'.repeat(81)),'cursor=abc','checkpoint=abc','accountId=reserve']){
+  expect(()=>parsePrivateFinanceQuery(wallet,new URLSearchParams(q))).toThrow('invalid_private_finance_query');
+ }
+ expect(()=>parsePrivateFinanceQuery(club,new URLSearchParams('from=2026-12-05'))).toThrow('invalid_private_finance_query');
 });
