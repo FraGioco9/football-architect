@@ -550,7 +550,8 @@ scenario('bounded V3 candidate atomically renews and retracts through a disposab
  // pending V3 renewal. Distinguish invalid scope from unsupported kind.
  await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'mutual_release'}},2000004),/release_scope/);
  await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,playerId:1,action:{kind:'mutual_release'}},2000004),/release_scope/);
- await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'precontract_dissolve'}},2000004),/kind_hold/);
+ await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'precontract_dissolve'}},2000004),/dissolution_scope/);
+ await assert.rejects(mixedV2(f.db,a.manifest,scope3,{...v2Request,action:{kind:'renewal',terms:{clubKey:'IT-1',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null}}},2000004),/kind_hold/);
  assert.equal(count(),3);
  await assert.rejects(makeV2(scope3,{...v2Request,playerId:1}));
  await assert.rejects(makeV2({...scope3,watermark:2}));

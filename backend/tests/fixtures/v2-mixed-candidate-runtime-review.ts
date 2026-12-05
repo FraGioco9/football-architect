@@ -9,10 +9,11 @@ import {prepareOrderedMixedV2WriteCandidate as candidate} from '../../src/ordere
 import {prepareOrderedV3WriteCandidate as v3} from '../../src/ordered-v3-write-candidate.ts';
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-review.ts';
-import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview} from './v3-writer-review.ts';
+import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview} from './v3-writer-review.ts';
 import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false){
+ if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
@@ -68,7 +69,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
- await db.batch((precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
+ await db.batch((dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
@@ -323,6 +324,36 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const signed=await rows('SELECT * FROM player_signed_contracts ORDER BY id');
   expect(signed.filter(c=>c.id!==proofHuman.successorContractId&&c.id!==proofAi.successorContractId)).toEqual(terms);expect(signed.length).toBe(terms.length+2);
   expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(winterWorld);
+  if(dissolve){
+   const close=(playerId:number,key:string):StructuralRequest=>({generation:gen,playerId,operationKey:key,consentDigest:h,action:{kind:'precontract_dissolve'}});
+   const cancelHuman=close(4,'canonical-dissolve-human'),cancelAi=close(5,'canonical-dissolve-ai');
+   const humanId=proofHuman.successorContractId,aiId=proofAi.successorContractId;if(!humanId||!aiId)throw Error('missing precontract ids');
+   const expectedClose=(playerId:number,id:number,order:number)=>({schema:'contract-facts-v2',generation:gen,playerId,kind:'precontract_dissolve',operationOrder:order,observedTick:31,worldRevision:6433,consentDigest:h,oldContractId:id,oldMandateId:null,termClosure:{id,tick:31,order,kind:'future_dissolution',storage:'primary'},mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null});
+   const plannedClose=await winterMake(cancelHuman,6,43),raceClose=await winterMake(cancelHuman,6,43);if(plannedClose.kind!=='fresh')throw Error('fresh dissolution required');
+   const expectedHumanClose=expectedClose(4,humanId,7);
+   expect(plannedClose.result).toEqual(expectedHumanClose);expect(plannedClose.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',cancelHuman]));expect(plannedClose.resultDigest).toBe(await canonicalHash(expectedHumanClose));
+   await reject(()=>winterMake(cancelHuman,5,43));
+   for(const id of [1,2,6])await reject(()=>winterMake(close(id,'no-future-'+id),6,43));
+   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>winterMake(cancelHuman,6,43));await reject(()=>db.batch(plannedClose.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+   await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",agent);await reject(()=>winterMake(cancelHuman,6,43));await reject(()=>db.batch(plannedClose.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,agent);
+   await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_dissolution_writer'),...plannedClose.statements]));
+   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_dissolution_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'dissolution completion fault'); END"),...plannedClose.statements]));
+   await db.batch(plannedClose.statements);await reject(()=>db.batch(raceClose.statements));
+   const closedHuman=await verifyV2(db,gen,7);expect(closedHuman.receipt).toEqual(expectedHumanClose);expect(closedHuman.successorContractId).toBeNull();await db.batch(closedHuman.guards);
+   const aiClose=await winterMake(cancelAi,7,44);if(aiClose.kind!=='fresh')throw Error('fresh AI dissolution required');
+   const expectedAiClose=expectedClose(5,aiId,8);expect(aiClose.result).toEqual(expectedAiClose);expect(aiClose.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',cancelAi]));expect(aiClose.resultDigest).toBe(await canonicalHash(expectedAiClose));
+   await db.batch(aiClose.statements);const closedAi=await verifyV2(db,gen,8);expect(closedAi.receipt).toEqual(expectedAiClose);await db.batch(closedAi.guards);
+   for(const [request,result] of [[cancelHuman,expectedHumanClose],[cancelAi,expectedAiClose],[human,expectedHuman],[ai,expectedAi]] as const){
+    const replay=await winterMake(request,8,45);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(result);await db.batch(replay.statements);
+    await reject(()=>winterMake({...request,operationKey:request.operationKey+'-again'},8,45));
+    await reject(()=>winterMake({...request,consentDigest:'c'.repeat(64)},8,45));
+   }
+   const final=await review(db,baseline.manifest,{...winter,watermark:8},[1,2,4,5,6]);await db.batch(final.guards);
+   for(let i=0;i<before.players.length;i++){expect(final.players[i].current).toEqual(before.players[i].current);expect(final.players[i].future).toEqual(before.players[i].future);expect(final.players[i].mandate).toEqual(before.players[i].mandate);}
+   const sealed8=await review(db,baseline.manifest,{...winter,watermark:8},[1,2,4,5,6],{kind:'sealed',tick:31});await db.batch(sealed8.guards);expect(sealed8.players).toEqual(sealed31.players);
+   expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(signed.map(c=>c.id===humanId||c.id===aiId?{...c,clock_end_tick:31,clock_end_order:c.id===humanId?7:8,clock_end_event_order:c.id===humanId?7:8,clock_end_kind:'future_dissolution'}:c));
+   expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(winterWorld);
+  }
  }
  expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);if(!clubTransfer&&!precontract)expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
 }

@@ -1,4 +1,4 @@
-/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original release, club transfer and precontract signing on mixed history.
+/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original release, club transfer, precontract signing and dissolution on mixed history.
  * No session, negotiation, treasury, or live writer authority. The caller
  * must consume every guard in one atomic batch with approved SQL.
  * No change to the existing V2 fresh admission or deployed HOLDs. */
@@ -6,7 +6,7 @@ import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {prepareOrderedMixedAdmission} from './ordered-mixed-admission.ts';
-import {normalizeOrderedStructuralRequest,prepareOrderedStructuralReceiptBatch,type StructuralRequest,type StructuralReceipt} from './ordered-contract-fact-plan.ts';
+import {normalizeOrderedStructuralRequest,prepareOrderedStructuralReceiptBatch,prepareOrderedV2ReceiptEvidence,type StructuralRequest,type StructuralReceipt} from './ordered-contract-fact-plan.ts';
 type Manifest=Parameters<typeof prepareOrderedMixedAdmission>[1];
 type Scope=Parameters<typeof prepareOrderedMixedAdmission>[2];
 const invalid=(why:string):never=>{throw Error('ordered_v2_mixed_candidate_'+why)};
@@ -23,7 +23,7 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  if(!Number.isSafeInteger(recordedAtMs)||recordedAtMs<1)return invalid('time');
  // No re-acquisition of a closed history, legacy transfer, re-signing or
  // other term actions. V3 renewals retain their own canonical candidate.
- if(!['mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign'].includes(request.action.kind))return invalid('kind_hold');
+ if(!['mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign','precontract_dissolve'].includes(request.action.kind))return invalid('kind_hold');
  const {generation,playerId,operationKey,consentDigest,action}=request;
  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
  const admission=await prepareOrderedMixedAdmission(db,manifest,scope,{generation,playerId,operationKey,requestHash,version:'v2',kind:action.kind});
@@ -41,7 +41,30 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  const order=admission.operationOrder,tick=admission.observedTick;
  const guards=[...admission.guards];
  const result:StructuralReceipt={schema:'contract-facts-v2',generation,playerId,kind:action.kind,operationOrder:order,observedTick:tick,worldRevision:scope.revision,consentDigest,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
- if(action.kind==='mutual_release'||action.kind==='transfer'||action.kind==='precontract_sign'){
+ if(action.kind==='precontract_dissolve'){
+  const current=player.current,future=player.future;
+  if(!current||!future||future.start.tick<=tick||future.start.order!==0||current.end.tick!==future.start.tick||current.end.order!==0||current.clubKey===future.clubKey)return invalid('dissolution_scope');
+  if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
+  else guards.push(await guard(vacantSql,[generation,playerId]));
+  // The mixed prefix already certifies all receipt-owned facts. Explicitly
+  // bind the future signature to its own completed V2 precontract, not
+  // to a V3 renewal or a different kind of future signature.
+  const source=await db.prepare('SELECT clock_signed_order FROM player_signed_contracts WHERE id=? AND world_generation=? AND player_id=?').bind(future.id,generation,playerId).first<{clock_signed_order:number}>();
+  if(!source||!Number.isSafeInteger(source.clock_signed_order)||source.clock_signed_order<=0||source.clock_signed_order>=order)return invalid('dissolution_scope');
+  const proof=await prepareOrderedV2ReceiptEvidence(db,generation,source.clock_signed_order);
+  if(proof.receipt.kind!=='precontract_sign'||proof.receipt.playerId!==playerId||proof.successorContractId!==future.id||proof.receipt.observedTick>tick)return invalid('dissolution_scope');
+  guards.push(...proof.guards);
+  guards.push(await guard(`SELECT 1 FROM player_signed_contracts c JOIN player_signed_contracts a ON a.world_generation=c.world_generation AND a.player_id=c.player_id AND a.id<>c.id
+   WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=? AND c.clock_signed_order=? AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick>?
+   AND c.scheduled_end_tick=? AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL
+   AND a.id=? AND a.club_key=? AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.start_tick=? AND a.start_tick<=? AND a.scheduled_end_tick=c.start_tick
+   AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.clock_end_tick IS NULL AND a.clock_end_order IS NULL AND a.clock_end_event_order IS NULL
+   AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=2
+   AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id IN (a.id,c.id) OR e.successor_contract_id IN (a.id,c.id)))
+   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (a.id,c.id))`,
+   [future.id,generation,playerId,future.clubKey,source.clock_signed_order,future.start.tick,tick,future.end.tick,current.id,current.clubKey,current.start.tick,tick]));
+  result.oldContractId=future.id;result.termClosure={id:future.id,tick,order,kind:'future_dissolution',storage:'primary'};
+ }else if(action.kind==='mutual_release'||action.kind==='transfer'||action.kind==='precontract_sign'){
   // First release increment matches the certified original-term writer.
   // Never infer that a V3 successor or a canceled history can be closed
   // merely because the current projection has no binding future.
