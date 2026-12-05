@@ -4,6 +4,7 @@
  * prefix evidence only; every historical predicate is rechecked atomically.
  */
 import type {Database,Statement} from './database.ts';
+import {packReviewGuards} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import type {BaselineManifest} from './ordered-epoch-baseline.ts';
 import {prepareOrderedHistoryContext} from './ordered-history-review.ts';
@@ -20,13 +21,13 @@ const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
 // Deliberately bounded by the existing complete review cohort limit.
 // Scaling the full oracle and authenticated durable checkpoints is separate.
 const MAX_POPULATION=64;
-export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'='full'){
- if(mode!=='full'&&mode!=='retained')return invalid();
+export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'|'retained-packed'='full'){
+ if(mode!=='full'&&mode!=='retained'&&mode!=='retained-packed')return invalid();
  const manifest=structuredClone(input),pending=new WeakMap<Preview,Pending>();
  let head:Accepted|null=null,accepting=false;
  const prepare=async(scopeInput:Scope):Promise<Preview>=>{
   const previous=head,scope={...scopeInput};
-  const context=await prepareOrderedHistoryContext(db,manifest,scope,mode==='retained'?previous?.prefix:undefined);
+  const context=await prepareOrderedHistoryContext(db,manifest,scope,mode!=='full'?previous?.prefix:undefined);
   const {baseline,prefix,chain,cohort}=context,g=prefix.scope.generation;
   if(cohort.count<1||cohort.count>MAX_POPULATION)return invalid();
   const guards=new Set<Statement>([...baseline.guards,...chain.guards,...cohort.guards]);
@@ -75,7 +76,7 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
    if(await canonicalHash(preview)!==p.previewDigest)return invalid();
    // This is a read-only certification batch (abort guards only). No
    // checkpoint INSERT, live clock advancement or production write.
-   await db.batch(p.guards);
+   await db.batch(mode==='retained-packed'?packReviewGuards(db,p.guards):p.guards);
    head=p.next;pending.delete(preview);
    return structuredClone(head.artifact);
   }finally{accepting=false;}

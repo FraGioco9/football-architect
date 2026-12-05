@@ -15,8 +15,9 @@ import {profileReviewDatabase} from './ordered-resource-profile.ts';
 import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
+import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -76,7 +77,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  let checkpointFault=false;
  const checkpointDb:Database={prepare:sql=>db.prepare(sql),batch:statements=>checkpointFault?db.batch([...checkpointFaultTriggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare("UPDATE player_contract_clock_operations SET result_json=result_json||' ' WHERE generation=? AND operation_order=1").bind(gen),...statements]):db.batch(statements)};
  const checkpointProfile=profileReviewDatabase(checkpointDb);
- const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,incrementalProbe?'retained':'full'):null;
+ const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,packedProbe?'retained-packed':incrementalProbe?'retained':'full'):null;
  const checkpointAt=async(s:typeof scope)=>{
   if(!checkpoints)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
@@ -111,7 +112,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    expect(checkpoints.current()).toEqual(prior);
    expect((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results).toEqual(checkpointFaultTriggers);
   }
+  const beforeAccept=checkpointProfile.snapshot();
   const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
+  if(packedProbe)console.log('PC_F1_CHECKPOINT_PACKED '+JSON.stringify({watermark:s.watermark,statements:checkpointProfile.snapshot().batchStatements-beforeAccept.batchStatements}));
   await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);
   return accepted;
@@ -203,6 +206,41 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    await reject(()=>normalize(db,gen,1,{kind:'season_boundary',result_json:first.result_json}));
   };
   await compareDispatch(3);
+  // A separate prefix-only measurement reuses the same DB adapter and
+  // private prefix identity. The 130-player resource fixture intentionally
+  // exceeds the complete checkpoint-producer's 64-player cohort bound.
+  const retainedProfile=profileReviewDatabase(db);
+  let retainedPrefix:Awaited<ReturnType<typeof readPrefix>>|undefined;
+  const measurePacked=async(w:number)=>{
+   const previous=retainedPrefix?.scope.watermark??0,s={...scope,watermark:w};
+   const p=profileReviewDatabase(db),full=await readPrefix(p.db,s);
+   const fullReads=p.snapshot().readCalls;
+   await p.db.batch(full.guards);
+   const before=retainedProfile.snapshot(),next=await readPrefix(retainedProfile.db,s,retainedPrefix);
+   const incrementalReads=retainedProfile.snapshot().readCalls-before.readCalls;
+   expect(next.digest).toBe(full.digest);expect(next.headers).toEqual(full.headers);expect(next.operations).toEqual(full.operations);
+   expect(next.guards.length).toBe(full.guards.length);
+   if(previous>0)expect(incrementalReads).toBeLessThan(fullReads);else expect(incrementalReads).toBe(fullReads);
+   const packed=packReviewGuards(retainedProfile.db,next.guards);
+   expect(packed.length).toBeLessThan(next.guards.length);
+   const oldFacts=await facts();await retainedProfile.db.batch(packed);expect(await facts()).toEqual(oldFacts);
+   retainedPrefix=next;
+   console.log('PC_F1_PREFIX_PACKED '+JSON.stringify({watermark:w,previous,fullReads,incrementalReads,guards:next.guards.length,packedStatements:packed.length}));
+   return next;
+  };
+  if(packedProbe){
+   // Exhaustively fail each position of a four-condition pack, including
+   // SQL NULL/empty results. An unknown statement stays in its own place.
+   const pass=()=>abortUnless(db,'SELECT 1 WHERE ?=1',[1]);
+   const untouched=db.prepare('SELECT 1');
+   const pair=packReviewGuards(db,[pass(),pass(),untouched,pass(),pass()]);
+   expect(pair.length).toBe(3);expect(pair[1]).toBe(untouched);await db.batch(pair);
+   for(let i=0;i<4;i++){
+    const p=packReviewGuards(db,Array.from({length:4},(_,j)=>j===i?abortUnless(db,'SELECT 1 WHERE ?=1',[null]):pass()));
+    expect(p.length).toBe(1);await reject(()=>db.batch(p));
+   }
+   await measurePacked(3);
+  }
   const firstMetric=await measure(3,1),multi=await measure(3,64);
   expect(multi.guards-firstMetric.guards).toBe(63);expect(multi.prep.readCalls-firstMetric.prep.readCalls).toBe(63);
   await measureCandidate(3,q,true);
@@ -217,7 +255,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   };
   let previous=firstMetric;
   for(const target of [16,32,64,127]){
-   await seedMore(target);const m=await measure(target,1);
+   await seedMore(target);const m=await measure(target,1);if(packedProbe)await measurePacked(target);
    expect(m.prep.readCalls).toBeGreaterThan(previous.prep.readCalls);expect(m.guards).toBeGreaterThan(previous.guards);previous=m;
   }
   const capRequest=acquire(127,'resource-final-canonical');
@@ -227,6 +265,19 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(capMulti.guards-cap.guards).toBe(63);expect(capMulti.prep.readCalls-cap.prep.readCalls).toBe(63);
   await measureCandidate(w,capRequest,true);
   await compareDispatch(w);
+  if(packedProbe){
+   const next=await measurePacked(w),packed=packReviewGuards(retainedProfile.db,next.guards);
+   // Inject a change to an old raw receipt without advancing order or
+   // revision; packed historical predicates must still reject the batch.
+   const triggers=(await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results;
+   expect(triggers.length).toBeGreaterThan(0);expect(triggers.every(t=>/^[a-zA-Z0-9_]+$/.test(t.name))).toBe(true);
+   // The profiled adapter owns its statements. Use a fresh direct prefix
+   // for the injected transaction rather than mixing adapter identities.
+   const direct=await readPrefix(db,{...scope,watermark:w}),compressed=packReviewGuards(db,direct.guards);
+   expect(compressed.length).toBe(packed.length);
+   await reject(()=>db.batch([...triggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare("UPDATE player_contract_clock_operations SET result_json=result_json||' ' WHERE generation=? AND operation_order=1").bind(gen),...compressed]));
+   expect((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results).toEqual(triggers);
+  }
   const before=await facts();
   // No cap relaxation or partial prefix fallback. Fresh 129 and selection
   // beyond 64 fail closed; an existing receipt remains replayable at 128.
