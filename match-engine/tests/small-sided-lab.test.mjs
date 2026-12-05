@@ -831,6 +831,91 @@ test('ME02-A1 P7 native second-half boundary observation and bounded terminal ho
   unresolved:reports.filter(r=>r.stop==='unresolved-owner').length,
   blocked:reports.filter(r=>r.stop.endsWith('budget')).length}));
 });
+// P8: exercise the direct diagnostic core API, not merely the session
+// facade. Reuse measured P7 HOME geometry; no fabricated boundary ticket.
+test('ME02-A1 P8 direct native core closes restart placement at bounded full-time',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier),side='home',variantIndex=3,halfTicks=538,id='full-field-native';
+ const fixture=smallSidedSetup(id,side,INITIAL_PLAYERS,{variantIndex});
+ const engine=createEngine(R,fixture.ball,{
+  diagnosticSmallSidedSituation:id,diagnosticSmallSidedSide:side,diagnosticSmallSidedVariantIndex:variantIndex,
+  diagnosticPlayerFootContactsEnabled:true,diagnosticAutonomousFixtureActionEnabled:true,
+  diagnosticSmallSidedBodyGuardEnabled:true,diagnosticSmallSidedBodyFeedbackEnabled:true,
+  diagnosticCollectiveActions:true,diagnosticLatestLabDynamics:true,diagnosticNativeHalfTicks:halfTicks
+ });
+ try{
+  const mover=createPlayerMovement({researchSmallSidedSituation:id,researchSmallSidedSide:side,
+   researchSmallSidedVariantIndex:variantIndex,researchSmallSidedBodyFeedback:true,researchCollectiveApproaches:true,
+   researchNativeFundamentals:engine.nativeFundamentalsSnapshot()});
+  const events=[];
+  function step(placement=null){
+   const before=engine.snapshot(),played=engine.nativePlayedTicksSnapshot();
+   let frame=mover.step(before.ball.position,null,null,before.ball.velocity,null,false,false,null,null,null,
+    engine.collectiveControlSnapshot(),placement,engine.nativeAttackPolaritySnapshot());
+   const f=engine.step(frame,placement);
+   mover.reconcileSmallSidedNativeBodyResponse(engine.smallSidedBodyGuardSnapshot());
+   frame=mover.snapshot();engine.acknowledgeSmallSidedBodyFeedback(frame);
+   assert.equal(f.tick,before.tick+1);
+   assert.equal(engine.nativePlayedTicksSnapshot(),played+(placement?0:1));
+   return f;
+  }
+  function take(placement,budget){
+   for(let n=0;n<budget;n++){
+    const f=step(placement),t=engine.nativeRestartTakeSnapshot();
+    if(t?.tick===f.tick){
+     assert.equal(t.actorId,placement.takerId);
+     assert.equal(t.team,placement.assignedTeam);
+     assert.equal(t.sameOriginalRapierWorld,true);
+     assert.equal(t.physicalImpulseApplied,true);
+     return t;
+    }
+   }
+   assert.fail('measured native restart take not reproduced');
+  }
+  function boundary(before,f){
+   const e=engine.nativeMatchRefereeSnapshot().lastEvent;
+   if(e?.tick!==f.tick)return null;
+   assert.ok(detectFirstFullyOutBallB05(before.ball.position,f.ball.position)?.fullBallCrossed);
+   events.push(e);return e;
+  }
+  for(let n=1;n<=halfTicks;n++){
+   const before=engine.snapshot(),f=step(),e=boundary(before,f);
+   if(n<halfTicks)assert.equal(e,null);
+   else{
+    assert.equal(e?.restart.type,'throw-in');
+    assert.equal(e.restart.ready,true);
+    const t=take(engine.applyBasicRestartAtBoundary(e),1800);
+    assert.equal(t.sourceEventTick,e.tick);
+    assert.equal(t.nativeTwoHandSolverContact,true);
+   }
+  }
+  const half=engine.placeNativeSecondHalf(),kick=take(half,3600);
+  assert.equal(kick.periodRestart,'second-half');
+  assert.equal(engine.nativeAttackPolaritySnapshot(),-1);
+  while(engine.nativePlayedTicksSnapshot()<2*halfTicks){
+   const before=engine.snapshot(),f=step(),e=boundary(before,f);
+   if(e&&engine.nativePlayedTicksSnapshot()<2*halfTicks){
+    assert.equal(e.restart.ready,true,'measured P7 HOME ready ticket');
+    const t=take(engine.applyBasicRestartAtBoundary(e),1800);
+    assert.equal(t.sourceEventTick,e.tick);
+   }
+  }
+  assert.ok(events.length>=2,'measured P7 HOME first- and second-half exits retained');
+  const end=engine.snapshot(),ref=engine.nativeMatchRefereeSnapshot(),takeBefore=engine.nativeRestartTakeSnapshot();
+  assert.equal(engine.nativePlayedTicksSnapshot(),1076);
+  assert.throws(()=>engine.step(mover.snapshot()),/Native regulation live gate closed/);
+  assert.throws(()=>engine.placeNativeSecondHalf(),/exact completed first half/);
+  for(const ticket of [null,...events]){
+   assert.throws(()=>engine.applyBasicRestartAtBoundary(ticket),/Native regulation restart placement closed at full-time/);
+   assert.deepEqual(engine.snapshot(),end);
+   assert.deepEqual(engine.nativeMatchRefereeSnapshot(),ref);
+   assert.equal(engine.nativeRestartTakeSnapshot(),takeBefore);
+   assert.equal(engine.nativePlayedTicksSnapshot(),1076);
+  }
+  console.log('ME02_A1_P8_CORE_TERMINAL '+JSON.stringify({playedTicks:1076,physicsTicks:end.tick,
+   genuineTickets:events.map(e=>({tick:e.tick,type:e.restart.type,team:e.restart.team})),
+   finalTickCrossing:ref.lastEvent?.tick===end.tick,terminalRejections:events.length+1}));
+ }finally{engine.dispose();}
+});
 // #962 ME02-A1: fixed bounded observation, not a match-outcome oracle.
 // Reuse four baseline cases with verified first native takes; continue in
 // the SAME session after those takes. P3 measured V2 two-take chains and

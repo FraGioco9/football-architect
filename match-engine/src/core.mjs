@@ -1205,6 +1205,11 @@ export function createEngine(RAPIER, input = {}, {
   // unlocks this explicitly DEV-only operation.
   function applyBasicRestartAtBoundary(event){
     const native=!!nativeMatchReferee;
+    // Match the existing bounded native terminal live gate. An original
+    // boundary ticket cannot reopen a completed diagnostic session.
+    // Official final-tick precedence and added time remain ME02-A3.
+    if(!disposed&&native&&diagnosticNativeHalfTicks!==null&&nativePlayedTicks>=2*diagnosticNativeHalfTicks)
+      throw new Error('Native regulation restart placement closed at full-time');
     if(disposed||(!diagnosticBasicRestartEnabled&&!native)||
        (native&&(nativeRestartPending!==null||nativeMatchReferee.snapshot().lastEvent!==event||
         nativeMatchReferee.snapshot().restartApplied||tick<=basicRestartTick))||
