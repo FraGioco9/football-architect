@@ -104,7 +104,7 @@ def load_local_bundle(export_path: Path, expected_count: int) -> dict:
                 "options": options, "candidates": candidates
             })
         bundle = {
-            "format": "football-conductor-local-player-transfer-v1",
+            "format": "football-architect-local-player-transfer-v1",
             "source": {"pool": "local", "world_generation": world["generation"],
                        "season_number": world["season_number"]},
             "player_count": len(players), "batch_count": len(batches),
