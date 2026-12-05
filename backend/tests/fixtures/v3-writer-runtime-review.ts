@@ -6,7 +6,7 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview,boundedMixedIntegratedRenewalReleaseReview} from './v3-writer-review.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false){
+ if(integratedRelease&&!renewalRelease)throw Error('integrated release requires renewed-term fixture');
  if(renewalRelease&&!humanPrecontract)throw Error('effective renewal release requires mixed lifecycle fixture');
  if(humanPrecontract&&!dissolution)throw Error('human precontract requires dissolution fixture');
  if(dissolution&&!precontract)throw Error('dissolution requires precontract fixture');
@@ -108,7 +109,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=integratedRelease?boundedMixedIntegratedRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -423,8 +424,10 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
          if(renewalRelease){
           const id=old+3,prior=await history(db,finalPrefix,1);
           const beforeTerminal=await facts();
-          await db.batch(boundedMixedEffectiveRenewalReleaseReview().map(s=>db.prepare(s)));
+          const installedBefore=await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name");
+          if(!integratedRelease)await db.batch(boundedMixedEffectiveRenewalReleaseReview().map(s=>db.prepare(s)));
           expect(await facts()).toEqual(beforeTerminal);
+          if(integratedRelease)expect(await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")).toEqual(installedBefore);
           expect(await rows('SELECT id,player_id,clock_signed_order,tick FROM review_effective_renewal_release_sources ORDER BY id')).toEqual([{id,player_id:1,clock_signed_order:8,tick:31}]);
           expect(prior.current?.id).toBe(id);expect(prior.future).toBeNull();expect(prior.mandate?.id).toBe(e.acquiredMandateId);await db.batch(prior.guards);
           const q19={generation:gen,playerId:1,operationKey:'effective-renewal-release',consentDigest:h,action:{kind:'mutual_release' as const}};
@@ -455,6 +458,18 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
           expect((await read(db,gen,8)).receipt).toEqual(renewal);
           const rr=await prepareV2(db,q19,now*1000+20);expect(rr.kind).toBe('replay');await db.batch(rr.statements);
           for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectTerminal(async()=>db.batch([await close(mode)]));
+          if(integratedRelease){
+           const q20={generation:gen,playerId:7,operationKey:'after-renewed-release-mandate',consentDigest:h,action:{kind:'mandate_acquire' as const,accountId:agent}};
+           const r20={...r16,playerId:7,operationOrder:20,newMandate:[7,agent,31],acquisitionKey:'pc-clock:'+gen+':20:mandate'};
+           await db.batch([await raw(20,q20.operationKey,q20,r20.kind,r20)]);
+           const next=await verifyV2(db,gen,20);expect(next.receipt).toEqual(r20);await db.batch(next.guards);
+           const tail=await prefix(db,{...winter,watermark:20}),other=await history(db,tail,7),same=await history(db,tail,1);
+           expect(other.current?.id).toBe(1007);expect(other.mandate?.id).toBe(next.acquiredMandateId);await db.batch(other.guards);
+           expect(same.current).toBeNull();expect(same.future).toBeNull();expect(same.mandate).toEqual(released.mandate);await db.batch(same.guards);
+           expect(await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")).toEqual(installedBefore);
+           await db.batch((await verifyV2(db,gen,19)).guards);
+           const replay20=await prepareV2(db,q20,now*1000+21);expect(replay20.kind).toBe('replay');await db.batch(replay20.statements);
+          }
          }
 
         }

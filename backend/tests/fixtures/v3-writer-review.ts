@@ -613,3 +613,27 @@ export function boundedMixedPrecontractReview(){
    END`)
   ];
  }
+
+ // Independent integration increment: keep the certified terminal fixture
+ // unchanged. Separate disjoint admission/closure branches with trigger
+ // WHEN predicates instead of adding another nested OR to the old graph.
+ // Every supported operation still shares the original receipt-pair writer.
+ export function boundedMixedIntegratedRenewalReleaseReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('integrated renewal release anchor '+a);return s.replace(a,b)};
+  const mixed=boundedMixedPrecontractDissolutionReview(),terminal=boundedMixedEffectiveRenewalReleaseReview();
+  const pick=(sql:string[],name:string)=>{const a=sql.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('integrated release source '+name);return a[0]};
+  const views=terminal.filter(s=>s.startsWith('CREATE VIEW review_effective_renewal_release_sources '));if(views.length!==1)throw Error('integrated release view');
+  const release="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2' AND NEW.kind='mutual_release'";
+  // Route any non-baseline signed predecessor to the stricter renewed-source
+  // proof, including canceled or wrong-kind terms (which it must reject).
+  const admissionScope=`EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.id=${p('oldContractId')} AND c.clock_signed_order>0)`;
+  const updateScope=`OLD.clock_signed_order>0 AND EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2')`;
+  const newAdmission=exact(exact(pick(terminal,'review_mixed_release_admission'),'CREATE TRIGGER review_mixed_release_admission ','CREATE TRIGGER review_integrated_renewed_release_admission '),'WHEN '+release+' BEGIN','WHEN '+release+' AND ('+admissionScope+') BEGIN');
+  const newUpdate=exact(exact(pick(terminal,'review_terminal_signature_update'),'CREATE TRIGGER review_terminal_signature_update ','CREATE TRIGGER review_integrated_renewed_release_update '),'BEFORE UPDATE ON player_signed_contracts BEGIN','BEFORE UPDATE ON player_signed_contracts WHEN ('+updateScope+') BEGIN');
+  const common=mixed.map(s=>{
+   if(s.startsWith('CREATE TRIGGER review_mixed_release_admission '))return exact(s,'WHEN '+release+' BEGIN','WHEN '+release+' AND NOT ('+admissionScope+') BEGIN');
+   if(s.startsWith('CREATE TRIGGER review_v3_signature_update '))return exact(s,'BEFORE UPDATE ON player_signed_contracts BEGIN','BEFORE UPDATE ON player_signed_contracts WHEN NOT ('+updateScope+') BEGIN');
+   return s;
+  });
+  return [...common,...views,newAdmission,newUpdate];
+ }
