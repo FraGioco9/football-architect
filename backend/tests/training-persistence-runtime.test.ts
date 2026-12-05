@@ -199,10 +199,10 @@ it('contiguous signed expiry renewal keeps the canonical affiliation episode and
 });
 
 it('D13 private read: exact public allowlist, deterministic tokens, no Training mutation, current authority and HTTP privacy',async()=>{
- const f=await fixture(),token=createOpaqueToken(),digest=await digestOpaqueToken(token);
+ const f=await fixture(),token=createOpaqueToken(),digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(await playerCsrfFor(token));
  await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)')
-  .bind(digest,f.session.actor.id,f.session.csrfDigest,now-100,now-10,now+3600).run();
- const session={...f.session,digest};
+  .bind(digest,f.session.actor.id,csrfDigest,now-100,now-10,now+3600).run();
+ const session={...f.session,digest,csrfDigest};
  const pending=await readPrivateTraining(db,session,f.club,now);
  expect(pending.configuration).toEqual({status:'reconciliation_required'});
  expect(await count('club_training_revisions',f)).toBe(0);
@@ -229,6 +229,13 @@ it('D13 private read: exact public allowlist, deterministic tokens, no Training 
  expect(response.status).toBe(200);expect(response.headers.get('Cache-Control')).toContain('private, no-store');
  expect(await response.json()).toEqual(first);
  expect(response.headers.get('X-CSRF-Token')).toBe(await playerCsrfFor(token));
+ const {hashText}=await import('../src/auth.ts');
+ const nextToken=createOpaqueToken(),nextDigest=await digestOpaqueToken(nextToken),nextCsrf=await hashText('fc-player-csrf-v2:'+nextToken);
+ await db.prepare('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)')
+  .bind(nextDigest,f.session.actor.id,await digestOpaqueToken(nextCsrf),now-100,now-10,now+3600).run();
+ const next=await get('fc_player_local='+nextToken);
+ expect(next.status).toBe(200);expect(next.headers.get('X-CSRF-Token')).toBe(nextCsrf);
+ expect((await get('fa_player_local='+token+'; fc_player_local='+nextToken)).status).toBe(401);
  expect(anonymous.headers.get('X-CSRF-Token')).toBeNull();
  const wrong=await get('fa_player_local='+token,origin+'/api/clubs/INVALID/training');
  expect(wrong.status).toBe(400);expect(await wrong.json()).toEqual({error:{code:'invalid_club_key'}});

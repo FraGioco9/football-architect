@@ -113,3 +113,53 @@ export function recordPeriodEnd(state,{tick,decisionSource}={}){
  return F({...state,phase:state.periodIndex+1===state.policy.nominalPeriodTicks.length?'complete':'awaiting-period',
   episode:null,lastClosedEpisode:closed,periodEnd:receipt,periodReceipts:F([...state.periodReceipts,receipt])});
 }
+
+// A3-P3b reference terminal ordering. Classification inputs are diagnostic
+// fixtures or authenticated adapter observations, never a production law.
+export function evaluateDiagnosticTerminal(state,{classification='unknown',threat=null,continuation=null,
+ maxContinuationTicks,pendingPenalty=false}={}){
+ requireClock(state?.version===VERSION&&state.phase==='period-active'&&
+  nonnegative(maxContinuationTicks)&&typeof pendingPenalty==='boolean','Explicit diagnostic terminal policy required');
+ requireClock(['boundary','dead-ball','neutral','threat','unknown'].includes(classification),'Unknown terminal classification');
+ const result=(decision,reason,nextContinuation=null)=>F({decision,reason,continuation:nextContinuation});
+ if(state.minimumTargetTicks===null||state.periodSportingTicks<state.minimumTargetTicks)
+  return result('continue','below-minimum');
+ if(pendingPenalty||state.episode?.kind==='penalty')return result('blocked','mandatory-penalty-authority-missing');
+ if(classification==='boundary'||classification==='dead-ball'||classification==='neutral')
+  return result('end','diagnostic-'+classification);
+ if(classification!=='threat')return result('blocked','terminal-classification-missing');
+ if(!threat||!sourceId(threat.id)||!nonnegative(threat.startedAtTick)||threat.startedAtTick>state.physicalTick)
+  return result('blocked','threat-source-missing');
+ const first=continuation??F({id:threat.id,targetTick:state.physicalTick});
+ if(!sourceId(first.id)||!nonnegative(first.targetTick)||first.targetTick>state.physicalTick)
+  return result('blocked','invalid-continuation');
+ if(threat.id!==first.id||threat.startedAtTick>=first.targetTick)
+  return result('end','diagnostic-new-threat-not-entitled');
+ if(state.physicalTick-first.targetTick>=maxContinuationTicks)
+  return result('end','diagnostic-continuation-bound');
+ return result('continue','diagnostic-existing-threat',first);
+}
+export function createDiagnosticEndReceipt(clock,decision,boundaryEvent=null){
+ requireClock(clock?.version===VERSION&&decision?.decision==='end'&&sourceId(decision.reason),'Diagnostic terminal decision required');
+ const ended=recordPeriodEnd(clock,{tick:clock.physicalTick,decisionSource:decision.reason+':'+clock.physicalTick});
+ const receipt=ended.periodEnd,cancel=receipt.cancelledEpisode;
+ requireClock(cancel?boundaryEvent?.tick===cancel.eventTick&&boundaryEvent.restart?.type===cancel.kind:
+  boundaryEvent===null,'End receipt must preserve exact cancelled boundary identity');
+ const endReceipt=F({version:'a3-diagnostic-end-v1',clockReceipt:receipt,tick:receipt.endTick,
+  periodIndex:receipt.periodIndex,playedTicks:ended.totalLiveTicks,reason:decision.reason,
+  boundaryEvent,diagnosticOnly:true,officialMatchAuthority:false});
+ return F({state:ended,endReceipt});
+}
+// Consumers authenticate against the private read-only session view and
+// their own current physics/event references; no independent whistle logic.
+export function requireDiagnosticEndReceipt(read,receipt,tick,playedTicks,periodIndex,event){
+ const view=typeof read==='function'?read():null;
+ requireClock(view?.endReceipt===receipt&&receipt?.version==='a3-diagnostic-end-v1'&&
+  receipt.diagnosticOnly===true&&receipt.officialMatchAuthority===false&&
+  receipt.tick===tick&&receipt.playedTicks===playedTicks&&receipt.periodIndex===periodIndex&&
+  view.state?.physicalTick===tick&&view.state.totalLiveTicks===playedTicks&&
+  view.state.periodEnd===receipt.clockReceipt&&
+  view.state.phase===(periodIndex===0?'awaiting-period':'complete')&&
+  (!receipt.boundaryEvent||receipt.boundaryEvent===event),'A3 requires exact shared current diagnostic period end receipt');
+ return receipt;
+}

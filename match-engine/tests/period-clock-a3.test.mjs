@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createClockState,roundedRecoveryMinutes,advanceClock,recordPeriodEnd} from '../src/period-clock-a3.mjs';
+import {createClockState,roundedRecoveryMinutes,advanceClock,recordPeriodEnd,evaluateDiagnosticTerminal,createDiagnosticEndReceipt,requireDiagnosticEndReceipt} from '../src/period-clock-a3.mjs';
 
 function registerTests(test,assert){
  const state=(nominal=[10,10],allowances={'throw-in':2,corner:1,'goal-kick':0,kickoff:3,'free-kick':2,penalty:2})=>createClockState({policyVersion:'explicit-test-only',nominalPeriodTicks:nominal,ordinaryAllowanceTicks:allowances});
@@ -71,3 +71,41 @@ function registerTests(test,assert){
 }
 
 registerTests(test,assert);
+
+test('A3-P3b terminal precedence, explicit threat bound and missing penalty source',()=>{
+ let s=createClockState({policyVersion:'terminal-fixture',nominalPeriodTicks:[2,2],ordinaryAllowanceTicks:{'throw-in':2,penalty:2}});
+ s=advanceClock(s,{tick:1,kind:'period-start',startSource:'opening'});
+ s=advanceClock(s,{tick:2,kind:'live'});
+ const choose=(state,fields={})=>evaluateDiagnosticTerminal(state,{maxContinuationTicks:2,...fields});
+ assert.equal(choose(s,{classification:'boundary'}).reason,'below-minimum');
+ s=advanceClock(s,{tick:3,kind:'live'});
+ assert.equal(choose(s,{classification:'unknown'}).decision,'blocked');
+ assert.equal(choose(s,{classification:'boundary',pendingPenalty:true}).decision,'blocked');
+ assert.equal(choose(s,{classification:'neutral'}).decision,'end');
+ const threat={id:'fixture-shot',startedAtTick:2};
+ const first=choose(s,{classification:'threat',threat});
+ assert.equal(first.decision,'continue');
+ s=advanceClock(s,{tick:4,kind:'live'});
+ assert.equal(choose(s,{classification:'threat',threat,continuation:first.continuation}).decision,'continue');
+ assert.equal(choose(s,{classification:'threat',threat:{id:'new',startedAtTick:4},continuation:first.continuation}).decision,'end');
+ s=advanceClock(s,{tick:5,kind:'live'});
+ assert.equal(choose(s,{classification:'threat',threat,continuation:first.continuation}).reason,'diagnostic-continuation-bound');
+ assert.equal(choose(s,{classification:'boundary',threat,continuation:first.continuation}).decision,'end');
+});
+test('A3-P3b shared receipt preserves authentic cancellation identity and rejects stale or substituted receipt',()=>{
+ let s=createClockState({policyVersion:'terminal-fixture',nominalPeriodTicks:[1,1],ordinaryAllowanceTicks:{'throw-in':2}});
+ s=advanceClock(s,{tick:1,kind:'period-start',startSource:'opening'});
+ s=advanceClock(s,{tick:2,kind:'live',boundaryKind:'throw-in'});
+ const decision=evaluateDiagnosticTerminal(s,{classification:'boundary',maxContinuationTicks:0});
+ const event=Object.freeze({tick:2,restart:Object.freeze({type:'throw-in'})});
+ assert.throws(()=>createDiagnosticEndReceipt(s,decision,null));
+ const end=createDiagnosticEndReceipt(s,decision,event),r=end.endReceipt;
+ assert.equal(r.boundaryEvent,event);assert.equal(r.clockReceipt.cancelledEpisode.closure,'period-ended-without-take');
+ assert.equal(end.state.phase,'awaiting-period');
+ const read=()=>end;
+ assert.equal(requireDiagnosticEndReceipt(read,r,2,1,0,event),r);
+ assert.throws(()=>requireDiagnosticEndReceipt(read,{...r},2,1,0,event));
+ assert.throws(()=>requireDiagnosticEndReceipt(read,r,3,1,0,event));
+ assert.throws(()=>requireDiagnosticEndReceipt(read,r,2,1,0,{...event}));
+ assert.throws(()=>requireDiagnosticEndReceipt(read,r,2,2,0,event));
+});
