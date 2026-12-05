@@ -8,16 +8,12 @@ import {clubTreasuryId,userWalletId,CC_LIMIT} from './economic-ledger.ts';
 import {clubSessionGuard,prepareClubCapabilityGuard,type ClubSessionIdentity} from './club-role-authority.ts';
 import {CC_DENOMINATION,baseToCc} from '../../assets/cc-denomination.mjs';
 
-export type PrivateFinanceScope={kind:'club';clubKey:string}|{kind:'wallet'};
-const categories=['initial-capital','rewards','player-payroll','coach-payroll','coach-dismissal','coach-resignation','other'] as const;
+import {PRIVATE_FINANCE_CATEGORIES as categories,parsePrivateFinanceQuery,type PrivateFinanceScope,type FinanceQuery} from './private-finance-contract.ts';
+export {parsePrivateFinanceQuery,type PrivateFinanceScope} from './private-finance-contract.ts';
 type Category=typeof categories[number];
 // Same explicit stable rank as G08 V1; generated only from trusted constants.
 const categoryRank='CASE category '+categories.map((c,i)=>`WHEN '${c}' THEN ${i}`).join(' ')+' ELSE '+categories.length+' END';
-const sorts=['date','amount','category'] as const;
-const directions=['all','in','out'] as const;
-type FinanceQuery={season:number|null;from:number|null;until:number|null;category:Category|null;direction:typeof directions[number];search:string;sort:typeof sorts[number];order:'asc'|'desc'};
 const limit=50;
-const invalid=()=>new ApiError(422,'invalid_private_finance_query');
 const unavailable=()=>new ApiError(503,'private_finance_unavailable');
 const missing=()=>new ApiError(404,'private_finance_receipt_not_found');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -26,28 +22,6 @@ const safeInt=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger
 function checkedInt(n:unknown,min:number,max:number):number{
  if(!safeInt(n)||n<min||n>max)throw unavailable();
  return n;
-}
-function date(value:string|null):number|null{
- if(value===null)return null;
- if(!/^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$/.test(value))throw invalid();
- const ms=Date.parse(value+'T00:00:00Z');
- if(!Number.isFinite(ms)||new Date(ms).toISOString().slice(0,10)!==value)throw invalid();
- return ms/1000;
-}
-export function parsePrivateFinanceQuery(scope:PrivateFinanceScope,params:URLSearchParams):FinanceQuery{
- const allowed=['category','direction','q','sort','order',...(scope.kind==='club'?['season']:['from','to'])];
- const seen=new Set<string>();
- // forEach avoids requiring DOM.Iterable in the Worker tsconfig.
- params.forEach((_value,key)=>{if(!allowed.includes(key)||seen.has(key))throw invalid();seen.add(key)});
- const rawSeason=params.get('season');
- if(rawSeason!==null&&!/^(0|[1-9][0-9]{0,9})$/.test(rawSeason))throw invalid();
- const season=rawSeason===null?null:Number(rawSeason);
- const from=date(params.get('from')),to=date(params.get('to'));
- if(from!==null&&to!==null&&from>to)throw invalid();
- const category=params.get('category'),direction=params.get('direction')??'all',sort=params.get('sort')??'date',order=params.get('order')??'desc';
- const search=params.get('q')??'';
- if(category!==null&&!categories.includes(category as Category)||!directions.includes(direction as FinanceQuery['direction'])||!sorts.includes(sort as FinanceQuery['sort'])||order!=='asc'&&order!=='desc'||search.length>80||/[\u0000-\u001f\u007f]/.test(search))throw invalid();
- return {season,from,until:to===null?null:to+86400,category:category as Category|null,direction:direction as FinanceQuery['direction'],search:search.trim().toLowerCase(),sort:sort as FinanceQuery['sort'],order};
 }
 function amountCc(value:unknown):string{
  // CAST SUM AS TEXT in SQL, before JS numeric conversion. Refuse overflow

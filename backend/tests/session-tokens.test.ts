@@ -297,3 +297,105 @@ test('G08: exact own hold consumption, foreign credit and manual release reconci
  reward.setLegs([opening,paid]);reward.setHolds([budget],[{...release,holdRef:budget.id}]);
  assert.equal((await reward.read()).current.heldCc,'70000');
 });
+
+
+// D01-M02 checkpoint 22: pure typed intent and DTO contracts; no HTTP registration.
+import {parsePrivateFinanceIntent,validatePrivateFinanceDto,validatePrivateFinanceBalance,PRIVATE_FINANCE_CATEGORIES} from '../src/private-finance-contract.ts';
+import {ApiError as FinanceContractError} from '../src/errors.ts';
+const fWallet={kind:'wallet'} as const;
+const fClub={kind:'club',clubKey:'IT-1'} as const;
+const fBase=(scope:typeof fWallet|typeof fClub)=>({schemaVersion:1,ccDenomination:'cc-denomination-v2',scope,observedAt:gNow,checkpoint:null,checkpointStatus:'unavailable'});
+const fCurrent=()=>({status:'available',balance:{balanceCc:'12000',heldCc:'2000',availableCc:'10000'},outstandingCc:null,restrictedCc:null,netFinancialPositionCc:null});
+const fTotal=(count=1,incomingCc='3000',outgoingCc='0',netCc='3000')=>({count,incomingCc,outgoingCc,netCc,coverage:'matched-posted-legs'});
+const fRow=()=>({receiptRef:gId(1),occurredAt:gNow,sporting:null,category:'player-payroll',amountCc:'3000',reversalOf:null,balanceAfterCc:null});
+const fIntent=(target:string,method='GET')=>{
+ const i=parsePrivateFinanceIntent(method,target);assert.ok(i);return i;
+};
+const fStatus=(status:number)=>(e:unknown)=>e instanceof FinanceContractError&&e.status===status;
+function fHistory(){
+ return {...fBase(fWallet),period:{from:null,untilExclusive:null},current:fCurrent(),openingBalanceCc:null,closingBalanceCc:null,completeSeasonStatement:false,classificationCoverage:'journal-purpose-only',unassignedClubMovements:null,unassignedClubTransactions:null,transactions:{status:'available',rows:[fRow()],totals:fTotal(),categoryTotals:[{category:'player-payroll',...fTotal()}],limit:50,hasMore:false,nextCursor:null,continuationStatus:'unavailable'}};
+}
+test('D01 typed intent recognizes all canonical club identities, not active authority, and exact wallet paths',()=>{
+ assert.equal(gClubs.length,320);
+ for(const c of gClubs){
+  const key=c.countryId+'-'+c.clubId;
+  assert.deepEqual(fIntent('/api/clubs/'+key+'/finances/overview').scope,{kind:'club',clubKey:key});
+  assert.equal(fIntent('/api/clubs/'+key+'/finances/transactions?season=0').operation,'transactions');
+  assert.equal(fIntent('/api/clubs/'+key+'/finances/transactions/'+gId(1)).operation,'receipt');
+ }
+ assert.deepEqual(fIntent('/api/account/wallet/overview').scope,fWallet);
+ assert.equal(fIntent('/api/account/wallet/cc/transactions').operation,'transactions');
+ assert.equal(fIntent('/api/account/wallet/cc/transactions/'+gId(1)).operation,'receipt');
+ for(const path of ['/api/clubs/IT-41/finances/overview','/api/clubs/XX-1/finances/overview','/api/clubs/it-1/finances/overview','/api/clubs/IT-01/finances/overview','/api/clubs/IT-1/finances/overview/','/api/clubs/IT-1/finances/commitments','/api/account/wallet/eur/transactions','/api/account/wallet/cc/transactions/invalid','/api/account/wallet/overview/'+gId(1),'/api/account/wallet/cc%2ftransactions','/api/account/wallet/../wallet/overview','/api/account/wallet/cc/transactions/'+gId(1).toUpperCase().replace(/2/g,'A')]){
+  assert.equal(parsePrivateFinanceIntent('GET',path),null,path);
+ }
+});
+test('D01 typed intent enforces method, operation-specific selectors and raw encoding bounds',()=>{
+ const base='/api/account/wallet/cc/transactions';
+ for(const method of ['POST','HEAD','OPTIONS','PUT','DELETE'])assert.throws(()=>fIntent(base,method),fStatus(405));
+ for(const q of ['?','?q','?q=x&','?q=x&&sort=date','?q=x&q=y','?%71=x','?q=%','?q=%FF','?q=%C0%AF','?q=%00','?q=x#frag','?q=x y','?q=x\\y','?q='+ 'x'.repeat(81),'?q='+ '%20'.repeat(700),'?accountId=secret','?actor=x','?cursor=abc','?checkpoint=abc','?season=1','?from=2026-02-29','?from=2026-12-06&to=2026-12-05','?direction=side','?sort=raw','?order=DESC','?category=unknown']){
+  assert.throws(()=>fIntent(base+q),fStatus(422),q.slice(0,100));
+ }
+ for(const path of ['/api/account/wallet/overview?category=other','/api/clubs/IT-1/finances/overview?q=x','/api/clubs/IT-1/finances/transactions?from=2026-01-01','/api/clubs/IT-1/finances/overview?season=01',base+'/'+gId(1)+'?q=x'])assert.throws(()=>fIntent(path),fStatus(422));
+ const i=fIntent(base+'?from=2024-02-29&to=2024-02-29&q=Player%2Dpayroll&order=asc');
+ assert.ok(i.operation==='transactions');assert.equal(i.query.search,'player-payroll');assert.equal(i.query.until!-i.query.from!,86400);
+ const o=fIntent('/api/clubs/IT-1/finances/overview?season=0');
+ assert.ok(o.operation==='overview');assert.equal(o.query.season,0);
+ assert.deepEqual(PRIVATE_FINANCE_CATEGORIES,G08_CATEGORIES);
+});
+test('D01 DTO boundary preserves exact display CC, separates current from period and rejects extra fields',()=>{
+ const i=fIntent('/api/account/wallet/cc/transactions');
+ const d=fHistory();assert.deepEqual(validatePrivateFinanceDto(i,d),d);
+ assert.deepEqual(validatePrivateFinanceBalance(fWallet,{...fBase(fWallet),current:fCurrent()}),{...fBase(fWallet),current:fCurrent()});
+ for(const mutate of [
+  (x:any)=>x.actorId='private',
+  (x:any)=>x.scope.ownerId='private',
+  (x:any)=>x.ccDenomination='cc-base-v1',
+  (x:any)=>x.current.balance.balanceCc=12000,
+  (x:any)=>x.current.balance.balanceCc='12',
+  (x:any)=>x.current.balance.availableCc='11000',
+  (x:any)=>x.current.balance.heldCc='-2000',
+  (x:any)=>x.current.balance.balanceCc='9007199254741000',
+  (x:any)=>x.current.outstandingCc='0',
+  (x:any)=>x.openingBalanceCc='0',
+  (x:any)=>x.completeSeasonStatement=true,
+  (x:any)=>x.transactions.nextCursor='fake',
+  (x:any)=>x.transactions.hasMore=true,
+  (x:any)=>x.transactions.rows[0].accountId='private',
+  (x:any)=>x.transactions.rows[0].balanceAfterCc='0',
+  (x:any)=>x.transactions.rows[0].amountCc='0',
+  (x:any)=>x.transactions.rows[0].reversalOf=x.transactions.rows[0].receiptRef,
+  (x:any)=>x.transactions.categoryTotals[0].netCc='4000',
+  (x:any)=>x.transactions.categoryTotals.push(x.transactions.categoryTotals[0]),
+  (x:any)=>x.unassignedClubMovements=fTotal()
+ ]){
+  const copy=structuredClone(d);mutate(copy);assert.throws(()=>validatePrivateFinanceDto(i,copy),fStatus(503));
+ }
+ assert.throws(()=>validatePrivateFinanceDto(fIntent('/api/account/wallet/overview?from=2026-01-01'),d),fStatus(503));
+ assert.throws(()=>validatePrivateFinanceDto(fIntent('/api/account/wallet/cc/transactions?direction=out'),d),fStatus(503));
+ assert.throws(()=>validatePrivateFinanceDto(fIntent('/api/clubs/IT-1/finances/overview'),d),fStatus(503));
+});
+test('D01 DTO distinguishes certified empty/zero from missing/unavailable and binds receipt shape',()=>{
+ const i=fIntent('/api/account/wallet/cc/transactions');
+ const empty=fHistory();empty.current.balance={balanceCc:'0',heldCc:'0',availableCc:'0'};
+ empty.transactions={...empty.transactions,status:'empty',rows:[],totals:fTotal(0,'0','0','0'),categoryTotals:[]};
+ assert.deepEqual(validatePrivateFinanceDto(i,empty),empty);
+ for(const status of ['uninitialized','unavailable']){
+  const missing={...fHistory(),current:{...fCurrent(),status,balance:null},transactions:{status,rows:[],totals:null,categoryTotals:null,limit:50,hasMore:null,nextCursor:null,continuationStatus:'unavailable'}};
+  assert.deepEqual(validatePrivateFinanceDto(i,missing),missing);
+  assert.throws(()=>validatePrivateFinanceDto(i,{...missing,current:{...missing.current,balance:empty.current.balance}}),fStatus(503));
+ }
+ const receipt={...fBase(fWallet),receipt:fRow()},detail=fIntent('/api/account/wallet/cc/transactions/'+gId(1));
+ assert.deepEqual(validatePrivateFinanceDto(detail,receipt),receipt);
+ assert.throws(()=>validatePrivateFinanceDto(fIntent('/api/account/wallet/cc/transactions/'+gId(2)),receipt),fStatus(503));
+ assert.throws(()=>validatePrivateFinanceDto(detail,{...receipt,receipt:{...receipt.receipt,sourceRef:'private'}}),fStatus(503));
+ // Shape validation is NOT a native same-account receipt authorization test.
+});
+test('D01 DTO club period and unassigned groups remain distinct',()=>{
+ const i=fIntent('/api/clubs/IT-1/finances/transactions?season=0');
+ const d={...fHistory(),...fBase(fClub),period:{season:0},transactions:{...fHistory().transactions,rows:[{...fRow(),sporting:{season:0,day:1,currentGeneration:true}}]},unassignedClubMovements:fTotal(0,'0','0','0'),unassignedClubTransactions:{rows:[],limit:50,hasMore:false,nextCursor:null,continuationStatus:'unavailable'}};
+ assert.deepEqual(validatePrivateFinanceDto(i,d),d);
+ assert.throws(()=>validatePrivateFinanceDto(i,{...d,period:{season:1}}),fStatus(503));
+ assert.throws(()=>validatePrivateFinanceDto(i,{...d,transactions:{...d.transactions,rows:[fRow()]}}),fStatus(503));
+ assert.throws(()=>validatePrivateFinanceDto(i,{...d,unassignedClubTransactions:{...d.unassignedClubTransactions,hasMore:true}}),fStatus(503));
+});
