@@ -868,3 +868,31 @@ test('isolated operator success accepts the exact 8 MiB response and rejects one
   assert.ok(calls.every(call=>call.method==='GET'));
  }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
 });
+
+
+test('#1007 local proxy preserves valid denomination headers only on detail reads',async()=>{
+ let headers={};
+ const upstream=createServer((req,res)=>{res.writeHead(200,headers);res.end('{}')});
+ upstream.listen(0,'127.0.0.1');await once(upstream,'listening');
+ const bridge=createServer((req,res)=>proxyAdminApi(req,res,{target:'http://127.0.0.1:'+upstream.address().port}));
+ bridge.listen(0,'127.0.0.1');await once(bridge,'listening');
+ try{
+  for(const [values,canonical,legacy] of [
+  [{},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2'},true,false],
+  [{'x-fa-cc-denomination':'cc-denomination-v2'},false,true],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'cc-denomination-v2'},true,true],
+  [{'x-fc-cc-denomination':'bad','x-fa-cc-denomination':'cc-denomination-v2'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'bad'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2, cc-denomination-v2'},false,false],
+ ]){
+   headers=values;
+   for(const path of ['/api/players/42','/api/players/42/stats']){
+    const res=await fetch('http://127.0.0.1:'+bridge.address().port+path);await res.text();
+    assert.equal(res.status,200,path);
+    assert.equal(res.headers.get('X-FC-CC-Denomination'),canonical&&path.endsWith('/42')?'cc-denomination-v2':null);
+    assert.equal(res.headers.get('X-FA-CC-Denomination'),legacy&&path.endsWith('/42')?'cc-denomination-v2':null);
+   }
+  }
+ }finally{bridge.closeAllConnections();upstream.closeAllConnections();await Promise.all([new Promise(r=>bridge.close(r)),new Promise(r=>upstream.close(r))])}
+});
