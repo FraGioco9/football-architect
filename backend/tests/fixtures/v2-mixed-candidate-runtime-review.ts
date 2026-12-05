@@ -9,22 +9,23 @@ import {prepareOrderedMixedV2WriteCandidate as candidate} from '../../src/ordere
 import {prepareOrderedV3WriteCandidate as v3} from '../../src/ordered-v3-write-candidate.ts';
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-review.ts';
-import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview} from './v3-writer-review.ts';
+import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview} from './v3-writer-review.ts';
 import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false){
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
  const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const batch=crypto.randomUUID(),agent=crypto.randomUUID(),operator=crypto.randomUUID(),now=1800000000,h='a'.repeat(64),root='b'.repeat(64);
- const population=clubTransfer||release?5:signing?3:2;
+ const population=precontract?6:clubTransfer||release?5:signing?3:2;
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
  const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
  await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',?,'fixture','committed',?,?,?)",batch,gen,population,now,now+3600,now);
  for(let id=1;id<=population;id++)await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,0,?,?)',id,batch,gen,JSON.stringify({id,age:22,retirement_age:40,career_status:'active'}),now);
  await run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,'review-v3-baseline')",gen,now*1000);
- if(release||clubTransfer)for(const id of [4,5])await run("INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(?,?,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,?)",id+1000,id,gen,now*1000,'canonical-release-baseline-'+id);
+ if(release||clubTransfer||precontract)for(const id of [4,5])await run("INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(?,?,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,?)",id+1000,id,gen,now*1000,'canonical-release-baseline-'+id);
+ if(precontract)await run("INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1006,6,?,'IT-1',?,0,2,112,125,40,100,200,'contract-draft-v1',125,'canonical-precontract-long-baseline')",gen,now*1000);
  await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",agent,agent+'@example.invalid','fixture',now,now,now);
  await run('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)',operator,operator+'@example.invalid','fixture',now);
  const old=(await db.prepare('SELECT id FROM player_signed_contracts WHERE player_id=1').first<{id:number}>())!.id;
@@ -53,7 +54,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  expect(await rows('SELECT batch_index,before_high_water,after_high_water,draft_id FROM opening_world_runs ORDER BY batch_index')).toEqual(Array.from({length:258},(_,i)=>({batch_index:i-1,before_high_water:high,after_high_water:high,draft_id:null})));
  expect(await rows('SELECT * FROM opening_world_staging')).toEqual([]);
  const baseline=await capture(db,{generation:gen,revision:6401,seasonNumber:1},h);await db.batch(baseline.guards);
- expect(baseline.manifest.players.length).toBe(population);expect(baseline.manifest.terms.count).toBe(release||clubTransfer?3:1);expect(baseline.manifest.mandates.count).toBe(0);
+ expect(baseline.manifest.players.length).toBe(population);expect(baseline.manifest.terms.count).toBe(precontract?4:release||clubTransfer?3:1);expect(baseline.manifest.mandates.count).toBe(0);
  await db.batch(['player_contract_clock_epochs_hold_insert','player_contract_day_cutoffs_hold_insert'].map(n=>db.prepare('DROP TRIGGER '+n)));
  await run("INSERT INTO player_contract_clock_epochs VALUES(?,0,6401,?,?,'contract-clock-v2')",gen,baseline.digest,now*1000);
  await run("UPDATE world_state SET day=1,phase='active',revision=6402 WHERE id=1");
@@ -67,7 +68,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
- await db.batch((clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
+ await db.batch((precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
@@ -272,5 +273,56 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(await rows('SELECT * FROM player_contract_clock_operations ORDER BY operation_order')).toHaveLength(6);
   // World advancement belongs only to this final negative probe.
  } 
- expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);if(!clubTransfer)expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
+ if(precontract){
+  const humanTerms={clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null};
+  const aiTerms={...humanTerms,clubKey:'IT-3',annualSalaryCc:125,aiDemandCc:125};
+  const human:StructuralRequest={generation:gen,playerId:4,operationKey:'canonical-precontract-human',consentDigest:h,action:{kind:'precontract_sign',terms:humanTerms}};
+  const ai:StructuralRequest={generation:gen,playerId:5,operationKey:'canonical-precontract-ai',consentDigest:h,action:{kind:'precontract_sign',terms:aiTerms}};
+  const assigned=await make(acquire(4,'canonical-precontract-agent'),3,4);expect(assigned.kind).toBe('fresh');await db.batch(assigned.statements);
+  const assignedProof=await verifyV2(db,gen,4);expect(assignedProof.acquiredMandateId).not.toBeNull();await db.batch(assignedProof.guards);
+  await expect(make(human,4,5)).rejects.toThrow('precontract_scope');
+  expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);
+  for(let day=2;day<=32;day++){
+   await run('UPDATE world_state SET day=?,revision=? WHERE id=1',day,6401+day);
+   await run("INSERT INTO player_contract_day_cutoffs VALUES(?,?,?,?,?,'contract-clock-v2')",gen,day-1,4,6401+day,now*1000+day);
+  }
+  const winter={...scope,day:32,revision:6433,watermark:4};
+  const winterMake=(q:StructuralRequest,watermark:number,time:number)=>candidate(db,baseline.manifest,{...winter,watermark},q,now*1000+time);
+  const winterWorld=await rows('SELECT * FROM world_state ORDER BY 1');
+  const planned=await winterMake(human,4,40),race=await winterMake(human,4,40);if(planned.kind!=='fresh')throw Error('fresh precontract required');
+  const expectedSign=(playerId:number,order:number,t:typeof humanTerms|typeof aiTerms,signedMandateId:number|null)=>({schema:'contract-facts-v2',generation:gen,playerId,kind:'precontract_sign',operationOrder:order,observedTick:31,worldRevision:6433,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[playerId,t.clubKey,56,0,t.durationSeasons,168,t.annualSalaryCc,t.minimumCc,t.referenceCc,t.maximumCc,t.policyVersion,signedMandateId,t.aiDemandCc],newMandate:null,signingKey:'pc-clock:'+gen+':'+order+':term',acquisitionKey:null});
+  const expectedHuman=expectedSign(4,5,humanTerms,assignedProof.acquiredMandateId);
+  expect(planned.result).toEqual(expectedHuman);expect(planned.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',human]));expect(planned.resultDigest).toBe(await canonicalHash(expectedHuman));
+  await reject(()=>winterMake(human,3,40));
+  await reject(()=>winterMake({...human,playerId:2},4,40));
+  await reject(()=>winterMake({...ai,playerId:6},4,40));
+  await reject(()=>winterMake({...human,action:{kind:'precontract_sign',terms:{...humanTerms,clubKey:'IT-1'}}},4,40));
+  await reject(()=>winterMake({...human,action:{kind:'precontract_sign',terms:aiTerms}},4,40));
+  await reject(()=>winterMake({...ai,action:{kind:'precontract_sign',terms:humanTerms}},4,40));
+  await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>winterMake(human,4,40));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+  await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_precontract_writer'),...planned.statements]));
+  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_precontract_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'precontract completion fault'); END"),...planned.statements]));
+  const before=await review(db,baseline.manifest,winter,[1,2,4,5,6]);await db.batch(before.guards);
+  const mandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
+  await db.batch(planned.statements);await reject(()=>db.batch(race.statements));
+  const proofHuman=await verifyV2(db,gen,5);expect(proofHuman.receipt).toEqual(expectedHuman);expect(proofHuman.successorContractId).not.toBeNull();await db.batch(proofHuman.guards);
+  const aiPlan=await winterMake(ai,5,41);if(aiPlan.kind!=='fresh')throw Error('fresh AI precontract required');
+  const expectedAi=expectedSign(5,6,aiTerms,null);expect(aiPlan.result).toEqual(expectedAi);expect(aiPlan.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',ai]));expect(aiPlan.resultDigest).toBe(await canonicalHash(expectedAi));
+  await db.batch(aiPlan.statements);const proofAi=await verifyV2(db,gen,6);expect(proofAi.receipt).toEqual(expectedAi);expect(proofAi.successorContractId).not.toBeNull();await db.batch(proofAi.guards);
+  for(const [request,result] of [[human,expectedHuman],[ai,expectedAi]] as const){
+   const replay=await winterMake(request,6,42);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(result);await db.batch(replay.statements);
+   await reject(()=>winterMake({...request,operationKey:request.operationKey+'-again'},6,42));
+   await reject(()=>winterMake({...request,consentDigest:'c'.repeat(64)},6,42));
+  }
+  await reject(()=>winterMake({...human,operationKey:'binding-precontract-release',action:{kind:'mutual_release'}},6,42));
+  const latest=await review(db,baseline.manifest,{...winter,watermark:6},[1,2,4,5,6]);await db.batch(latest.guards);
+  for(const [i,p,club] of [[2,proofHuman,'IT-2'],[3,proofAi,'IT-3']] as const){
+   expect(latest.players[i].current).toEqual(before.players[i].current);expect(latest.players[i].future?.id).toBe(p.successorContractId);expect(latest.players[i].future?.clubKey).toBe(club);expect(latest.players[i].future?.start).toEqual({tick:56,order:0});expect(latest.players[i].future?.end.tick).toBe(168);expect(latest.players[i].mandate).toEqual(before.players[i].mandate);
+  }
+  const sealed31=await review(db,baseline.manifest,{...winter,watermark:6},[1,2,4,5,6],{kind:'sealed',tick:31});await db.batch(sealed31.guards);for(let i=0;i<before.players.length;i++){expect(sealed31.players[i].current).toEqual(before.players[i].current);expect(sealed31.players[i].future).toEqual(before.players[i].future);expect(sealed31.players[i].mandate).toEqual(before.players[i].mandate);}
+  const signed=await rows('SELECT * FROM player_signed_contracts ORDER BY id');
+  expect(signed.filter(c=>c.id!==proofHuman.successorContractId&&c.id!==proofAi.successorContractId)).toEqual(terms);expect(signed.length).toBe(terms.length+2);
+  expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(winterWorld);
+ }
+ expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);if(!clubTransfer&&!precontract)expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
 }
