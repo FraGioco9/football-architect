@@ -178,9 +178,11 @@ it('executes authenticated financial exits in a genuinely funded opening world',
 
  // Exercise actual HTTP security boundary using the same funded world.
  const origin='http://localhost:2000',httpEnv={DB:db,PLAYER_MODE:'local',PLAYER_ORIGIN:origin};
+ // Keep the reviewed local transport name explicit and shared by all fixture requests.
+ const fixtureCookie=(token:string)=>'fa_player_local='+token;
  const post=(path:string,who:typeof president,body:unknown,key:string,csrf=who.csrfToken,requestOrigin=origin)=>
-  handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{method:'POST',headers:{Cookie:'fa_player_local='+who.token,Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
- const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
+  handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{method:'POST',headers:{Cookie:fixtureCookie(who.token),Origin:requestOrigin,'Content-Type':'application/json','X-CSRF-Token':csrf,'Idempotency-Key':key},body:JSON.stringify(body)}),httpEnv);
+ const get=(path:string,who:typeof president)=>handlePlayer(new Request(origin+'/api/account/club-roles/'+path,{headers:{Cookie:fixtureCookie(who.token)}}),httpEnv);
  const exitPath='contracts/'+replacedZero.contractId+'/dismiss',exitKey=crypto.randomUUID(),body={expectedVersion:1,confirmed:true};
  const beforeHttp=await snapshot();
  expect((await get(exitPath,president)).status).toBe(405);
@@ -341,7 +343,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const bounded=await prepareAccountRoleDeletion(db,many.actor.id,roleNow);
  expect(bounded.guards.length+bounded.effects.length).toBe(8);
  const deleteHttp=(pwd:string,csrf=many.csrfToken)=>handlePlayer(new Request(origin+'/api/account/delete',{method:'POST',
-  headers:{Cookie:'fa_player_local='+many.token,Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf},
+  headers:{Cookie:fixtureCookie(many.token),Origin:origin,'Content-Type':'application/json','X-CSRF-Token':csrf},
   body:JSON.stringify({password:pwd,confirmation:'DELETE MY ACCOUNT'})}),httpEnv);
  const manyBefore=await snapshot();
  expect((await deleteHttp('Wrong Disposable Fixture Password')).status).toBe(401);
@@ -460,7 +462,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   expect((await readClubAuthority(db,club,threshold)).authority).toMatchObject({formalCoach:coachId,coachAccount:null,coachStatus:'inactive',presidentAccount:ownerId});
   const readActivity=()=>q('SELECT last_access_at FROM account_game_activity WHERE account_id=?',coachId).first();
   const readTerm=()=>q('SELECT version,auto_renew,renewal_disabled_at,renewal_disabled_reason,closed_at,annual_salary_base FROM club_coach_contracts WHERE id=?',term).first();
-  const readAccount=(path:string,who:typeof owner)=>handlePlayer(new Request(origin+'/api/account/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
+  const readAccount=(path:string,who:typeof owner)=>handlePlayer(new Request(origin+'/api/account/'+path,{headers:{Cookie:fixtureCookie(who.token)}}),httpEnv);
   const inactive={status:'available',clubKey:club,formalCoach:true,effectiveCoach:false,coachStatus:'inactive',capabilities:[]};
   const untouched=await snapshot(),termBefore=await readTerm();
   for(const path of ['session','permissions']){
