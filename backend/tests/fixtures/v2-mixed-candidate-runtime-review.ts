@@ -18,10 +18,11 @@ import {createOrderedCheckpointReviewSession as checkpointSession} from '../../s
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
 import {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
+import {createReviewReconciler} from './ordered-checkpoint-reconciliation.ts';
 import {buildOrderedPlayerIndex,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
 import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false,reconcileProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -85,8 +86,10 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const durableFacts=()=>Promise.all(['artifact','proof','completion','head'].map(t=>rows('SELECT * FROM review_cp_'+t+' ORDER BY 1,2')));
  let trustTip:ReviewTrustTip|null=null;
  const trust=trustProbe?await createReviewTrustRegistry(gen,baseline.digest):null;
+ const reconciler=reconcileProbe&&trust&&durable?createReviewReconciler(db,baseline.manifest,trust,durable.publish):null;
+ const publisher=reconciler?.publish??durable?.publish;
  const recoverTrusted=async()=>{if(!trust)throw Error('trust fixture disabled');const records=trust.read(),tips=await trust.verifyCurrent(records);const result=await recoverDurableCheckpoint(db,tips[tips.length-1],tips);await trust.verifyCurrent(records);return result;};
- let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
+ let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',publisher):null;
  const checkpointAt=async(s:typeof scope)=>{
   const session=checkpoints;
   if(!session)throw Error('checkpoint fixture disabled');
@@ -127,6 +130,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    const stored=await durableFacts();durable.injectFailure(true);
    try{await reject(()=>session.accept(preview));}finally{durable.injectFailure(false);}
    expect(await durableFacts()).toEqual(stored);expect(session.current()).toEqual(prior);
+   if(reconciler){const intent=reconciler.pending(),records=trust!.read();expect(intent?.tip.digest).toBe(preview.digest);await reject(()=>reconciler.reconcile());expect(reconciler.pending()).toEqual(intent);expect(trust!.read()).toEqual(records);}
   }
   const beforeAccept=checkpointProfile.snapshot();
   const accepted=await session.accept(preview);expect(accepted.digest).toBe(preview.digest);
@@ -176,7 +180,24 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
       const expected=previousRecords.length?await canonicalHash(previousRecords[previousRecords.length-1]):baseline.digest;
       await reject(()=>trust.advance(expected,{...nextTip,sequence:n+1},accepted.checkpoint.previousDigest));
       await reject(()=>trust.advance('f'.repeat(64),nextTip,accepted.checkpoint.previousDigest));
-      const signed=await trust.advance(expected,nextTip,accepted.checkpoint.previousDigest);
+      let signed;
+      if(reconciler){
+       const intent=reconciler.pending();expect(intent?.tip).toEqual(nextTip);
+       // Failed publication and lost response are modeled by a fresh
+       // recovery invocation using only the independently retained intent.
+       // Corrupt the pending target's stored proof and reject before signing.
+       const saved=await db.prepare('SELECT proof_json FROM review_cp_proof WHERE generation=? AND sequence=? AND player_id=1').bind(gen,n).first<{proof_json:string}>();
+       const trigger=await db.prepare("SELECT sql FROM sqlite_master WHERE name='review_cp_proof_no_update'").first<{sql:string}>();
+       if(!saved||!trigger)throw Error('missing review proof');
+       const replace=async(value:string)=>db.batch([db.prepare('DROP TRIGGER review_cp_proof_no_update'),db.prepare('UPDATE review_cp_proof SET proof_json=? WHERE generation=? AND sequence=? AND player_id=1').bind(value,gen,n),db.prepare(trigger.sql)]);
+       const bad=JSON.parse(saved.proof_json) as PlayerIndexProof;
+       await replace(JSON.stringify({...bad,siblings:['f'.repeat(64)]}));
+       try{await reject(()=>reconciler.reconcile());expect(trust.read()).toEqual(previousRecords);expect(reconciler.pending()).toEqual(intent);}finally{await replace(saved.proof_json);}
+       signed=await reconciler.reconcile();expect(reconciler.pending()).toBeNull();
+       expect(await reconciler.reconcile()).toEqual(signed); // lost ack retry
+       expect(await durableFacts()).toEqual(stored);
+       console.log('PC_F1_CHECKPOINT_RECONCILE '+JSON.stringify({sequence:n,rollback:'hold',corruptPending:'hold',reconciled:'pass',retry:'idempotent'}));
+      }else signed=await trust.advance(expected,nextTip,accepted.checkpoint.previousDigest);
       await reject(()=>trust.advance(expected,nextTip,accepted.checkpoint.previousDigest));
       const records=trust.read();expect(records.length).toBe(n);expect(records[n-1]).toEqual(signed);
       if(previousRecords.length)await reject(()=>trust.verifyCurrent(previousRecords));
@@ -191,7 +212,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
      expect(recovered.proofs.length).toBe(2);
      // New producer instance, no retained prefix, statements or previous
      // session cache. Authority tip is external to the disposable SQL DB.
-     const restarted=checkpointSession(checkpointProfile.db,baseline.manifest,'indexed-review',durable.publish);
+     const restarted=checkpointSession(checkpointProfile.db,baseline.manifest,'indexed-review',publisher);
      await restarted.restore(trust?recoverTrusted:()=>recoverDurableCheckpoint(db,nextTip));
      expect(restarted.current()).toEqual(accepted);expect(restarted.currentIndex()).toEqual(index);
      for(const id of [1,2])expect(await restarted.verifyPlayer(id,restarted.playerProof(id))).toEqual(await session.verifyPlayer(id,session.playerProof(id)));

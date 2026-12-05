@@ -101,6 +101,7 @@
     "backend/tests/ordered-contract-checkpoint-durable-runtime.test.ts",
     "backend/tests/ordered-contract-checkpoint-recovery-runtime.test.ts",
     "backend/tests/ordered-contract-checkpoint-trust-runtime.test.ts",
+    "backend/tests/ordered-contract-checkpoint-reconciliation-runtime.test.ts",
     "backend/tests/cloudflare-preview-delivery-runtime.test.ts"
   ]
 }
