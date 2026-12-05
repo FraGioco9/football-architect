@@ -2593,11 +2593,9 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
      }
     }
     profileContacts.set(attrs,profileContacts.get(attrs)+touches);
-    const eliteSprint=phase==='sprint'&&attrs.speed===90&&attrs.dribbling===90;
     assert.equal(samples.length,420);
     assert.ok(afterTurn>0,'every measured profile scenario regained an authenticated action in V49');
     assert.ok(peakGap<=1.35,'profile scenario exceeded the existing recovery envelope');
-    if(!eliteSprint)assert.equal(missing,0,'V49 continuous Carry regression outside elite Sprint');
     const missingIndices=samples.map((s,i)=>s.stage===null?i:-1).filter(i=>i>=0);
     const overspeed=samples.filter(s=>s.post>7.2||s.final>7.2);
     const episode=lab.snapshot().carryTurnEpisode;
@@ -2613,6 +2611,10 @@ test('#893 scoped directional Carry LAB routes custom attributes through real na
     for(const s of overspeed){const i=s.tick-samples[0].tick;for(let k=Math.max(0,i-1);k<=Math.min(samples.length-1,i+1);k++)windows.add(k);}
     for(const i of [...windows].sort((a,b)=>a-b))
      console.log('ME-893 TURN PROFILE WINDOW '+JSON.stringify({shotSide,phase,angle,speed:attrs.speed,dribbling:attrs.dribbling,...samples[i]}));
+    // V51 native matrix observed continuous Carry and no eligibility overspeed.
+    // Keep diagnostic windows above these assertions for any future failure.
+    assert.equal(missing,0,'V51 continuous Carry regression across measured profiles');
+    assert.deepEqual(overspeed.map(s=>s.tick),[],'V51 measured profile exceeded existing witnessed speed eligibility');
    }finally{lab.dispose();}
   }
  }
