@@ -114,6 +114,22 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await techniqueRow.locator('[data-progression-end]').innerText(),'62');
    assert.equal(await techniqueRow.locator('[data-progression-gain]').innerText(),'(+2)');
    assert.equal(await techniqueRow.locator('.app-progression-attribute-arrow').getAttribute('data-band'),'medium');
+   if(width>=500){
+    // The click replaced the DOM row. Real mouse movement within that same
+    // logical button (including its child nodes) must not restart inspection.
+    const row=await techniqueRow.boundingBox();assert.ok(row);
+    await page.mouse.move(row.x+row.width/2+1,row.y+row.height/2);
+    assert.equal(await plot.locator('.is-muted,.is-highlighted').count(),0,'one-pixel move after selection stays neutral');
+    await page.mouse.move(row.x+12,row.y+row.height/2);
+    assert.equal(await plot.locator('.is-muted,.is-highlighted').count(),0,'moving across row children stays neutral');
+    await passingRow.hover();
+    await page.waitForFunction(()=>document.querySelector('[data-progression-series="technique"]')?.classList.contains('is-muted'));
+    await techniqueRow.hover();
+    await page.waitForFunction(()=>document.querySelector('[data-progression-series="passing"]')?.classList.contains('is-muted'));
+    assert.equal(await plot.locator('[data-progression-series="technique"].is-highlighted').count(),1,'re-entry restores hover');
+    await techniqueRow.locator('xpath=..').locator('.app-progression-group-toggle').hover();
+    assert.equal(await plot.locator('.is-muted,.is-highlighted').count(),0,'exit clears inspection');
+   }
    const chip=panel.locator('[data-progression-legend-key="passing"]');
    const techniqueSeries=plot.locator('[data-progression-series="technique"]');
    const expectMuted=async muted=>{

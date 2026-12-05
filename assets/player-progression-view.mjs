@@ -222,10 +222,24 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
  // Keep inspection intent separate from the current SVG nodes. A resize
  // replaces those nodes; unrelated pointerleave must not clear keyboard focus.
  let restoringFocus=false,focusedHighlight=null,hoveredHighlight=null;
+ // Selection rebuilds the attribute buttons. Keep the suppression on the
+ // logical row, not its replaced DOM node, until the mouse actually exits.
+ let suppressedAttribute=null;
+ document.addEventListener('pointermove',e=>{
+  if(suppressedAttribute===null||!moved(e))return;
+  const row=e.target.closest?.('[data-progression-attribute]');
+  if(!row||!host.contains(row)||row.getAttribute('data-progression-attribute')!==suppressedAttribute)suppressedAttribute=null;
+ },{capture:true,signal});
+ document.documentElement.addEventListener('pointerleave',e=>{
+  if(e.pointerType==='mouse'&&e.isTrusted)suppressedAttribute=null;
+ },{signal});
  function syncHighlight(){highlight((hoveredHighlight??focusedHighlight)?.key??null);}
  function bindHighlight(b,key){
   const owner={node:b,key};
-  const hover=e=>{if(moved(e)){hoveredHighlight=owner;syncHighlight();}};
+  const hover=e=>{
+   if(suppressedAttribute!==null&&b.getAttribute('data-progression-attribute')===suppressedAttribute)return;
+   if(moved(e)){hoveredHighlight=owner;syncHighlight();}
+  };
   b.addEventListener('pointerenter',hover);b.addEventListener('pointermove',hover);
   b.addEventListener('pointerleave',()=>{if(hoveredHighlight===owner){hoveredHighlight=null;syncHighlight();}});
   b.addEventListener('focus',()=>{if(!restoringFocus){focusedHighlight=owner;hoveredHighlight=null;syncHighlight();}});
@@ -382,7 +396,10 @@ export function createProgressionChartView({host,locale=()=> 'en',attributeLabel
     {class:'app-progression-group-toggle','data-progression-group':group,'aria-pressed':keys.every(k=>selected.includes(k))?'true':keys.some(k=>selected.includes(k))?'mixed':'false'});
    head.disabled=loading;
    col.append(head,...keys.map(key=>{
-    const checked=selected.includes(key),b=button('',()=>change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection'),
+    const checked=selected.includes(key),b=button('',e=>{
+     if(!checked&&e.detail>0&&(!e.pointerType||e.pointerType==='mouse'))suppressedAttribute=key;
+     change(toggleProgressionAttribute(data.state,key,data.keyAttributes),'selection');
+    },
      {class:'app-progression-attribute','aria-pressed':String(checked),'data-progression-attribute':key});
     b.disabled=loading;
     b.append(swatch(key),node('span',{class:'app-progression-attribute-name'},attributeLabel(key)));
