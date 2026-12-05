@@ -6,7 +6,7 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview} from './v3-writer-review.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false){
+ if(freeAgent&&!transfer)throw Error('free agent requires transfer fixture');
  if(transfer&&!mixed)throw Error('transfer requires mixed fixture');
  const offset=mixed?1:0;
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
@@ -25,9 +26,10 @@ export async function runV3WriterReview(mixed:boolean,transfer=false){
  const batch=crypto.randomUUID(),agent=crypto.randomUUID(),now=1800000000,h='a'.repeat(64);
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
  const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
- await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',?,'fixture','committed',?,?,?)",batch,gen,mixed?2:1,now,now+3600,now);
+ await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',?,'fixture','committed',?,?,?)",batch,gen,freeAgent?3:mixed?2:1,now,now+3600,now);
  await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(1,?,?,0,?,?)',batch,gen,JSON.stringify({id:1,age:22,retirement_age:40,career_status:'active'}),now);
  if(mixed)await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(2,?,?,0,?,?)',batch,gen,JSON.stringify({id:2,age:22,retirement_age:40,career_status:'active'}),now);
+ if(freeAgent)await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(3,?,?,0,?,?)',batch,gen,JSON.stringify({id:3,age:22,retirement_age:40,career_status:'active'}),now);
  await run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,'review-v3-baseline')",gen,now*1000);
  await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",agent,agent+'@example.invalid','fixture',now,now,now);
  if(!mixed)await run("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(1,?,?,0,?,'review-v3-mandate')",gen,agent,now*1000);
@@ -86,7 +88,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false){
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -203,6 +205,40 @@ export async function runV3WriterReview(mixed:boolean,transfer=false){
    expect(renewed.future?.id).toBe(old+3);expect(renewed.mandate?.id).toBe(e.acquiredMandateId);await db.batch(renewed.guards);
    await db.batch((await verifyV2(db,gen,1)).guards);await db.batch((await verifyV2(db,gen,7)).guards);
    expect((await read(db,gen,2)).receipt).toEqual(first);
+   if(freeAgent){
+    if(!proof.acquiredMandateId)throw Error('missing human mandate');
+    const before=await facts();
+    const make=async(playerId:number,order:number,mandateId:number|null)=>{
+     const ai=mandateId===null?125:null,terms={clubKey:'IT-2',durationSeasons:1,annualSalaryCc:ai??100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:ai};
+     const q={generation:gen,playerId,operationKey:'mixed-free-'+order,consentDigest:h,action:{kind:'free_agent_sign' as const,terms}};
+     const hash=await canonicalHash(['contract-structural-request-v2',q]);
+     const r={schema:'contract-facts-v2',generation:gen,playerId,kind:'free_agent_sign',operationOrder:order,observedTick:0,worldRevision:2,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[playerId,terms.clubKey,1,0,1,56,terms.annualSalaryCc,40,100,200,terms.policyVersion,mandateId,ai],newMandate:null,signingKey:'pc-clock:'+gen+':'+order+':term',acquisitionKey:null};
+     const insert=async(mode='',result:unknown=r)=>db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,order,q.operationKey,hash,0,2,now*1000+order,r.kind,JSON.stringify(result),await canonicalHash(result));
+     return {r,q,insert};
+    };
+    const human=await make(2,9,proof.acquiredMandateId);
+    for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+     const invalid=[...human.r.newTerm];invalid[11]=e.acquiredMandateId;
+     await reject(async()=>db.batch([await human.insert(mode,{...human.r,newTerm:invalid})]));
+     await reject(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),await human.insert(mode)]));
+    }
+    await reject(async()=>db.batch([db.prepare("CREATE TRIGGER review_free_agent_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'first signing fault'); END"),await human.insert()]));
+    await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(async()=>db.batch([await human.insert()]));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+    expect(await facts()).toEqual(before);
+    await db.batch([await human.insert()]);
+    const hp=await verifyV2(db,gen,9);expect(hp.receipt).toEqual(human.r);await db.batch(hp.guards);
+    const ai=await make(3,10,null);await db.batch([await ai.insert()]);
+    const ap=await verifyV2(db,gen,10);expect(ap.receipt).toEqual(ai.r);await db.batch(ap.guards);
+    const both=await prefix(db,{...scope,watermark:10});
+    for(const [id,p] of [[2,hp],[3,ap]] as const){
+     const latest=await history(db,both,id);expect(latest.current).toBeNull();expect(latest.future?.id).toBe(p.successorContractId);expect(latest.future?.start).toEqual({tick:1,order:0});await db.batch(latest.guards);
+     const sealed=await history(db,both,id,{kind:'sealed',tick:0});expect(sealed.future).toBeNull();await db.batch(sealed.guards);
+    }
+    for(const q of [human.q,ai.q]){const replay=await prepareV2(db,q,now*1000+11);expect(replay.kind).toBe('replay');await db.batch(replay.statements);}
+    const duplicate=await make(2,11,proof.acquiredMandateId);await reject(async()=>db.batch([await duplicate.insert()]));
+    const wrongAI=await make(2,11,null);await reject(async()=>db.batch([await wrongAI.insert()]));
+    for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await reject(async()=>db.batch([await ai.insert(mode)]));
+   }
   }
  }
  expect(await rows('SELECT * FROM player_signed_contracts WHERE id=?',old)).toEqual(original);

@@ -183,3 +183,76 @@ export function boundedMixedMandateTransferReview(){
  'DROP TRIGGER player_agent_mandates_clock_hold_update',
  ...common];
 }
+
+// Disposable increment: first-ever signing of a free agent (human or AI).
+// Re-signing after a historical term, other closures, legacy routing and
+// commercial authority remain HOLD. No deployed trigger changes.
+export function boundedMixedFreeAgentReview(){
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('free-agent review SQL anchor '+a);return s.replace(a,b)};
+ const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+ const sign=v2+" AND NEW.kind='free_agent_sign'";
+ const oldHistory="o.kind IN ('mandate_acquire','mandate_transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const history="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const isSign="o.kind='free_agent_sign' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const signPair=`EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isSign})`;
+ const nt=(i:number)=>p('newTerm['+i+']'),rt=(i:number)=>read('newTerm['+i+']');
+ const columns=['player_id','club_key','start_tick','clock_start_order','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc'];
+ const termMatch=(alias:string)=>columns.map((col,i)=>alias+'.'+col+' IS '+rt(i)).join(' AND ');
+ const source=`SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.world_generation AND o.operation_order=NEW.clock_signed_order AND ${isSign}
+ AND ${termMatch('NEW')} AND NEW.signed_at_ms=o.recorded_at_ms AND NEW.signing_key=${read('signingKey')}
+ AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions c WHERE c.generation=o.generation AND c.operation_order=o.operation_order)`;
+ const pairInvalid=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_signed_order=NEW.operation_order)<>1
+ OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_signed_order
+ WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isSign} AND ${termMatch('c')} AND c.signing_key=${read('signingKey')} AND c.signed_at_ms=o.recorded_at_ms AND c.closed_tick IS NULL AND c.clock_end_kind IS NULL)
+ OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_end_event_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=NEW.generation AND x.event_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND (m.clock_start_order=NEW.operation_order OR m.clock_end_event_order=NEW.operation_order))`;
+ const common=boundedMixedMandateTransferReview().map(s=>{
+  if(s.startsWith('CREATE TRIGGER review_v3_receipt_admission ')||s.startsWith('CREATE TRIGGER review_mixed_v2_admission '))s=exact(s,oldHistory,history);
+  if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,"NEW.kind IN ('mandate_acquire','mandate_transfer')","NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign')");
+  if(s.startsWith('CREATE TRIGGER review_mixed_v2_admission ')||s.startsWith('CREATE TRIGGER review_mixed_v2_writer '))return exact(s,'WHEN '+v2+' BEGIN','WHEN '+v2+" AND NEW.kind IN ('mandate_acquire','mandate_transfer') BEGIN");
+  if(s.startsWith('CREATE TRIGGER review_v3_signature_insert ')){
+   s=exact(s,'OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o','OR (NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o');
+   return exact(s,'AND NEW.ai_demand_cc IS NULL);','AND NEW.ai_demand_cc IS NULL) AND NOT EXISTS('+source+'));');
+  }
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_')){
+   const marker='OR (CASE WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o';
+   return exact(s,marker,'OR (CASE WHEN '+signPair+' THEN ('+pairInvalid+') WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o');
+  }
+  return s;
+ });
+ const country=`substr(${nt(1)},1,instr(${nt(1)},'-')-1)`,number=`substr(${nt(1)},instr(${nt(1)},'-')+1)`;
+ const activeMandate=`m.world_generation=NEW.generation AND m.player_id=${p('playerId')} AND m.end_tick IS NULL AND m.clock_end_kind IS NULL AND (m.start_tick,m.clock_start_order)<(NEW.observed_tick,NEW.operation_order)`;
+ return [...common,
+ `CREATE TRIGGER review_mixed_free_agent_admission BEFORE INSERT ON player_contract_clock_operations WHEN ${sign} BEGIN
+ SELECT RAISE(ABORT,'mixed V2 first signing admission') WHERE
+ ${p('kind')} IS NOT NEW.kind OR ${p('generation')} IS NOT NEW.generation OR ${p('operationOrder')} IS NOT NEW.operation_order OR ${p('observedTick')} IS NOT NEW.observed_tick OR ${p('worldRevision')} IS NOT NEW.world_revision
+ OR (SELECT COUNT(*) FROM json_each(NEW.result_json))<>16 OR json_type(NEW.result_json,'$.playerId') IS NOT 'integer' OR ${p('playerId')}<1
+ OR json_type(NEW.result_json,'$.consentDigest') IS NOT 'text' OR length(${p('consentDigest')})<>64 OR ${p('consentDigest')} GLOB '*[^0-9a-f]*'
+ OR ${['oldContractId','oldMandateId','termClosure','mandateClosure','newMandate','acquisitionKey'].map(k=>"json_type(NEW.result_json,'$."+k+"') IS NOT 'null'").join(' OR ')}
+ OR json_type(NEW.result_json,'$.newTerm') IS NOT 'array' OR json_array_length(${p('newTerm')})<>13
+ OR ${[0,2,3,4,5,6,7,8,9].map(i=>"json_type(NEW.result_json,'$.newTerm["+i+"]') IS NOT 'integer'").join(' OR ')}
+ OR ${nt(0)} IS NOT ${p('playerId')} OR json_type(NEW.result_json,'$.newTerm[1]') IS NOT 'text'
+ OR ${country} NOT IN ('IT','ENG','ES','DE','FR','PT','NL','BR') OR CAST(${number} AS INTEGER) NOT BETWEEN 1 AND 40 OR CAST(CAST(${number} AS INTEGER) AS TEXT) IS NOT ${number}
+ OR ${nt(2)} IS NOT NEW.observed_tick+1 OR ${nt(3)} IS NOT 0 OR ${nt(4)} NOT BETWEEN 1 AND 3 OR ${nt(5)} IS NOT ((${nt(2)}/56)+${nt(4)})*56
+ OR ${nt(7)} NOT IN (20,40) OR ${nt(8)}<${nt(7)} OR ${nt(9)} IS NOT 2*${nt(8)} OR ${nt(9)}>1000000000000 OR ${nt(6)} NOT BETWEEN ${nt(7)} AND ${nt(9)}
+ OR ${nt(10)} IS NOT 'contract-draft-v1' OR ${p('signingKey')} IS NOT ('pc-clock:'||NEW.generation||':'||NEW.operation_order||':term')
+ OR NOT ((json_type(NEW.result_json,'$.newTerm[11]') IS 'null' AND json_type(NEW.result_json,'$.newTerm[12]') IS 'integer' AND ${nt(12)}=${nt(6)} AND ${nt(12)}=(5*${nt(8)}+3)/4
+ AND NOT EXISTS(SELECT 1 FROM player_agent_mandates m WHERE ${activeMandate}))
+ OR (json_type(NEW.result_json,'$.newTerm[11]') IS 'integer' AND json_type(NEW.result_json,'$.newTerm[12]') IS 'null'
+ AND EXISTS(SELECT 1 FROM player_agent_mandates m JOIN player_accounts a ON a.id=m.account_id WHERE ${activeMandate} AND m.id=${nt(11)} AND a.status='active' AND a.email_verified_at IS NOT NULL)))
+ OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})
+ OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=NEW.operation_key OR o.operation_order=NEW.operation_order OR NOT ((${history}) OR json_extract(o.result_json,'$.schema') IS 'contract-renewal-facts-v3')))
+ OR NEW.operation_order IS NOT (SELECT COALESCE(MAX(operation_order),0)+1 FROM player_contract_clock_operations WHERE generation=NEW.generation) OR NEW.operation_order>128
+ OR NOT EXISTS(SELECT 1 FROM world_state w JOIN player_contract_clock_epochs e ON e.generation=w.generation WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.world_revision AND w.phase='active' AND w.day BETWEEN 1 AND 55 AND NEW.observed_tick=(w.season_number-1)*56+w.day-1 AND NEW.observed_tick>=e.first_tick
+ AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND (d.phase<>'Completed' OR (d.season=w.season_number AND d.day=w.day+1))))
+ OR NOT EXISTS(SELECT 1 FROM generated_players g WHERE g.world_generation=NEW.generation AND g.id=${p('playerId')} AND json_extract(g.payload_json,'$.career_status')='active');
+ END`,
+ `CREATE TRIGGER review_mixed_free_agent_writer AFTER INSERT ON player_contract_clock_operations WHEN ${sign} BEGIN
+ INSERT INTO player_signed_contracts(${columns.join(',')},world_generation,signed_at_ms,signing_key,clock_signed_order)
+ VALUES(${columns.map((_,i)=>nt(i)).join(',')},NEW.generation,NEW.recorded_at_ms,${p('signingKey')},NEW.operation_order);
+ INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+ INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+ END`];
+}
