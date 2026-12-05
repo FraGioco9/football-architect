@@ -361,3 +361,48 @@ test('ME02-A1 ledger contract: unresolved boundary never grants a restart; termi
   assert.deepEqual(ledger.snapshot(),full);
  }
 });
+
+ // ME02-A2 P1: synthetic ledger contract, not a physical kickoff witness.
+test('ME02-A2 opening ledger requires distinct zero-played-tick placement and authenticated take',()=>{
+ const centre=a1Point(0),ledger=createBasicMatchTimelineB06({b06bRealHalftimePause:true,nativeHalfTicks:120,nativeOpeningRequired:true});
+ assert.throws(()=>createBasicMatchTimelineB06({nativeOpeningRequired:true}),/opening requires/);
+ assert.equal(a1Ledger().recordNativeOpeningPlacement,undefined);
+ ledger.observe(a1Observation(0,centre));
+ const before=ledger.snapshot();
+ assert.throws(()=>ledger.observe(a1Observation(1,centre)),/opening placement required/);
+ assert.deepEqual(ledger.snapshot(),before);
+ const placement=Object.freeze({tick:0,playedTicks:0,periodRestart:'opening',kind:'kickoff',assignedTeam:'home',takerId:'home-10',
+  sourceEventTick:null,attackPolarity:1,originalRapierBallRepositioned:true,sameOriginalRapierWorld:true,deadBallPlacementOnly:true,
+  realShoeContact:false,playerTeleports:false,officialMatchResult:null,ball:a1Ball(centre)});
+ for(const invalid of [{playedTicks:1},{physicsTick:1},{placement:{...placement,assignedTeam:'away'}},
+  {placement:{...placement,sourceEventTick:0}},{placement:{...placement,playerTeleports:true}},
+  {placement:{...placement,ball:a1Ball(a1Point(1))}}]){
+  assert.throws(()=>ledger.recordNativeOpeningPlacement({physicsTick:0,playedTicks:0,placement,...invalid}),/opening placement/);
+  assert.deepEqual(ledger.snapshot(),before);
+ }
+ const placed=ledger.recordNativeOpeningPlacement({physicsTick:0,playedTicks:0,placement});
+ assert.equal(placed.nativeOpeningPlacement,placement);assert.equal(placed.nativeOpeningAwaitingTake,true);
+ assert.equal(placed.openingKickoffVerified,false);assert.equal(placed.lastNativeBoundaryEvent,null);
+ assert.throws(()=>ledger.recordNativeOpeningPlacement({physicsTick:0,playedTicks:0,placement}),/opening placement/);
+ ledger.observe(a1Observation(1,centre));
+ const pending=ledger.snapshot();
+ const take=Object.freeze({tick:1,playedTicks:0,periodRestart:'opening',sourceEventTick:null,type:'kickoff',actorId:'home-10',team:'home',
+  attackPolarity:1,formationReady:true,impulseNs:{x:.65,y:0,z:.04},originalNativeShoeStart:true,currentRapierContactManifold:true,
+  physicalImpulseApplied:true,sameOriginalRapierWorld:true,officialMatchResult:null,officialPossession:false});
+ const foot={tick:1,started:['home-10'],active:['home-10']};
+ const solver={version:FOOT_SOLVER_EVIDENCE_VERSION,tick:1,pairs:[{id:'home-10',beganThisTick:true,collisionActive:true,manifolds:[{geometricContacts:1}]}]};
+ for(const invalid of [{playedTicks:1},{physicsTick:0},{take:{...take,formationReady:false}},{take:{...take,sourceEventTick:0}},
+  {take:{...take,impulseNs:{x:-1,y:0,z:0}}},{take:{...take,actorId:'away-10'}},{take:{...take,physicalImpulseApplied:false}},
+  {foot:{...foot,started:['home-10','away-10']}},{solver:{...solver,tick:0}},{solver:{...solver,pairs:[]}}]){
+  assert.throws(()=>ledger.recordNativeOpeningTake({physicsTick:1,playedTicks:0,take,foot,solver,...invalid}),/opening kickoff/);
+  assert.deepEqual(ledger.snapshot(),pending);
+ }
+ const taken=ledger.recordNativeOpeningTake({physicsTick:1,playedTicks:0,take,foot,solver});
+ assert.equal(taken.nativeOpeningTake,take);assert.equal(taken.nativeOpeningAwaitingTake,false);assert.equal(taken.openingKickoffVerified,true);
+ assert.deepEqual(taken.matchEvents.map(x=>[x.type,x.tick,x.playedTicks]),[['opening-placement',0,0],['opening-physical-kickoff',1,0]]);
+ assert.deepEqual(taken.provisionalScore,{home:0,away:0});assert.equal(taken.officialMatchResult,null);
+ assert.throws(()=>ledger.recordNativeOpeningTake({physicsTick:1,playedTicks:0,take,foot,solver}),/opening kickoff/);
+ assert.deepEqual(ledger.snapshot(),taken);
+ ledger.observe(a1Observation(2,centre));
+ assert.equal(ledger.snapshot().openingKickoffVerified,true);
+});
