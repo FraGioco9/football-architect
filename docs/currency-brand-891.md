@@ -1,5 +1,7 @@
 # #891 — Conductor Credits currency contract (Draft/HOLD)
 
+> **Current request contract (5 December 2026).** The [API cleanup](architecture/api-cleanup-01.md#a01--intervention-log) retired the optional currency query selector described below. Use the canonical URL without that selector. The response version marker and Player Detail denomination header still apply. The December 1 text records the original cutover.
+
 ## Current task-branch contract — 1 December 2026
 
 On task-branch baseline `692266c`, the sole public currency is **Conductor Credits ($CC)**. This is implemented source, not a deployment or final certification. The owner has rejected a legacy API compatibility window. Unmarked monetary requests and requests with the optional current `denomination=cc2` marker use the same public CC projection; obsolete monetary markers and sort keys are rejected. The response marker is `ccDenomination: "cc-denomination-v2"`; Player Detail retains its three-field body and uses `X-FA-CC-Denomination`. The current public monetary keys and their explicit conversions are owned by [cc-read-projection.mjs](../backend/src/cc-read-projection.mjs). No alternative unscaled public monetary response is supported.
