@@ -1,5 +1,5 @@
 import {createNativeCarryContactObserver} from './native-carry-contact-events.mjs';
-import {attackDirection,nativeHalfFormationReady} from './match-directions.mjs';
+import {attackDirection,nativeHalfFormationReady,nativeOpeningFormationReady} from './match-directions.mjs';
 import {createNativeRestartMask,nativeRestartAllowed,planNativeGroundRestartImpulse,nativeGroundRestartContactReady} from './native-restart-policy.mjs';
 // ME-01: isolated, deterministic 3D physics core. No browser, HTTP, D1 or football-world dependencies.
 import {speedDependentDragCd} from './aerodynamics.mjs';
@@ -150,6 +150,7 @@ export function createEngine(RAPIER, input = {}, {
   diagnosticSmallSidedBodyGuardEnabled = false,
   diagnosticCollectiveActions = false,
   diagnosticNativeHalfTicks = null,
+  diagnosticNativeOpeningRequired = false,
   diagnosticNativeAerialEnabled = false,
   diagnosticKeeperSingleShot = false,
   diagnosticDirectedDribble = false,
@@ -290,6 +291,8 @@ export function createEngine(RAPIER, input = {}, {
   if(diagnosticNativeHalfTicks!==null&&(!Number.isSafeInteger(diagnosticNativeHalfTicks)||diagnosticNativeHalfTicks<120||
      diagnosticNativeHalfTicks>162000||diagnosticSmallSidedSituation!=='full-field-native'||!diagnosticCollectiveActions))
    throw new TypeError('Native match half requires guarded full-field physical clock');
+  if(typeof diagnosticNativeOpeningRequired!=='boolean'||diagnosticNativeOpeningRequired&&diagnosticNativeHalfTicks===null)
+   throw new TypeError('Native opening requires guarded full-field period clock');
   if(typeof diagnosticDirectedDribble!=='boolean'||(diagnosticDirectedDribble&&
      (diagnosticSmallSidedSituation!=='dribble-1v1'||!diagnosticSmallSidedBodyGuardEnabled)))
    throw new TypeError('Directed dribble requires original guarded 1v1');
@@ -855,7 +858,7 @@ export function createEngine(RAPIER, input = {}, {
   const nativeMatchReferee=smallSided?.fullField&&diagnosticCollectiveActions?createBasicMatchRefereeB05({allowedFundamentals:nativeFundamentals}):null;
   const restartMask=createNativeRestartMask({fullField:!!nativeMatchReferee,boundaryEnabled:diagnosticBasicRestartEnabled,boundaryType:diagnosticBasicRestartSource,kickoffEnabled:diagnosticB06bHalftimeTick!==null});
   let nativeRestartPending=null,nativeRestartTake=null,nativeMatchFrame=null,nativeThrowHands=null;
-  let nativePlayedTicks=0,nativeHalfPlacement=null,nativeHalfTake=null,nativeAttackPolarity=1;
+  let nativePlayedTicks=0,nativeOpeningPlacement=null,nativeOpeningTake=null,nativeHalfPlacement=null,nativeHalfTake=null,nativeAttackPolarity=1;
   let b06bOpeningKickoff=null,b06bHalftimePlacement=null,b06bKickoff=null;
   let b06bGoalPending=null,b06bGoalLastTick=-1,b06bGoalPausedTicks=0;
   let b05bOutboundAction=null,b05bTake=null,b05bRestartTicket=null;
@@ -923,6 +926,8 @@ export function createEngine(RAPIER, input = {}, {
      throw new TypeError('Native movement and core attack directions must agree');
     if(restarting?restartPlacement!==nativeRestartPending:restartPlacement!==null)
      throw new Error('Native dead ball placed; authenticated restart take required');
+    if(diagnosticNativeOpeningRequired&&!nativeOpeningTake&&!restarting)
+     throw new Error('Native opening live gate requires authenticated kickoff');
     if(diagnosticNativeHalfTicks!==null&&!restarting&&(
      nativePlayedTicks>=2*diagnosticNativeHalfTicks||
      nativePlayedTicks===diagnosticNativeHalfTicks&&!nativeHalfTake&&
@@ -1124,16 +1129,18 @@ export function createEngine(RAPIER, input = {}, {
        body.resetForces(true);body.resetTorques(true);
       }
      }else if(exclusive&&!otherBody&&Math.hypot(p.x-at.x,p.y-at.y)<=0.65&&Math.abs(p.z-BALL_RADIUS)<=0.35&&
-       (placement.periodRestart!=='second-half'||playerFrame.nativeHalfFormationPhase==='ready'&&nativeHalfFormationReady(playerFrame.players))){
+       (placement.periodRestart!=='second-half'||playerFrame.nativeHalfFormationPhase==='ready'&&nativeHalfFormationReady(playerFrame.players))&&
+       (placement.periodRestart!=='opening'||nativeOpeningFormationReady(playerFrame.players))){
       const impulse=planNativeGroundRestartImpulse({mask:restartMask,kind:placement.kind,team:placement.assignedTeam,spot:at,attackPolarity:nativeAttackPolarity});
       if(!impulse)throw new TypeError('Native restart impulse not permitted');
       body.applyImpulse(impulse,true);
       nativeRestartTake=Object.freeze({tick,type:placement.kind,team:placement.assignedTeam,actorId:id,
        sourceEventTick:placement.sourceEventTick,impulseNs:impulse,singleOriginalRapierBall:true,
-       ...(placement.periodRestart==='second-half'?{periodRestart:'second-half',playedTicks:nativePlayedTicks,attackPolarity:nativeAttackPolarity,formationReady:true}:{}),
+       ...(placement.periodRestart?{periodRestart:placement.periodRestart,playedTicks:nativePlayedTicks,attackPolarity:nativeAttackPolarity,formationReady:true}:{}),
        sameOriginalRapierWorld:true,physicalImpulseApplied:true,originalNativeShoeStart:true,
        currentRapierContactManifold:true,provisionalHandReleaseWithoutHandCollider:false,
        officialMatchAction:false,officialPossession:false,officialMatchResult:null,ball:snapshot().ball});
+      if(placement.periodRestart==='opening')nativeOpeningTake=nativeRestartTake;
       if(placement.periodRestart==='second-half')nativeHalfTake=nativeRestartTake;
       nativeRestartPending=null;
      }else{
@@ -1283,12 +1290,30 @@ export function createEngine(RAPIER, input = {}, {
    carryContactObserver?.clear();
    curledShotFlight=false;
   }
+  // Original tick-zero centre placement; the common physical executor
+  // owns approach and take. There is no prior live state to clear at tick zero.
+  function placeNativeOpening(){
+   if(disposed||!diagnosticNativeOpeningRequired||!nativeRestartAllowed(restartMask,'kickoff')||
+      tick!==0||nativePlayedTicks!==0||nativeOpeningPlacement||nativeRestartPending||
+      nativeAttackPolarity!==1||nativeMatchReferee.snapshot().lastEvent)
+    throw new TypeError('Native opening placement requires original tick zero');
+   const at=Object.freeze({x:0,y:0,z:BALL_RADIUS});
+   body.setTranslation(at,true);body.setLinvel({x:0,y:0,z:0},true);body.setAngvel({x:0,y:0,z:0},true);
+   body.resetForces(true);body.resetTorques(true);
+   const placement=Object.freeze({tick,kind:'kickoff',periodRestart:'opening',playedTicks:0,
+    assignedTeam:'home',takerId:'home-10',spot:at,sourceEventTick:null,attackPolarity:1,
+    originalRapierBallRepositioned:true,realShoeContact:false,officialMatchResult:null,
+    sameOriginalRapierWorld:true,playerTeleports:false,deadBallPlacementOnly:true,ball:snapshot().ball});
+   nativeMatchReferee.clearTouchForOpening(tick,placement.ball.position);
+   nativeRestartPending=placement;nativeRestartTake=null;nativeOpeningPlacement=placement;
+   return placement;
+  }
   // Exact physical half boundary, not a fabricated B05 goal/out event.
   // Reuse the identical native kickoff approach/take path; switch the
   // orientation once at the cleared dead-ball period boundary.
   function placeNativeSecondHalf(){
    if(disposed||!nativeRestartAllowed(restartMask,'kickoff')||diagnosticNativeHalfTicks===null||nativePlayedTicks!==diagnosticNativeHalfTicks||
-      nativeRestartPending||nativeHalfPlacement||!nativeMatchFrame||
+      nativeRestartPending||nativeHalfPlacement||!nativeMatchFrame||diagnosticNativeOpeningRequired&&!nativeOpeningTake||
       nativeMatchReferee.snapshot().lastEvent&&!nativeMatchReferee.snapshot().restartApplied)
     throw new TypeError('Native second-half placement requires exact completed first half and no outstanding restart');
    clearNativeDeadBallState();
@@ -1559,6 +1584,7 @@ export function createEngine(RAPIER, input = {}, {
     }
   }
   return Object.freeze({scenario, ballProperties, snapshot, angularVelocity, step, dispose,
+    ...(diagnosticNativeOpeningRequired?{placeNativeOpening}:{}),
     ...(diagnosticNativeHalfTicks!==null?{placeNativeSecondHalf,
       nativePlayedTicksSnapshot:()=>nativePlayedTicks,nativeAttackPolaritySnapshot:()=>nativeAttackPolarity}:{}),
     ...(diagnosticBasicRestartEnabled||nativeMatchReferee?{applyBasicRestartAtBoundary}:{}),
