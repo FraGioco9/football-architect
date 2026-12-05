@@ -73,7 +73,7 @@ translate();
 if(!root){new MutationObserver(translate).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});return}
 const q=s=>root.querySelector(s),form=q('[data-audit-filters]'),body=q('[data-audit-rows]'),status=q('[data-audit-status]'),prev=q('[data-audit-prev]'),next=q('[data-audit-next]'),refresh=q('[data-audit-refresh]'),dialog=q('[data-audit-dialog]'),fullId=q('[data-audit-full-id]');
 const fields=['category','operation','from','to','id'];
-const skeleton=body.innerHTML,pageSize=Number(root.dataset.auditPageSize);
+const pageSize=Number(root.dataset.auditPageSize);
 let data=[],finance=false,authorized=false,stack=[null],nextCursor=null,total=null,request=null,ticket=0,state='checking',busy=false,active=new URLSearchParams(location.search);
 const field=k=>form.elements.namedItem(k);
 const mountDropdown=window.fcAdminDropdowns?.(window,'admin-audit');
@@ -90,7 +90,7 @@ table.addEventListener('scroll',syncScrollHints,{passive:true});
 if(window.ResizeObserver){const observer=new ResizeObserver(syncScrollHints);observer.observe(table);observer.observe(table.querySelector('table'))}
 syncScrollHints();
 const syncDropdowns=()=>dropdowns.forEach(update=>update());
-const setStatus=k=>{state=k;status.textContent=tr(k);status.removeAttribute('data-audit-copy')};
+const setStatus=k=>{state=k;status.textContent=k==='checking'?'':tr(k);status.removeAttribute('data-audit-copy')};
 const option=(value,label)=>{const n=doc.createElement('option');n.value=value;n.textContent=label;return n};
 function options(selected=field('operation').value,cat=field('category').value){
  const f=field('operation');f.replaceChildren(option('',tr('allOperations')));
@@ -142,7 +142,7 @@ function query(cursor){
 async function load(reset=false){
  if(reset)stack=[null];
  request?.abort();request=new AbortController();const current=++ticket;
- const knownTotal=reset?null:total;clear();total=knownTotal;busy=true;body.innerHTML=skeleton;setStatus('checking');sync();
+ const knownTotal=reset?null:total;clear();total=knownTotal;busy=true;setStatus('checking');sync();
  try{
   let params;try{params=query(stack.at(-1))}catch{if(current===ticket){clear();setStatus('invalid')}return}
   const res=await fetch('/api/admin/audit'+(params.size?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal:request.signal});

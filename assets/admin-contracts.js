@@ -127,11 +127,7 @@
   }
   function loading(){
    root.dataset.contractsState='loading';
-   if(rows.childElementCount===5&&[...rows.children].every(row=>row.classList.contains('admin-contracts-skeleton'))){rows.setAttribute('aria-busy','true');return}
-   const fragment=doc.createDocumentFragment();
-   for(let i=0;i<5;i++){const tr=doc.createElement('tr');tr.className='admin-contracts-skeleton';tr.setAttribute('aria-hidden','true');
-    for(let c=0;c<8;c++)tr.append(doc.createElement('td'));fragment.append(tr)}
-   rows.replaceChildren(fragment);rows.setAttribute('aria-busy','true');
+   rows.replaceChildren();rows.setAttribute('aria-busy','true');
   }
   const sporting=tick=>Number.isSafeInteger(tick)&&tick>=0?l('season')+(Math.floor(tick/56)+1)+' · '+l('day')+(tick%56+1):'—';
   function render(){

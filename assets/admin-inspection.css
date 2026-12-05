@@ -148,3 +148,7 @@
 .app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table]{min-width:1660px}
 .app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table] :is(th,td):first-child{width:5%}
 .app-admin-view .inspection-rehearsal-payroll table.app-players-table[data-inspection-table] :is(th,td):nth-child(2){width:4%}
+
+/* #983: read-only inspection status and unknown result rows stay silent at first paint. */
+[data-inspection-summary][data-inspection-state="checking"]{visibility:hidden}
+[data-admin-inspection][aria-busy="true"] [data-inspection-list] .inspection-skeleton{display:none!important}

@@ -85,18 +85,19 @@
   }
   return [...holders.values()];
  }
- function render({selected,historySnapshot,language='en',search='',ordinal,index}){
+ function render({selected,historySnapshot,language='en',recordPeriod='season',ordinal,index}){
   const w=words[language]||words.en,clubKey=selected.countryId+'-'+selected.clubId;
-  const params=new URLSearchParams(search),scope=['verified','all-time'].includes(params.get('scope'))?'verified':'season';
+  const scope=recordPeriod==='verified'?'verified':'season';
   const valid=historySnapshot?.source==='authoritative'&&historySnapshot.clubKey===clubKey&&
    ['complete','empty'].includes(historySnapshot.coverage)&&Array.isArray(historySnapshot.seasons)&&
    Number.isInteger(historySnapshot.world?.seasonNumber)&&historySnapshot.world.seasonNumber<=2;
   const unavailable=historySnapshot?.source==='unavailable'||historySnapshot?.source==='dev';
   const label=key=>'<span data-record-label="'+key+'">'+escape(w[key])+'</span>';
-  const controls='<div class="app-history-record-controls">'+[['season','season'],['verified','allTime']].map(([id,key])=>
-   '<button type="button" data-record-scope="'+id+'" aria-pressed="'+(scope===id)+'">'+label(key)+'</button>'
-  ).join('')+'</div>';
   const loading=!valid&&!unavailable;
+  const controls='<div class="app-history-record-controls">'+[['season','season'],['verified','allTime']].map(([id,key])=>
+   '<button type="button" data-record-scope="'+id+'" aria-pressed="'+(!loading&&scope===id)+'"'+(loading?' disabled':'')+'>'+label(key)+'</button>'
+  ).join('')+'</div>';
+  if(loading)return '<section class="club-records" data-record-period="'+scope+'" aria-busy="true">'+controls+'</section>';
   // S0-27/S0-28: collapse both verified empty inaugural record scopes.
   const world=historySnapshot?.world;
   const compactPreseason=valid&&historySnapshot.coverage==='empty'&&

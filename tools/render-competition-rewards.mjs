@@ -3,9 +3,10 @@ import {competitionRewards,REWARD_IDS,rewardTotals,placementReference,participat
 import {formatRewardBaseAmount} from '../assets/reward-cc-presentation.mjs';
 const label=(key,en)=>'<span data-app-i18n="'+key+'">'+en+'</span>';
 const amount=(v,avg=false)=>'<span data-reward-amount="'+v+'"'+(avg?' data-reward-average':'')+'>'+formatRewardBaseAmount(v,'en-GB',{average:avg})+'</span>';
+const adminPendingStatus='<p class="admin-rewards-message" role="status" aria-live="polite" data-admin-rewards-status hidden></p>';
 // Existing generated shells retain the canonical base amount in their data attribute.
 export function refreshRewardAmounts(html){
- return html.replace(/<span data-reward-amount="(\d+(?:\.\d+)?)"( data-reward-average)?>[^<]*<\/span>/g,(_,value,average)=>amount(Number(value),!!average));
+ return html.replace('<p class="admin-rewards-message" role="status" aria-live="polite" data-admin-rewards-status data-app-i18n="rewardChecking">Checking access…</p>',adminPendingStatus).replace(/<span data-reward-amount="(\d+(?:\.\d+)?)"( data-reward-average)?>[^<]*<\/span>/g,(_,value,average)=>amount(Number(value),!!average));
 }
 export function renderRewardCard(id){const r=competitionRewards(id);return r?'<small class="fc-reward-card-pool">'+amount(r.pool)+'</small>':'';}
 const row=(key,en,value)=>'<div class="fc-reward-row"><dt>'+label(key,en)+'</dt><dd>'+value+'</dd></div>';
@@ -71,5 +72,5 @@ export function renderAdminRewards(definitions,encode){
  const summary='<section class="app-panel admin-rewards-summary" aria-labelledby="admin-rewards-pool-heading"><div class="admin-rewards-summary-top">'+season+'<div class="admin-rewards-pool"><h2 id="admin-rewards-pool-heading" data-app-i18n="rewardPool">Total prize pool</h2><strong class="fc-reward-total">'+amount(t.pool)+'</strong></div></div>'+states()+'</section>';
  const schedule=creditSchedule(t);
  const distribution='<section class="admin-rewards-list" aria-labelledby="admin-rewards-distribution-heading"><h2 class="sr-only" id="admin-rewards-distribution-heading" data-app-i18n="rewardDistribution">Reward distribution</h2><div class="fc-reward-table-wrap admin-rewards-table-wrap" role="region" tabindex="0" aria-labelledby="admin-rewards-distribution-heading"><table class="fc-reward-table admin-rewards-distribution"><thead><tr><th scope="col" data-app-i18n="rewardCompetition">Competition</th><th scope="col" data-app-i18n="rewardPool">Total prize pool</th><th scope="col" data-app-i18n="rewardParticipation">Participation</th><th scope="col" data-app-i18n="rewardPoints">Points</th><th scope="col" data-app-i18n="rewardPlacementAdvancement">Placement / advancement</th></tr></thead><tbody>'+REWARD_IDS.map(id=>'<tr><th scope="row">'+encode(names.get(id)||id)+'</th>'+cells(competitionRewards(id))+'</tr>').join('')+'</tbody><tfoot><tr><th scope="row" data-app-i18n="rewardTotal">Total</th>'+cells(t)+'</tr></tfoot></table></div></section>';
- return '<section class="admin-rewards" data-admin-rewards aria-labelledby="admin-title"><p class="admin-rewards-message" role="status" aria-live="polite" data-admin-rewards-status data-app-i18n="rewardChecking">Checking access…</p><div data-admin-rewards-content hidden class="admin-rewards-content">'+summary+schedule+distribution+'</div></section>';
+ return '<section class="admin-rewards" data-admin-rewards aria-labelledby="admin-title">'+adminPendingStatus+'<div data-admin-rewards-content hidden class="admin-rewards-content">'+summary+schedule+distribution+'</div></section>';
 }

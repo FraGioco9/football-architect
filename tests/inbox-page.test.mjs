@@ -79,9 +79,9 @@ test('Inbox has a single workspace with compact aligned rows, progressive list a
  const html=readFileSync(new URL('../templates/inbox-content.html',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/inbox-page.css',import.meta.url),'utf8');
  assert.equal((html.match(/class="app-panel /g)||[]).length,1);
- assert.equal((html.match(/class="inbox-placeholder"/g)||[]).length,4);
- assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-date"/g)||[]).length,4);
- assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-time"/g)||[]).length,4);
+ assert.equal((html.match(/class="inbox-placeholder"/g)||[]).length,0);
+ assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-date"/g)||[]).length,0);
+ assert.equal((html.match(/class="app-skeleton-bar inbox-skeleton-time"/g)||[]).length,0);
  assert.equal((html.match(/class="app-players-page-button"/g)||[]).length,2);
  assert.ok(css.includes('.inbox-placeholder,.inbox-entry{display:grid;'));
  assert.ok(css.includes('min-height:56px;'));

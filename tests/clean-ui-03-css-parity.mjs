@@ -119,6 +119,10 @@ try{
       // phase can differ without changing any rendered surface.
       const elements=[...document.querySelectorAll(selector)].filter(e=>
        !e.closest('.app-competition-panel[hidden]')&&
+       // #983 intentionally removes speculative History archive geometry.
+       // Compare every real archive node; the separate held-read browser
+       // test verifies both pending scope controls and zero visible archive rows.
+       !(['.app-history-dev-archive-head','.app-history-dev-archive-club'].includes(selector)&&e.closest('[data-competition-skeleton-root^="history-"]'))&&
        !(selector==='.app-world-standing-table'&&e.closest('.app-standings-skeleton'))&&
        // The desktop table occupies zero pixels on mobile. Its temporary
        // visibility state during hydration is not observable and is verified

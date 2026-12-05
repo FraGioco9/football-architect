@@ -19,14 +19,14 @@ test('#712 parser-time and hydrated Matches retain identical table track signatu
  assert.ok(shell);
  assert.equal((shell.match(/data-player-matches-heading="/g)||[]).length,13);
  assert.equal((shell.match(/<col class="app-player-matches-col-/g)||[]).length,13);
- assert.equal((shell.match(/data-player-matches-loading/g)||[]).length,5);
- assert.equal((shell.match(/app-player-matches-value/g)||[]).length,65);
+ assert.equal((shell.match(/data-player-matches-loading/g)||[]).length,0);
+ assert.equal((shell.match(/app-player-matches-value/g)||[]).length,0);
  assert.equal((shell.match(/app-player-matches-toggle-space/g)||[]).length,0);
- assert.equal((shell.match(/app-player-matches-skeleton-crest/g)||[]).length,10);
- assert.equal((shell.match(/<span class="app-player-matches-club">/g)||[]).length,10);
- assert.equal((shell.match(/class="club-fp-bar/g)||[]).length,65);
+ assert.equal((shell.match(/app-player-matches-skeleton-crest/g)||[]).length,0);
+ assert.equal((shell.match(/<span class="app-player-matches-club">/g)||[]).length,0);
+ assert.equal((shell.match(/class="club-fp-bar/g)||[]).length,0);
  assert.equal((shell.match(/class="app-skeleton-bar" style="width:/g)||[]).length,0);
- assert.equal((shell.match(/app-player-matches-row app-player-matches-loading/g)||[]).length,5);
+ assert.equal((shell.match(/app-player-matches-row app-player-matches-loading/g)||[]).length,0);
  const css=read('assets/player-detail.css');
  assert.match(css,/\.app-player-matches-table tr\.app-player-matches-row\{height:56px\}/);
  assert.ok(css.includes('grid-template-columns:minmax(0,1fr) 62px 52px'));
@@ -43,8 +43,7 @@ test('#712 parser-time and hydrated Matches retain identical table track signatu
  assert.match(css,/\.app-player-matches-venue>\.app-player-matches-value\{justify-content:center\}/);
  assert.match(css,/\.app-player-matches-loading>:nth-child\(5\)>\.app-player-matches-value\{justify-content:center\}/,
   'first-paint Venue skeleton must align with the centered hydrated icon');
- assert.match(html,/<td class="app-player-matches-number"><span class="app-player-matches-value"><span class="club-fp-bar club-fixture-skeleton-venue"/,
-  'loading Venue keeps the fixed-size 18px icon placeholder');
+ assert.match(shell,/<tbody data-player-matches-rows><\/tbody>/);
  assert.match(css,/\.app-player-matches-club>\.app-player-matches-value\{[^}]*min-width:0/);
  assert.match(css,/\.app-player-matches-loading \.app-player-matches-value>\.club-fp-bar:not\(\.club-fixture-skeleton-venue\)\{translate:0 1px\}/);
  assert.match(css,/\.app-player-matches-loading \.app-player-matches-skeleton-crest\{[\s\S]*?margin-right:0/);
@@ -189,7 +188,7 @@ test('#720 mobile Matches uses stable two-line text/skeleton tracks at phone wid
  assert.ok(!mobile.includes('colgroup,.app-player-matches-table thead{display:none}'));
  for(const language of ['it','de','es','fr'])
   assert.ok(css.includes('html:lang('+language+') .app-player-matches-table'));
- assert.equal((html.match(/app-player-matches-row app-player-matches-loading/g)||[]).length,5);
+ assert.equal((html.match(/app-player-matches-row app-player-matches-loading/g)||[]).length,0);
 });
 
 test('#720 Mobile rating replaces minutes, with side padding and no sticky touch highlight',()=>{
@@ -252,7 +251,7 @@ test('#720 desktop/mobile crests suppress the neutral shield and share exact ima
  assert.match(mobile,/\.app-player-matches-crest\{flex:0 0 20px;width:20px;height:20px;min-width:20px\}/);
  assert.match(mobile,/\.app-player-matches-crest img\{width:100%;height:100%;min-width:0\}/);
  assert.match(mobile,/\.app-player-matches-loading \.app-player-matches-skeleton-crest\{width:20px;height:20px;min-width:20px/);
- assert.equal((html.match(/width:26px;height:10px/g)||[]).length,5,'one-decimal rating skeletons at first paint');
+ assert.equal((html.match(/width:26px;height:10px/g)||[]).length,0,'no invented rating skeletons at first paint');
  assert.doesNotMatch(html,/width:36px;height:10px/);
 });
 

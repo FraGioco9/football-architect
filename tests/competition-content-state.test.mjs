@@ -232,7 +232,7 @@ test('QA-05 History shell stays painted when global bootstrap drops before its o
   querySelectorAll:()=>[],querySelector:()=>null,remove(){this.removed=true}};
  const panel={dataset:{},current:skeleton,attributes:{},
   querySelector(selector){return selector==='[data-competition-skeleton-root]'?this.current:null},
-  setAttribute(key,value){this.attributes[key]=value}};
+  getAttribute(key){return this.attributes[key]??null},setAttribute(key,value){this.attributes[key]=value}};
  const dataset={fcStandingsLoading:'true',fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
@@ -271,7 +271,7 @@ test('QA-05 History providers publish completion only after content and DEV clea
 test('QA-12: History waits for the current-season API after archives are ready',()=>{
  const skeleton={dataset:{competitionSkeletonRoot:'history-preview',skeletonLastLeagueDay:'50',skeletonLeagueRounds:'30'},
   querySelectorAll:()=>[],querySelector:()=>null,remove(){this.removed=true}};
- const panel={dataset:{},querySelector(selector){return selector==='[data-competition-skeleton-root]'?skeleton:null},setAttribute(){}};
+ const panel={dataset:{},querySelector(selector){return selector==='[data-competition-skeleton-root]'?skeleton:null},attributes:{},getAttribute(key){return this.attributes[key]??null},setAttribute(key,value){this.attributes[key]=value}};
  const dataset={fcHistoryLoading:'true'};
  const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?panel:null,querySelector:()=>null};
  const window={document,fcDebugEnabled:false,MutationObserver:class {observe(){}}};
@@ -468,14 +468,14 @@ test('Season 1 -> 0 DEV source change reconciles live standings even without a n
 });
 
 test('NAV-PERSIST-01 loading scope retires tokens, readiness and observers before remount',()=>{
- let activePanel={dataset:{},setAttribute(){}};const observers=[];
+ let activePanel={dataset:{},attributes:{},getAttribute(key){return this.attributes[key]??null},setAttribute(key,value){this.attributes[key]=value}};const observers=[];
  const dataset={};const document={documentElement:{dataset},getElementById:id=>id==='competition-panel-history'?activePanel:null,querySelector:()=>null};
  const window={document,MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}}};
  runInNewContext(read('assets/standings-loading.js'),{window});
  const dispose=window.fcMountStandingsLoading(),old=window.fcStandingsLoading,oldReady=window.fcHistorySetReady,finish=old.beginView('history');
  old.set('api',true);dispose();dispose();assert.equal(window.fcStandingsLoading,undefined);assert.equal(window.fcHistorySetReady,undefined);
  assert.ok(observers.every(o=>o.disconnected));assert.equal(dataset.fcStandingsLoading,undefined);
- activePanel={dataset:{},setAttribute(){}};const next=window.fcMountStandingsLoading(),current=window.fcStandingsLoading;
+ activePanel={dataset:{},attributes:{},getAttribute(key){return this.attributes[key]??null},setAttribute(key,value){this.attributes[key]=value}};const next=window.fcMountStandingsLoading(),current=window.fcStandingsLoading;
  current.set('bootstrap',false);current.set('api',true);const before=JSON.stringify(dataset);
  finish();old.set('api',false);oldReady(true);observers[0].fn();
  assert.equal(JSON.stringify(dataset),before);assert.equal(activePanel.dataset.fcHistoryContentReady,undefined);assert.equal(dataset.fcStandingsLoading,'true');
@@ -497,7 +497,7 @@ test('BRAND-CLEANUP-01 competition content state uses the canonical dataset cont
 
 
 test('B03a mounted Stats and Awards tokens publish only canonical loading markers',()=>{
- const panels=new Map(['standings','stats','history','awards'].map(view=>[view,{dataset:{},attributes:{},setAttribute(key,value){this.attributes[key]=value}}]));
+ const panels=new Map(['standings','stats','history','awards'].map(view=>[view,{dataset:{},attributes:{},getAttribute(key){return this.attributes[key]??null},setAttribute(key,value){this.attributes[key]=value}}]));
  const dataset={},document={documentElement:{dataset},getElementById:id=>panels.get(id.replace('competition-panel-','')),querySelector:()=>null};
  const window={document,MutationObserver:class{observe(){}disconnect(){}}};
  runInNewContext(read('assets/standings-loading.js'),{window});

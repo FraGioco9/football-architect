@@ -31,6 +31,8 @@
 .fc-transfers-table a:hover,.fc-transfers-table a:focus-visible{text-decoration:underline;text-underline-offset:3px}
 .fc-transfers-muted{color:var(--muted);font-weight:500}
 .fc-transfers-status{min-height:28px;padding:8px 20px;margin:0!important;font-size:12px!important}
+/* #983: suppress legacy parser-time loading copy and speculative result rows. */
+#transfers-status[data-transfers-text="loading"],#transfers-status:empty,.fc-transfers-table-region[aria-busy="true"] .fc-transfers-loading-row{display:none!important}
 .fc-transfers-pager{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap;padding:12px 20px;border-top:1px solid var(--line)}
 .fc-transfers-pager .app-link{min-height:34px;padding:7px 12px;cursor:pointer}
 .fc-transfers-pager button:disabled{opacity:.45;cursor:default}

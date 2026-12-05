@@ -23,7 +23,7 @@ const dropdowns=[];
 let displayedWorld=null;
 const paydayControls=new Map();
 let periodData=null,periodStart=null,periodGeneration=null,periodStatus='',periodLoading=false;
-const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status.textContent=statusKey?text(statusKey):displayedWorld?text('season')+' '+displayedWorld.seasonNumber+' · '+text('day')+' '+displayedWorld.day:'—';status.removeAttribute('data-inspection-copy')};
+const paintSummary=()=>{status.dataset.inspectionState=statusKey||'world';status.textContent=statusKey==='checking'?'':statusKey?text(statusKey):displayedWorld?text('season')+' '+displayedWorld.seasonNumber+' · '+text('day')+' '+displayedWorld.day:'—';status.removeAttribute('data-inspection-copy')};
 const setStatus=k=>{statusKey=k;paintSummary()};
 const number=v=>v===null||v===undefined?'—':new Intl.NumberFormat(doc.documentElement.lang||'en').format(BigInt(v));
 // Accounting inspection deliberately retains exact localized values (not compact estimates).
@@ -55,7 +55,7 @@ function renderList(kind){
  body.replaceChildren();const n=kind==='clubs'?5:8;
  function row(values){const tr=doc.createElement('tr');for(const value of values){const td=doc.createElement('td');td.textContent=value;td.title=value;tr.append(td)}body.append(tr)}
  if(!page.data&&page.error){const tr=doc.createElement('tr'),td=doc.createElement('td');tr.className='app-players-empty-row';td.colSpan=n;td.textContent=text(page.error);tr.append(td);body.append(tr)}
- else if(!page.data){for(let i=0;i<5;i++){const tr=doc.createElement('tr');tr.className='inspection-skeleton';tr.setAttribute('aria-hidden','true');for(let j=0;j<n;j++){const td=doc.createElement('td');const bar=doc.createElement('span');bar.className='app-skeleton-bar';td.append(bar);tr.append(td)}body.append(tr)}}
+ else if(!page.data){/* Unknown membership: no result rows until verified. */}
  else if(!page.data.rows.length){const tr=doc.createElement('tr'),td=doc.createElement('td');tr.className='app-players-empty-row';td.colSpan=n;td.textContent=text(kind==='clubs'||Object.keys(page.filters).length?'noMatches':'emptyLedger');tr.append(td);body.append(tr)}
  else for(const x of page.data.rows){
   if(kind==='clubs')row([x.name,text(x.status),money(x.balanceCc),money(x.heldCc),money(x.availableCc)]);
@@ -109,7 +109,7 @@ async function loadList(kind,direction=0,filters=pages[kind].filters){
  if(!allowed||busy||!summary||statusKey==='stale')return;
  const state=pages[kind];if(direction&&!state.data)return;
  const proposal=listRequestState(kind,state,direction,summary.checkpoint,filters),current=++token;
- const msg=el('[data-inspection-list-status="'+kind+'"]');busy=true;sync();msg.textContent=text('checking');
+ const msg=el('[data-inspection-list-status="'+kind+'"]');busy=true;sync();msg.textContent='';
  try{
   const data=await economyRequest(proposal.path);
   if(current!==token)return;
@@ -153,7 +153,7 @@ function paintPaydayControls(){
   prev.disabled=busy||!allowed||statusKey==='stale'||nextPeriodStart(start,last,-1)===null;
   next.disabled=busy||!allowed||statusKey==='stale'||nextPeriodStart(start,last,1)===null;
   caption.textContent=start?text('season')+' '+number(start)+' – '+number(start+1):'—';
-  message.textContent=periodStatus?text(periodStatus):'';
+  message.textContent=periodStatus&&periodStatus!=='periodsLoading'?text(periodStatus):'';
  }
  if(mode==='economy')root.dataset.inspectionPeriodLoading=String(periodLoading);
 }

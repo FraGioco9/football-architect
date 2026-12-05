@@ -18,7 +18,7 @@
  const render=()=>{
   translate();
   const s=snapshot;
-  status.textContent=state==='checked'&&s?t('checked')+': '+date(s.checkedAt):t(state);
+  status.textContent=state==='checking'?'':state==='checked'&&s?t('checked')+': '+date(s.checkedAt):t(state);
   const w=s?.world,p=s?.processing,service=s?.services,n=p?.nextEvent,l=p?.lastCompleted;
   const data=s?{environment:t(service.environment),pool:t(service.databasePool),api:t(service.apiResponse),db:t(service.databaseAccess),
    season:num(w.seasonNumber),day:num(w.day),phase:t(w.phase),revision:num(w.revision),
@@ -27,7 +27,7 @@
    mode:t(p.mode),completed:num(p.completed),remaining:num(p.remaining),next:n?t(n.kind):t('none'),
    nextDay:n?num(n.day):t('notApplicable'),nextReady:n?yesno(n.ready):t('notApplicable'),blocked:yesno(p.blocked),
    lastEvent:l?t(l.kind):t('none'),lastAt:l?date(l.completedAt):t('notRecorded')}:{};
-  for(const node of values){const v=data[node.dataset.monitoringValue]??'—';node.textContent=v;node.title=v;}
+  for(const node of values){const v=state==='checking'?'':data[node.dataset.monitoringValue]??'—';node.textContent=v;node.title=v;}
   root.setAttribute('aria-busy',String(busy));button.disabled=busy;
  };
  const access=value=>{host.dataset.adminAccess=value;host.hidden=false;

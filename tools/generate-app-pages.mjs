@@ -222,9 +222,10 @@ for(const marker of ['id="app-divisions"','app-competition-tabs',
  'id="competition-panel-standings"','id="competition-panel-fixtures"',
  'id="competition-panel-stats"','id="competition-panel-history"',
  'id="competition-panel-awards"','data-history-empty',
- 'data-skeleton-archive-row','id="app-competition-badge"']){
+ 'data-competition-skeleton="history-authoritative"','id="app-competition-badge"']){
  if(!neutralShell.includes(marker))throw Error("Neutral competition shell missing: "+marker);
 }
+if(neutralShell.includes('data-skeleton-archive-row'))throw Error("Neutral competition shell contains speculative archive rows");
 const check = process.argv.length === 3 && process.argv[2] === "--check";
 if(process.argv.length > (check ? 3 : 2))throw Error("Usage: node tools/generate-app-pages.mjs [--check]");
 const normalizeRouteLinks=(html,path)=>{
@@ -503,12 +504,7 @@ writeOutput("assets/match-public-context.mjs",renderMatchPublicContext(clubData,
  const start=source.indexOf('<section id="app-divisions"');
  const end=source.indexOf('\n      </main>',start);
  if(start<0||end<0)throw Error('Missing directory shell');
- const teamBar='<i class="md-team-bar"></i>';
- const crestSlot='<span class="md-logo"></span>';
- const skeleton=(`<div class="md-row md-skeleton" aria-hidden="true">
-  <span class="md-team">${teamBar}${crestSlot}</span><span class="md-score"><i></i></span>
-  <span class="md-team">${crestSlot}${teamBar}</span><small><i></i></small></div>`).repeat(8);
- const content=template.replace('@@ROWS@@',skeleton).replace(/@@PICKER\((\w+),([^)]*)\)@@/g,(_,key,label)=>{
+ const content=template.replace(/@@PICKER\((\w+),([^)]*)\)@@/g,(_,key,label)=>{
   const id='md-'+key;
   return `<div class="md-field"><span data-word="${key}" id="${id}-label">${label}</span>
    <div class="language-control"><button id="${id}" class="language-trigger" type="button" role="combobox" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="${id}-label ${id}-value" aria-controls="${id}-menu" disabled><span id="${id}-value">${['season','day'].includes(key)?'':'All'}</span><svg class="language-chevron" width="16" height="16" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 7 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg></button>

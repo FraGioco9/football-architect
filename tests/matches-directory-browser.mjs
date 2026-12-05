@@ -14,8 +14,11 @@ export async function verifyMatchesDirectory(browser){
   let releaseWorld;
   const initialWorld=new Promise(resolve=>{releaseWorld=resolve});
   await page.route('**/api/world',async route=>{worldRequests++;await initialWorld;await route.fulfill({json:{world}})});
-  await page.route('**/api/matches?*',route=>{
+  let releaseEmptyDay;
+  const emptyDayGate=new Promise(resolve=>{releaseEmptyDay=resolve;});
+  await page.route('**/api/matches?*',async route=>{
    const day=Number(new URL(route.request().url()).searchParams.get('day'));requests++;
+   if(day===14)await emptyDayGate;
    return route.fulfill({json:{schemaVersion:1,providerId:'authoritative-world',world,selectedSeason:1,day,publication:'published',fixtures:day===13?Array.from({length:8},(_,i)=>(
     {matchId:String(17+i),competitionId:'BR-2',phaseId:'league',round:1,homeClubId:'BR-34',awayClubId:'BR-29',venue:'Estádio das Charqueadas',result:{homeGoals:2,awayGoals:1},status:'completed'}
    )):day===15?[
@@ -42,6 +45,7 @@ export async function verifyMatchesDirectory(browser){
   assert.equal(await page.locator('#md-season-value').textContent(),'');
   assert.equal(await page.locator('#md-day-value').textContent(),'');
   const widths=[320,375,390,540,541,768,1440],loading=new Map();
+  const filterGeometry=()=>page.locator('.md-filters .md-field :is(button,input)').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return [r.x,r.width,r.height]}));
   const rowEdges=()=>page.locator('#md-list .md-row').evaluateAll(rows=>rows.map(row=>{
    const {top,bottom}=row.getBoundingClientRect();
    return [top,bottom];
@@ -65,21 +69,10 @@ export async function verifyMatchesDirectory(browser){
   };
   for(const width of widths){
    await page.setViewportSize({width,height:800});
-   const name=await page.locator('#md-list .md-name-bar').boundingBox();
-   assert(name.width>0);
-   loading.set(width,{nameX:name.x,edges:await rowEdges()});
-   if(width<=540){
-    const skeleton=await page.locator('#md-list .md-row.md-skeleton').first().evaluate(row=>{
-     const bars=[...row.querySelectorAll('.md-team-bar')];
-     return {lines:getComputedStyle(row).getPropertyValue('--md-team-lines').trim(),
-      count:bars.length,heights:bars.map(bar=>bar.getBoundingClientRect().height),
-      backgrounds:bars.map(bar=>getComputedStyle(bar).backgroundImage)};
-    });
-    assert.equal(skeleton.lines,'1','mobile club name reserves one line '+width);
-    assert.equal(skeleton.count,2,'one name skeleton per club '+width);
-    assert(skeleton.heights.every(height=>height>0&&height<16),'mobile club skeletons stay single-height '+width);
-    assert(skeleton.backgrounds.every(background=>background==='none'),'mobile club skeletons do not render repeated bars '+width);
-   }
+   assert.equal(await page.locator('#md-list').getAttribute('aria-busy'),'true');
+   assert.equal(await page.locator('#md-list > *').count(),0,'no guessed competition or fixture rows '+width);
+   assert.equal(await page.locator('#md-status').textContent(),'');
+   loading.set(width,await filterGeometry());
   }
   releaseWorld();
   await match.waitFor();
@@ -107,9 +100,12 @@ export async function verifyMatchesDirectory(browser){
   const divisionLogo=await page.locator('#md-list h2 > .md-logo').elementHandle();
   for(const width of widths){
    await page.setViewportSize({width,height:800});
-   assert.deepEqual(await rowEdges(),loading.get(width).edges,'row boundaries at '+width+'px');
+   const settled=await filterGeometry();
+   assert.equal(settled.length,loading.get(width).length);
+   settled.forEach((rect,i)=>rect.forEach((v,j)=>assert.ok(Math.abs(v-loading.get(width)[i][j])<1,'fixed filter geometry '+width+' '+i+':'+j)));
+   const edges=await rowEdges();assert.equal(edges.length,8);
+   assert.ok(edges.every(([top,bottom])=>Math.abs((bottom-top)-(edges[0][1]-edges[0][0]))<1),'uniform verified rows '+width);
    await verifyHeadingBaselines(width);
-   assert.equal((await page.locator('#md-list h2 a').boundingBox()).x,loading.get(width).nameX);
    const searchBox=await page.locator('#md-q').boundingBox(),filterBox=await page.locator('#md-country').boundingBox();
    const [prev,day,next]=await Promise.all(['prev','day','next'].map(id=>page.locator('#md-'+id).boundingBox()));
    for(const arrow of [prev,next]){
@@ -180,6 +176,10 @@ export async function verifyMatchesDirectory(browser){
   assert.equal(requests,1,'filter and Back reuse the same day');
   assert.equal(worldRequests,1,'Matches reuses global shell world on cold load');
   await page.locator('#md-next').click();
+  await page.locator('#md-list[aria-busy="true"]').waitFor({state:'attached'});
+  assert.equal(await page.locator('#md-list > *').count(),0,'day change clears previous fixtures without guessed rows');
+  assert.equal(await page.locator('#md-status').textContent(),'');
+  releaseEmptyDay();
   await page.getByText('No matches on this day.').waitFor();
   assert(await page.locator('#md-current').isEnabled());
   await page.locator('#md-next').click();await match.waitFor();
