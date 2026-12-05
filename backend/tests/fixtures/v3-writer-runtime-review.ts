@@ -6,13 +6,15 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview} from './v3-writer-review.ts';
+import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
 
 // Keep the V3-only negative control and separately exercise one canonical
 // V2 mandate acquisition followed by V3 term facts in the same generation.
-// This is historical coexistence, not a simultaneous V2/V3 writer cutover.
+// Mixed mode additionally exercises the bounded two-version dispatch after
+// the historical seed. This is not a full ordinary writer cutover.
 export async function runV3WriterReview(mixed:boolean){
  const offset=mixed?1:0;
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
@@ -22,8 +24,9 @@ export async function runV3WriterReview(mixed:boolean){
  const batch=crypto.randomUUID(),agent=crypto.randomUUID(),now=1800000000,h='a'.repeat(64);
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
  const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
- await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',1,'fixture','committed',?,?,?)",batch,gen,now,now+3600,now);
+ await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',?,'fixture','committed',?,?,?)",batch,gen,mixed?2:1,now,now+3600,now);
  await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(1,?,?,0,?,?)',batch,gen,JSON.stringify({id:1,age:22,retirement_age:40,career_status:'active'}),now);
+ if(mixed)await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(2,?,?,0,?,?)',batch,gen,JSON.stringify({id:2,age:22,retirement_age:40,career_status:'active'}),now);
  await run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,'review-v3-baseline')",gen,now*1000);
  await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",agent,agent+'@example.invalid','fixture',now,now,now);
  if(!mixed)await run("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key) VALUES(1,?,?,0,?,'review-v3-mandate')",gen,agent,now*1000);
@@ -81,11 +84,8 @@ export async function runV3WriterReview(mixed:boolean){
   expect((await readV2(db,1,{kind:'current'})).mandate?.id).toBe(mandate);
  }
  const initial=await facts();
- // Only the known earlier V2 mandate receipt is admitted as history.
- // Fresh writes remain V3-only; the broader dispatch is still HOLD.
- const v3Only="json_extract(o.result_json,'$.schema') IS NOT 'contract-renewal-facts-v3'";
- expect(v3WriterReview.filter(sql=>sql.includes(v3Only))).toHaveLength(1);
- const review=mixed?v3WriterReview.map(sql=>sql.replace(v3Only,"("+v3Only+" AND NOT (o.operation_order=1 AND o.kind='mandate_acquire' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'))")):v3WriterReview;
+ // V3-only negative control versus the bounded mixed dispatch fixture.
+ const review=mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -131,6 +131,39 @@ export async function runV3WriterReview(mixed:boolean){
   await expect(readV2(db,1,{kind:'current'})).rejects.toThrow('ordered_contract_evidence_unavailable');
   await expect(prepareV2(db,{...v2Request,operationKey:'fresh-v2-after-v3',action:{kind:'mutual_release'}},now*1000+10)).rejects.toThrow();
   expect(await facts()).toEqual(saved);
+  // A fresh V2 mandate acquisition after V3 must use its own writer and
+  // pair proof, never the term-event writer. Canonical request and receipt
+  // are test proposals, not a live authenticated business command.
+  const order=5,request={generation:gen,playerId:2,operationKey:'v2-after-v3',consentDigest:h,action:{kind:'mandate_acquire' as const,accountId:agent}};
+  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
+  const r={schema:'contract-facts-v2',generation:gen,playerId:2,kind:'mandate_acquire',operationOrder:order,observedTick:0,worldRevision:2,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:[2,agent,0],signingKey:null,acquisitionKey:'pc-clock:'+gen+':5:mandate'};
+  const raw=async(mode='',result:unknown=r,kind='mandate_acquire')=>db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,order,request.operationKey,requestHash,0,2,now*1000+5,kind,JSON.stringify(result),await canonicalHash(result));
+  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+   await reject(async()=>db.batch([await raw(mode,{...r,newMandate:[1,agent,0]})]));
+   await reject(async()=>db.batch([await raw(mode,{...r,schema:'unknown-version'})]));
+   await reject(async()=>db.batch([await raw(mode,r,'renewal')]));
+   await reject(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_v2_writer'),await raw(mode)]));
+  }
+  await reject(async()=>db.batch([db.prepare("CREATE TRIGGER review_mixed_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'mixed failure'); END"),await raw()]));
+  await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(async()=>db.batch([await raw()]));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+  await reject(()=>run("INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key,clock_start_order) VALUES(2,?,?,0,?,'unowned',5)",gen,agent,now*1000+5));
+  await db.batch([await raw()]);
+  const proof=await verifyV2(db,gen,order);expect(proof.receipt).toEqual(r);expect(proof.acquiredMandateId).not.toBeNull();await db.batch(proof.guards);
+  for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await reject(async()=>db.batch([await raw(mode)]));
+  const middle=await prefix(db,{...scope,watermark:5});
+  expect(middle.operations.map(o=>o.version)).toEqual(['v2','v3','v3','v3','v2']);
+  const second=await history(db,middle,2);expect(second.mandate?.id).toBe(proof.acquiredMandateId);await db.batch(second.guards);
+  expect((await history(db,middle,2,{kind:'sealed',tick:0})).mandate).toBeNull();
+  // Return to the V3 writer, canceling its latest renewal across an
+  // unrelated intervening V2 receipt. Both histories stay verifiable.
+  const crossCancel=receipt(5,'renewal_cancel',old+2,3),cross=await write(crossCancel);
+  await db.batch([cross.insert,...cross.e.guards]);
+  const end=await prefix(db,{...scope,watermark:6});
+  expect(end.operations.map(o=>o.version)).toEqual(['v2','v3','v3','v3','v2','v3']);
+  const last=await history(db,end,1);expect(last.current?.end.tick).toBe(56);expect(last.future).toBeNull();await db.batch(last.guards);
+  expect((await history(db,end,2)).mandate).toEqual(second.mandate);
+  await db.batch((await verifyV2(db,gen,5)).guards);await db.batch((await verifyV2(db,gen,1)).guards);
+  expect((await read(db,gen,6)).receipt).toEqual(crossCancel);
  }
  expect(await rows('SELECT * FROM player_signed_contracts WHERE id=?',old)).toEqual(original);
  expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);

@@ -72,3 +72,65 @@ export const v3WriterReview=[
  INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
  END`
 ];
+
+// Disposable bounded dispatch: V2 mandate acquisition only, alongside
+// V3 renewal/retraction. Not the complete ordinary writer, not a cutover.
+// Reuse the V3 guard bodies, with disjoint version predicates. Retain all
+// unrelated HOLDs and reciprocal receipt/fact FKs.
+export function boundedMixedWriterReview(){
+ const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+ const v3="json_extract(NEW.result_json,'$.schema') IS 'contract-renewal-facts-v3'";
+ const v2History="o.kind='mandate_acquire' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const oldHistory="json_extract(o.result_json,'$.schema') IS NOT 'contract-renewal-facts-v3'";
+ const v2Pair=`EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${v2History})`;
+ const v3Pair="(SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)<>1";
+ const acquireInvalid=`(SELECT COUNT(*) FROM player_agent_mandates m JOIN player_contract_clock_operations o ON o.generation=m.world_generation AND o.operation_order=m.clock_start_order WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order
+ AND m.player_id=json_extract(o.result_json,'$.playerId') AND m.account_id=json_extract(o.result_json,'$.newMandate[1]') AND m.start_tick=o.observed_tick
+ AND m.acquired_at_ms=o.recorded_at_ms AND m.acquisition_key=json_extract(o.result_json,'$.acquisitionKey') AND m.end_tick IS NULL AND m.clock_end_kind IS NULL)<>1
+ OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)`;
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('mixed review SQL anchor '+a);return s.replace(a,b)};
+ const common=v3WriterReview.map(s=>{
+  if(s.startsWith('CREATE TRIGGER review_v3_receipt_admission '))return exact(exact(s,'BEFORE INSERT ON player_contract_clock_operations BEGIN','BEFORE INSERT ON player_contract_clock_operations WHEN '+v3+' BEGIN'),oldHistory,'('+oldHistory+' AND NOT ('+v2History+'))');
+  if(s.startsWith('CREATE TRIGGER review_v3_writer '))return exact(s,'AFTER INSERT ON player_contract_clock_operations BEGIN','AFTER INSERT ON player_contract_clock_operations WHEN '+v3+' BEGIN');
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_'))return exact(s,'OR '+v3Pair,'OR (CASE WHEN '+v2Pair+' THEN ('+acquireInvalid+') ELSE ('+v3Pair+') END)');
+  return s;
+ });
+ return [...common,
+ 'DROP TRIGGER player_agent_mandates_clock_hold_insert',
+ `CREATE TRIGGER review_mixed_dispatch BEFORE INSERT ON player_contract_clock_operations BEGIN
+ SELECT RAISE(ABORT,'mixed review unsupported version/kind') WHERE NOT ((${v3} AND NEW.kind IN ('renewal','renewal_cancel')) OR (${v2} AND NEW.kind='mandate_acquire'));
+ END`,
+ `CREATE TRIGGER review_mixed_v2_admission BEFORE INSERT ON player_contract_clock_operations WHEN ${v2} BEGIN
+ SELECT RAISE(ABORT,'mixed V2 acquisition admission') WHERE
+ NEW.kind IS NOT 'mandate_acquire' OR ${p('kind')} IS NOT NEW.kind OR ${p('generation')} IS NOT NEW.generation
+ OR ${p('operationOrder')} IS NOT NEW.operation_order OR ${p('observedTick')} IS NOT NEW.observed_tick OR ${p('worldRevision')} IS NOT NEW.world_revision
+ OR (SELECT COUNT(*) FROM json_each(NEW.result_json))<>16
+ OR json_type(NEW.result_json,'$.playerId') IS NOT 'integer' OR ${p('playerId')}<1
+ OR json_type(NEW.result_json,'$.consentDigest') IS NOT 'text' OR length(${p('consentDigest')})<>64 OR ${p('consentDigest')} GLOB '*[^0-9a-f]*'
+ OR ${['oldContractId','oldMandateId','termClosure','mandateClosure','newTerm','signingKey'].map(k=>"json_type(NEW.result_json,'$."+k+"') IS NOT 'null'").join(' OR ')}
+ OR json_type(NEW.result_json,'$.newMandate') IS NOT 'array' OR json_array_length(${p('newMandate')})<>3
+ OR ${p('newMandate[0]')} IS NOT ${p('playerId')} OR json_type(NEW.result_json,'$.newMandate[1]') IS NOT 'text' OR length(${p('newMandate[1]')}) NOT BETWEEN 1 AND 240
+ OR ${p('newMandate[2]')} IS NOT NEW.observed_tick OR ${p('acquisitionKey')} IS NOT ('pc-clock:'||NEW.generation||':'||NEW.operation_order||':mandate')
+ OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=NEW.operation_key OR o.operation_order=NEW.operation_order OR NOT ((${v2History}) OR json_extract(o.result_json,'$.schema') IS 'contract-renewal-facts-v3')))
+ OR NEW.operation_order IS NOT (SELECT COALESCE(MAX(operation_order),0)+1 FROM player_contract_clock_operations WHERE generation=NEW.generation) OR NEW.operation_order>128
+ OR NOT EXISTS(SELECT 1 FROM world_state w JOIN player_contract_clock_epochs e ON e.generation=w.generation WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.world_revision AND w.phase='active' AND w.day BETWEEN 1 AND 55 AND NEW.observed_tick=(w.season_number-1)*56+w.day-1 AND NEW.observed_tick>=e.first_tick
+ AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND (d.phase<>'Completed' OR (d.season=w.season_number AND d.day=w.day+1))))
+ OR NOT EXISTS(SELECT 1 FROM generated_players g JOIN player_accounts a ON a.id=${p('newMandate[1]')} WHERE g.world_generation=NEW.generation AND g.id=${p('playerId')} AND json_extract(g.payload_json,'$.career_status')='active' AND a.status='active' AND a.email_verified_at IS NOT NULL)
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND m.player_id=${p('playerId')});
+ END`,
+ `CREATE TRIGGER review_mixed_mandate_binding BEFORE INSERT ON player_agent_mandates BEGIN
+ SELECT RAISE(ABORT,'mixed V2 mandate binding') WHERE NEW.end_tick IS NOT NULL OR NEW.clock_end_kind IS NOT NULL OR NEW.clock_end_tick IS NOT NULL OR NEW.clock_end_order IS NOT NULL OR NEW.clock_end_event_order IS NOT NULL
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.id=NEW.id OR m.acquisition_key=NEW.acquisition_key OR (m.world_generation=NEW.world_generation AND m.player_id=NEW.player_id))
+ OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.world_generation AND o.operation_order=NEW.clock_start_order AND ${v2History}
+ AND ${read('playerId')}=NEW.player_id AND ${read('newMandate[1]')}=NEW.account_id AND NEW.start_tick=o.observed_tick AND NEW.acquired_at_ms=o.recorded_at_ms AND NEW.acquisition_key=${read('acquisitionKey')}
+ AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions c WHERE c.generation=o.generation AND c.operation_order=o.operation_order));
+ END`,
+ "CREATE TRIGGER review_mixed_mandate_immutable BEFORE UPDATE ON player_agent_mandates BEGIN SELECT RAISE(ABORT,'mixed review immutable mandate'); END",
+ "CREATE TRIGGER review_mixed_mandate_delete BEFORE DELETE ON player_agent_mandates BEGIN SELECT RAISE(ABORT,'mixed review immutable mandate'); END",
+ `CREATE TRIGGER review_mixed_v2_writer AFTER INSERT ON player_contract_clock_operations WHEN ${v2} BEGIN
+ INSERT INTO player_agent_mandates(player_id,world_generation,account_id,start_tick,acquired_at_ms,acquisition_key,clock_start_order)
+ VALUES(${p('playerId')},NEW.generation,${p('newMandate[1]')},NEW.observed_tick,NEW.recorded_at_ms,${p('acquisitionKey')},NEW.operation_order);
+ INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+ INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+ END`];
+}
