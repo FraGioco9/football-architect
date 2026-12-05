@@ -591,3 +591,50 @@ scenario('bounded V3 candidate atomically renews and retracts through a disposab
  const sealedMixed=await review(f.db,a.manifest,scope4,[1,2],{kind:'sealed',tick:56});assert.equal(sealedMixed.players[0].future,null);assert.equal(sealedMixed.players[1].mandate,null);await f.db.batch(sealedMixed.guards);
  assert.equal(count(),4);
 });
+
+import {createOrderedCheckpointPopulationEvidenceReview as populationEvidence} from '../src/ordered-checkpoint-population-evidence.ts';
+import {createOrderedCheckpointReviewSession as fullCheckpoint} from '../src/ordered-checkpoint-review.ts';
+import {buildOrderedPlayerIndex} from '../src/ordered-checkpoint-player-index.ts';
+scenario('Q2-B aggregate matches complete small checkpoint oracle and all original guards',async f=>{
+ for(let i=1;i<=64;i++){f.add(i*2);if(i%2===0)f.term(i,i*2);}
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
+ const session=await populationEvidence(f.db,a.manifest,reviewScope),page=await session.preparePage(0),p=await session.assemble([page]);
+ const oracle=fullCheckpoint(f.db,a.manifest,'indexed-review'),expected=await oracle.prepare(reviewScope);
+ assert.equal(p.status,'unaccepted');assert.equal(p.populationCount,64);
+ assert.deepEqual(p.roots,expected.checkpoint.roots);assert.deepEqual(p.players,expected.players);assert.equal(p.historyDigest,expected.historyDigest);
+ assert.equal(p.guards.length,(await review(f.db,a.manifest,reviewScope,p.players.map(x=>x.playerId))).guards.length);
+ const index=await buildOrderedPlayerIndex(expected.checkpoint,expected.digest,p.indexEvidence);
+ await oracle.accept(expected);assert.equal(index.anchorDigest,oracle.currentIndex()?.anchorDigest);
+ await f.db.batch(p.guards);
+ // Returned data never aliases private page evidence.
+ p.players[0].playerId=999;
+ assert.deepEqual((await session.assemble([page])).players,expected.players);
+});
+scenario('Q2-B exact multi-page coverage rejects omissions, reordering, copies, mutation and foreign sessions',async f=>{
+ for(let i=1;i<=129;i++){f.add(i*2);f.term(i,i*2);}
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
+ newPlayer(f,259);newPlayer(f,260);newBatch(f);
+ const session=await populationEvidence(f.db,a.manifest,reviewScope),pages=[];
+ assert.deepEqual(session.plan.pages.map(p=>p.count),[64,64,3]);
+ for(const p of session.plan.pages)pages.push(await session.preparePage(p.ordinal));
+ const p=await session.assemble(pages);
+ assert.equal(p.populationCount,131);assert.deepEqual(p.players.map(x=>x.playerId),[...Array.from({length:129},(_,i)=>(i+1)*2),259,260]);
+ const projections=[];
+ for(const page of session.plan.pages)projections.push(...(await review(f.db,a.manifest,reviewScope,page.identities.map(i=>i[0]))).players);
+ assert.deepEqual(p.players,projections);
+ const again=await session.assemble(pages);assert.equal(again.digest,p.digest);
+ await assert.rejects(session.preparePage(-1));await assert.rejects(session.preparePage(3));
+ await assert.rejects(session.assemble(pages.slice(0,2)));await assert.rejects(session.assemble([pages[0],pages[0],pages[2]]));
+ await assert.rejects(session.assemble([pages[1],pages[0],pages[2]]));await assert.rejects(session.assemble(structuredClone(pages)));
+ const foreign=await populationEvidence(f.db,a.manifest,reviewScope);
+ await assert.rejects(session.assemble([pages[0],pages[1],await foreign.preparePage(2)]));
+ const tampered=await session.preparePage(2);(tampered.rows[0].history as {watermark:number}).watermark=1;
+ await assert.rejects(session.assemble([pages[0],pages[1],tampered]));
+ // Assembly alone cannot certify a live DB: the retained final predicates
+ // still reject a historical player change, even on an earlier page.
+ await f.db.batch(p.guards);
+ f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"retired\"}' WHERE id=2");
+ await assert.rejects(f.db.batch(p.guards));
+ f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"active\"}' WHERE id=2");
+ await f.db.batch(p.guards);
+});
