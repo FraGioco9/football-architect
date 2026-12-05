@@ -91,6 +91,7 @@
     "backend/tests/ordered-boundary-coverage.test.ts": "backend-contract",
     "backend/tests/ordered-checkpoint-protocol.test.ts": "backend-contract",
     "backend/tests/ordered-checkpoint-player-index.test.ts": "backend-contract",
+    "backend/tests/ordered-checkpoint-population-plan.test.ts": "backend-contract",
     "backend/tests/ordered-epoch-baseline.test.ts": "backend-contract",
     "backend/tests/ordered-r2-pinned-affiliation.test.ts": "backend-contract",
     "backend/tests/ordered-training-snapshot-scope.test.ts": "backend-contract",
