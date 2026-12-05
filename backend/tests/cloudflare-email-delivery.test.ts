@@ -78,3 +78,52 @@ describe('Cloudflare Email Service delivery adapter (no real sends)',()=>{
   assert.equal(count,1);
  });
 });
+
+describe('restricted Cloudflare Preview delivery (no real sends)',()=>{
+ const origin='https://app.preview.footballconductor.com',from='notifications@footballconductor.com',token='a'.repeat(64),recipient='tester@example.invalid';
+ const ready=(send:(message:any)=>Promise<unknown>)=>({
+  PLAYER_EMAIL_DELIVERY_ENABLED:'cloudflare-preview',PLAYER_MODE:'preview',PLAYER_TRUSTED_SOURCE:'cloudflare',
+  PLAYER_ORIGIN:origin,PLAYER_EMAIL_FROM:from,PLAYER_EMAIL_PREVIEW_RECIPIENTS:recipient,EMAIL:{send}
+ });
+ it('requires explicit Preview mode, exact origin, sender, trust, binding and bounded unique lowercase allowlist',()=>{
+  const send=async()=>{throw Error('must not send')};
+  const base=ready(send);
+  assert.equal(typeof cloudflareEmailDeliveries(base).verification,'function');
+  const ten=Array.from({length:10},(_,i)=>'tester'+i+'@example.invalid');
+  assert.equal(typeof cloudflareEmailDeliveries({...base,PLAYER_EMAIL_PREVIEW_RECIPIENTS:ten.join(',')}).reset,'function');
+  for(const extra of [
+   {PLAYER_MODE:'local'},{PLAYER_MODE:'production'},{PLAYER_EMAIL_DELIVERY_ENABLED:'cloudflare'},
+   {PLAYER_EMAIL_DELIVERY_ENABLED:'gmail-preview'},{PLAYER_EMAIL_DELIVERY_ENABLED:undefined},
+   {PLAYER_TRUSTED_SOURCE:undefined},{PLAYER_TRUSTED_SOURCE:'local'},{EMAIL:undefined},{EMAIL:{} as any},
+   {PLAYER_ORIGIN:origin+'/'},{PLAYER_ORIGIN:origin+':443'},{PLAYER_ORIGIN:origin+'.evil.invalid'},
+   {PLAYER_ORIGIN:'https://app.footballconductor.com'},{PLAYER_ORIGIN:'http://app.preview.footballconductor.com'},
+   {PLAYER_EMAIL_FROM:'support@footballconductor.com'},{PLAYER_EMAIL_FROM:'notifications@gmail.com'},
+   ...[undefined,'','*','@example.invalid','Tester@example.invalid',' '+recipient,recipient+',',recipient+','+recipient,
+    ten.concat('extra@example.invalid').join(','),'tester@example.invalid\r\nBcc: other@example.invalid'].map(PLAYER_EMAIL_PREVIEW_RECIPIENTS=>({PLAYER_EMAIL_PREVIEW_RECIPIENTS}))
+  ])assert.deepEqual(cloudflareEmailDeliveries({...base,...extra}),{});
+ });
+ it('uses the exact sender and recipient, localized canonical links, and rejects nonmembers and invalid tokens before binding',async()=>{
+  const received:any[]=[];
+  const callbacks=cloudflareEmailDeliveries(ready(async msg=>{received.push(msg);return {messageId:'synthetic'}}));
+  for(const fn of [callbacks.verification!,callbacks.reset!]){
+   for(const to of ['other@example.invalid','tester@other.invalid','Tester@example.invalid',recipient+'\n'])
+    await assert.rejects(fn(to,token),{message:'email_delivery_unavailable'});
+   await assert.rejects(fn(recipient,'bad'),{message:'email_delivery_unavailable'});
+   await fn(recipient,token,'it');
+  }
+  assert.equal(received.length,2);
+  for(const [i,msg] of received.entries()){
+   assert.equal(msg.from,from);assert.equal(msg.to,recipient);
+   const url=new URL(msg.text.match(/https:\/\/[^\s]+/)![0]);
+   assert.equal(url.origin,origin);assert.equal(url.pathname,i?'/account/recover':'/account/verify-email');
+   assert.equal(url.searchParams.get('token'),token);assert.equal(url.searchParams.get('lang'),'it');
+   assert.ok(msg.html.includes('token='+token));
+  }
+ });
+ it('sanitizes binding errors and never retries or switches providers',async()=>{
+  let sends=0;
+  const callbacks=cloudflareEmailDeliveries(ready(async()=>{sends++;throw Error('private-provider-response')}));
+  await assert.rejects(callbacks.verification!(recipient,token),{message:'email_delivery_unavailable'});
+  assert.equal(sends,1);
+ });
+});
