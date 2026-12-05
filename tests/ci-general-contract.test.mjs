@@ -75,3 +75,31 @@ test('standalone container regression uses Bash for Bash-only scripts',()=>{
   assert.match(step,/^        shell: bash$/m,name);
  }
 });
+
+test('network baseline waits for local requests and reports transport failures, not global networkidle',async()=>{
+ const {createLocalNetworkTracker}=await import('../tools/ci-local-network-tracker.mjs');
+ let now=0;
+ const tracker=createLocalNetworkTracker('http://app.localhost:2000',()=>now);
+ const request=(url,error)=>({url:()=>url,resourceType:()=> 'fetch',failure:()=>error?{errorText:error}:null});
+ const local=request('http://app.localhost:2000/api/world');
+ const external=request('https://example.invalid/asset');
+ tracker.start(local);tracker.start(external);
+ now=1000;assert.equal(tracker.settled(),false);
+ tracker.ready();
+ now=2000;assert.equal(tracker.settled(),false);
+ assert.deepEqual(tracker.snapshot().pending,[{url:local.url(),type:'fetch'}]);
+ tracker.finish(local);
+ now=2499;assert.equal(tracker.settled(),false);
+ now=2500;assert.equal(tracker.settled(),true);
+ const failed=request('http://app.localhost:2000/api/account/permissions','net::ERR_CONNECTION_RESET');
+ tracker.start(failed);assert.equal(tracker.settled(),false);
+ tracker.finish(failed,true);
+ now=3000;assert.equal(tracker.settled(),true);
+ assert.deepEqual(tracker.snapshot().transportFailures,[{url:failed.url(),type:'fetch',error:'net::ERR_CONNECTION_RESET'}]);
+ const baseline=readFileSync(new URL('./clean-ui-03-network-baseline.mjs',import.meta.url),'utf8');
+ assert.match(baseline,/tracker\.settled\(\)/);
+ assert.match(baseline,/assert\.deepEqual\(tracker\.snapshot\(\)\.transportFailures,\[\]/);
+ assert.match(baseline,/assert\.deepEqual\(unexpected,\[\]/);
+ assert.match(baseline,/assert\.equal\(response\?\.status\(\),200,route\)/);
+ assert.doesNotMatch(baseline,/waitUntil:\s*["']networkidle["']/);
+});
