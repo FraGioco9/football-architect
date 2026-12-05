@@ -2,10 +2,9 @@
 (() => {
   "use strict";
   const KEY = "football-conductor:theme";
-  const LEGACY_KEY = "football-architect:theme";
   const supported = value => value === "light" || value === "dark";
   function persist(value) {
-    try { window.localStorage.setItem(KEY, value); window.localStorage.removeItem(LEGACY_KEY); }
+    try { window.localStorage.setItem(KEY, value); }
     catch { /* The current document still uses the selected theme. */ }
   }
   const valid = value => value === "light" ? "light" : "dark";
@@ -13,8 +12,6 @@
     try {
       const saved = window.localStorage.getItem(KEY);
       if (supported(saved)) return saved;
-      const legacy = window.localStorage.getItem(LEGACY_KEY);
-      if (supported(legacy)) { persist(legacy); return legacy; }
       return "dark";
     }
     catch { return null; /* Storage can be unavailable in private browsing. */ }
@@ -41,7 +38,7 @@
   // Native label activation must reach associated inputs.
   // Enhanced custom-select buttons preserve their independent handlers.
   // Login returns stay in this tab, never in an account URL or persistent storage.
-  const returnKey='football-conductor:login-return',legacyReturnKey='football-architect:login-return';
+  const returnKey='football-conductor:login-return';
   function safeReturn(raw){
     if(typeof raw!=='string'||!raw.startsWith('/')||raw.startsWith('//')||/[\\\x00-\x20]/.test(raw)||raw.split(/[?#]/)[0].includes('%'))return '/account';
     try{
@@ -51,18 +48,15 @@
       return path+url.search+url.hash;
     }catch{return '/account';}
   }
-  function clearReturn(){for(const key of [returnKey,legacyReturnKey]){try{sessionStorage.removeItem(key)}catch{}}}
+  function clearReturn(){try{sessionStorage.removeItem(returnKey)}catch{}}
   function readReturn(){
     try{
-      const current=sessionStorage.getItem(returnKey);if(current!==null)return current;
-      const legacy=sessionStorage.getItem(legacyReturnKey);
-      if(legacy){try{sessionStorage.setItem(returnKey,safeReturn(legacy));sessionStorage.removeItem(legacyReturnKey)}catch{}}
-      return legacy;
+      return sessionStorage.getItem(returnKey);
     }catch{return null;}
   }
   window.fcLoginReturn={
     clear:clearReturn,
-    remember(){try{sessionStorage.setItem(returnKey,location.pathname+location.search+location.hash);sessionStorage.removeItem(legacyReturnKey)}catch{}},
+    remember(){try{sessionStorage.setItem(returnKey,location.pathname+location.search+location.hash)}catch{}},
     peek(){
       let raw=readReturn();
       if(!raw&&document.referrer){try{const ref=new URL(document.referrer);if(ref.origin===location.origin&&!/^\/account(?:\/|$)/.test(ref.pathname))raw=ref.pathname+ref.search+ref.hash}catch{}}
@@ -97,7 +91,7 @@
   window.addEventListener("storage", event => {
     // Resolve against current storage, not queued event values: older tabs
     // may still write the retired preference, and clear() has a null key.
-    if (event.key !== KEY && event.key !== LEGACY_KEY && event.key !== null) return;
+    if (event.key !== KEY && event.key !== null) return;
     try {
       if (event.storageArea && event.storageArea !== window.localStorage) return;
       const saved = savedTheme();
