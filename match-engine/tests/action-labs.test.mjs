@@ -1658,6 +1658,15 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
      'actual average speed falls during deceleration stages');
    }
    console.log('ME-893 PACE OBSERVATION '+JSON.stringify({shotSide,stages:stages.map(({playerSpeedSum,ballSpeedSum,...stage})=>({...stage,meanPlayerMps:playerSpeedSum/180,meanBallMps:ballSpeedSum/180}))}));
+   // P1 native evidence: every measured phase retained the rolling cycle
+   // and the authenticated witness across all four request boundaries.
+   for(const stage of stages){
+    assert.equal(stage.missingCycleTicks,0,'P1 continuous Carry regression');
+    assert.equal(stage.overspeedTicks,0,'P1 measured pace exceeded existing witnessed speed eligibility');
+    assert.ok(stage.firstWitnessTick!==null&&stage.lastWitnessTick!==null,'phase requires an observed contact witness');
+   }
+   for(let i=1;i<stages.length;i++)
+    assert.equal(stages[i].firstWitnessTick,stages[i-1].lastWitnessTick,'P1 witness continuity at pace boundary');
   }finally{lab.dispose();}
  }
 });
