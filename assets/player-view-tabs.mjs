@@ -8,12 +8,10 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
   tab.classList.toggle('is-active',selected);tab.setAttribute('aria-selected',String(selected));tab.tabIndex=selected?0:-1;
  }
  const viewScrollKey=preview?null:'football-conductor:player-views-scroll:'+location.pathname;
- const legacyViewScrollKey=preview?null:'football-architect:player-views-scroll:'+location.pathname;
  let saved=null;
  if(viewScrollKey){
   try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;
-   let raw=sessionStorage.getItem(viewScrollKey);
-   if(!valid(raw)){const legacy=sessionStorage.getItem(legacyViewScrollKey);if(valid(legacy)){raw=legacy;try{sessionStorage.setItem(viewScrollKey,legacy);sessionStorage.removeItem(legacyViewScrollKey)}catch{}}}
+   const raw=sessionStorage.getItem(viewScrollKey);
    if(valid(raw))saved=Number(raw);
   }catch{}
  }
@@ -31,7 +29,7 @@ export function mountPlayerViewTabs(viewBar,preview,{warm=false}={}){
  };
  const saveViewScroll=()=>{
   if(signal.aborted||!viewScrollKey||restoring)return;
-  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft));sessionStorage.removeItem(legacyViewScrollKey)}catch{}
+  try{sessionStorage.setItem(viewScrollKey,String(viewBar.scrollLeft))}catch{}
  };
  // Parser-time measurement and restoration precede the deferred controller and API.
  restore();

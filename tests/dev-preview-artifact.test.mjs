@@ -343,7 +343,7 @@ test('DEBUG-549: absent, invalid and blocked preferences initialize OFF; only ex
 });
 
 
-test('protected Debug bootstrap migrates validated legacy state, without overriding canonical OFF',async()=>{
+test('protected Debug bootstrap ignores retired preferences',async()=>{
  const {DEBUG_MODE_BOOTSTRAP,DEBUG_SEASON_BOOTSTRAP}=await import('../tools/dev-preview-artifact.mjs');
  const script=html=>html.slice(html.indexOf('<script>')+8,html.indexOf('</script>'));
  const old='football-architect:',key='football-conductor:';
@@ -351,7 +351,7 @@ test('protected Debug bootstrap migrates validated legacy state, without overrid
  const sessionStorage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
  const window={},dataset={};runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});
  runInNewContext(script(DEBUG_SEASON_BOOTSTRAP),{window,sessionStorage,document:{documentElement:{dataset}}});
- assert.equal(window.fcDebugEnabled,true);assert.equal(dataset.fcDevCurrentSeason,'3');assert.equal(window.fcFixturesInitialProgress.day,28);assert.equal(values.get(key+'standings-dev-preview'),'on');assert.equal([...values.keys()].some(k=>k.startsWith(old)),false);
+ assert.equal(window.fcDebugEnabled,false);assert.equal(dataset.fcDevCurrentSeason,'1');assert.equal(window.fcFixturesInitialProgress,undefined);assert.equal(values.has(key+'standings-dev-preview'),false);
  values.set(key+'debug-enabled','off');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage});assert.equal(window.fcDebugEnabled,false);
  values.delete(key+'debug-enabled');values.set(old+'debug-enabled','on');runInNewContext(script(DEBUG_MODE_BOOTSTRAP),{window,sessionStorage:{...sessionStorage,setItem(){throw Error('blocked')}}});assert.equal(window.fcDebugEnabled,false);assert.equal(values.get(old+'debug-enabled'),'on');
 });

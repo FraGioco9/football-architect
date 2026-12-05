@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {once} from 'node:events';
 import {mkdirSync} from 'node:fs';
 import {chromium} from 'playwright';
+import {verifyScoreboardSB23} from './scoreboard-sb23-browser.mjs';
 import {createPreviewServer} from './dev-standings-preview.mjs';
 import {areaRoutes,verifyArea} from '../tests/ci-opt-01-browser-cases.mjs';
 const origin='http://app.localhost:2000';
@@ -67,4 +68,5 @@ try{
    assert.equal(await page.locator('#identity').textContent(),'synthetic@example.invalid');
   });
  });
+ await verifyScoreboardSB23(browser);
 }finally{await browser.close();}

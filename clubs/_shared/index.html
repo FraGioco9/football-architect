@@ -70,7 +70,7 @@ const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],d
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
 const collapseLabels={en:'Collapse world navigation',de:'Weltnavigation zuklappen',es:'Contraer navegación del mundo',fr:'Réduire la navigation du monde',it:'Comprimi navigazione del mondo'};
 const button=nav.querySelector('.nav01-expand'),submenu=nav.querySelector('#nav01-children');
-try{const canonical=localStorage.getItem('football-conductor:language'),saved=window.fcAccountUI?.language||(Object.hasOwn(lang,canonical)?canonical:localStorage.getItem('football-architect:language'));if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
+try{const canonical=localStorage.getItem('football-conductor:language'),saved=window.fcAccountUI?.language||(canonical);if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
 function paint(){
  const locale=Object.hasOwn(lang,document.documentElement.lang)?document.documentElement.lang:'en';
  nav.querySelectorAll('[data-nav01]').forEach(el=>el.textContent=lang[locale][+el.dataset.nav01]);
@@ -660,9 +660,9 @@ new MutationObserver(paint).observe(document.documentElement,{attributes:true,at
  for(const control of fixtures.querySelectorAll('[data-club-fixture-control]')){const id=control.dataset.clubFixtureControl,label=fixtureLabels[id];control.querySelector('button').setAttribute('aria-label',label);control.querySelector('[role=listbox]').setAttribute('aria-label',label);const value=control.querySelector('[data-club-fixture-value]');value.textContent=id==='season'?fixtureLabels.season+(initial===null?' ':' '+initial):fixtureLabels.all;}
  other.setAttribute('aria-hidden',String(view!=='history'));
  if(view==='overview'){overview.removeAttribute('aria-hidden');overview.setAttribute('aria-busy','true');}
- const keyScroll='football-conductor:club-tabs-scroll:/clubs/'+country+'/'+clubId,legacyScroll=keyScroll.replace('football-conductor:','football-architect:');
+ const keyScroll='football-conductor:club-tabs-scroll:/clubs/'+country+'/'+clubId;
  let restoredTabScroll=false,initialTabOffset=null;
- try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(keyScroll);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyScroll);if(valid(legacy)){raw=legacy;try{sessionStorage.setItem(keyScroll,legacy);sessionStorage.removeItem(legacyScroll)}catch{}}}const offset=Number(raw);if(valid(raw)){
+ try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(keyScroll);const offset=Number(raw);if(valid(raw)){
   tabs.scrollLeft=offset;initialTabOffset=offset;restoredTabScroll=true;
  }}catch{}
  // Browser native restoration can run after first paint and before pageshow,

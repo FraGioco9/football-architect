@@ -70,7 +70,7 @@ const baseLabels={en:['Home','Dashboard','Calendar','Settings','Career pages'],d
 const expandLabels={en:'Expand world navigation',de:'Weltnavigation aufklappen',es:'Expandir navegación del mundo',fr:'Développer la navigation du monde',it:'Espandi navigazione del mondo'};
 const collapseLabels={en:'Collapse world navigation',de:'Weltnavigation zuklappen',es:'Contraer navegación del mundo',fr:'Réduire la navigation du monde',it:'Comprimi navigazione del mondo'};
 const button=nav.querySelector('.nav01-expand'),submenu=nav.querySelector('#nav01-children');
-try{const canonical=localStorage.getItem('football-conductor:language'),saved=window.fcAccountUI?.language||(Object.hasOwn(lang,canonical)?canonical:localStorage.getItem('football-architect:language'));if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
+try{const canonical=localStorage.getItem('football-conductor:language'),saved=window.fcAccountUI?.language||(canonical);if(Object.hasOwn(lang,saved))document.documentElement.lang=saved;}catch{}
 function paint(){
  const locale=Object.hasOwn(lang,document.documentElement.lang)?document.documentElement.lang:'en';
  nav.querySelectorAll('[data-nav01]').forEach(el=>el.textContent=lang[locale][+el.dataset.nav01]);

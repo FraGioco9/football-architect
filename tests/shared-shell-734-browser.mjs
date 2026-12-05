@@ -407,7 +407,7 @@ export async function verifySharedShellNetwork(browser,{engine='chromium',expect
     await page.locator('#qa-player-link').click();await assertPersistent('/players/'+id);
     await page.waitForFunction(id=>document.title==='QA Player '+id+' — Football Conductor',id);
    };
-   await page.evaluate(()=>sessionStorage.setItem('football-architect:player-views-scroll:/players/42','100'));
+   await page.evaluate(()=>sessionStorage.setItem('football-conductor:player-views-scroll:/players/42','100'));
    await openPlayer(42,'?view=history');
    await page.waitForFunction(()=>document.querySelector('[data-detail-history]')?.getAttribute('aria-busy')==='false');
    await page.waitForFunction(()=>{const t=document.querySelector('.app-player-detail-tabs');return Math.abs(t.scrollLeft-Math.min(100,Math.max(0,t.scrollWidth-t.clientWidth)))<=1;});

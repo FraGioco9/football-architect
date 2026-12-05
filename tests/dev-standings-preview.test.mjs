@@ -223,7 +223,7 @@ test("DEV-GATE-01: published artifact excludes all preview sources and private f
   try {
     const artifact = join(folder, "public");
     stagePublicArtifact(ROOT_PATH, artifact);
-    assert.ok(readFileSync(join(artifact,"assets/theme.js"),"utf8").includes("football-architect:theme"));
+    assert.ok(readFileSync(join(artifact,"assets/theme.js"),"utf8").includes("football-conductor:theme"));
     assert.deepEqual(assertPublicArtifact(artifact, {
       sourceRoot: ROOT_PATH
     }), publicFiles);
@@ -402,7 +402,7 @@ test("DEV-GATE-01/03: only DEV responses inject private scripts; static source s
     assert.equal(favicon.status,200);
     assert.equal(favicon.headers["cache-control"],"public, max-age=86400",
       "static favicon can be cached across same-origin tabs");
-    assert.ok(theme.body.includes("football-architect:theme"));
+    assert.ok(theme.body.includes("football-conductor:theme"));
     assert.ok(theme.body.includes("data-theme"));
     assert.ok(!theme.body.includes("__fc_dev__") && !theme.body.includes("__fa_dev__"));
     for (const virtual of [clientName,dataName,widgetName]) {
@@ -1050,11 +1050,12 @@ test("DEV widget storage migration preserves valid state and canonical precedenc
  const key="football-conductor:dev-debug-widget-position",old="football-architect:dev-debug-widget-position",valid=v=>Number.isFinite(v?.x)&&Number.isFinite(v?.y);
  const data=new Map([[old,'{"x":12,"y":34}']]);
  const storage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)};
- assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});assert.equal(data.has(old),false);assert.equal(data.get(key),'{"x":12,"y":34}');
- data.set(old,'{"x":99,"y":99}');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:12,y:34});
- data.set(key,'invalid');assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:99,y:99});assert.equal(data.has(old),false);
- data.delete(key);data.set(old,'{"x":4,"y":5}');assert.deepEqual(readDebugWidgetState({...storage,setItem(){throw Error("denied")}},key,valid),{x:4,y:5});assert.equal(data.has(old),true);
- data.set(old,'{"x":"bad","y":5}');assert.equal(readDebugWidgetState(storage,key,valid),null);
+ assert.equal(readDebugWidgetState(storage,key,valid),null);
+ assert.equal(data.has(key),false);
+ data.set(key,'{"x":4,"y":5}');
+ assert.deepEqual(readDebugWidgetState(storage,key,valid),{x:4,y:5});
+ data.set(key,'invalid');
+ assert.equal(readDebugWidgetState(storage,key,valid),null);
 });
 
 test("DEV navigation catalogue is consumed once through the FC private fixture global",()=>{
@@ -1205,7 +1206,7 @@ test('D12 local player reload resets fictional clock, panel geometry and disclos
  assert.equal(resetPlayerProgressionDebugOnReload(storage,'navigate'),false);
  assert.equal(data.size,14);
  assert.equal(resetPlayerProgressionDebugOnReload(storage,'reload'),true);
- assert.deepEqual([...data],[['football-conductor:debug-enabled','on'],['football-conductor:language','it']]);
+ assert.deepEqual([...data],[...keys.map(k=>['football-architect:'+k,'changed']),['football-conductor:debug-enabled','on'],['football-conductor:language','it']]);
 });
 test('D12 Debug mobile launcher is clamped into the current visual viewport',()=>{
  assert.deepEqual(debugWidgetPosition(1200,900,{width:390,height:700}),{x:334,y:644});

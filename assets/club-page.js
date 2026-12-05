@@ -458,9 +458,9 @@
    }
    host.dataset.clubBase=selected.base;
    if(tabs){
-    const key='football-conductor:club-tabs-scroll:'+selected.base,legacyKey='football-architect:club-tabs-scroll:'+selected.base;
-    const saveScroll=value=>{try{sessionStorage.setItem(key,String(value));sessionStorage.removeItem(legacyKey)}catch{}};
-    const readScroll=()=>{try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(key);if(valid(raw))return raw;const old=sessionStorage.getItem(legacyKey);if(valid(old)){saveScroll(old);return old}}catch{}return null};
+    const key='football-conductor:club-tabs-scroll:'+selected.base;
+    const saveScroll=value=>{try{sessionStorage.setItem(key,String(value))}catch{}};
+    const readScroll=()=>{try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(key);if(valid(raw))return raw;}catch{}return null};
     // First hydration must prefer the stored manual scroll, not the transient
     // parser-time scrollLeft=0. Later paints preserve the current DOM offset.
     let restored=false;
