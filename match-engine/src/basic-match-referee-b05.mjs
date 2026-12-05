@@ -144,16 +144,18 @@ export function detectFirstFullyOutBallB05(previous,current){
   edge:goal?'goal':first.axis==='x'?'goal-line':'touchline',
   goal,fullBallCrossed:true,source:'real-consecutive-rapier-centres'});
 }
-export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals=null}={}){
+export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals=null,diagnosticPeriodAuthority=null}={}){
+ if(diagnosticPeriodAuthority!==null&&typeof diagnosticPeriodAuthority!=='function')throw new TypeError('B05 A3 diagnostic authority requires private view');
  validateAttackPolarity(attackPolarity);
  const mask=createNativeFundamentalMask(allowedFundamentals);
  let priorKeeperHold=null;
  let openingPlaced=false,periodSwitched=false,tick=-1,last=null,previous=null,lastTouch=null,
-  event=null,restarted=false,score={home:0,away:0};
+  event=null,restarted=false,cancelledEventTick=null,score={home:0,away:0};
  function snapshot(){
   return freeze({version:B05_REFEREE_VERSION,tick,
    lastVerifiedTouch:lastTouch,lastEvent:event,
    restartApplied:restarted,provisionalGoals:freeze({...score}),
+   ...(cancelledEventTick!==null?{periodEndCancelledEventTick:cancelledEventTick}:{}),
    ...(attackPolarity!==1?{attackPolarity}:{}),
    original22Source:true,readOnlyObservation:true,
    matchAuthority:false,officialMatchResult:null,
@@ -225,7 +227,7 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   // A source-verified, physically restarted dead ball can begin a NEW
   // independent phase. Unresolved dead balls cannot create repeated
   // phantom exits or goals.
-  if(previous&&(!event||restarted)){
+  if(previous&&(!event||restarted||cancelledEventTick===event.tick)){
    const crossing=detectFirstFullyOutBallB05(previous,ball.position);
    if(crossing){
     restarted=false;
@@ -249,12 +251,20 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   tick=next;return snapshot();
  }
  function acknowledgeRestart(ticket){
-  if(!event||restarted||ticket!==event.restart||!ticket.ready||
+  if(!event||restarted||cancelledEventTick===event.tick||ticket!==event.restart||!ticket.ready||
     !ticket.sameBallRapierRestart)
    throw new TypeError('B05 cannot restart without original scored/out event and verified restart team');
   restarted=true;
   // Previous-phase last touch cannot be reused for a new throw/corner.
   lastTouch=null;priorKeeperHold=null;
+  return snapshot();
+ }
+ // A period-end cancellation preserves the original boundary and score.
+ // It is not a placement, touch, impulse, or authenticated take.
+ function cancelForDiagnosticPeriodEnd(receipt,currentTick,{validateOnly=false}={}){
+  if(!diagnosticPeriodAuthority||diagnosticPeriodAuthority().endReceipt!==receipt||receipt?.tick!==tick||receipt?.boundaryEvent!==event||!event||currentTick!==tick||cancelledEventTick===event.tick||event.restart.type==='penalty')
+   throw new TypeError('B05 requires exact original ordinary boundary for cancellation');
+  if(!validateOnly){cancelledEventTick=event.tick;lastTouch=null;priorKeeperHold=null;}
   return snapshot();
  }
  // Tick-zero placement rebases the original ball centre without inventing a crossing.
@@ -267,14 +277,14 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   return snapshot();
  }
  function clearTouchForPeriod(currentTick,nextPolarity,centre){
-  if(currentTick!==tick||tick<1||event&&!restarted||periodSwitched||attackPolarity!==1||
+  if(currentTick!==tick||tick<1||event&&!restarted&&cancelledEventTick!==event.tick||periodSwitched||attackPolarity!==1||
      nextPolarity!==-1||!centre||Math.hypot(centre.x,centre.y)>1e-8||Math.abs(centre.z-BALL_RADIUS)>1e-6)
    throw new TypeError('B05 period reset requires current resolved boundary and original centre placement');
   lastTouch=null;priorKeeperHold=null;previous=freeze({...centre});attackPolarity=nextPolarity;periodSwitched=true;
   return snapshot();
  }
  function recordNativeThrowIn(take){
-  if(!restarted||event?.restart?.type!=='throw-in'||take?.sourceEventTick!==event.tick||
+  if(!restarted||event?.restart?.type!=='throw-in'||cancelledEventTick===event.tick||take?.sourceEventTick!==event.tick||
      take.tick!==tick||take.team!==event.restart.team||!knownIds.has(take.actorId)||
      !take.actorId.startsWith(take.team+'-')||take.originalNativeHandContact!==true||
      take.nativeTwoHandSolverContact!==true||take.nativeGripReleased!==true||
@@ -283,5 +293,5 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   lastTouch=freeze({tick,playerId:take.actorId,team:take.team,nativeHandRelease:true});
   return snapshot();
  }
- return freeze({observe,snapshot,acknowledgeRestart,recordNativeThrowIn,clearTouchForOpening,clearTouchForPeriod});
+ return freeze({observe,snapshot,acknowledgeRestart,recordNativeThrowIn,clearTouchForOpening,clearTouchForPeriod,...(diagnosticPeriodAuthority?{cancelForDiagnosticPeriodEnd}:{})});
 }
