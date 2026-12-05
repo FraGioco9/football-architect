@@ -399,3 +399,49 @@ test('D01 DTO club period and unassigned groups remain distinct',()=>{
  assert.throws(()=>validatePrivateFinanceDto(i,{...d,transactions:{...d.transactions,rows:[fRow()]}}),fStatus(503));
  assert.throws(()=>validatePrivateFinanceDto(i,{...d,unassignedClubTransactions:{...d.unassignedClubTransactions,hasMore:true}}),fStatus(503));
 });
+
+test('D01 finance intents remain unpublished through both DEV proxy modes',async()=>{
+ const {proxyAdminApi}=await import('../../tools/dev-admin-api-proxy.mjs');
+ const wallet='/api/account/wallet/cc/transactions';
+ const club='/api/clubs/IT-1/finances/overview';
+ const targets=[
+  {target:'http://127.0.0.1:8787',pool:'local'},
+  {target:'https://preview.example.invalid',pool:'dev-preview'}
+ ];
+ const cases=[
+  {path:wallet,method:'GET',host:'app.localhost:2000',remoteAddress:'127.0.0.1',status:404},
+  {path:club,method:'GET',host:'app.localhost:2000',remoteAddress:'127.0.0.1',status:404},
+  {path:wallet,method:'POST',host:'app.localhost:2000',remoteAddress:'127.0.0.1',status:404},
+  {path:club+'?season=1',method:'GET',host:'app.localhost:2000',remoteAddress:'127.0.0.1',status:403},
+  {path:club,method:'GET',host:'192.168.1.10:2000',remoteAddress:'192.168.1.20',status:403}
+ ];
+ for(const target of targets){
+  for(const entry of cases){
+   const req={url:entry.path,method:entry.method,headers:{host:entry.host},socket:{remoteAddress:entry.remoteAddress}};
+   const headersWritten:number[]=[];
+   const res={
+    writeHead(status:number,headers:Record<string,string>){
+     headersWritten.push(status);
+     assert.equal(headers['Cache-Control'],'no-store');
+    },
+    end(body:string){assert.equal(typeof JSON.parse(body).error.code,'string')}
+   };
+   const unexpectedUpstream=()=>assert.fail('Unpublished finance request reached an upstream');
+   assert.equal(await proxyAdminApi(req,res,{
+    ...target,lanEnabled:true,lanHosts:['192.168.1.10'],
+    requestUpstream:unexpectedUpstream,send:unexpectedUpstream
+   }),true);
+   assert.deepEqual(headersWritten,[entry.status]);
+  }
+ }
+});
+
+test('D01 Request URL normalization loses the original path before intent parsing',()=>{
+ const path='/api/account/wallet/overview';
+ const original='/api/account/wallet/./overview';
+ const request=new Request('https://preview.example.invalid'+original);
+ const parsed=new URL(request.url);
+ assert.equal(parsePrivateFinanceIntent('GET',original),null);
+ assert.equal(parsed.pathname,path);
+ assert.equal(parsePrivateFinanceIntent(request.method,parsed.pathname)?.operation,'overview');
+});
