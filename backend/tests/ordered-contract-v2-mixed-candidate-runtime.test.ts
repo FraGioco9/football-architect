@@ -37,13 +37,17 @@ test('private canonical mixed V2 acquisition candidate on disposable actual 0069
  expect(triggers.length).toBeGreaterThan(0);
  expect(triggers.every(t=>/^[a-zA-Z0-9_]+$/.test(t.name)&&typeof t.sql==='string')).toBe(true);
  const opening=db.prepare('INSERT INTO opening_world_runs(run_key,world_generation,batch_index,request_hash,before_high_water,after_high_water,payload_json,draft_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
- const journal=[opening.bind(root,gen,-1,root,0,0,JSON.stringify({schema:'opening-persistence-v2',runKey:root,worldGeneration:gen,worldRevision:0,slotCount:6400,batchSize:25,initialHighWater:0,batchIntentHashes:Array(256).fill(h),contractClubs:Array.from({length:256},(_,i)=>'fixture-'+i),contractTerms:Array(6400).fill(1),baseline:[]}),null,now),
-  ...Array.from({length:256},(_,i)=>opening.bind(root,gen,i,h,25*i,25*(i+1),JSON.stringify({schema:'opening-batch-v1',runKey:root,index:i}),null,now)),
-  opening.bind(root,gen,256,h,6400,6400,JSON.stringify({schema:'opening-publication-v1',runKey:root}),null,now)];
+ // All synthetic batch rows use the reuse-only shape: no ID allocation
+ // and no generated draft. Preserve the real table CHECK constraints.
+ const high=2;
+ const journal=[opening.bind(root,gen,-1,root,high,high,JSON.stringify({schema:'opening-persistence-v2',runKey:root,worldGeneration:gen,worldRevision:0,slotCount:6400,batchSize:25,initialHighWater:high,batchIntentHashes:Array(256).fill(h),contractClubs:Array.from({length:256},(_,i)=>'fixture-'+i),contractTerms:Array(6400).fill(1),baseline:[]}),null,now),
+  ...Array.from({length:256},(_,i)=>opening.bind(root,gen,i,h,high,high,JSON.stringify({schema:'opening-batch-v1',runKey:root,index:i}),null,now)),
+  opening.bind(root,gen,256,h,high,high,JSON.stringify({schema:'opening-publication-v1',runKey:root}),null,now)];
  await db.batch([...triggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),...journal,
   db.prepare('INSERT INTO admin_operations(id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('review-publication',gen,'review-publication',h,operator,'publish-opening-world-v1',6400,6401,JSON.stringify({openingRunKey:root}),now),
   ...triggers.map(t=>db.prepare(t.sql))]);
  expect(await rows(triggerSql)).toEqual(triggers);
+ expect(await rows('SELECT batch_index,before_high_water,after_high_water,draft_id FROM opening_world_runs ORDER BY batch_index')).toEqual(Array.from({length:258},(_,i)=>({batch_index:i-1,before_high_water:high,after_high_water:high,draft_id:null})));
  expect(await rows('SELECT * FROM opening_world_staging')).toEqual([]);
  const baseline=await capture(db,{generation:gen,revision:6401,seasonNumber:1},h);await db.batch(baseline.guards);
  expect(baseline.manifest.players.length).toBe(2);expect(baseline.manifest.terms.count).toBe(1);expect(baseline.manifest.mandates.count).toBe(0);
@@ -52,7 +56,7 @@ test('private canonical mixed V2 acquisition candidate on disposable actual 0069
  await run("UPDATE world_state SET day=1,phase='active',revision=6402 WHERE id=1");
  await run("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,6402,?,'contract-clock-v2')",gen,now*1000);
  const scope={generation:gen,revision:6402,seasonNumber:1,day:1,phase:'active' as const,watermark:0};
- const acquire=(playerId:number,key:string,accountId=agent)=>({generation:gen,playerId,operationKey:key,consentDigest:h,action:{kind:'mandate_acquire' as const,accountId}});
+ const acquire=(playerId:number,key:string,accountId:string=agent)=>({generation:gen,playerId,operationKey:key,consentDigest:h,action:{kind:'mandate_acquire' as const,accountId}});
  const make=(q:ReturnType<typeof acquire>,watermark:number,time:number)=>candidate(db,baseline.manifest,{...scope,watermark},q,now*1000+time);
  const tables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides','economic_transactions','world_state'];
  const facts=()=>Promise.all(tables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1')));
