@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" version="1.1" width="1024" height="1024" id="it-1-crest" role="img" aria-labelledby="crest-title crest-description" preserveAspectRatio="xMidYMid meet" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
   <title id="crest-title">AC Meneghina</title>
-  <desc id="crest-description">IT-1 — Associazione Calcio Meneghina, Milano, Italy. Milan Cathedral, civic cross and laurel branches. Official colors: #A52332 and #D5AA46; additional published paint #F5F0DF. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
+  <desc id="crest-description">IT-1 — Associazione Calcio Meneghina, Milano, Italy. Milan Cathedral, civic cross and laurel branches. Official colors: #A52332 and #D5AA46; additional published paint #F5F1E9. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
 	
 	<defs>
 		<clipPath clipPathUnits="userSpaceOnUse" id="cp1">
@@ -23,7 +23,7 @@
 		.s0 { fill: #D5AA46 } 
 		.s1 { fill: #A52332 } 
 		.s2 { fill: #A52332;stroke: #A52332;paint-order:stroke fill markers;stroke-linecap: round;stroke-linejoin: round;stroke-width: 3.2 } 
-		.s3 { fill: #F5F0DF } 
+		.s3 { fill: #F5F1E9 } 
 	</style>
 	<g id="01-SCUDO-ESTERNO" inkscape:groupmode="layer" inkscape:label="01 - Outer shield">
 		<path id="01-01-bordo-oro-esterno-pieno" class="s0" d="m512 41c-42 53-163 104-348 133 4 166 8 391-20 446l-50 42 17 42 19 48v50l77 19c57 53 191 140 305 162 114-22 248-109 305-162l77-19v-50l19-48 17-42-50-42c-28-55-24-280-20-446-185-29-306-80-348-133z"/>

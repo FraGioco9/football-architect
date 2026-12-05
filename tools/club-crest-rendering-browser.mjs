@@ -11,7 +11,7 @@ export async function verifyCrestRendering(browser){
  const base=event?.pull_request?.base?.sha;
  const baseTree=base?new Set(execFileSync('git',['ls-tree','-r','--name-only',base,'--','assets/clubs'],{encoding:'utf8'}).trim().split('\n')):new Set();
  const context=await browser.newContext({serviceWorkers:'block'});
- let rendered=0,parity=0,unchanged=0,designChanges=0,dimensionMigrations=0;
+ let rendered=0,parity=0,unchanged=0,designChanges=0,dimensionMigrations=0,neutralMigrations=0;
  const failures=[];
  try{
   await context.route('**/*',route=>route.abort());
@@ -19,8 +19,12 @@ export async function verifyCrestRendering(browser){
   for(const [id,path] of Object.entries(clubCrestAssets().catalog)){
    const current=read(path);
    const previous=baseTree.has(path)?execFileSync('git',['show',base+':'+path],{encoding:'utf8',maxBuffer:8*1024*1024}):null;
-   const compare=previous!==null&&visualSignature(previous)===visualSignature(current);
-   const original=compare&&previous!==current?previous:null;
+   const oldNeutral=({'IT-1':'#F5F0DF','FR-1':'#F2EDE4'})[id];
+   const neutralMigration=previous!==null&&oldNeutral!==undefined&&new RegExp(oldNeutral,'i').test(previous)&&!new RegExp(oldNeutral,'i').test(current)&&current.includes('#F5F1E9');
+   const reference=neutralMigration?previous.replace(new RegExp(oldNeutral,'gi'),'#F5F1E9'):previous;
+   const compare=reference!==null&&visualSignature(reference)===visualSignature(current);
+   if(neutralMigration)assert.ok(compare,id+' owner-directed neutral migration must change only the named HEX and metadata');
+   const original=compare&&previous!==current?reference:null;
    const result=await page.evaluate(async({current,original,id})=>{
     async function image(svg){
      const doc=new DOMParser().parseFromString(svg,'image/svg+xml');
@@ -68,10 +72,11 @@ export async function verifyCrestRendering(browser){
    if(result.knownMigration){dimensionMigrations++;console.log('DISCLOSURE '+id+' intrinsic '+result.legacySize+' -> 1024; raw pixel differences '+JSON.stringify(result.rawMismatches)+'; equal-size comparison in both directions required.');}
    if(!(result.knownMigration&&id==='ENG-14')&&result.rawMismatches.length)failures.push({id,reason:'raw pixel parity',mismatches:result.rawMismatches});
    rendered++;
-   if(compare){if(!result.mismatches.length&&!result.reverseMismatches.length&&!result.rawMismatches.length)parity++;if(previous===current)unchanged++;}
+   if(neutralMigration){neutralMigrations++;console.log('DISCLOSURE '+id+' owner-directed neutral '+oldNeutral+' -> #F5F1E9; compared against recolored baseline, not original raw parity');}
+   else if(compare){if(!result.mismatches.length&&!result.reverseMismatches.length&&!result.rawMismatches.length)parity++;if(previous===current)unchanged++;}
    else if(previous!==null)designChanges++;
   }
  }finally{await context.close()}
  assert.deepEqual(failures,[],'club crest raster comparison failures (all applicable crests)');
- console.log('PASS club crest render: '+rendered+'; raw baseline parity '+parity+' ('+unchanged+' byte-identical); equal-intrinsic-size migrations '+dimensionMigrations+' (raw comparison disclosed; may overlap raw parity); intentional/nonmetadata changes '+designChanges);
+ console.log('PASS club crest render: '+rendered+'; raw baseline parity '+parity+' ('+unchanged+' byte-identical); equal-intrinsic-size migrations '+dimensionMigrations+' (raw comparison disclosed; may overlap raw parity); approved neutral-only migrations '+neutralMigrations+'; other intentional/nonmetadata changes '+designChanges);
 }

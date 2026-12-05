@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" version="1.1" width="1024" height="1024" id="fr-1-crest" role="img" aria-labelledby="crest-title crest-description" preserveAspectRatio="xMidYMid meet" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape">
   <title id="crest-title">FC Parisien</title>
-  <desc id="crest-description">FR-1 — Football Club Parisien, Paris, France. Eiffel Tower, fleurs-de-lis and heraldic shield. Official colors: #A84A62 and #C7A65A; additional published paint #F2EDE4, #FFFFFF. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
+  <desc id="crest-description">FR-1 — Football Club Parisien, Paris, France. Eiffel Tower, fleurs-de-lis and heraldic shield. Official colors: #A84A62 and #C7A65A; additional published paint #F5F1E9, #FFFFFF. Football Conductor. Transparent 1024 × 1024 canvas; editable English-named vector layers.</desc>
 	<defs>
 		<clipPath clipPathUnits="userSpaceOnUse" id="clip-Shield-Inner-Boundary">
 			<path d="m0 0h1024v297.43h-183.63c-3.5-1.15-7.87-2.59-11.37-3.74-121.03-39.7-225.75-65.73-317-67.69-91.25 1.96-195.97 27.99-317 67.69-3.5 1.15-7.88 2.59-11.38 3.74h-183.62zm1024 427.42v596.58h-1024v-596.58h183.63c3.5-1.15 7.87-2.58 11.37-3.73 121.03-39.7 225.75-65.73 317-67.69 93 2 200 29 317 67.69 3.5 1.15 7.88 2.58 11.38 3.73z"/>
@@ -43,10 +43,10 @@
 	<style>
 		.s0 { fill: #C7A65A } 
 		.s1 { fill: #A84A62 } 
-		.s2 { fill: #F2EDE4 } 
-		.s3 { fill: #F2EDE4;stroke: #F2EDE4;stroke-linejoin: round;stroke-width: 2.5 } 
+		.s2 { fill: #F5F1E9 } 
+		.s3 { fill: #F5F1E9;stroke: #F5F1E9;stroke-linejoin: round;stroke-width: 2.5 } 
 		.s4 { fill: none;stroke: #C7A65A;stroke-width: 15 } 
-		.s5 { fill: none;stroke: #F2EDE4;stroke-linejoin: round;stroke-width: 15 } 
+		.s5 { fill: none;stroke: #F5F1E9;stroke-linejoin: round;stroke-width: 15 } 
 	</style>
 	<g id="L01-Shield-Outer-Gold" inkscape:groupmode="layer" inkscape:label="01 - Shield Outer Gold">
 		<path class="s0" d="m513 42c50 58 121 100 232 130 47 13 90 24 122 31v326c0 192-82 275-211 349-67 37-114 67-143 104-29-37-76-67-143-104-129-74-212-157-212-349v-326c32-7 75-18 122-31 111-30 183-72 233-130z"/>
