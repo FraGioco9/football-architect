@@ -10,9 +10,10 @@ import {prepareOrderedV3WriteCandidate as v3} from '../../src/ordered-v3-write-c
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-review.ts';
 import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview,boundedMixedDeepGenealogyReview} from './v3-writer-review.ts';
-import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
+import {prepareOrderedStructuralReceiptBatch,type StructuralRequest,type StructuralReceipt} from '../../src/ordered-contract-fact-plan.ts';
+import {profileReviewDatabase} from './ordered-resource-profile.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -21,7 +22,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
  const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const batch=crypto.randomUUID(),agent=crypto.randomUUID(),operator=crypto.randomUUID(),now=1800000000,h='a'.repeat(64),root='b'.repeat(64);
- const population=precontract?6:clubTransfer||release?5:signing?3:2;
+ const population=resourceProbe?130:precontract?6:clubTransfer||release?5:signing?3:2;
  const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
  const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
  await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',?,'fixture','committed',?,?,?)",batch,gen,population,now,now+3600,now);
@@ -96,6 +97,74 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const live=await review(db,baseline.manifest,{...scope,watermark:3},[1,2]);expect(live.players[0].future?.id).toBe(old+1);expect(live.players[1].mandate?.id).toBe(proof.acquiredMandateId);await db.batch(live.guards);
  const sealed=await review(db,baseline.manifest,{...scope,watermark:3},[1,2],{kind:'sealed',tick:0});expect(sealed.players[0].future).toBeNull();expect(sealed.players[1].mandate).toBeNull();await db.batch(sealed.guards);
  expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+ if(resourceProbe){
+  // The actual migrated schema and bounded receipt-owned writer create
+  // every fact. Bulk seed uses canonical receipt serialization with the
+  // existing SQL admission, deliberately not the full admission reader
+  // for every synthetic seed (that would benchmark fixture construction).
+  // Every measured read still verifies the complete baseline/prefix.
+  const metrics:Record<string,unknown>[]=[];
+  const selected=(n:number)=>Array.from({length:n},(_,i)=>i+1);
+  const measure=async(w:number,n:number)=>{
+   const p=profileReviewDatabase(db),s={...scope,watermark:w};
+   const t=performance.now(),h=await review(p.db,baseline.manifest,s,selected(n));
+   const preparationMs=performance.now()-t,prep=p.snapshot(),guards=h.guards.length;
+   const before=performance.now();await p.db.batch(h.guards);const commitMs=performance.now()-before;
+   const total=p.snapshot();
+   expect(h.scope.watermark).toBe(w);expect(h.populationCount).toBe(130);expect(h.players.length).toBe(n);
+   expect(h.players[0].current?.id).toBe(old);expect(h.players[0].future?.id).toBe(old+1);
+   expect(h.players.every(v=>v.watermark===w)).toBe(true);
+   expect(prep.readCalls).toBeGreaterThan(0);expect(total.batchStatements-prep.batchStatements).toBe(guards);
+   const item={kind:'history',watermark:w,selected:n,guards,preparationMs,commitMs,prep,total,digest:h.digest};
+   metrics.push(item);console.log('PC_F1_R3_2 '+JSON.stringify(item));return item;
+  };
+  const measureCandidate=async(w:number,request:StructuralRequest,replaying:boolean)=>{
+   const p=profileReviewDatabase(db),start=performance.now();
+   const plan=await candidate(p.db,baseline.manifest,{...scope,watermark:w},request,now*1000+w+1);
+   const preparationMs=performance.now()-start,prep=p.snapshot();
+   expect(plan.kind).toBe(replaying?'replay':'fresh');
+   const before=performance.now();await p.db.batch(plan.statements);const commitMs=performance.now()-before;
+   const total=p.snapshot(),item={kind:replaying?'replay':'fresh',watermark:w,selected:1,guardsAndWriteStatements:plan.statements.length,preparationMs,commitMs,prep,total};
+   expect(total.batchStatements-prep.batchStatements).toBe(plan.statements.length);
+   metrics.push(item);console.log('PC_F1_R3_2 '+JSON.stringify(item));return item;
+  };
+  const firstMetric=await measure(3,1),multi=await measure(3,64);
+  expect(multi.guards-firstMetric.guards).toBe(63);expect(multi.prep.readCalls-firstMetric.prep.readCalls).toBe(63);
+  await measureCandidate(3,q,true);
+  let w=3;
+  const seedMore=async(target:number)=>{
+   while(w<target){
+    const order=w+1,playerId=order-1,request=acquire(playerId,'resource-seed-'+order);
+    const result:StructuralReceipt={schema:'contract-facts-v2',generation:gen,playerId,kind:'mandate_acquire',operationOrder:order,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:[playerId,agent,0],signingKey:null,acquisitionKey:'pc-clock:'+gen+':'+order+':mandate'};
+    const plan=await prepareOrderedStructuralReceiptBatch(db,request,result,now*1000+order,[]);
+    await db.batch(plan.statements);w=order;
+   }
+  };
+  let previous=firstMetric;
+  for(const target of [16,32,64,127]){
+   await seedMore(target);const m=await measure(target,1);
+   expect(m.prep.readCalls).toBeGreaterThan(previous.prep.readCalls);expect(m.guards).toBeGreaterThan(previous.guards);previous=m;
+  }
+  const capRequest=acquire(127,'resource-final-canonical');
+  await measureCandidate(127,capRequest,false);w=128;
+  const cap=await measure(w,1),capMulti=await measure(w,64);
+  expect(cap.guards).toBeGreaterThan(previous.guards);
+  expect(capMulti.guards-cap.guards).toBe(63);expect(capMulti.prep.readCalls-cap.prep.readCalls).toBe(63);
+  await measureCandidate(w,capRequest,true);
+  const before=await facts();
+  // No cap relaxation or partial prefix fallback. Fresh 129 and selection
+  // beyond 64 fail closed; an existing receipt remains replayable at 128.
+  await expect(make(acquire(128,'resource-over-cap'),128,129)).rejects.toThrow('ordered_mixed_admission_clock_scope');
+  await expect(review(db,baseline.manifest,{...scope,watermark:129},[1])).rejects.toThrow('ordered_operation_prefix_invalid');
+  await expect(review(db,baseline.manifest,{...scope,watermark:128},selected(65))).rejects.toThrow('ordered_history_review_invalid');
+  expect(await facts()).toEqual(before);
+  expect((await rows('SELECT operation_order FROM player_contract_clock_operations ORDER BY operation_order')).map(x=>x.operation_order)).toEqual(Array.from({length:128},(_,i)=>i+1));
+  expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+  expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);
+  expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toHaveLength(127);
+  expect(metrics.length).toBe(11);
+  console.log('PC_F1_R3_2_BOUNDARY '+JSON.stringify({population,watermark:128,maxSelected:64,fresh129:'rejected',prefix129:'rejected',selected65:'rejected',replay128:'pass',metrics:metrics.length}));
+ }
  if(canceledAction){
   const move=canceledAction==='transfer';
   const moveTerms={clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null};
