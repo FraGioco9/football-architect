@@ -430,18 +430,19 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
           const q19={generation:gen,playerId:1,operationKey:'effective-renewal-release',consentDigest:h,action:{kind:'mutual_release' as const}};
           const r19={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'mutual_release',operationOrder:19,observedTick:31,worldRevision:33,consentDigest:h,oldContractId:id,oldMandateId:null,termClosure:{id,tick:31,order:19,kind:'release',storage:'primary'},mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
           const close=async(mode='',result:unknown=r19)=>raw(19,q19.operationKey,q19,r19.kind,result,mode);
-          await reject(async()=>db.batch([await raw(19,'terminal-forbidden-mandate',q16,r16.kind,{...r16,operationOrder:19})]));
-          await reject(()=>run("UPDATE player_signed_contracts SET clock_end_tick=31,clock_end_order=19,clock_end_event_order=19,clock_end_kind='release' WHERE id=?",id));
-          await reject(()=>run('UPDATE player_agent_mandates SET account_id=account_id WHERE id=?',e.acquiredMandateId));
+          const rejectTerminal=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
+          await rejectTerminal(async()=>db.batch([await raw(19,'terminal-forbidden-mandate',q16,r16.kind,{...r16,operationOrder:19})]));
+          await rejectTerminal(()=>run("UPDATE player_signed_contracts SET clock_end_tick=31,clock_end_order=19,clock_end_event_order=19,clock_end_kind='release' WHERE id=?",id));
+          await rejectTerminal(()=>run('UPDATE player_agent_mandates SET account_id=account_id WHERE id=?',e.acquiredMandateId));
           for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
-           for(const wrong of [old,old+1,old+2])await reject(async()=>db.batch([await close(mode,{...r19,oldContractId:wrong,termClosure:{...r19.termClosure,id:wrong}})]));
-           await reject(async()=>db.batch([await close(mode,{...r19,termClosure:{...r19.termClosure,storage:'override'}})]));
-           await reject(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_release_writer'),await close(mode)]));
+           for(const wrong of [old,old+1,old+2])await rejectTerminal(async()=>db.batch([await close(mode,{...r19,oldContractId:wrong,termClosure:{...r19.termClosure,id:wrong}})]));
+           await rejectTerminal(async()=>db.batch([await close(mode,{...r19,termClosure:{...r19.termClosure,storage:'override'}})]));
+           await rejectTerminal(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_release_writer'),await close(mode)]));
           }
           await run("UPDATE player_accounts SET status='disabled' WHERE id=?",target);
-          await reject(async()=>db.batch([await close()]));
+          await rejectTerminal(async()=>db.batch([await close()]));
           await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
-          await reject(async()=>db.batch([db.prepare("CREATE TRIGGER review_renewal_release_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'renewal release fault'); END"),await close()]));
+          await rejectTerminal(async()=>db.batch([db.prepare("CREATE TRIGGER review_renewal_release_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'renewal release fault'); END"),await close()]));
           const bytes=await rows('SELECT * FROM player_signed_contracts WHERE id=?',id);
           const edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
           await db.batch([await close()]);
@@ -453,7 +454,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
           const atSeal=await history(db,end,1,{kind:'sealed',tick:31});expect(atSeal.current).toEqual(prior.current);expect(atSeal.future).toBeNull();await db.batch(atSeal.guards);
           expect((await read(db,gen,8)).receipt).toEqual(renewal);
           const rr=await prepareV2(db,q19,now*1000+20);expect(rr.kind).toBe('replay');await db.batch(rr.statements);
-          for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await reject(async()=>db.batch([await close(mode)]));
+          for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectTerminal(async()=>db.batch([await close(mode)]));
          }
 
         }

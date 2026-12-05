@@ -528,43 +528,43 @@ export function boundedMixedPrecontractReview(){
  // Pending renewal release, override, arbitrary later history remain HOLD.
  export function boundedMixedEffectiveRenewalReleaseReview(){
   const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('effective renewal release anchor '+a);return s.replace(a,b)};
-  const candidate=(c:string,tick:string)=>`${c}.clock_signed_order>0 AND ${c}.clock_start_order=0
-   AND ${c}.start_tick<=${tick} AND ${c}.scheduled_end_tick>${tick} AND ${c}.closed_tick IS NULL AND ${c}.close_reason IS NULL
-   AND EXISTS(SELECT 1 FROM player_contract_clock_operations v JOIN pc_contract_term_events e USING(generation,operation_order)
+  // Evaluate the source as independent shallow predicates. Do not embed a
+  // compound correlated view inside the UPDATE trigger reached by INSERT.
+  const sourceChecks=(c:string,tick:string,order:string)=>{
+   const origin=`FROM player_contract_clock_operations v JOIN pc_contract_term_events e USING(generation,operation_order)
     JOIN pc_clock_fact_completions f USING(generation,operation_order) JOIN pc_clock_fact_obligations b USING(generation,operation_order)
     JOIN player_signed_contracts a ON a.id=e.contract_id AND a.world_generation=e.generation
-    WHERE v.generation=${c}.world_generation AND v.operation_order=${c}.clock_signed_order
-    AND (v.kind='renewal' AND json_extract(v.result_json,'$.schema') IS 'contract-renewal-facts-v3'
-    AND e.kind='renewal' AND e.successor_contract_id=${c}.id AND e.effective_tick=${c}.start_tick AND e.effective_order=0
-    AND a.player_id=${c}.player_id AND a.club_key=${c}.club_key AND a.clock_signed_order=0 AND a.closed_tick IS NULL AND a.clock_end_kind IS NULL
-    AND json_extract(v.result_json,'$.successorContractId')=${c}.id AND json_extract(v.result_json,'$.request.oldContractId')=a.id
-    AND json_extract(v.result_json,'$.request.playerId')=${c}.player_id AND json_extract(v.result_json,'$.request.clubKey')=${c}.club_key)
-    AND (${c}.signed_at_ms=v.recorded_at_ms AND ${c}.start_tick=v.observed_tick+1 AND ${c}.signing_key='pc-clock:'||v.generation||':'||v.operation_order||':term'
-    AND (${['duration_seasons','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id'].map((col,i)=>c+'.'+col+' IS json_extract(v.result_json,\'$.request.terms.'+['durationSeasons','annualSalaryCc','minimumCc','referenceCc','maximumCc','policyVersion','signedMandateId'][i]+'\')').join(' AND ')})
-    AND ${c}.ai_demand_cc IS NULL AND ${c}.scheduled_end_tick=((${c}.start_tick/56)+${c}.duration_seasons)*56)
-    AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.kind='renewal_cancel' AND z.retracts_renewal_order=e.operation_order)
-    AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.contract_id=a.id AND z.kind='renewal' AND z.operation_order<>e.operation_order
-      AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events x WHERE x.generation=z.generation AND x.kind='renewal_cancel' AND x.retracts_renewal_order=z.operation_order)))
-   AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=${c}.world_generation AND z.contract_id=${c}.id)
-   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=${c}.world_generation AND x.contract_id=${c}.id)
-   AND NOT EXISTS(SELECT 1 FROM player_signed_contracts x WHERE x.world_generation=${c}.world_generation AND x.player_id=${c}.player_id AND x.id<>${c}.id
-    AND x.clock_signed_order<>0 AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=x.world_generation AND z.successor_contract_id=x.id AND z.kind='renewal_cancel'))
-   AND (SELECT COUNT(*) FROM player_signed_contracts a WHERE a.world_generation=${c}.world_generation AND a.player_id=${c}.player_id AND a.clock_signed_order=0)=1
-   AND EXISTS(SELECT 1 FROM player_agent_mandates m JOIN player_accounts a ON a.id=m.account_id WHERE m.world_generation=${c}.world_generation AND m.player_id=${c}.player_id
-    AND m.id=${c}.signed_mandate_id AND m.end_tick IS NULL AND m.clock_end_kind IS NULL AND m.start_tick<=${tick} AND a.status='active' AND a.email_verified_at IS NOT NULL)`;
-  // DISTINCT blocks flattening of the independent, read-only eligibility
-  // query into the enclosing correlated trigger expression. The view uses
-  // the live isolated-world coordinate and exposes only identity and order.
-  // All receipt-bound checks still execute in the writer's atomic batch.
+    WHERE v.generation=${c}.world_generation AND v.operation_order=${c}.clock_signed_order`;
+   return [
+    `${c}.clock_signed_order>0 AND ${c}.clock_signed_order<${order} AND ${c}.clock_start_order=0
+     AND ${c}.start_tick<=${tick} AND ${c}.scheduled_end_tick>${tick} AND ${c}.closed_tick IS NULL AND ${c}.close_reason IS NULL`,
+    `EXISTS(SELECT 1 ${origin} AND v.kind='renewal' AND json_extract(v.result_json,'$.schema') IS 'contract-renewal-facts-v3'
+     AND e.kind='renewal' AND e.successor_contract_id=${c}.id AND e.effective_tick=${c}.start_tick AND e.effective_order=0
+     AND a.player_id=${c}.player_id AND a.club_key=${c}.club_key AND a.clock_signed_order=0 AND a.closed_tick IS NULL AND a.clock_end_kind IS NULL)`,
+    `EXISTS(SELECT 1 ${origin} AND json_extract(v.result_json,'$.successorContractId')=${c}.id AND json_extract(v.result_json,'$.request.oldContractId')=a.id
+     AND json_extract(v.result_json,'$.request.playerId')=${c}.player_id AND json_extract(v.result_json,'$.request.clubKey')=${c}.club_key)`,
+    `EXISTS(SELECT 1 ${origin} AND ${c}.signed_at_ms=v.recorded_at_ms AND ${c}.start_tick=v.observed_tick+1
+     AND ${c}.signing_key='pc-clock:'||v.generation||':'||v.operation_order||':term'
+     AND ${c}.ai_demand_cc IS NULL AND ${c}.scheduled_end_tick=((${c}.start_tick/56)+${c}.duration_seasons)*56)`,
+    ...['duration_seasons','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id'].map((col,i)=>`EXISTS(SELECT 1 ${origin} AND ${c}.${col} IS json_extract(v.result_json,'$.request.terms.${['durationSeasons','annualSalaryCc','minimumCc','referenceCc','maximumCc','policyVersion','signedMandateId'][i]}'))`),
+    `NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=${c}.world_generation AND z.kind='renewal_cancel' AND z.retracts_renewal_order=${c}.clock_signed_order)`,
+    `EXISTS(SELECT 1 ${origin} AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.contract_id=a.id AND z.kind='renewal' AND z.operation_order<>e.operation_order
+     AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events x WHERE x.generation=z.generation AND x.kind='renewal_cancel' AND x.retracts_renewal_order=z.operation_order)))`,
+    `NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=${c}.world_generation AND z.contract_id=${c}.id)`,
+    `NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=${c}.world_generation AND x.contract_id=${c}.id)`,
+    `NOT EXISTS(SELECT 1 FROM player_signed_contracts x WHERE x.world_generation=${c}.world_generation AND x.player_id=${c}.player_id AND x.id<>${c}.id
+     AND x.clock_signed_order<>0 AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=x.world_generation AND z.successor_contract_id=x.id AND z.kind='renewal_cancel'))`,
+    `(SELECT COUNT(*) FROM player_signed_contracts a WHERE a.world_generation=${c}.world_generation AND a.player_id=${c}.player_id AND a.clock_signed_order=0)=1`,
+    `EXISTS(SELECT 1 FROM player_agent_mandates m JOIN player_accounts a ON a.id=m.account_id WHERE m.world_generation=${c}.world_generation AND m.player_id=${c}.player_id
+     AND m.id=${c}.signed_mandate_id AND m.end_tick IS NULL AND m.clock_end_kind IS NULL AND m.start_tick<=${tick} AND a.status='active' AND a.email_verified_at IS NOT NULL)`
+   ];
+  };
+  // Diagnostic view only; no trigger references this combined expression.
   const tick='((w.season_number-1)*56+w.day-1)';
   const view=`CREATE VIEW review_effective_renewal_release_sources AS
    SELECT DISTINCT c.id,c.world_generation,c.player_id,c.clock_signed_order,${tick} AS tick
    FROM player_signed_contracts c JOIN world_state w ON w.id=1 AND w.generation=c.world_generation
-   WHERE ${candidate('c',tick)}`;
-  const source=(c:string,tick:string,order:string)=>`EXISTS(SELECT 1 FROM review_effective_renewal_release_sources s
-   WHERE s.id=${c}.id AND s.world_generation=${c}.world_generation AND s.player_id=${c}.player_id
-   AND s.tick=${tick} AND s.clock_signed_order=${c}.clock_signed_order AND s.clock_signed_order<${order})`;
-
+   WHERE ${sourceChecks('c',tick,'(SELECT COALESCE(MAX(operation_order),0)+1 FROM player_contract_clock_operations WHERE generation=c.world_generation)').map(x=>'('+x+')').join(' AND ')}`;
   // Terminal, release-only review phase. Install atomically only AFTER the
   // full certified mixed fixture has written its history. Do not compose
   // another writer into the near-limit trigger graph. Existing facts remain
@@ -581,7 +581,8 @@ export function boundedMixedPrecontractReview(){
   if(from<0||to<=from)throw Error('terminal release admission scope');
   const admission=exact(release.slice(0,from)+release.slice(to),'\n END',`\n SELECT RAISE(ABORT,'terminal effective renewal release predecessor') WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN generated_players g ON g.id=c.player_id AND g.world_generation=c.world_generation
    WHERE c.id=${p('oldContractId')} AND c.player_id=${p('playerId')} AND c.world_generation=NEW.generation AND json_extract(g.payload_json,'$.career_status')='active'
-   AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND ${source('c','NEW.observed_tick','NEW.operation_order')});
+   AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL);
+   ${sourceChecks('c','NEW.observed_tick','NEW.operation_order').map((check,i)=>`SELECT RAISE(ABORT,'terminal source ${i}') WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.id=${p('oldContractId')} AND c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND (${check}));`).join('\n   ')}
   END`);
   const fields=['id','player_id','world_generation','club_key','signed_at_ms','start_tick','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc','signing_key','closed_tick','close_reason','clock_signed_order','clock_start_order'];
   const isRelease="o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
@@ -602,8 +603,8 @@ export function boundedMixedPrecontractReview(){
     SELECT RAISE(ABORT,'terminal receipt-bound release') WHERE OLD.clock_end_kind IS NOT NULL OR OLD.clock_end_tick IS NOT NULL OR OLD.clock_end_order IS NOT NULL OR OLD.clock_end_event_order IS NOT NULL
     OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND ${isRelease}
      AND ${read('oldContractId')}=OLD.id AND ${read('playerId')}=OLD.player_id AND NEW.clock_end_tick=o.observed_tick AND NEW.clock_end_order=o.operation_order AND NEW.clock_end_kind='release'
-     AND ${source('OLD','o.observed_tick','o.operation_order')}
      AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=o.generation AND f.operation_order=o.operation_order));
+    ${sourceChecks('OLD','NEW.clock_end_tick','NEW.clock_end_event_order').map((check,i)=>`SELECT RAISE(ABORT,'terminal update source ${i}') WHERE (${check}) IS NOT TRUE;`).join('\n    ')}
    END`,
    ...['player_signed_contracts','pc_contract_term_events','player_agent_mandates'].map(table=>`CREATE TRIGGER review_terminal_${table}_insert BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT,'terminal release no new facts'); END`),
    "CREATE TRIGGER review_terminal_mandate_update BEFORE UPDATE ON player_agent_mandates BEGIN SELECT RAISE(ABORT,'terminal immutable mandate'); END",
