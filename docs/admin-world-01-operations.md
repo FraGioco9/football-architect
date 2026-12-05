@@ -21,7 +21,9 @@ The subsequent sections retain historical checkpoints, including the earlier nul
 
 Status: development only, existing PR #316 remains **Draft/HOLD**. This batch aligns the branch with main `80027f8` and adds real Worker/D1 authentication and operator-only local account management. It does not complete PR 1 or the full Admin World feature. No real credentials, remote D1 operation, deployment, manual workflow or merge is authorized.
 
-## Implemented boundary
+## Implemented boundary (historical separate Admin transport)
+
+> **Current authentication clarification (#973, 2026-12-05):** the separate Admin login/logout routes and cookies described in this dated section are retired HTTP authority. Current Admin requests use a verified Player account session, explicit grants and linked audit identity; `/api/admin/login` and `/api/admin/logout` are unlisted and return 404. See [unified Admin cutover](../backend/docs-unified-admin-cutover.md) and [authentication contract](../backend/docs-auth-security-be-05.md). Retain the original evidence below; do not use it as current operator instructions.
 
 - Anonymous `GET /api/world` returns validated persisted Season 0, never an invented fallback. It remains available without Admin login.
 - Explicitly configured `POST /api/admin/login`, `GET /api/admin/session`, `GET /api/admin/world`, and `POST /api/admin/logout` enforce server-side access, generic failures and no-store JSON responses.
