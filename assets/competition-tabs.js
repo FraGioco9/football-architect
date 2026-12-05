@@ -176,11 +176,10 @@
     syncTabOverflow();
   }
   const tabScrollKey="football-conductor:competition-tabs-scroll:"+new URL(window.location.href).pathname.replace(/\/(standings|postseason|fixtures|stats|history|rules|awards|rewards|overview|teams)\/?$/,"");
-  const legacyTabScrollKey=tabScrollKey.replace('football-conductor:','football-architect:');
-  const saveTabScroll=value=>{try{sessionStorage.setItem(tabScrollKey,String(value));sessionStorage.removeItem(legacyTabScrollKey)}catch{}};
+  const saveTabScroll=value=>{try{sessionStorage.setItem(tabScrollKey,String(value))}catch{}};
   let restoringTabScroll=true;
   let savedTabScroll=null;
-  try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(tabScrollKey);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyTabScrollKey);if(valid(legacy)){raw=legacy;saveTabScroll(raw)}}if(valid(raw))savedTabScroll=Number(raw)}catch{}
+  try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(tabScrollKey);if(valid(raw))savedTabScroll=Number(raw)}catch{}
   on(tablist,"scroll",()=>{syncTabOverflow();if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)},{passive:true});
   on(window,"pagehide",()=>{if(restoringTabScroll)return;saveTabScroll(tablist.scrollLeft)});
   // Keep the selected view visible when viewport size or tab layout changes.

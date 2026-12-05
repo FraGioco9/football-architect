@@ -261,9 +261,9 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
  for(const control of fixtures.querySelectorAll('[data-club-fixture-control]')){const id=control.dataset.clubFixtureControl,label=fixtureLabels[id];control.querySelector('button').setAttribute('aria-label',label);control.querySelector('[role=listbox]').setAttribute('aria-label',label);const value=control.querySelector('[data-club-fixture-value]');value.textContent=id==='season'?fixtureLabels.season+(initial===null?' ':' '+initial):fixtureLabels.all;}
  other.setAttribute('aria-hidden',String(view!=='history'));
  if(view==='overview'){overview.removeAttribute('aria-hidden');overview.setAttribute('aria-busy','true');}
- const keyScroll='football-conductor:club-tabs-scroll:/clubs/'+country+'/'+clubId,legacyScroll=keyScroll.replace('football-conductor:','football-architect:');
+ const keyScroll='football-conductor:club-tabs-scroll:/clubs/'+country+'/'+clubId;
  let restoredTabScroll=false,initialTabOffset=null;
- try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;let raw=sessionStorage.getItem(keyScroll);if(!valid(raw)){const legacy=sessionStorage.getItem(legacyScroll);if(valid(legacy)){raw=legacy;try{sessionStorage.setItem(keyScroll,legacy);sessionStorage.removeItem(legacyScroll)}catch{}}}const offset=Number(raw);if(valid(raw)){
+ try{const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;const raw=sessionStorage.getItem(keyScroll);const offset=Number(raw);if(valid(raw)){
   tabs.scrollLeft=offset;initialTabOffset=offset;restoredTabScroll=true;
  }}catch{}
  // Browser native restoration can run after first paint and before pageshow,

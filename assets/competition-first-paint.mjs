@@ -167,7 +167,7 @@ export function bootstrapCompetitionTabs() {
       const rect = activeTab.getBoundingClientRect();
       if (rect.left < bounds.left + 16) bar.scrollLeft += rect.left - bounds.left - 16;
       else if (rect.right > bounds.right - 16) bar.scrollLeft += rect.right - bounds.right + 16;
-      try { const key='football-conductor:competition-tabs-scroll:' + base; sessionStorage.setItem(key, String(bar.scrollLeft)); sessionStorage.removeItem(key.replace('football-conductor:','football-architect:')); } catch {}
+      try { const key='football-conductor:competition-tabs-scroll:' + base; sessionStorage.setItem(key, String(bar.scrollLeft)); } catch {}
     }
     const maximum = Math.max(0, bar.scrollWidth - bar.clientWidth);
     bar.dataset.canScrollLeft = String(maximum > 1 && bar.scrollLeft > 1);
@@ -257,13 +257,8 @@ export function mountCompetitionFirstPaint(host,config){
  }
  try{
   const key='football-conductor:competition-tabs-scroll:/competitions/'+selected.id;
-  const legacy=key.replace('football-conductor:','football-architect:');
   const valid=raw=>raw!==null&&raw.trim()!==''&&Number.isFinite(Number(raw))&&Number(raw)>=0;
-  let saved=sessionStorage.getItem(key);
-  if(!valid(saved)){
-   const old=sessionStorage.getItem(legacy);
-   if(valid(old)){saved=old;try{sessionStorage.setItem(key,old);sessionStorage.removeItem(legacy)}catch{}}
-  }
+  const saved=sessionStorage.getItem(key);
   if(valid(saved))bar.scrollLeft=Math.min(Number(saved),Math.max(0,bar.scrollWidth-bar.clientWidth));
  }catch{}
  const maximum=Math.max(0,bar.scrollWidth-bar.clientWidth);

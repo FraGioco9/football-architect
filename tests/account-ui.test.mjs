@@ -119,14 +119,14 @@ test('#915 S0-39 auth availability feedback describes a temporary failure in eve
 });
 
 
-test('account language migration prefers valid canonical values and never removes legacy on failed write',()=>{
+test('account language ignores legacy storage',()=>{
  const key='football-conductor:language',old='football-architect:language';
  const values=new Map([[old,'fr']]);
  const storage={getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v),removeItem:k=>values.delete(k)};
- assert.equal(readSavedLanguage(storage),'fr');assert.equal(values.get(key),'fr');assert.equal(values.has(old),false);
+ assert.equal(readSavedLanguage(storage),null);assert.equal(values.has(key),false);assert.equal(values.get(old),'fr');values.set(key,'fr');
  values.set(old,'it');assert.equal(readSavedLanguage(storage),'fr');
- values.set(key,'invalid');assert.equal(readSavedLanguage(storage),'it');assert.equal(values.has(old),false);
- values.delete(key);values.set(old,'de');assert.equal(readSavedLanguage({...storage,setItem(){throw Error('denied')}}),'de');assert.equal(values.get(old),'de');
+ values.set(key,'invalid');assert.equal(readSavedLanguage(storage),null);assert.equal(values.get(old),'it');
+ values.delete(key);values.set(old,'de');assert.equal(readSavedLanguage({...storage,setItem(){throw Error('denied')}}),null);assert.equal(values.get(old),'de');
  assert.equal(readSavedLanguage({getItem(){throw Error('denied')}}),null);
 });
 

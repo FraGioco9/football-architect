@@ -26,7 +26,7 @@ function boot(value,blocked=false,{canonical,writeBlocked=false,returnEntries=[]
   };
   const meta={setAttribute(name,value){attrs[name]=value;}};
   const events={};
-  const storage=new Map(value===undefined?[]:[["football-architect:theme",value]]);
+  const storage=new Map(value===undefined?[]:[["football-conductor:theme",value]]);
   if(canonical!==undefined)storage.set("football-conductor:theme",canonical);
   const returns=new Map(returnEntries);
   const sessionStorage={getItem:key=>returns.get(key)??null,setItem:(key,value)=>returns.set(key,value),removeItem:key=>returns.delete(key)};
@@ -126,61 +126,42 @@ test("late competition hydration explicitly rebinds stored-theme brand and contr
 });
 
 
-test("legacy theme migrates before first paint without overriding a valid canonical preference",()=>{
-  const migrated=boot("light");
-  assert.equal(migrated.attrs["data-theme"],"light");
-  assert.equal(migrated.storage.get("football-conductor:theme"),"light");
-  assert.equal(migrated.storage.has("football-architect:theme"),false);
-  assert.equal(boot("light",false,{canonical:"dark"}).attrs["data-theme"],"dark");
-  assert.equal(boot("light",false,{canonical:"invalid"}).attrs["data-theme"],"light");
-  const denied=boot("light",false,{writeBlocked:true});
-  assert.equal(denied.attrs["data-theme"],"light");
-  assert.equal(denied.storage.get("football-architect:theme"),"light");
-  assert.equal(denied.storage.has("football-conductor:theme"),false);
+test("legacy theme events cannot restore a retired preference",()=>{
+ const s=boot(undefined,false);
+ s.storage.set("football-architect:theme","light");
+ s.events.storage({key:"football-architect:theme",newValue:"light"});
+ assert.equal(s.attrs["data-theme"],"dark");
+ assert.equal(s.storage.has("football-conductor:theme"),false);
 });
-test("legacy login return is validated, migrated and consumed once",()=>{
+test("only canonical login return is validated and consumed",()=>{
   const old="football-architect:login-return",key="football-conductor:login-return";
   const s=boot(undefined,false,{returnEntries:[[old,"/calendar?season=2#day"]]});
-  assert.equal(s.window.fcLoginReturn.peek(),"/calendar?season=2#day");
-  assert.equal(s.returns.get(key),"/calendar?season=2#day");
-  assert.equal(s.returns.has(old),false);
-  assert.equal(s.window.fcLoginReturn.take(),"/calendar?season=2#day");
-  assert.equal(s.returns.size,0);
+  assert.equal(s.window.fcLoginReturn.peek(),"/dashboard");
+  assert.equal(s.returns.has(key),false);
+  assert.equal(s.returns.has(old),true);
+  assert.equal(s.window.fcLoginReturn.take(),"/account");
+  assert.equal(s.returns.size,1);
   for(const raw of ["//evil.test","https://evil.test","/unknown","/%2f%2fevil.test"]){
-    const bad=boot(undefined,false,{returnEntries:[[old,raw]]});
+    const bad=boot(undefined,false,{returnEntries:[[key,raw]]});
     assert.equal(bad.window.fcLoginReturn.peek(),"/dashboard");
     assert.equal(bad.window.fcLoginReturn.take(),"/account");
     assert.equal(bad.returns.size,0);
   }
   const both=boot(undefined,false,{returnEntries:[[key,"/dashboard"],[old,"/calendar"]]});
   assert.equal(both.window.fcLoginReturn.take(),"/dashboard");
-  assert.equal(both.returns.size,0);
+  assert.equal(both.returns.size,1);
   both.window.fcLoginReturn.remember();assert.equal(both.returns.get(key),"/calendar?season=2");
-  both.returns.set(old,"/dashboard");both.window.fcLoginReturn.clear();assert.equal(both.returns.size,0);
+  both.returns.set(old,"/dashboard");both.window.fcLoginReturn.clear();assert.equal(both.returns.size,1);
 });
 
-test("C02 mixed-version theme events follow validated current storage and preserve canonical priority",()=>{
-  const key="football-conductor:theme",old="football-architect:theme";
-  const s=boot(undefined,false,{canonical:"dark"});
-  s.storage.set(old,"light");s.events.storage({key:old,newValue:"light"});
-  assert.equal(s.attrs["data-theme"],"dark");
-  assert.equal(s.storage.get(key),"dark");
-  s.storage.delete(key);s.events.storage({key,newValue:null});
-  assert.equal(s.attrs["data-theme"],"light");
-  assert.equal(s.storage.get(key),"light");
-  assert.equal(s.storage.has(old),false);
-  // A queued stale event must not override the current canonical value.
-  s.events.storage({key,newValue:"dark"});assert.equal(s.attrs["data-theme"],"light");
-  s.storage.clear();s.events.storage({key:null});assert.equal(s.attrs["data-theme"],"dark");
-  s.storage.set(old,"light");s.events.storage({key:old,newValue:"light",storageArea:{}});
-  assert.equal(s.attrs["data-theme"],"dark");
-  s.events.storage({key:old,newValue:"light"});assert.equal(s.attrs["data-theme"],"light");
-  const denied=boot(undefined,false,{writeBlocked:true});
-  denied.storage.set(old,"light");denied.events.storage({key:old,newValue:"light"});
-  assert.equal(denied.attrs["data-theme"],"light");
-  assert.equal(denied.storage.has(key),false);
-  assert.equal(denied.storage.get(old),"light");
-  const blocked=boot(undefined,true);blocked.buttons[1].handlers.click?.();
-  blocked.events.DOMContentLoaded();blocked.buttons[1].handlers.click();
-  blocked.events.storage({key,newValue:"dark"});assert.equal(blocked.attrs["data-theme"],"light");
+test("theme storage events re-read the canonical value",()=>{
+ const key="football-conductor:theme";
+ const s=boot(undefined,false,{canonical:"dark"});
+ s.storage.set(key,"light");
+ s.events.storage({key,newValue:"dark"});
+ assert.equal(s.attrs["data-theme"],"light");
+ s.storage.clear();s.events.storage({key:null});
+ assert.equal(s.attrs["data-theme"],"dark");
+ const blocked=boot(undefined,true);blocked.events.DOMContentLoaded();blocked.buttons[1].handlers.click();
+ assert.equal(blocked.attrs["data-theme"],"light");
 });
