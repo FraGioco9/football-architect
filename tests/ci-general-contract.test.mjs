@@ -66,3 +66,84 @@ test('standalone regression aggregate rejects missing or unsuccessful lanes and 
   const missing={...green};delete missing[lane];assert.notEqual(run({...missing,parity:{result:'skipped'}}).status,0,lane);
  }
 });
+
+test('standalone container regression uses Bash for Bash-only scripts',()=>{
+ const source=readFileSync(new URL('../.github/workflows/ci-periodic-full.yml',import.meta.url),'utf8');
+ for(const name of ['Execute full browser lane','Validate explicit ancestor and execute applicable parity']){
+  const step=source.split('      - name: '+name+'\n')[1]?.split('\n      - ')[0];
+  assert.ok(step,name);
+  assert.match(step,/^        shell: bash$/m,name);
+ }
+});
+
+test('network baseline waits for local requests and reports transport failures, not global networkidle',async()=>{
+ const {createLocalNetworkTracker}=await import('../tools/ci-local-network-tracker.mjs');
+ let now=0;
+ const tracker=createLocalNetworkTracker('http://app.localhost:2000',()=>now);
+ const request=(url,error)=>({url:()=>url,method:()=> 'GET',resourceType:()=> 'fetch',failure:()=>error?{errorText:error}:null});
+ const local=request('http://app.localhost:2000/api/world');
+ const external=request('https://example.invalid/asset');
+ tracker.start(local);tracker.start(external);
+ now=1000;assert.equal(tracker.settled(),false);
+ tracker.ready();
+ now=2000;assert.equal(tracker.settled(),false);
+ assert.deepEqual(tracker.snapshot().pending,[{url:local.url(),type:'fetch'}]);
+ tracker.finish(local);
+ now=2499;assert.equal(tracker.settled(),false);
+ now=2500;assert.equal(tracker.settled(),true);
+ const failed=request('http://app.localhost:2000/api/account/permissions','net::ERR_CONNECTION_RESET');
+ tracker.start(failed);assert.equal(tracker.settled(),false);
+ tracker.finish(failed,true);
+ now=3000;assert.equal(tracker.settled(),true);
+ assert.deepEqual(tracker.snapshot().transportFailures,[{url:failed.url(),type:'fetch',error:'net::ERR_CONNECTION_RESET'}]);
+ const baseline=readFileSync(new URL('./clean-ui-03-network-baseline.mjs',import.meta.url),'utf8');
+ assert.match(baseline,/tracker\.settled\(\)/);
+ assert.match(baseline,/assert\.deepEqual\(tracker\.snapshot\(\)\.transportFailures,\[\]/);
+ assert.match(baseline,/assert\.deepEqual\(unexpected,\[\]/);
+ assert.match(baseline,/assert\.equal\(response\?\.status\(\),200,route\)/);
+ assert.doesNotMatch(baseline,/waitUntil:\s*["']networkidle["']/);
+});
+
+test('network tracker accepts only explicitly marked empty unavailable Worker responses',async()=>{
+ const {createLocalNetworkTracker}=await import('../tools/ci-local-network-tracker.mjs');
+ const origin='http://app.localhost:2000';let now=0;
+ const t=createLocalNetworkTracker(origin,()=>now);
+ const request=(path,error)=>({url:()=>origin+path,method:()=> 'GET',resourceType:()=> 'fetch',failure:()=>({errorText:error})});
+ const headers={'content-length':'0','x-fc-dev-worker-unavailable':'1'};
+ const world=request('/api/world','net::ERR_ABORTED');
+ t.ready();t.start(world);t.response(world,404,headers);
+ now=500;assert.equal(t.settled(),true);
+ t.finish(world,true);
+ assert.equal(t.snapshot().cancelledEmpty.length,1);assert.deepEqual(t.snapshot().transportFailures,[]);
+ for(const [path,status,h] of [['/api/world',404,{'content-length':'0'}],['/api/world',500,headers],['/api/world?unexpected=1',404,headers],['/api/other',404,headers],['/api/world',404,{...headers,'content-length':'1'}]]){
+  const r=request(path,'net::ERR_ABORTED');t.start(r);t.response(r,status,h);
+  assert.equal(t.snapshot().pending.length,1);t.finish(r,true);
+ }
+ assert.equal(t.snapshot().transportFailures.length,5);
+ const r=request('/api/account/permissions','net::ERR_CONNECTION_RESET');
+ t.start(r);t.response(r,404,headers);t.finish(r,true);
+ assert.equal(t.snapshot().transportFailures.length,6);
+});
+
+test('static app preview returns marked empty 404s only for absent Worker probes',async()=>{
+ const {createPreviewServer}=await import('../tools/dev-standings-preview.mjs');
+ const {request}=await import('node:http');
+ const {once}=await import('node:events');
+ assert.ok(!process.env.FC_ADMIN_API_TARGET,'test requires standalone preview');
+ const server=createPreviewServer({subdomains:true});server.listen(0,'127.0.0.1');await once(server,'listening');
+ const get=(path,host='app.localhost:2000',method='GET')=>new Promise((resolve,reject)=>{
+  const req=request({host:'127.0.0.1',port:server.address().port,path,method,headers:{host}},res=>{
+   let body='';res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
+  });req.on('error',reject);req.end();
+ });
+ try{
+  for(const path of ['/api/world','/api/account/permissions','/api/admin/session']){
+   const res=await get(path);assert.equal(res.status,404);assert.equal(res.headers['content-length'],'0');
+   assert.equal(res.headers['x-fc-dev-worker-unavailable'],'1');assert.equal(res.body,'');
+  }
+  for(const [path,host,method] of [['/api/unknown'],['/api/world?unexpected=1'],['/api/world','localhost:2000'],['/api/world','app.localhost:2000','POST']]){
+   const res=await get(path,host,method);assert.equal(res.headers['x-fc-dev-worker-unavailable'],undefined);
+   assert.equal(res.status,method==='POST'?405:404);
+  }
+ }finally{await new Promise(resolve=>server.close(resolve))}
+});
