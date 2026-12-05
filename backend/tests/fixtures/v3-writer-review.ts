@@ -718,3 +718,22 @@ export function boundedMixedPrecontractReview(){
  END`);
   return [...common,admission];
  }
+
+ // Transfer of the original term after every renewal has been retracted.
+ // Reuse the certified cancellation lineage predicates and existing V2
+ // transfer signer, writer, receipt pairing and immutable update.
+ export function boundedMixedCanceledRenewalTransferReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('canceled renewal transfer anchor '+a);return s.replace(a,b)};
+  const mixed=boundedMixedCanceledRenewalReleaseReview();
+  const pick=(name:string)=>{const a=mixed.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('canceled transfer source '+name);return a[0]};
+  const scope=`EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.contract_id=${p('oldContractId')})`;
+  let admission=pick('review_canceled_renewal_release_admission');
+  admission=exact(admission,'CREATE TRIGGER review_canceled_renewal_release_admission ','CREATE TRIGGER review_canceled_renewal_transfer_admission ');
+  admission=exact(admission,"NEW.kind='mutual_release'","NEW.kind='transfer'");
+  for(const k of ['newTerm','signingKey'])admission=exact(admission," OR json_type(NEW.result_json,'$."+k+"') IS NOT 'null'","");
+  admission=exact(admission,`${p('termClosure.kind')} IS NOT 'release'`,`${p('termClosure.kind')} IS NOT 'transfer'`);
+  admission=exact(admission,'AND c.start_tick<=NEW.observed_tick',`AND c.club_key IS NOT ${p('newTerm[1]')} AND c.start_tick<=NEW.observed_tick`);
+  admission=exact(admission,'AND w.day BETWEEN 1 AND 55','AND (w.day BETWEEN 1 AND 12 OR w.day BETWEEN 32 AND 34)');
+  const base=pick('review_mixed_transfer_close_admission');
+  return [...mixed.map(s=>s===base?exact(s,' BEGIN\n SELECT RAISE(ABORT,',' AND NOT ('+scope+') BEGIN\n SELECT RAISE(ABORT,'):s),admission];
+ }
