@@ -87,17 +87,13 @@ test('an empty or unbounded matrix fails closed',async()=>{
 });
 
 test('official browser containers do not restore a cache at a different browser path',()=>{
- for(const workflow of ['int24-browser-qa.yml','admin-world-checks.yml']){
-  const src=readFileSync(new URL('../.github/workflows/'+workflow,import.meta.url),'utf8');
-  assert.match(src,/image: mcr\.microsoft\.com\/playwright:v1\.58\.2-noble/);
-  assert.match(src,/PLAYWRIGHT_BROWSERS_PATH: \/ms-playwright/);
-  if(workflow==='int24-browser-qa.yml'){
-   assert.doesNotMatch(src,/path: ~\/\.cache\/ms-playwright/);
-  }else{
-   const account=src.split('  account-browser:')[1]?.split('  operator-final:')[0];
-   assert.ok(account,'Account browser job exists');
-   assert.doesNotMatch(account,/path: ~\/\.cache\/ms-playwright/);
-   assert.match(src,/name: Cache pinned lifecycle Chromium binaries/,'noncontainer lifecycle cache remains');
-  }
+ const src=readFileSync(new URL('../.github/workflows/ci-periodic-full.yml',import.meta.url),'utf8');
+ for(const name of ['account-browser','browser','parity']){
+  const block=src.split('\n  '+name+':')[1]?.split(/\n  [a-z][a-z-]*:/)[0];
+  assert.ok(block,name);
+  assert.match(block,/image: mcr\.microsoft\.com\/playwright:v1\.58\.2-noble/);
+  assert.match(block,/PLAYWRIGHT_BROWSERS_PATH: \/ms-playwright/);
+  assert.doesNotMatch(block,/path: ~\/\.cache\/ms-playwright/);
  }
+ assert.match(src,/name: Cache pinned lifecycle Chromium binaries/);
 });
