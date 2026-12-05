@@ -14,7 +14,7 @@
  };
  const labels=()=>translations[document.documentElement.lang]||translations.en;
  const modeLabel=value=>value.split(' + ').map(role=>labels()[translations.en.indexOf(role)]).join(' + ');
- const key='fc:dev:navigation-preview',legacyKey='fa:dev:navigation-preview';
+ const key='fc:dev:navigation-preview';
  let mode='Default',distinct=false,team=defaultTeam;
  const clubMode=()=>mode.includes('President')||mode.includes('Coach');
  const country=()=>byId.get(team)?.country;
@@ -28,8 +28,8 @@
    mode=restored;distinct=restored==='President'&&saved.distinct===true;if(byId.has(saved.team))team=saved.team;return true;
   }catch{return false}
  }
- function persist(){try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}));sessionStorage.removeItem(legacyKey)}catch{}}
- if(!restore(key)&&restore(legacyKey))persist();
+ function persist(){try{if(mode==='Default')sessionStorage.removeItem(key);else sessionStorage.setItem(key,JSON.stringify({mode,distinct,team}))}catch{}}
+ restore(key);
  function change(next,other,nextTeam=team){
   mode=options.includes(next)?next:'Default';distinct=other===true;if(byId.has(nextTeam))team=nextTeam;
   persist();

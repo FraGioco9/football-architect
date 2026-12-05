@@ -1,7 +1,7 @@
 // LAND-01–06: five languages; shared preference for future Guide and Home.
 (() => {
   "use strict";
-  const STORAGE_KEY = "football-conductor:language", LEGACY_KEY = "football-architect:language";
+  const STORAGE_KEY = "football-conductor:language";
   const SUPPORTED = ["en","de","es","fr","it"];
   const messages = {
     en: {
@@ -105,14 +105,12 @@
   const actions = [...document.querySelectorAll("[data-destination]")];
   const valid = (value) => SUPPORTED.includes(value) ? value : "en";
   function saveLanguage(value) {
-    try { window.localStorage.setItem(STORAGE_KEY, value); window.localStorage.removeItem(LEGACY_KEY); }
+    try { window.localStorage.setItem(STORAGE_KEY, value); }
     catch { /* The current language remains active. */ }
   }
   function savedLanguage() {
     const saved=window.localStorage.getItem(STORAGE_KEY);
     if(SUPPORTED.includes(saved))return saved;
-    const legacy=window.localStorage.getItem(LEGACY_KEY);
-    if(SUPPORTED.includes(legacy)){saveLanguage(legacy);return legacy;}
     return "en";
   }
   let language = "en";
