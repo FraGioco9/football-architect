@@ -16,7 +16,7 @@ const snapshot={
   {season:2,ongoing:true,memberships:[membership('IT-1',1,team(22,71,12,42))]}
  ]
 };
-const render=(extra={})=>records.render({selected,historySnapshot:snapshot,language:'en',search:'',ordinal,...extra});
+const render=(extra={})=>records.render({selected,historySnapshot:snapshot,language:'en',recordPeriod:'season',ordinal,...extra});
 test('CLUB-RECORDS-01: Club Stats aliases redirect to Records but Competition Stats is unchanged',()=>{
  assert.deepEqual(routes.clubViews,['overview','roster','fixtures','records','history']);
  assert.equal(routes.parseRoute('/clubs/it/17/stats').canonical,'/clubs/it/17/records');
@@ -46,11 +46,11 @@ test('career team records use final league tier, match margin and cumulative tot
  assert.equal(get(team,'largest').sources[0].opponent,'IT-2');
  const lower={...last,ongoing:false,memberships:[{...last.memberships[0],competitionId:'IT-2'}]};
  assert.equal(records.select([first,lower],'verified').records[0].value,4);
- const winning=render({search:'?scope=all-time'});
+ const winning=render({recordPeriod:'verified'});
  assert.match(winning,/href="\/matches\/15">3–0<\/a>/);
  assert.match(winning,/@ IT-2/);
  const tied={...last,matches:[{matchId:28,venue:'home',scored:4,conceded:1,opponent:'IT-3'}]};
- const ties=render({search:'?scope=all-time',historySnapshot:{...snapshot,seasons:[first,tied]}});
+ const ties=render({recordPeriod:'verified',historySnapshot:{...snapshot,seasons:[first,tied]}});
  assert.match(ties,/href="\/matches\/28">4–1<\/a>/);
  assert.match(ties,/vs IT-3/);
 });
@@ -85,19 +85,19 @@ test('incomplete player and fixture coverage cannot produce a partial historical
   'an award from a partially covered player cannot be an all-time record');
 });
 test('five locales and first paint reserve official MVP records even for legacy unavailable',()=>{
- for(const language of Object.keys(records.words))for(const search of ['','?scope=all-time']){
-  const html=render({language,search});
+ for(const language of Object.keys(records.words))for(const recordPeriod of ['season','verified']){
+  const html=render({language,recordPeriod});
   assert.equal((html.match(/class="app-competition-stat-card"/g)||[]).length,12);
   assert.doesNotMatch(html,/undefined|club-records-season-nav/);
   assert.match(html,/data-record-label="mvpAwards"/);
  }
  const firstPaint=readFileSync(new URL('../clubs/_shared/index.html',import.meta.url),'utf8');
- assert.equal((firstPaint.match(/class="app-competition-stat-card"/g)||[]).length,12);
+ assert.equal((firstPaint.match(/class="app-competition-stat-card"/g)||[]).length,0);
  const loading=render({historySnapshot:{source:'loading'}});
- assert.equal((loading.match(/class="app-competition-stat-value"><span class="app-skeleton-bar"/g)||[]).length,12);
- assert.equal((loading.match(/class="app-history-player-name club-record-name-placeholder"/g)||[]).length,6);
- assert.equal((loading.match(/class="fc-dev-stats-player-portrait club-record-portrait-placeholder"/g)||[]).length,6);
- assert.match(render({search:'?scope=all-time',historySnapshot:{source:'loading'}}),/data-record-period="verified"/);
+ assert.equal((loading.match(/class="app-competition-stat-value"><span class="app-skeleton-bar"/g)||[]).length,0);
+ assert.equal((loading.match(/class="app-history-player-name club-record-name-placeholder"/g)||[]).length,0);
+ assert.equal((loading.match(/class="fc-dev-stats-player-portrait club-record-portrait-placeholder"/g)||[]).length,0);
+ assert.match(render({recordPeriod:'verified',historySnapshot:{source:'loading'}}),/data-record-period="verified"/);
  assert.doesNotMatch(render({historySnapshot:{source:'dev'}}),/club-records-note|Verified club records are unavailable/);
 });
 
@@ -105,7 +105,7 @@ test('CLUB-RECORDS-01 linked evidence preserves season, all-time and tie context
  const season=render();
  assert.match(season,/href="\/clubs\/it\/17\/history#club-history-season-2">Season 2<\/a>/);
  assert.match(season,/href="\/players\/2\?view=stats#player-stats-season-2">Season 2<\/a>/);
- const verified=render({search:'?scope=all-time'});
+ const verified=render({recordPeriod:'verified'});
  assert.match(verified,/href="\/competitions\/it-1\/standings\?season=1">4th<\/a>/);
  assert.match(verified,/href="\/competitions\/it-1\/standings\?season=1">IT-1<\/a>/);
  assert.match(verified,/href="\/clubs\/it\/17\/history">Season 1, 2<\/a>/);
@@ -125,7 +125,7 @@ test('CLUB-RECORDS-01 linked evidence preserves season, all-time and tie context
 });
 
 test('CLUB-RECORDS-01: Season links share one text-only underline style across records and ties',()=>{
- const season=render(),career=render({search:'?scope=all-time'});
+ const season=render(),career=render({recordPeriod:'verified'});
  assert.match(season,/class="app-world-standing-club-link app-history-season app-records-season-link"/);
  assert.match(season,/class="app-history-season app-world-standing-club-link app-records-season-link"/);
  assert.match(career,/class="app-world-standing-club-link app-records-season-link" href="\/clubs\/it\/17\/history"/);
@@ -138,26 +138,28 @@ test('CLUB-RECORDS-01: Season links share one text-only underline style across r
   assert.doesNotMatch(render({language:locale,historySnapshot:{source:'unavailable'}}),/club-records-note/);
 });
 
-test('CLUB-RECORDS-01: loading bars use hydrated value and season centerlines on desktop/mobile',()=>{
- const css=readFileSync(new URL('../assets/club-page.css',import.meta.url),'utf8');
+test('#983 Club Records paints only neutral scope controls until data is verified',()=>{
  const markup=readFileSync(new URL('../clubs/_shared/index.html',import.meta.url),'utf8');
- for(const search of ['', '?scope=all-time']){
-  const pending=render({search,historySnapshot:{source:'loading'}});
-  assert.equal((pending.match(/class="app-competition-stat-card"/g)||[]).length,12);
-  assert.equal((pending.match(/class="app-history-season club-record-season-placeholder" data-record-placeholder="season"/g)||[]).length,6,
-   'player season placeholder is the same direct grid item as the hydrated season link');
-  assert.equal((pending.match(/data-record-placeholder="season"/g)||[]).length,10,
-   'all ten season-source slots remain reserved in both periods');
-  assert.doesNotMatch(pending,/<span data-record-placeholder="season"><span/);
+ for(const recordPeriod of ['season','verified']){
+  for(const language of Object.keys(records.words)){
+   const pending=render({recordPeriod,language,historySnapshot:{source:'loading'}});
+   assert.equal((pending.match(/aria-pressed="false" disabled/g)||[]).length,2);
+   assert.doesNotMatch(pending,/app-competition-stat-card|app-skeleton-bar|data-record-placeholder/);
+  }
+  for(const source of ['unavailable','dev']){
+   const noData=render({recordPeriod,historySnapshot:{source}});
+   assert.equal((noData.match(/data-record-scope="/g)||[]).length,2);
+   assert.equal((noData.match(/aria-pressed="true"/g)||[]).length,1);
+   assert.doesNotMatch(noData,/data-record-scope="[^"]+"[^>]* disabled/);
+   assert.match(noData,new RegExp('data-record-scope="'+recordPeriod+'" aria-pressed="true"'));
+  }
+  const settled=render({recordPeriod});
+  assert.equal((settled.match(/aria-pressed="true"/g)||[]).length,1);
+  assert.equal((settled.match(/class="app-competition-stat-card"/g)||[]).length,12);
  }
- assert.equal((markup.match(/class="app-history-season club-record-season-placeholder" data-record-placeholder="season"/g)||[]).length,6);
- assert.doesNotMatch(markup,/<span data-record-placeholder="season"><span class="app-history-season/);
- assert.doesNotMatch(css,/\[data-record-period="verified"\] \[data-record-placeholder="season"\]\{display:none\}/,
-  'all-time season sources must retain their loading skeletons');
- assert.match(css,/\.club-record-context-placeholder::before\{content:"Division";visibility:hidden\}/);
- assert.match(css,/\.club-records \.app-history-player-footer>\.club-record-season-placeholder\{[\s\S]*?justify-self:end;align-self:center/);
- assert.match(css,/\.club-records \.app-competition-stat-value:has\(>\.app-skeleton-bar\)::before\{content:"00";visibility:hidden\}/);
+ assert.doesNotMatch(markup,/club-record-season-placeholder|club-record-name-placeholder/);
 });
+
 
 test('S0-27: verified inaugural Season scope replaces empty record grids with one status',()=>{
  const empty={...snapshot,coverage:'empty',world:{seasonNumber:0,day:0,phase:'unstarted'},seasons:[]};
@@ -174,12 +176,12 @@ test('S0-27: verified inaugural Season scope replaces empty record grids with on
  for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
   {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
   {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
-  assert.equal((render({historySnapshot}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+  assert.equal((render({historySnapshot}).match(/class="app-competition-stat-card"/g)||[]).length,historySnapshot.source==='loading'?0:12);
  }
- // S0-28: both All time URL aliases share the same verified empty presentation.
- for(const language of Object.keys(records.words))for(const search of ['?scope=all-time','?scope=verified']){
+ // S0-28: local All-time selection shares the verified empty presentation.
+ for(const language of Object.keys(records.words))for(const recordPeriod of ['verified']){
   for(const historySnapshot of [empty,preparing,active]){
-   const html=render({language,search,historySnapshot});
+   const html=render({language,recordPeriod,historySnapshot});
    assert.match(html,/data-record-period="verified"/);
    assert.match(html,/data-record-scope="verified" aria-pressed="true"/);
    assert.equal((html.match(/data-record-scope="/g)||[]).length,2);
@@ -190,7 +192,23 @@ test('S0-27: verified inaugural Season scope replaces empty record grids with on
   for(const historySnapshot of [snapshot,{source:'loading'},{source:'unavailable'},{source:'dev'},
    {...empty,world:{seasonNumber:2,day:1,phase:'active'}},
    {...active,seasons:[{season:1,ongoing:true,memberships:[membership('IT-1',null,{played:1,won:0,goalsFor:0,cleanSheets:0,goalDifference:0})]}]}]){
-   assert.equal((render({historySnapshot,search,language}).match(/class="app-competition-stat-card"/g)||[]).length,12);
+   assert.equal((render({historySnapshot,recordPeriod,language}).match(/class="app-competition-stat-card"/g)||[]).length,historySnapshot.source==='loading'?0:12);
   }
  }
+});
+
+
+test('Club Records period switches are local and do not write URL history',()=>{
+ const controller=readFileSync(new URL('../assets/club-page.js',import.meta.url),'utf8');
+ const model=readFileSync(new URL('../assets/club-model.js',import.meta.url),'utf8');
+ const firstPaint=readFileSync(new URL('../assets/club-first-paint.mjs',import.meta.url),'utf8');
+ const begin=controller.indexOf("const button=event.target.closest?.('[data-record-scope]')"),end=controller.indexOf('});',begin);
+ assert.ok(begin>=0&&end>begin);
+ const handler=controller.slice(begin,end);
+ assert.match(handler,/recordPeriod=button\.dataset\.recordScope==='verified'\?'verified':'season'/);
+ assert.doesNotMatch(handler,/history\.|location\.|searchParams|fetch\(/);
+ assert.match(controller,/params\.delete\('scope'\)/);
+ assert.match(model,/recordsUI\.render\(\{selected,historySnapshot,language:lang,recordPeriod,ordinal,index\}\)/);
+ assert.doesNotMatch(firstPaint,/params\.get\('scope'\)/);
+ assert.match(render({search:'?scope=all-time'}),/data-record-period="season"/,'old query no longer drives selection');
 });

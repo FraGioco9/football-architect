@@ -51,42 +51,6 @@
         const template=page.querySelector('template[data-competition-skeleton="'+key+'"]');
         if(template){current?.remove();panel.append(template.content.cloneNode(true));current=panel.querySelector('[data-competition-skeleton-root]');root.fcAppRenderLanguage?.();}
       }
-      if(view==='history'&&current?.querySelectorAll){
-        // On refresh, keep the same labels and footer geometry as the selected scope.
-        const scope=panel.dataset.historyRecordScope==='all-time'?'all-time':'season';
-        if(current.dataset.historyScopePreview!==scope){
-          current.dataset.historyScopePreview=scope;
-          const shellGroups=current.querySelectorAll('.app-history-record-group');
-          for(const [index,selector] of ['[data-history-team-records]','[data-history-player-records]'].entries()){
-            const labels=panel.querySelector(selector)?.querySelectorAll('[data-history-scope="'+scope+'"] h5')||[];
-            const headings=shellGroups[index]?.querySelectorAll('h5')||[];
-            headings.forEach((heading,n)=>{
-              if(labels[n]){
-                heading.dataset.appI18n=labels[n].dataset.appI18n;
-                heading.textContent=labels[n].textContent;
-              }
-            });
-          }
-        }
-        const progress=preview?(root.fcFixturesInitialProgress||{}):{},knownSeason=(preview?root.document.documentElement.dataset.fcDevCurrentSeason:undefined)??progress.currentSeason,season=Number(knownSeason??1);
-        const day=preview?(root.fcDevWorldClockSnapshot?.current?.day??progress.day):undefined,last=Number(current.dataset.skeletonLastLeagueDay),rounds=Number(current.dataset.skeletonLeagueRounds);
-        const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
-        const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
-        const archive=current.querySelector('.app-history-dev-archive');
-        if(archive){
-          // A loading shell must never claim zero completed seasons.
-          // Reserve at least one row until authoritative History confirms empty.
-          const needed=knownCompleted?Math.max(1,completed):1;
-          const sample=archive.querySelector('[data-skeleton-archive-row]');
-          while(sample&&archive.querySelectorAll('[data-skeleton-archive-row]').length<needed){
-            const row=sample.cloneNode(true);
-            row.dataset.skeletonArchiveRow=String(archive.querySelectorAll('[data-skeleton-archive-row]').length);
-            archive.append(row);
-          }
-          for(const row of archive.querySelectorAll('[data-skeleton-archive-row]'))
-            row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
-        }
-      }
     }
     const render=()=>{
       if(disposed)return;
@@ -101,8 +65,21 @@
       if(state.fcHistoryLoading!==String(historyBusy))state.fcHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
-        panels.get(view)?.setAttribute('aria-busy',String(busy));
+        const panel=panels.get(view);
+        if(panel&&panel.getAttribute('aria-busy')!==String(busy))panel.setAttribute('aria-busy',String(busy));
         if(views.includes(view))syncSkeleton(view,busy);
+        if(view==='stats')panels.get(view)?.fcSyncStatsNavigation?.();
+      }
+      // Scope controls stay neutral until the real provider settles.
+      if(history?.querySelectorAll){
+       const pending=historyBusy&&!(state.fcDevSeasons!==undefined&&state.fcHistoryStatic==='true');
+       const scope=history.dataset.historyRecordScope==='all-time'?'all-time':'season';
+       for(const button of history.querySelectorAll('.app-history-record-controls button')){
+        const disabled=pending||!!button.closest('[data-competition-skeleton-root]');
+        const pressed=String(!disabled&&button.dataset.historyRecordScope===scope);
+        if(button.disabled!==disabled)button.disabled=disabled;
+        if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+       }
       }
     };
     // Explicit completion contract shared by public and DEV History presenters.

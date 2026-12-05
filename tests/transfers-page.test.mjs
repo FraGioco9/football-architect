@@ -66,7 +66,7 @@ test('#763 all market value table tracks reserve seven-digit amounts without shr
  assert.match(transfers,/\.fc-transfers-table \.fc-transfers-value\{width:var\(--fc-transfers-value-width\);text-align:center;white-space:nowrap;font-variant-numeric:tabular-nums;vertical-align:middle\}/);
  assert.match(transfers,/\.fc-transfers-skeleton-value\{width:13ch;max-width:100%;margin-inline:auto\}/);
  assert.match(transfers,/\.fc-transfers-value \.app-players-sort-chevron\{left:calc\(100% \+ 5px\);right:auto\}/);
- assert.equal((template.match(/class="fc-transfers-value"><span class="fc-transfers-skeleton fc-transfers-skeleton-value"/g)||[]).length,7);
+ assert.equal((template.match(/class="fc-transfers-value"><span class="fc-transfers-skeleton fc-transfers-skeleton-value"/g)||[]).length,0);
  // Budget seven digits, separators, space, currency token, cell padding and
  // a separate localized header/sort-arrow allowance. This is a conservative
  // static budget, not a browser font measurement.
@@ -105,3 +105,14 @@ test('Transfers contains the canonical generated template',()=>{
  const content=read('templates/transfers-content.html').replace(/\r\n/g,'\n').replaceAll('{{PUBLIC_CURRENCY_SYMBOL}}',PUBLIC_CURRENCY.symbol).trimEnd();
  assert.ok(read('transfers/index.html').includes(content.split('\n').map(line=>'        '+line).join('\n')));
 });
+
+ test('#983 Transfers pending state is silent while errors and verified empty stay available',()=>{
+ const source=read('assets/transfers-page.mjs'),css=read('assets/transfers-page.css');
+ assert.ok(source.includes("status.removeAttribute('data-transfers-text')"));
+ assert.ok(source.includes("const retain=!!lastPage&&lastPageKey===key"));
+ assert.ok(source.includes("if(!retain){lastPage=null;lastPageKey='';rows.replaceChildren()"));
+ assert.ok(source.includes("lastPage=data;lastPageKey=url;drawRows(data)"));
+ assert.doesNotMatch(read('templates/transfers-content.html'),/fc-transfers-loading-row|Loading players…/);
+ assert.ok(source.includes("status.textContent=notice==='error'?c.error:notice==='stale'?c.stale:notice==='empty'?"));
+ assert.ok(css.includes('#transfers-status[data-transfers-text="loading"],#transfers-status:empty,.fc-transfers-table-region[aria-busy="true"] .fc-transfers-loading-row{display:none!important}'));
+ });

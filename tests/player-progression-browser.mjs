@@ -15,7 +15,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
  let count=0;
  for(const {width,theme,language} of [{width:1440,theme:'dark',language:'en'},{width:390,theme:'light',language:'it'}]){
   const context=await browser.newContext({viewport:{width,height:844},locale:language,hasTouch:width<500,reducedMotion:'reduce'});
-  const page=await context.newPage(),requests=[],errors=[];let forceConflict=false,releaseInitial;
+  const page=await context.newPage(),requests=[],errors=[];let forceConflict=false,releaseInitial,profileReads=0;
   const initialGate=new Promise(resolve=>{releaseInitial=resolve;});
   page.on('pageerror',e=>errors.push(e.message));
   try{
@@ -25,7 +25,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    },{theme,language});
    await page.route('**/api/world',r=>r.fulfill({json:{world}}));
    // Intercept the canonical profile URL only; the response denomination marker remains required.
-   await page.route('**/api/players/7',r=>r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}}));
+   await page.route('**/api/players/7',r=>{profileReads++;return r.fulfill({headers:{'X-FA-CC-Denomination':'cc-denomination-v2'},json:{player:{id:7,display_name:'Synthetic Progression QA',first_name:'Synthetic',last_name:'QA',nationality:'ITA',age:24,primary_position:'ST',secondary_positions:[],attributes:end}}});});
    await page.route('**/api/players/7/progression*',async r=>{
     const u=new URL(r.request().url()),q=u.searchParams,view=q.get('view')??'chart',kind=view==='overview'?'last_28':q.get('period')??'season';
     assert.equal(r.request().method(),'GET');assert.equal(q.has('attributes'),false);requests.push(u.search);
@@ -52,6 +52,11 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await panel.locator('.app-progression-legend-item').count(),0);
    assert.equal(await table.locator('.app-progression-attribute-metric').count(),0);
    assert.equal(await panel.getAttribute('aria-busy'),'true');
+   assert.equal(await panel.locator('.app-progression-frame').isVisible(),true,'Keep the chart footprint during a read');
+   assert.equal(await plot.locator('svg').count(),0,'No chart data before coverage is verified');
+   const pendingChart=await panel.locator('.app-progression-frame').boundingBox();
+   assert.ok(pendingChart&&pendingChart.height>200);
+   assert.equal(await panel.locator('.app-progression-message').isVisible(),false,'No visible loading message');
    assert.equal(await table.getAttribute('data-loading'),'true');
    assert.equal(await table.locator('.app-progression-attribute-name').count(),20);
    assert.equal(await table.locator('.app-progression-attribute-arrow .app-skeleton-bar').count(),20);
@@ -62,6 +67,8 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    releaseInitial();
    await plot.locator('.app-progression-series').first().waitFor({state:'visible',timeout:15000});
    assert.equal(await table.getAttribute('data-loading'),'false');
+   const readyChart=await panel.locator('.app-progression-frame').boundingBox();
+   assert.ok(readyChart&&['x','y','width','height'].every(key=>Math.abs(pendingChart[key]-readyChart[key])<=1),'Chart footprint stays fixed on hydration');
    assert.deepEqual(await table.locator('.app-progression-attribute').evaluateAll(rows=>rows.map(row=>row.getBoundingClientRect().height)),loadingHeights);
    assert.ok(Math.abs((await table.boundingBox()).height-loadingTableHeight)<=1);
    assert.equal(await table.locator('.app-progression-attribute-skeleton').count(),0);
@@ -297,6 +304,7 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
    assert.equal(await page.locator('[data-progression-arrow="technique"] button').getAttribute('data-band'),'medium');
    assert.equal(await page.locator('[data-progression-arrow="vision"] button').count(),0);
    assert.equal(requests.length,2,'verified Last 28 chart should supply Overview without another progression request');
+   assert.equal(profileReads,1,'Progression to Overview must reuse the existing public player profile');
    await arrow.dispatchEvent('pointerenter',{pointerType:'mouse'});
    assert.equal(await page.locator('#player-progression-overview-tooltip').getAttribute('data-open'),'false');
    if(width>=500){await arrow.hover();await page.locator('#player-progression-overview-tooltip').waitFor({state:'visible'});await page.waitForTimeout(220);assert.equal(await page.locator('#player-progression-overview-tooltip').innerText(),'+4');}
@@ -508,6 +516,18 @@ export async function verifyPlayerProgression(browser,{engine='chromium'}={}){
     await page.waitForFunction(()=>document.querySelectorAll('[data-local-progression-debug] .app-progression-series').length===4);
     assert.deepEqual(await simulated.locator('[data-progression-series]').evaluateAll(nodes=>nodes.map(n=>n.getAttribute('data-progression-series')).sort()),defaultKeys);
    }
+   // A cold Info deep link must acquire the same world lease as Progression.
+   const beforeInfo=profileReads;
+   await page.goto('http://app.localhost:2000/players/7?view=info',{waitUntil:'domcontentloaded'});
+   await page.waitForFunction(()=>document.title==='Synthetic Progression QA — Football Conductor');
+   assert.equal(profileReads,beforeInfo+1);
+   await page.locator('[data-detail-view="overview"]').click();
+   await page.locator('[data-progression-arrow="dribbling"] button').waitFor({state:'visible',timeout:15000});
+   assert.equal(profileReads,beforeInfo+1,'cold Info to Overview reuses the initial GET');
+   await page.locator('[data-detail-view="info"]').click();
+   await page.locator('[data-detail-view="overview"]').click();
+   await page.locator('[data-progression-arrow="dribbling"] button').waitFor({state:'visible',timeout:15000});
+   assert.equal(profileReads,beforeInfo+1,'repeated same-player view changes never fetch the profile again');
    assert.deepEqual(errors,[],engine+' D12 '+width+' JS errors');
    count++;
   }finally{releaseInitial();await context.close();}

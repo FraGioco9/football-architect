@@ -52,15 +52,16 @@ test('#777 first paint reserves contract columns and has no assignment UI at nar
  }
  const contracts=read('admin/contracts/index.html');
  const rows=contracts.match(/<tr class="admin-contracts-skeleton" aria-hidden="true">[^]*?<\/tr>/g)||[];
- assert.equal(rows.length,5);
- for(const row of rows)assert.equal((row.match(/<td\b/g)||[]).length,8);
+ assert.equal(rows.length,0,'no speculative contract rows at narrow widths');
+ assert.match(contracts,/<tbody data-contracts-rows aria-busy="true"><\/tbody>/);
+ assert.equal((contracts.match(/<th scope="col" data-contracts-copy=/g)||[]).length,8,'all permanent columns remain');
  assert.doesNotMatch(contracts,/data-contracts-(all|check|save|trigger|select)/);
  assert.doesNotMatch(read('assets/admin-contracts.js'),/expectedClubKey|roster-affiliations/);
  const signingPosts=[...read('assets/admin-contracts.js').matchAll(/fetch\('([^']+)'\s*,\{method:'POST'/g)].map(m=>m[1]);
  assert.deepEqual(signingPosts,['/api/admin/contracts/preview','/api/admin/contracts/sign']);
  assert.equal((read('assets/admin-contracts.js').match(/method:\s*['"]POST/g)||[]).length,signingPosts.length,'no other mutation endpoint');
  assert.match(css,/\.app-players-table \.app-players-loading-row td\{height:36px/);
- assert.match(admin,/\.app-admin-view \.admin-contracts-skeleton td\{height:36px\}/);
+ assert.match(admin,/\.app-admin-view \.admin-contracts-table tbody tr\{height:36px\}/);
 });
 
 test('#574 Club Roster scroller is keyboard-focusable both before and after hydration',()=>{

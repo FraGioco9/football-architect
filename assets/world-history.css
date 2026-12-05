@@ -12,6 +12,9 @@
 .fc-world-history-control select[hidden],.fc-world-history [hidden]{display:none!important}
 .fc-world-history-status{margin:12px 0 0;color:var(--muted)}
 .fc-world-history-archive{display:grid;gap:20px;margin-top:12px;min-width:0}
+/* #983: a season panel exists only after archive verification. */
+#world-history-archive[aria-busy="true"]>.fc-world-history-skeleton{display:none!important}
+#world-history-archive[aria-busy="true"]{margin-top:0}
 .fc-world-history-season{border:1px solid var(--line);border-radius:16px;background:var(--surface);overflow:hidden}
 .fc-world-history-season h2{box-sizing:border-box;height:var(--fc-world-history-header-height);font-size:18px;font-weight:750;margin:0;padding:0;border-bottom:1px solid var(--line)}
 .fc-world-history-season.is-collapsed h2{border-bottom:0}

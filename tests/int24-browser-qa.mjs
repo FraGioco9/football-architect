@@ -572,7 +572,11 @@ try {
       active:[...tabs.querySelectorAll('[aria-selected="true"]')].map(n=>n.id),
       panel:visible(panel),season:!!season,context:!!window.fcCompetitionContext,
       rules:!!rules&&rules.querySelectorAll('.app-rules-section').length>0,
-      skeleton:!!shell&&visible(shell)&&shell.querySelectorAll('.app-skeleton-bar').length>0,
+      skeleton:!!shell&&(view==='awards'||visible(shell)),
+      pendingBars:shell?.querySelectorAll('.app-skeleton-bar').length??0,
+      speculativeCards:!!shell&&[...shell.querySelectorAll('.app-competition-stat-card,.fc-awards-card')].some(visible),
+      historyControls: shell?[...shell.querySelectorAll('.app-history-record-controls button')].filter(visible).map(b=>({disabled:b.disabled,pressed:b.getAttribute('aria-pressed')==='true'})):[],
+      historyContent:!!shell&&[...shell.querySelectorAll('.app-history-record-group,.app-history-dev-archive-head,[data-skeleton-archive-row]')].some(visible),
       route:document.documentElement.dataset.competitionView===view};
    },view);
    assert.ok(initial.title,'known competition title before manifest '+path);
@@ -584,7 +588,16 @@ try {
    assert.equal(initial.context,false,'manifest truly intercepted '+path);
    assert.equal(initial.route,true,'route view set before provider '+path);
    if(view==='rules')assert.equal(initial.rules,true,'full static Rules before manifest '+path);
-   else assert.equal(initial.skeleton,true,'reserved layout instead of blank view '+path);
+   else {
+    assert.equal(initial.skeleton,true,'Permanent controls retain their shell '+path);
+    assert.equal(initial.pendingBars,0,'No speculative bars in generated shell '+path);
+    assert.equal(initial.speculativeCards,false,'No speculative cards during manifest read '+path);
+    if(view==='awards')assert.equal(initial.panel,true,'Awards panel stays mounted with no speculative content '+path);
+    if(view==='history'){
+     assert.deepEqual(initial.historyControls,[{disabled:true,pressed:false},{disabled:true,pressed:false}],'Both scope controls are visible, neutral and disabled before data '+path);
+     assert.equal(initial.historyContent,false,'No speculative record headings or archive rows '+path);
+    }
+   }
    release();
    await page.waitForFunction(slug=>window.fcCompetitionContext?.definition?.id?.toLowerCase()===slug&&!!window.fcCompetitionRoute?.get,slug);
    const hydrated=await page.evaluate(view=>({
@@ -787,7 +800,16 @@ try {
      const toolbar=document.getElementById('app-fixtures-toolbar');
      return !!panel.dataset.fcContentState&&!!toolbar&&!toolbar.getClientRects().length;
     }
-    if(view==='stats')return panel.querySelectorAll('.fc-dev-stats-card').length===3;
+    if(view==='stats'){
+     const live=panel.querySelector('#fc-dev-stats');
+     // A mounted live root is not necessarily interactive while the parser
+     // navigation still owns the pending view. Require the reconciled DOM.
+     return !!live&&panel.getAttribute('aria-busy')==='false'&&
+      !panel.querySelector('[data-competition-skeleton-root]')&&
+      live.querySelectorAll('.fc-dev-stats-card').length===3&&
+      panel.querySelectorAll('[data-stats-view]').length===3&&
+      [...live.querySelectorAll('[data-stats-view]')].every(button=>button.getClientRects().length>0&&getComputedStyle(button).visibility==='visible');
+    }
     if(view==='awards'){
      // Live cards can mount before the first-paint skeleton is retired.
      // Readiness is the fully reconciled panel, not just 11 live cards.
@@ -890,15 +912,15 @@ try {
     await page.waitForFunction(()=>Boolean(window.fcCompetitionStats));
     assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
     assert.equal(await page.locator('#fc-dev-stats .app-competition-stat-value').count(),0);
-    await page.locator('[data-stats-view="teams"]').click();
-    assert.equal(await page.locator('.fc-dev-stats-team-card').count(),7);
-    assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
-    await page.locator('[data-stats-view="players"]').click();
-    assert.equal(await page.locator('.fc-dev-stats-leader-card').count(),8);
-    await screenshot(page,cup+'-'+width+'-empty-stats.png');
-    await page.locator('[data-stats-view="players"]').focus();await page.keyboard.press('Home');
-    assert.equal(await page.locator('[data-stats-view="overview"]').evaluate(el=>document.activeElement===el),true);
+    assert.equal(await page.locator('#competition-panel-stats [data-stats-view]').count(),3,'one settled Stats navigation');
+    const emptyNav=page.locator('#competition-panel-stats [data-stats-view]');
+    assert.equal(await emptyNav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false'&&n.tabIndex===-1)),true);
+    await emptyNav.nth(1).evaluate(n=>n.click());
+    await emptyNav.nth(2).dispatchEvent('keydown',{key:'Home'});
     assert.equal(await page.locator('.fc-dev-stats-card').count(),3);
+    assert.equal(await page.locator('.fc-dev-stats-team-card,.fc-dev-stats-leader-card').count(),0);
+    assert.equal(await page.locator('.fc-dev-stats-expand').count(),0);
+    await screenshot(page,cup+'-'+width+'-empty-stats.png');
     checks++;
    }
    checks++;
@@ -986,7 +1008,8 @@ try {
    return !!panel&&!panel.hidden&&panel.dataset.fcContentState==='available'&&
     !panel.querySelector('[data-competition-skeleton-root]')&&
     root?.querySelectorAll('.app-competition-stat-value').length===3&&
-    panel.querySelectorAll('[data-stats-view="overview"]').length===1;
+    panel.getAttribute('aria-busy')==='false'&&panel.querySelectorAll('[data-stats-view="overview"]').length===1&&
+    [...root.querySelectorAll('[data-stats-view]')].every(button=>!button.disabled);
   });
   await page.locator('[data-stats-view="overview"]').click();
   assert.deepEqual(await page.locator('#competition-panel-stats .app-competition-stat-value').allTextContents(),['12','36','3.00']);

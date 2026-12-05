@@ -120,7 +120,7 @@ test('NAV-PERSIST-01 Transfers disposes requests, listeners and observers and ig
   .replace(/^import .*;\s*$/gm,'').replace(/^export /gm,'');
  const observers=[],requests=[],historyCalls=[];
  const node=()=>Object.assign(new EventTarget(),{innerHTML:'skeleton',textContent:'',value:'',children:[],
-  setAttribute(){},setCustomValidity(){},reportValidity(){},replaceChildren(...v){this.children=v},
+  setAttribute(){},removeAttribute(){},setCustomValidity(){},reportValidity(){},replaceChildren(...v){this.children=v},
   closest(){return this},querySelector(){return this}});
  const makeRoot=()=>{
   const nodes=new Map();

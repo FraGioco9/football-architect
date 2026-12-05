@@ -37,6 +37,9 @@
 .fc-dashboard-overview .fc-dash-match-competition{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:10px;line-height:1.25}
 .fc-dashboard-overview .fc-dashboard-list a>strong{flex:none;color:var(--text);font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}
 .fc-dashboard-overview .fc-dashboard-placeholder{display:flex;align-items:center;gap:10px}
+/* #983: the modules are fixed; the number of matches/events is not. */
+.fc-dashboard-overview .fc-dashboard-list[aria-busy="true"]{min-height:0;padding:0}
+.fc-dashboard-overview .fc-dashboard-list[aria-busy="true"]>.fc-dashboard-placeholder{display:none!important}
 .fc-dashboard-overview .fc-dash-pair-skeleton{gap:2px}
 .fc-dashboard-overview .fc-dash-copy-skeleton{gap:6px}
 .fc-dashboard-overview .fc-dash-shimmer-context{width:53%;height:9px}

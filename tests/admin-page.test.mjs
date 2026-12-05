@@ -195,9 +195,9 @@ test('Admin Contracts route uses canonical generator and the shared authorizatio
  assert.match(html,/data-contracts-rows aria-busy="true"/);
  const firstPaint=renderAdminContracts();
  const staticRows=firstPaint.match(/<tr class="admin-contracts-skeleton" aria-hidden="true">[^]*?<\/tr>/g)||[];
- assert.equal(staticRows.length,5);
- for(const row of staticRows)assert.equal((row.match(/<td\b/g)||[]).length,8);
- assert.match(source,/rows.childElementCount===5/);
+ assert.equal(staticRows.length,0);
+ assert.match(firstPaint,/<tbody data-contracts-rows aria-busy="true"><\/tbody>/);
+ assert.match(source,/rows\.replaceChildren\(\);rows\.setAttribute\('aria-busy','true'\)/);
  assert.match(html,/<section id="app-admin"[^>]*data-admin-access="pending"/);
  assert.doesNotMatch(html,/<section id="app-admin"[^>]*hidden/);
  assert.match(source,/const ticket=\+\+epoch;host\.dataset\.adminAccess='pending'/);
@@ -488,3 +488,26 @@ test('Admin document globals and access notifications use one canonical FC contr
  assert.match(sources['profile-navigation.js'],/addEventListener\('fc:admin-access'/);
  for(const source of Object.values(sources))assert.doesNotMatch(source,/faAdmin(?:PermissionsCache|Dropdowns|Access)|fa:admin-access/);
 });
+
+ test('#983 Admin read-only inspection pending states suppress speculative rows and loading copy',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const matches=read('assets/admin-matches.mjs'),audit=read('assets/admin-audit.js'),monitoring=read('assets/admin-monitoring.js');
+ assert.ok(matches.includes("message.textContent=messageKey==='checking'?'':messageKey?t(messageKey)"));
+ assert.ok(matches.includes('if(busy){body.replaceChildren();}'));
+ assert.ok(audit.includes("status.textContent=k==='checking'?'':tr(k)"));
+ assert.ok(!audit.includes('body.innerHTML=skeleton'));
+ assert.ok(monitoring.includes("status.textContent=state==='checking'?'':"));
+ assert.ok(monitoring.includes("const v=state==='checking'?'':"));
+ for(const name of ['matches','audit'])assert.ok(read('assets/admin-'+name+'.css').includes('[data-admin-'+name+'][aria-busy="true"] .inspection-skeleton{display:none!important}'));
+ });
+
+ test('#983 Economy/Reset/License pending reads remain silent',()=>{
+ const read=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+ const inspection=read('assets/admin-inspection.js'),licenses=read('assets/admin-licenses.js');
+ assert.ok(inspection.includes("status.textContent=statusKey==='checking'?'':"));
+ assert.ok(inspection.includes("busy=true;sync();msg.textContent=''"));
+ assert.ok(inspection.includes("periodStatus&&periodStatus!=='periodsLoading'"));
+ assert.ok(!inspection.includes("else if(!page.data){for(let i=0;i<5;i++)"));
+ assert.ok(licenses.includes("gate.textContent='';gate.hidden=true;"));
+ assert.ok(read('admin/licenses/index.html').includes('<p data-licenses-gate role="status" aria-live="polite" hidden></p>'));
+ });
