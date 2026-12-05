@@ -314,6 +314,15 @@ export function createPreviewServer({ root = ROOT, subdomains = false, devPrevie
           raw.includes("\\") || raw.includes("\0") || /\/\.{1,2}(?:\/|$)/.test(raw)) {
         return reject(res, 403);
       }
+      // A standalone loopback preview has no Worker for these exact reads.
+      // A bodyless 404 lets clients that do not consume error bodies release
+      // the connection without changing authorization or inventing world data.
+      if(devPreview&&subdomains&&!process.env.FC_ADMIN_API_TARGET&&req.headers.host==="app.localhost:2000"&&
+          req.url===raw&&["/api/world","/api/account/permissions","/api/admin/session"].includes(raw)){
+        res.writeHead(404,{"Content-Length":"0","Cache-Control":"no-store",
+          "X-Content-Type-Options":"nosniff","X-FC-DEV-Worker-Unavailable":"1"});
+        res.end();return;
+      }
       // Retired DEV paths must not resolve even through a document fallback.
       if(/^\/(?:__fa_dev__|__fa_match_engine__)(?:\/|$)/.test(raw))return reject(res,404);
       if(/^\/(?:__fc_dev__)(?:\/|$)/.test(raw)&&!Object.hasOwn(VIRTUAL,raw))return reject(res,404);
