@@ -1249,3 +1249,22 @@ test('D12 static public progression shell renders all 20 named loading rows with
  assert.equal((table.match(/class="app-skeleton-bar app-progression-attribute-skeleton"/g)||[]).length,20);
  assert.doesNotMatch(table,/data-progression-end|data-progression-gain|data-band=/);
 });
+
+
+test('#1007 denomination reader tolerates mixed versions but rejects conflicting markers',()=>{
+ const source=read('assets/player-detail.js');
+ const start=source.indexOf('    const ccCanonical='),end=source.indexOf('    const data=await res.json();',start);
+ assert.ok(start>=0&&end>start);
+ for(const [values,canonical,legacy] of [
+  [{},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2'},true,false],
+  [{'x-fa-cc-denomination':'cc-denomination-v2'},false,true],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'cc-denomination-v2'},true,true],
+  [{'x-fc-cc-denomination':'bad','x-fa-cc-denomination':'cc-denomination-v2'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'bad'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2, cc-denomination-v2'},false,false],
+ ]){
+  const run=()=>runInNewContext(source.slice(start,end),{res:{headers:new Headers(values)}});
+  if(canonical||legacy)assert.doesNotThrow(run);else assert.throws(run,/error/);
+ }
+});
