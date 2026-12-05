@@ -1,12 +1,12 @@
 import {projectCcEconomySummary,projectCcEconomyPeriods,projectCcEconomyReconciliation,projectCcEconomyClubs,projectCcEconomyLedger,projectCcContractList,projectCcContractQuote,projectCcDraft} from './cc-read-projection.mjs';
 import type {Database} from './database.ts';
-import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from './http-contract.ts';
+import {httpJson,httpError,routeMethod,readCompatibleSessionCookie,readJsonBody} from './http-contract.ts';
 import {resolveAccountConfiguration} from './environment-pool.ts';
 import {ApiError} from './errors.ts';
 import {requireDatabase} from './database.ts';
 import {requireMutationOrigin} from './origin-policy.ts';
 import type {AdminSession} from './auth.ts';
-import {playerCsrfFor} from './player-auth.ts';
+import {playerCsrfForSession} from './player-auth.ts';
 import {authorizeUnifiedAdmin} from './unified-admin-authorization.ts';
 import {readWorld} from './world-repository.ts';
 import {parseAuditQuery,readAdminAudit} from './admin-audit.ts';
@@ -59,7 +59,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   const config=await resolveAccountConfiguration(request,env,'admin_unavailable'),db=requireDatabase(env.DB),now=Math.floor(Date.now()/1000);
   if(request.method==='POST'||request.headers.has('Origin'))requireMutationOrigin(request.headers.get('Origin'),config.origin);
   const playerCookie=config.cookie;
-  const playerToken=readSessionCookie(request,playerCookie);
+  const playerToken=readCompatibleSessionCookie(request,playerCookie,config.canonicalCookie).token;
   const isWrite=request.method!=='GET';
   const player=await authorizeUnifiedAdmin(db,playerToken,now,
    isWrite?'admin.world.write':'admin.world.read',
@@ -73,7 +73,7 @@ export async function handleAdmin(request:Request,env:AdminEnv,devOperator?:DevO
   // Authorization and write CSRF above must run before rejecting malformed queries.
   if(requiresGenericAdminQueryGuard(path)&&new URL(request.url).search)throw new ApiError(422,'invalid_admin_query');
   if(devOperator&&path==='/api/dev/operator')return json(200,await devOperator(request,db,session,now));
-  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfFor(playerToken),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
+  if(path==='/api/admin/session')return json(200,{actor:player.actor,csrfToken:await playerCsrfForSession(playerToken,player.csrfDigest),inboxUnreadCount:await sessionInboxCount(db,player.actor.id)});
   if(path==='/api/admin/audit')return json(200,await readAdminAudit(db,{actorId:player.actor.id,legacyId,sessionDigest:player.digest,csrfDigest:player.csrfDigest,now},parseAuditQuery(new URL(request.url).searchParams)));
   if(path==='/api/admin/matches')return json(200,await readAdminMatches(db,new URL(request.url).searchParams,{actorId:player.actor.id,legacyId,sessionDigest:player.digest,csrfDigest:player.csrfDigest,now}));
   if(path==='/api/admin/monitoring'){
