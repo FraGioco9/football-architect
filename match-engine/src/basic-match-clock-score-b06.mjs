@@ -38,21 +38,24 @@ export function basicMatchClockB06(tick){
   readOnlyClock:true
  });
 }
-export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeHalfTicks=null,attackPolarity=1}={}){
+export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeHalfTicks=null,attackPolarity=1,nativeOpeningRequired=false}={}){
  validateAttackPolarity(attackPolarity);
+ if(typeof nativeOpeningRequired!=='boolean'||nativeOpeningRequired&&(nativeHalfTicks===null||attackPolarity!==1))
+  throw new TypeError('B06 native opening requires original first-half period ledger');
  if(nativeHalfTicks!==null&&(!b06bRealHalftimePause||!positiveInteger(nativeHalfTicks)||nativeHalfTicks<120||nativeHalfTicks>B06_HALF_TICKS))
   throw new TypeError('B06 native period ledger requires bounded real physical half');
  if(typeof b06bRealHalftimePause!=='boolean')
   throw new TypeError('B06b half-time pause is exclusively boolean');
  let tick=-1,lastBall=null,lastEvent=null,lastRestart=null,
   lastSetPiece=null,lastGoalKickoff=null,lastNativeShot=null,
-  nativeHalfPlacement=null,nativeHalfTake=null,nativeFullTime=null,
+  nativeOpeningPlacement=null,nativeOpeningTake=null,nativeHalfPlacement=null,nativeHalfTake=null,nativeFullTime=null,
   events=freeze([]),
   score=freeze({home:0,away:0});
  const eventTicks=new Set();
  // A placement is not a take. Only the modern native period ledger uses
  // this stricter distinction; historical DEV comparators retain their contract.
  const nativeRestartAwaitingTake=()=>nativeHalfTicks!==null&&lastRestart!==null&&lastSetPiece===null;
+ const nativeOpeningAwaitingTake=()=>nativeOpeningRequired&&nativeOpeningPlacement!==null&&nativeOpeningTake===null;
  const nativeHalfAwaitingTake=()=>nativeHalfTicks!==null&&nativeHalfPlacement!==null&&nativeHalfTake===null;
  function snapshot(){
   const clock=basicMatchClockB06(Math.max(0,tick));
@@ -74,6 +77,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
    ...(nativeHalfTicks!==null?{nativeHalfPlacement,nativeHalfTake,nativeFullTime,
     nativeRestartAwaitingTake:nativeRestartAwaitingTake(),
     nativeHalfAwaitingTake:nativeHalfAwaitingTake()}:{}),
+   ...(nativeOpeningRequired?{nativeOpeningPlacement,nativeOpeningTake,nativeOpeningAwaitingTake:nativeOpeningAwaitingTake(),openingKickoffVerified:nativeOpeningTake!==null}:{}),
    officialMatchScore:null,officialMatchResult:null,
    officialPossession:false,matchAuthority:false,readOnly:true
   });
@@ -103,6 +107,8 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
     !positiveInteger(refereeEvidence.provisionalGoals?.home)||
     !positiveInteger(refereeEvidence.provisionalGoals?.away))
    throw new TypeError('B06 requires the next exact original Rapier/B05 referee tick');
+  if(nativeOpeningRequired&&n>0&&!nativeOpeningPlacement)
+   throw new TypeError('B06 native opening placement required before physical preparation');
   const latest=refereeEvidence.lastEvent;
   if(latest!==null&&(
     !positiveInteger(latest.tick)||latest.tick>n||
@@ -149,7 +155,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
        !restart.type.startsWith('unresolved-'))))
     throw new TypeError('B06 rejects forged goal, team or restart ownership');
    if(lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick||
-      nativeRestartAwaitingTake()||nativeHalfAwaitingTake())
+      nativeRestartAwaitingTake()||nativeHalfAwaitingTake()||nativeOpeningRequired&&!nativeOpeningTake)
     throw new TypeError('B06 rejects a new event before an authenticated prior restart');
    const nextScore=goal?freeze({...score,[scorer]:score[scorer]+1}):score;
    // Validate the prospective scoreboard before committing any event state.
@@ -389,8 +395,44 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   }));
   return snapshot();
  }
+ // Opening is a period ticket, not a goal or boundary. The session/core
+ // will own physical placement and live-clock gating; this ledger only
+ // accepts exact-source evidence, never grants official authority.
+ function recordNativeOpeningPlacement({physicsTick,playedTicks,placement}={}){
+  if(!nativeOpeningRequired||nativeOpeningPlacement||tick!==0||physicsTick!==tick||playedTicks!==0||lastEvent!==null||
+     placement?.tick!==tick||placement.playedTicks!==0||placement.periodRestart!=='opening'||
+     placement.kind!=='kickoff'||placement.assignedTeam!=='home'||placement.takerId!=='home-10'||
+     placement.attackPolarity!==1||placement.sourceEventTick!==null||
+     placement.originalRapierBallRepositioned!==true||placement.sameOriginalRapierWorld!==true||
+     placement.deadBallPlacementOnly!==true||placement.realShoeContact!==false||placement.playerTeleports!==false||
+     placement.officialMatchResult!==null||!ballXYZ(placement.ball?.position)||
+     Math.hypot(placement.ball.position.x,placement.ball.position.y)>1e-6||
+     Math.abs(placement.ball.position.z-BALL_RADIUS)>1e-6||
+     !ballXYZ(placement.ball?.velocity)||Math.hypot(...Object.values(placement.ball.velocity))!==0)
+   throw new TypeError('B06 refuses opening placement without exact native period source');
+  nativeOpeningPlacement=placement;lastBall=freeze({...placement.ball.position});
+  add(freeze({type:'opening-placement',tick,playedTicks:0,team:'home',sameOriginalRapierBall:true,officialMatchEvent:false}));
+  return snapshot();
+ }
+ function recordNativeOpeningTake({physicsTick,playedTicks,take,foot,solver}={}){
+  if(!nativeOpeningRequired||!nativeOpeningPlacement||nativeOpeningTake||physicsTick!==tick||tick<=nativeOpeningPlacement.tick||
+     playedTicks!==0||take?.tick!==tick||take.playedTicks!==0||take.periodRestart!=='opening'||take.sourceEventTick!==null||
+     take.type!=='kickoff'||take.actorId!=='home-10'||take.team!=='home'||take.attackPolarity!==1||take.formationReady!==true||
+     !ballXYZ(take.impulseNs)||take.impulseNs.x<=0||
+     take.originalNativeShoeStart!==true||take.currentRapierContactManifold!==true||
+     take.physicalImpulseApplied!==true||take.sameOriginalRapierWorld!==true||
+     take.officialMatchResult!==null||take.officialPossession!==false||
+     foot?.tick!==tick||foot.started?.length!==1||foot.active?.length!==1||
+     foot.started[0]!==take.actorId||foot.active[0]!==take.actorId||
+     solver?.version!==FOOT_SOLVER_EVIDENCE_VERSION||solver.tick!==tick||
+     !solver.pairs?.some(p=>p.id===take.actorId&&p.beganThisTick===true&&p.collisionActive===true&&p.manifolds?.some(m=>m.geometricContacts>0)))
+   throw new TypeError('B06 refuses opening kickoff without exact native shoe/solver evidence');
+  nativeOpeningTake=take;
+  add(freeze({type:'opening-physical-kickoff',tick,playedTicks:0,actorId:take.actorId,team:take.team,officialMatchEvent:false}));
+  return snapshot();
+ }
  function recordNativeHalfPlacement({physicsTick,playedTicks,placement}={}){
-  if(nativeHalfTicks===null||nativeHalfPlacement||physicsTick!==tick||playedTicks!==nativeHalfTicks||
+  if(nativeHalfTicks===null||nativeOpeningRequired&&!nativeOpeningTake||nativeHalfPlacement||physicsTick!==tick||playedTicks!==nativeHalfTicks||
      lastEvent&&lastRestart?.sourceEventTick!==lastEvent.tick||nativeRestartAwaitingTake()||nativeFullTime||
      placement?.tick!==tick||placement.playedTicks!==playedTicks||placement.periodRestart!=='second-half'||
      placement.kind!=='kickoff'||placement.assignedTeam!=='away'||placement.takerId!=='away-10'||
@@ -436,5 +478,6 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  return freeze({observe,recordRestart,recordNativeLiveShot,
-  recordGoalKickoff,recordSetPiece,recordNativeHalfPlacement,recordNativeHalfTake,recordNativeFullTime,snapshot});
+  recordGoalKickoff,recordSetPiece,recordNativeHalfPlacement,recordNativeHalfTake,recordNativeFullTime,
+  ...(nativeOpeningRequired?{recordNativeOpeningPlacement,recordNativeOpeningTake}:{}),snapshot});
 }
