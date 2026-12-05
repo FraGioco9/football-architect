@@ -738,11 +738,12 @@
    if(preview&&!validPreview)throw Error('expired');
    if(!preview&&(!id||[...new URLSearchParams(location.search).keys()].some(k=>!['view','group',...(view==='progression'?['period','season','attributes']:[])].includes(k))))throw Error('not-found');
    const response=preview?{player:await authorizedDraft()}:await (async()=>{
-    // For Progression consumers acquire the shared world once before the
-    // initial profile GET, rather than issuing a duplicate GET on readiness.
-    // Profile remains readable when the world is unavailable or DEV is active.
-    const canonical=globalThis.fcWorldState;
-    if(['overview','progression'].includes(view)&&canonical?.get?.().source==='authoritative'&&canonical.get().worldStatus==='pending'){
+    // Acquire the shared world before the initial public profile GET on every
+    // detail view, so Overview can reuse the same verified profile.
+    // The app owns the world request; importing its adapter does not start another read.
+    let canonical=globalThis.fcWorldState;
+    if(!canonical){try{await import('/assets/world-clock-adapter.js');}catch{}canonical=globalThis.fcWorldState;}
+    if(canonical?.get?.().source==='authoritative'&&canonical.get().worldStatus==='pending'){
      try{await canonical.waitForWorld({signal});}catch{}
     }
     if(!active()||ticket!==request)throw Error('error');

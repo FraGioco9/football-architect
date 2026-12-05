@@ -83,7 +83,7 @@ export function viewSkeletonFirstPaint(view){
    const subviews=['overview','teams','players'];
    const selected=event=>{
     const button=event.target?.closest?.('[data-stats-view]');
-    return button?.closest?.('[data-competition-skeleton-root]')?button:null;
+    return !button?.disabled&&button?.closest?.('[data-competition-skeleton-root]')?button:null;
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
@@ -292,7 +292,7 @@ export function mountCompetitionFirstPaint(host,config){
   if(focus)stats.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
   stats.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
  };
- const statsButton=event=>{const b=event.target?.closest?.('[data-stats-view]');return b?.closest?.('[data-competition-skeleton-root]')?b:null};
+ const statsButton=event=>{const b=event.target?.closest?.('[data-stats-view]');return !b?.disabled&&b?.closest?.('[data-competition-skeleton-root]')?b:null};
  const click=event=>{const b=statsButton(event);if(b)selectStats(b.dataset.statsView,true)};
  const keydown=event=>{
   if(!active()||event.altKey||event.ctrlKey||event.metaKey)return;

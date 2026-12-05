@@ -67,6 +67,7 @@
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
         panels.get(view)?.setAttribute('aria-busy',String(busy));
         if(views.includes(view))syncSkeleton(view,busy);
+        if(view==='stats')panels.get(view)?.fcSyncStatsNavigation?.();
       }
       // Scope controls stay neutral until the real provider settles.
       if(history?.querySelectorAll){

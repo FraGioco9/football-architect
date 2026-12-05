@@ -95,7 +95,7 @@
   const label=key=>'<span data-record-label="'+key+'">'+escape(w[key])+'</span>';
   const loading=!valid&&!unavailable;
   const controls='<div class="app-history-record-controls">'+[['season','season'],['verified','allTime']].map(([id,key])=>
-   '<button type="button" data-record-scope="'+id+'" aria-pressed="'+(valid&&scope===id)+'"'+(valid?'':' disabled')+'>'+label(key)+'</button>'
+   '<button type="button" data-record-scope="'+id+'" aria-pressed="'+(!loading&&scope===id)+'"'+(loading?' disabled':'')+'>'+label(key)+'</button>'
   ).join('')+'</div>';
   if(loading)return '<section class="club-records" data-record-period="'+scope+'" aria-busy="true">'+controls+'</section>';
   // S0-27/S0-28: collapse both verified empty inaugural record scopes.
