@@ -256,7 +256,11 @@ export function planNativeCarryPhaseImpulse({phase,playerAttributes=uniformSoloC
  }else if(requested){
   // Preserve the ordinary bounded forward push. A measured shoe may
   // support a bounded lateral refinement; no forced outgoing bearing.
-  const budget=config.maxImpulseNs,planarCap=config.targetSpeedMps*.98;
+  // A calibrated target may exceed the existing witnessed open-carry
+  // eligibility ceiling. Bound the proposed directional release by both,
+  // keeping the reference-50 margin and the real momentum law.
+  // This is not a clamp on the live ball or a new contact entitlement.
+  const budget=config.maxImpulseNs,planarCap=Math.min(config.targetSpeedMps,NATIVE_WITNESSED_CARRY_SPEED_MPS)*.98;
   const ceiling=Math.sqrt(Math.max(0,planarCap**2-lateral**2));
   const reachable=ballPosition===null?Infinity:recoverableCarryReleaseSpeed({
    configuration:nativeReferenceCarryKinematics(phase,attrs),runnerForwardMps:playerForward,

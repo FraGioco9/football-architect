@@ -1897,3 +1897,38 @@ test('#893 directional Carry profile matrix preserves shared planner configurati
   }
  }
 });
+
+test('#893 directional release respects existing witnessed eligibility across calibrated profiles',()=>{
+ const profiles=[
+  {speed:25,agility:25,dribbling:25,technique:25},
+  {speed:90,agility:75,dribbling:25,technique:25},
+  {speed:25,agility:75,dribbling:90,technique:90},
+  {speed:90,agility:90,dribbling:90,technique:90},
+  {speed:50,agility:50,dribbling:50,technique:50}
+ ];
+ let count=0;
+ for(const attrs of profiles)for(const phase of ['control','moderate','sprint'])
+  for(const team of ['home','away'])for(const sign of [-1,1])
+   for(const lateral of [0,.5,2])for(const forward of [0,4.9,6.8,7.3]){
+    const heading={x:sign*Math.SQRT1_2,y:sign*Math.SQRT1_2};
+    const ballVelocity={x:heading.x*forward-heading.y*lateral,y:heading.y*forward+heading.x*lateral};
+    const player={team,x:0,y:0,vx:heading.x*7.7,vy:heading.y*7.7};
+    const ballPosition={x:heading.x*.4,y:heading.y*.4},contactShoe={x:heading.x*.25,y:heading.y*.25};
+    const p=planNativeCarryPhaseImpulse({phase,playerAttributes:attrs,player,attackingSide:team,
+     ballVelocity,ballPosition,contactShoe,carryIntent:{phase,heading,stop:false}});
+    assert.deepEqual(p.attributes,attrs);
+    if(!p.impulseNs)continue;
+    const cap=Math.min(p.calibratedTargetSpeedMps,NATIVE_WITNESSED_CARRY_SPEED_MPS)*.98;
+    assert.ok(Math.hypot(ballVelocity.x+p.impulseNs.x/.43,ballVelocity.y+p.impulseNs.y/.43)<=cap+1e-8);
+    count++;
+   }
+ assert.ok(count>0);
+ const attrs=profiles[3],heading={x:1,y:0},player={team:'home',x:0,y:0,vx:7.7,vy:0};
+ const args={phase:'sprint',playerAttributes:attrs,player,attackingSide:'home',ballVelocity:{x:4.9,y:0},ballPosition:{x:.4,y:0}};
+ const p=planNativeCarryPhaseImpulse({...args,carryIntent:{phase:'sprint',heading,stop:false}});
+ assert.ok(p.impulseNs);
+ assert.ok(p.calibratedTargetSpeedMps>NATIVE_WITNESSED_CARRY_SPEED_MPS);
+ assert.ok(Math.abs(p.controlledTargetSpeedMps-NATIVE_WITNESSED_CARRY_SPEED_MPS*.98)<1e-9);
+ const autonomous=planNativeCarryPhaseImpulse(args);
+ assert.ok(autonomous.controlledTargetSpeedMps>p.controlledTargetSpeedMps,'unrelated autonomous proposal stays unchanged');
+});
