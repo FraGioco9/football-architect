@@ -367,3 +367,60 @@ test('D13 private Training bridge preserves CSRF, exact path and 256 KiB request
   assert.ok([0,403,404].includes(result.status));assert.equal(calls,0);
  }
 });
+
+
+test('#1007 shared proxy preserves valid denomination headers only on detail reads',async()=>{
+ for(const [headers,canonical,legacy] of [
+  [{},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2'},true,false],
+  [{'x-fa-cc-denomination':'cc-denomination-v2'},false,true],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'cc-denomination-v2'},true,true],
+  [{'x-fc-cc-denomination':'bad','x-fa-cc-denomination':'cc-denomination-v2'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'bad'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2, cc-denomination-v2'},false,false],
+ ]){
+  for(const path of ['/api/players/42','/api/players/42/stats']){
+   let n=0;
+   const res=await run(req({path}),async()=>++n===1?context():{status:200,headers,body:Buffer.from('{}')});
+   assert.equal(res.status,200,path);
+   assert.equal(res.headers['X-FC-CC-Denomination'],canonical&&path.endsWith('/42')?'cc-denomination-v2':undefined);
+   assert.equal(res.headers['X-FA-CC-Denomination'],legacy&&path.endsWith('/42')?'cc-denomination-v2':undefined);
+  }
+ }
+});
+
+test('shared bridge preserves canonical cookie name and rejects ambiguous aliases',async()=>{
+ let n=0;
+ const canonical=await run(req({headers:{cookie:'fc_player_local='+token}}),async(url,options)=>{
+  if(++n===1)return context();
+  assert.equal(options.headers.cookie,'__Host-fc_player='+token);
+  return {status:200,headers:{'set-cookie':['__Host-fc_player=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']},body:Buffer.from('{}')};
+ });
+ assert.equal(canonical.status,200);
+ assert.deepEqual(canonical.headers['set-cookie'],['fc_player_local=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0']);
+ for(const cookie of ['fc_player_local=bad','fc_player_local='+token+'; fa_player_local='+token,'fc_player_local='+token+'; fc_player_local='+token]){
+  let calls=0;const blocked=await run(req({headers:{cookie}}),async()=>{calls++;return context()});
+  assert.equal(blocked.status,403);assert.equal(calls,0);
+ }
+});
+
+test('reader-first bridge never accepts a switched upstream cookie alias or multiple Set-Cookie values',async()=>{
+ const fa='__Host-fa_player=',fc='__Host-fc_player=',flags='; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0';
+ for(const [cookie,values] of [
+  [undefined,[fc+flags]],['fa_player_local='+token,[fc+flags]],['fc_player_local='+token,[fa+flags]],
+  ['fa_player_local='+token,[fa+flags,fc+flags]],['fc_player_local='+token,[fc+flags,fc+flags]]
+ ]){
+  let n=0;const res=await run(req({headers:cookie===undefined?{}:{cookie}}),async()=>++n===1?context():{status:200,headers:{'set-cookie':values},body:Buffer.from('{}')});
+  assert.equal(res.status,503);assert.equal(res.headers['set-cookie'],undefined);
+ }
+});
+test('target rejection after handshake never drops the legacy pool marker or retries the command',async()=>{
+ let n=0;
+ const res=await run(req({path:'/api/account/logout',method:'POST',headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'content-type':'application/json','x-csrf-token':'fixture'},body:'{}'}),async(url,options)=>{
+  n++;assert.equal(options.headers['x-fa-expected-pool'],'dev-preview');
+  if(n===1){assert.equal(options.headers.cookie,undefined);return context()}
+  assert.equal(url.pathname,'/api/account/logout');
+  return {status:503,headers:{},body:Buffer.from('{"error":{"code":"environment_unavailable"}}')};
+ });
+ assert.equal(res.status,503);assert.equal(n,2);assert.equal(res.headers['set-cookie'],undefined);
+});

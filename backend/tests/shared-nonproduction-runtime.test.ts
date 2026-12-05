@@ -97,3 +97,24 @@ it('Dev commands immediately update the Preview world and revoked Admin writes c
  expect(denied.status).toBe(403);
  expect((await (await call('/api/admin/world',undefined,previewHeaders)).json() as any).world).toEqual(world);
 });
+
+it('Preview canonical aliases preserve secure cookie flags and unified Admin CSRF digest binding',async()=>{
+ const {seedUnifiedOperator}=await import('./fixtures/unified-operator.ts');
+ const {hashText}=await import('../src/auth.ts'),{digestOpaqueToken}=await import('../src/session-tokens.ts');
+ const now=Math.floor(Date.now()/1000),token='d'.repeat(64);
+ const a=await seedUnifiedOperator(db,'bridge-admin','bridge-admin@example.invalid',now,token);
+ const legacy='__Host-fa_player='+token,canonical='__Host-fc_player='+token;
+ const headers={'X-FC-Expected-Pool':'dev-preview','X-FA-Expected-Pool':'dev-preview'};
+ const read=await call('/api/admin/session',undefined,{...headers,Cookie:canonical});
+ expect(read.status).toBe(200);expect((await read.json() as any).csrfToken).toBe(a.csrf);
+ expect((await call('/api/admin/session',undefined,{...headers,Cookie:legacy+'; '+canonical})).status).toBe(401);
+ const next=await hashText('fc-player-csrf-v2:'+token);
+ await db.prepare('UPDATE player_sessions SET csrf_digest=? WHERE token_digest=?').bind(await digestOpaqueToken(next),await digestOpaqueToken(token)).run();
+ const recovered=await call('/api/admin/session',undefined,{...headers,Cookie:canonical});
+ expect(recovered.status).toBe(200);expect((await recovered.json() as any).csrfToken).toBe(next);
+ expect((await call('/api/admin/seasons/prepare',{}, {...headers,Cookie:canonical,'X-CSRF-Token':a.csrf})).status).toBe(403);
+ const logout=await call('/api/account/logout',{}, {...headers,Cookie:canonical,'X-CSRF-Token':next});
+ expect(logout.status).toBe(200);
+ expect(logout.headers.get('set-cookie')).toBe('__Host-fc_player=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0');
+ expect((await call('/api/admin/session',undefined,{...headers,Cookie:legacy})).status).toBe(401);
+});

@@ -84,7 +84,7 @@ test('#502 both generated detail shells match canonical renderer and reserve fir
   assert.ok(style.includes('.app-player-stats-table .app-player-stats-loading .app-player-stats-skeleton-label{min-height:34px}'));
   assert.doesNotMatch(script,/localStorage|innerHTML/);
   assert.match(bootstrap,/const viewScrollKey=preview\?null:'football-conductor:player-views-scroll:'\+location\.pathname;/);
-  assert.match(bootstrap,/let raw=sessionStorage\.getItem\(viewScrollKey\)/);
+  assert.match(bootstrap,/const raw=sessionStorage\.getItem\(viewScrollKey\)/);
   assert.doesNotMatch(bootstrap,/football-architect:player-views-scroll:/);
   assert.doesNotMatch(script,/restoreViewScroll|viewScrollKey|saveViewScroll/);
   assert.match(bootstrap,/sessionStorage\.setItem\(viewScrollKey,String\(viewBar\.scrollLeft\)\)/);
@@ -1248,4 +1248,23 @@ test('D12 static public progression shell renders all 20 named loading rows with
  assert.equal((table.match(/class="app-progression-attribute-name"/g)||[]).length,20);
  assert.equal((table.match(/class="app-skeleton-bar app-progression-attribute-skeleton"/g)||[]).length,20);
  assert.doesNotMatch(table,/data-progression-end|data-progression-gain|data-band=/);
+});
+
+
+test('#1007 denomination reader tolerates mixed versions but rejects conflicting markers',()=>{
+ const source=read('assets/player-detail.js');
+ const start=source.indexOf('    const ccCanonical='),end=source.indexOf('    const data=await res.json();',start);
+ assert.ok(start>=0&&end>start);
+ for(const [values,canonical,legacy] of [
+  [{},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2'},true,false],
+  [{'x-fa-cc-denomination':'cc-denomination-v2'},false,true],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'cc-denomination-v2'},true,true],
+  [{'x-fc-cc-denomination':'bad','x-fa-cc-denomination':'cc-denomination-v2'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'bad'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2, cc-denomination-v2'},false,false],
+ ]){
+  const run=()=>runInNewContext(source.slice(start,end),{res:{headers:new Headers(values)}});
+  if(canonical||legacy)assert.doesNotThrow(run);else assert.throws(run,/error/);
+ }
 });
