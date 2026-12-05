@@ -90,6 +90,7 @@ const MATCH_ENGINE_LAB = Object.freeze({
   '/__fc_match_engine__/match-directions.mjs': 'match-engine/src/match-directions.mjs',
   '/__fc_match_engine__/basic-restart-source-lineup-b05b.mjs': 'match-engine/src/basic-restart-source-lineup-b05b.mjs',
   '/__fc_match_engine__/basic-match-clock-score-b06.mjs': 'match-engine/src/basic-match-clock-score-b06.mjs',
+  '/__fc_match_engine__/period-clock-a3.mjs': 'match-engine/src/period-clock-a3.mjs',
   '/__fc_match_engine__/basic-match-regulation-b06b.mjs': 'match-engine/src/basic-match-regulation-b06b.mjs',
   '/__fc_match_engine__/basic-opening-kickoff-lineup-b06b.mjs': 'match-engine/src/basic-opening-kickoff-lineup-b06b.mjs',
   '/__fc_match_engine__/research-control-initial-lineup.mjs': 'match-engine/src/research-control-initial-lineup.mjs',

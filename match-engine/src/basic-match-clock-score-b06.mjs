@@ -1,3 +1,4 @@
+import {requireDiagnosticEndReceipt} from './period-clock-a3.mjs';
 // #628 B06a — read-only match clock and provisional scoreboard.
 // All events must come from the B05 original Rapier referee and its
 // independently rechecked, sequential, live original-ball geometry.
@@ -38,10 +39,12 @@ export function basicMatchClockB06(tick){
   readOnlyClock:true
  });
 }
-export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeHalfTicks=null,attackPolarity=1,nativeOpeningRequired=false}={}){
+export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeHalfTicks=null,attackPolarity=1,nativeOpeningRequired=false,diagnosticPeriodAuthority=null}={}){
  validateAttackPolarity(attackPolarity);
  if(typeof nativeOpeningRequired!=='boolean'||nativeOpeningRequired&&(nativeHalfTicks===null||attackPolarity!==1))
   throw new TypeError('B06 native opening requires original first-half period ledger');
+ if(diagnosticPeriodAuthority!==null&&(typeof diagnosticPeriodAuthority!=='function'||!nativeOpeningRequired))
+  throw new TypeError('B06 A3 authority requires original opening');
  if(nativeHalfTicks!==null&&(!b06bRealHalftimePause||!positiveInteger(nativeHalfTicks)||nativeHalfTicks<120||nativeHalfTicks>B06_HALF_TICKS))
   throw new TypeError('B06 native period ledger requires bounded real physical half');
  if(typeof b06bRealHalftimePause!=='boolean')
@@ -49,22 +52,25 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
  let tick=-1,lastBall=null,lastEvent=null,lastRestart=null,
   lastSetPiece=null,lastGoalKickoff=null,lastNativeShot=null,
   nativeOpeningPlacement=null,nativeOpeningTake=null,nativeHalfPlacement=null,nativeHalfTake=null,nativeFullTime=null,
+  diagnosticFirstEnd=null,diagnosticEnd=null,cancelledEventTick=null,
   events=freeze([]),
   score=freeze({home:0,away:0});
  const eventTicks=new Set();
  // A placement is not a take. Only the modern native period ledger uses
  // this stricter distinction; historical DEV comparators retain their contract.
- const nativeRestartAwaitingTake=()=>nativeHalfTicks!==null&&lastRestart!==null&&lastSetPiece===null;
+ const nativeRestartAwaitingTake=()=>nativeHalfTicks!==null&&lastRestart!==null&&lastSetPiece===null&&lastRestart.sourceEventTick!==cancelledEventTick;
+ const outstanding=()=>lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick&&cancelledEventTick!==lastEvent.tick;
  const nativeOpeningAwaitingTake=()=>nativeOpeningRequired&&nativeOpeningPlacement!==null&&nativeOpeningTake===null;
  const nativeHalfAwaitingTake=()=>nativeHalfTicks!==null&&nativeHalfPlacement!==null&&nativeHalfTake===null;
  function snapshot(){
   const clock=basicMatchClockB06(Math.max(0,tick));
-  const deadBall=lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick;
+  const deadBall=outstanding();
   return freeze({
    version:B06_TIMELINE_VERSION,tick,
    clock,provisionalScore:score,
    ...(attackPolarity!==1?{attackPolarity}:{}),
    matchEvents:events,matchEventCount:events.length,
+   ...(diagnosticPeriodAuthority?{diagnosticPeriodEnd:diagnosticEnd}:{}),
    lastNativeBoundaryEvent:lastEvent,
    lastPhysicalRestart:lastRestart,lastPhysicalSetPiece:lastSetPiece,
    lastPhysicalGoalKickoff:lastGoalKickoff,
@@ -91,10 +97,10 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   events=freeze([...events,event].slice(-2048));
  }
  function observe({physics,refereeEvidence}={}){
-  if(nativeFullTime)throw new TypeError('B06 native full-time ledger is terminal');
+  if(nativeFullTime||diagnosticPeriodAuthority&&(diagnosticPeriodAuthority().blocked||diagnosticFirstEnd&&!nativeHalfPlacement))throw new TypeError('B06 native period ledger is terminal');
   const n=physics?.tick,b=physics?.ball?.position;
   if(!positiveInteger(n)||n!==tick+1||
-    n>(b06bRealHalftimePause?B06_FULL_TICKS+7200:B06_FULL_TICKS)||
+    n>(diagnosticPeriodAuthority?diagnosticPeriodAuthority().physicalBudgetTicks:(b06bRealHalftimePause?B06_FULL_TICKS+7200:B06_FULL_TICKS))||
     physics?.version!==ENGINE_VERSION||!ballXYZ(b)||
     refereeEvidence?.version!==B05_REFEREE_VERSION||
     refereeEvidence.tick!==n||
@@ -154,7 +160,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
       (restart.ready===false&&(restart.team!==null||
        !restart.type.startsWith('unresolved-'))))
     throw new TypeError('B06 rejects forged goal, team or restart ownership');
-   if(lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick||
+   if(outstanding()||
       nativeRestartAwaitingTake()||nativeHalfAwaitingTake()||nativeOpeningRequired&&!nativeOpeningTake)
     throw new TypeError('B06 rejects a new event before an authenticated prior restart');
    const nextScore=goal?freeze({...score,[scorer]:score[scorer]+1}):score;
@@ -184,7 +190,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
  }
  function recordRestart({physicsTick,refereeEvidence,physicalRestart}={}){
   if(nativeFullTime||tick<1||physicsTick!==tick||!lastEvent||
-    lastEvent.tick!==tick||lastRestart!==null||
+    lastEvent.tick!==tick||lastRestart!==null||cancelledEventTick===lastEvent.tick||
     refereeEvidence?.lastEvent!==lastEvent||
     refereeEvidence.restartApplied!==true||
     !lastEvent.restart.ready||
@@ -354,7 +360,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  function recordSetPiece({physicsTick,take}={}){
-  if(nativeFullTime||physicsTick!==tick||!lastEvent||!lastRestart||
+  if(nativeFullTime||physicsTick!==tick||!lastEvent||!lastRestart||cancelledEventTick===lastEvent.tick||
     !take||take.tick!==tick||tick<=lastRestart.tick||
     lastSetPiece!==null||
     take.type!==lastRestart.kind||
@@ -432,8 +438,9 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  function recordNativeHalfPlacement({physicsTick,playedTicks,placement}={}){
-  if(nativeHalfTicks===null||nativeOpeningRequired&&!nativeOpeningTake||nativeHalfPlacement||physicsTick!==tick||playedTicks!==nativeHalfTicks||
-     lastEvent&&lastRestart?.sourceEventTick!==lastEvent.tick||nativeRestartAwaitingTake()||nativeFullTime||
+  if(nativeHalfTicks===null||nativeOpeningRequired&&!nativeOpeningTake||nativeHalfPlacement||physicsTick!==tick||
+     (diagnosticPeriodAuthority?(!diagnosticFirstEnd||diagnosticPeriodAuthority().endReceipt!==diagnosticFirstEnd||playedTicks!==diagnosticFirstEnd.playedTicks):playedTicks!==nativeHalfTicks)||
+     outstanding()||nativeRestartAwaitingTake()||nativeFullTime||
      placement?.tick!==tick||placement.playedTicks!==playedTicks||placement.periodRestart!=='second-half'||
      placement.kind!=='kickoff'||placement.assignedTeam!=='away'||placement.takerId!=='away-10'||
      attackPolarity!==1||placement.attackPolarity!==-1||
@@ -450,7 +457,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
  }
  function recordNativeHalfTake({physicsTick,playedTicks,take,foot,solver}={}){
   if(nativeHalfTicks===null||!nativeHalfPlacement||nativeHalfTake||physicsTick!==tick||
-     playedTicks!==nativeHalfTicks||take?.tick!==tick||tick<=nativeHalfPlacement.tick||
+     playedTicks!==(diagnosticPeriodAuthority?diagnosticFirstEnd?.playedTicks:nativeHalfTicks)||take?.tick!==tick||tick<=nativeHalfPlacement.tick||
      take.periodRestart!=='second-half'||take.playedTicks!==playedTicks||take.sourceEventTick!==null||
      take.type!=='kickoff'||take.actorId!=='away-10'||take.team!=='away'||
      attackPolarity!==-1||take.attackPolarity!==-1||take.formationReady!==true||!(take.impulseNs?.x>0)||
@@ -466,8 +473,26 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   add(freeze({type:'second-half-physical-kickoff',tick,playedTicks,actorId:take.actorId,team:take.team,officialMatchEvent:false}));
   return snapshot();
  }
+ function recordDiagnosticPeriodEnd(receipt,{validateOnly=false}={}){
+  if(!diagnosticPeriodAuthority||nativeFullTime||!nativeOpeningTake)throw new TypeError('B06 A3 end gate unavailable');
+  const index=nativeHalfTake?1:0;
+  requireDiagnosticEndReceipt(diagnosticPeriodAuthority,receipt,tick,receipt.playedTicks,index,lastEvent);
+  if((index===0&&diagnosticFirstEnd)||index===1&&!diagnosticFirstEnd||
+     Boolean(receipt.boundaryEvent)!==Boolean(outstanding()||nativeRestartAwaitingTake())||
+     receipt.boundaryEvent?.restart.type==='penalty')throw new TypeError('B06 A3 inconsistent end/cancellation');
+  if(validateOnly)return receipt;
+  if(receipt.boundaryEvent){
+   cancelledEventTick=receipt.boundaryEvent.tick;
+   add(freeze({type:'period-end-restart-cancelled',tick,originalEventTick:cancelledEventTick,kind:receipt.boundaryEvent.restart.type,officialMatchEvent:false}));
+  }
+  diagnosticEnd=receipt;
+  if(index===0)diagnosticFirstEnd=receipt;
+  else nativeFullTime=freeze({tick,playedTicks:receipt.playedTicks,abbreviatedResearchRun:true,boundaryPendingAtPeriodEnd:false,matchAuthority:false,officialMatchResult:null});
+  add(freeze({type:index===0?'diagnostic-half-time':'full-time',tick,officialMatchEvent:false}));
+  return receipt;
+ }
  function recordNativeFullTime({physicsTick,playedTicks}={}){
-  if(nativeHalfTicks===null||!nativeHalfTake||nativeFullTime||nativeRestartAwaitingTake()||physicsTick!==tick||playedTicks!==2*nativeHalfTicks)
+  if(diagnosticPeriodAuthority||nativeHalfTicks===null||!nativeHalfTake||nativeFullTime||nativeRestartAwaitingTake()||physicsTick!==tick||playedTicks!==2*nativeHalfTicks)
    throw new TypeError('B06 requires two completed native physical periods');
   nativeFullTime=freeze({tick,playedTicks,abbreviatedResearchRun:nativeHalfTicks!==B06_HALF_TICKS,
    // Preserve the current bounded terminal gate; A3 will decide the law
@@ -479,5 +504,6 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
  }
  return freeze({observe,recordRestart,recordNativeLiveShot,
   recordGoalKickoff,recordSetPiece,recordNativeHalfPlacement,recordNativeHalfTake,recordNativeFullTime,
-  ...(nativeOpeningRequired?{recordNativeOpeningPlacement,recordNativeOpeningTake}:{}),snapshot});
+  ...(nativeOpeningRequired?{recordNativeOpeningPlacement,recordNativeOpeningTake}:{}),
+  ...(diagnosticPeriodAuthority?{recordDiagnosticPeriodEnd}:{}),snapshot});
 }
