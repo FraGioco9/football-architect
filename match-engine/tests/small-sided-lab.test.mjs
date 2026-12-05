@@ -3817,8 +3817,12 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
  const R=await initializeRapier(rapier),reports=[];
  for(const config of [{side:'home',variantIndex:0,researchHalfTicks:120,requireComplete:true},
   {side:'away',variantIndex:0,researchHalfTicks:120,requireComplete:true},
-  {side:'home',variantIndex:0,researchHalfTicks:600,requireComplete:false}]){
-  const {requireComplete,...options}=config;
+  {side:'home',variantIndex:0,researchHalfTicks:600,requireComplete:true,requireObservedThrow:true},
+  // Bounded exploratory probes: no mandated incidental goal/exit or
+  // new physical input. The original fixture geometry remains unchanged.
+  {side:'away',variantIndex:0,researchHalfTicks:1200,requireComplete:false},
+  {side:'home',variantIndex:2,researchHalfTicks:1200,requireComplete:false}]){
+  const {requireComplete,requireObservedThrow=false,...options}=config;
   const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   const b=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   let paused=0,opening=null,half=null,stop=null;
@@ -3975,16 +3979,43 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
     }
    }
    const end=a.snapshot();
+   // Verify cumulative pause accounting across every authentic take,
+   // without requiring a boundary to occur at a predetermined tick.
+   const chronological=[opening,half,...takes].filter(Boolean).sort((a,b)=>a.takeTick-b.takeTick);
+   let accounted=0,previousTake=0;
+   for(const t of chronological){
+    assert.ok(t.placementTick>=previousTake&&t.takeTick>t.placementTick);
+    accounted+=t.takeTick-t.placementTick;
+    assert.equal(t.pausedTicks,accounted);
+    assert.equal(t.takeTick-t.playedTicks,accounted);
+    previousTake=t.takeTick;
+   }
+   if(stop==='full-time')assert.equal(paused,accounted);
+   else assert.ok(paused>=accounted);
    assert.equal(end.tick,end.playedTicks+paused);
    const report={...options,stop,opening,half,takes,boundaries,playedTicks:end.playedTicks,
     physicsTicks:end.tick,pausedTicks:paused,score:end.provisionalScore};
    reports.push(report);
-   process.stdout.write('ME02_A2_P3_LIFECYCLE '+JSON.stringify(report)+'\n');
+   process.stdout.write('ME02_A2_P4_LIFECYCLE '+JSON.stringify(report)+'\n');
    if(requireComplete)assert.equal(stop,'full-time','bounded baseline must physically complete both periods');
+   if(requireObservedThrow){
+    // Lock the measured P3 extended lifecycle, including the original
+    // boundary-to-hand-release chain and its paused clock accounting.
+    const t=takes.find(t=>t.kind==='throw-in'&&t.team==='away'&&t.actor==='away-10');
+    assert.ok(t,'measured extended native throw must remain authenticated');
+    const event=boundaries.find(e=>e.tick===t.eventTick);
+    assert.ok(event&&event.kind==='touchline'&&event.restart==='throw-in'&&event.ready);
+    assert.equal(event.team,t.team);assert.equal(event.playedTicks,t.playedTicks);
+    assert.ok(t.playedTicks>options.researchHalfTicks);
+    assert.equal(t.placementTick,t.eventTick);
+    assert.ok(t.takeTick>t.placementTick&&end.tick>t.takeTick);
+    assert.equal(t.pausedTicks,t.takeTick-t.playedTicks);
+    assert.equal(end.tick-end.playedTicks,paused);
+   }
   }finally{a.dispose();b.dispose();}
  }
  const kinds=[...new Set(reports.flatMap(r=>[r.opening,r.half,...r.takes].filter(Boolean).map(t=>t.kind)))].sort();
- process.stdout.write('ME02_A2_P3_SUMMARY '+JSON.stringify({cases:reports.length,
+ process.stdout.write('ME02_A2_P4_SUMMARY '+JSON.stringify({cases:reports.length,
   completed:reports.filter(r=>r.stop==='full-time').length,observedKinds:kinds,
   missingKinds:['kickoff','throw-in','corner','goal-kick'].filter(k=>!kinds.includes(k)),
   postGoalKickoffs:reports.flatMap(r=>r.takes).filter(t=>t.kind==='kickoff').length,
