@@ -7,7 +7,7 @@ import {applyD1Migrations} from 'cloudflare:test';
 import {fundOpeningFixture} from './fixtures/opening-funding.ts';
 import {provisionWallet,economicAssert,reconcileEconomy,postEconomicOperation,postFreshEconomicBatch,reserveEconomicFunds} from '../src/economic-ledger.ts';
 import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
-import {executeCoachFinancialExit} from '../src/club-coach-exit-plans.ts';
+import {executeCoachFinancialExit,prepareCoachExit} from '../src/club-coach-exit-plans.ts';
 import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
 import {handlePlayer} from '../src/http-player.ts';
 import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../src/club-coach-funding.ts';
@@ -288,7 +288,25 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await expect(prepareClubCapabilityGuard(db,outsider,clubKey,'roster',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
  const wrongCredential=await prepareClubCapabilityGuard(db,{...next,digest:president.digest},clubKey,'training',roleNow);
  await expect(db.batch(wrongCredential.guards)).rejects.toThrow();
+ // CRA-03: consent must come from the incumbent and pin the exact term,
+ // session and custody. A positive plan is not a fulfilled acquisition.
+ const acquisition={contractId:acceptedHttp.contractId,expectedVersion:1,action:'license_acquired' as const,requestKey:crypto.randomUUID(),confirmed:true};
+ await expect(prepareCoachExit(db,next,{...acquisition,confirmed:false},roleNow)).rejects.toMatchObject({code:'coach_license_consent_required'});
+ await expect(prepareCoachExit(db,president,acquisition,roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await expect(prepareCoachExit(db,outsider,acquisition,roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
+ await expect(prepareCoachExit(db,next,{...acquisition,expectedVersion:2},roleNow)).rejects.toMatchObject({code:'stale_coach_contract'});
+ const acquisitionPlan=await prepareCoachExit(db,next,acquisition,roleNow);
+ if(acquisitionPlan.replay)throw new Error('unexpected acquisition replay');
+ expect(acquisitionPlan).toMatchObject({requiresSettlement:false,requiresCustodyFulfillment:true,posting:null,resignationPenaltyBase:null,dismissalBase:null,expectedLicenseVersion:1,expectedLicenseAccount:president.actor.id});
+ await db.batch(acquisitionPlan.guards);
+ // No actual custody fulfillment is wired. A deliberately aborted batch must
+ // leave even the event and proposed closure unapplied.
+ await expect(db.batch([...acquisitionPlan.guards,...acquisitionPlan.beforePosting,...acquisitionPlan.afterPosting,economicAssert(db,'SELECT 1 WHERE 0')])).rejects.toThrow();
+ expect(await snapshot()).toEqual(roleBefore);
  await custody(null,president.actor.id,1);
+ const afterRevocation=await snapshot();
+ await expect(db.batch([...acquisitionPlan.guards,...acquisitionPlan.beforePosting,...acquisitionPlan.afterPosting])).rejects.toThrow();
+ expect(await snapshot()).toEqual(afterRevocation);
  await expect(db.batch(presidentProof.guards)).rejects.toThrow();
  await expect(db.batch(coachProof.guards)).rejects.toThrow(); // custody evidence changed, even for the retained Coach
  await expect(prepareClubCapabilityGuard(db,president,clubKey,'club-contracts',roleNow)).rejects.toMatchObject({code:'club_role_forbidden'});
@@ -522,5 +540,30 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  }
 
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
+ expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
+
+ // CRA-03 negative fixture, last by design: simulate incomplete historical
+ // evidence in disposable D1, never a production fulfillment command.
+ const acquisitionAt=Math.floor(Date.now()/1000);
+ const freshAcquisition=await prepareCoachExit(db,next,acquisition,acquisitionAt);
+ if(freshAcquisition.replay)throw new Error('unexpected acquisition replay');
+ expect(freshAcquisition).toMatchObject({requiresSettlement:false,requiresCustodyFulfillment:true,posting:null,expectedLicenseVersion:3,expectedLicenseAccount:replacementPresident.actor.id});
+ const custodyBeforeIncomplete=await q('SELECT * FROM club_license_state WHERE club_key=?',clubKey).first();
+ const beforeIncomplete=await snapshot();
+ await db.batch([...freshAcquisition.guards,...freshAcquisition.beforePosting]);
+ const eventOnly=await snapshot();
+ expect(await q('SELECT kind,actor_id,contract_id FROM club_coach_events WHERE id=?',freshAcquisition.eventId).first()).toEqual({kind:'license_acquired',actor_id:next.actor.id,contract_id:acquisition.contractId});
+ expect(await q('SELECT closed_at FROM club_coach_contracts WHERE id=?',acquisition.contractId).first()).toEqual({closed_at:null});
+ await expect(prepareCoachExit(db,next,acquisition,acquisitionAt)).rejects.toMatchObject({code:'coach_termination_evidence_invalid'});
+ await expect(prepareCoachExit(db,next,{...acquisition,confirmed:false},acquisitionAt)).rejects.toMatchObject({code:'coach_request_conflict'});
+ expect(await snapshot()).toEqual(eventOnly);
+ // Even a matching closed term is insufficient without linked custody proof.
+ await db.batch(freshAcquisition.afterPosting);
+ const incompleteClosure=await snapshot();
+ expect(await q('SELECT version,closed_at,close_reason FROM club_coach_contracts WHERE id=?',acquisition.contractId).first()).toEqual({version:2,closed_at:acquisitionAt,close_reason:'license_acquired'});
+ await expect(prepareCoachExit(db,next,acquisition,acquisitionAt)).rejects.toMatchObject({code:'coach_termination_evidence_invalid'});
+ expect(await snapshot()).toEqual(incompleteClosure);
+ expect(incompleteClosure.slice(2)).toEqual(beforeIncomplete.slice(2)); // settlements, Inbox, invitations, journal, balances
+ expect(await q('SELECT * FROM club_license_state WHERE club_key=?',clubKey).first()).toEqual(custodyBeforeIncomplete);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);
