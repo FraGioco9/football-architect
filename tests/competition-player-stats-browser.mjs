@@ -48,6 +48,26 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    phaseStart=timing.now();
    const cardSizes=async selector=>page.locator(selector).evaluateAll(nodes=>nodes.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
    await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+   // Real pointer movement: enabled controls highlight, disabled controls
+   // remain neutral, and the active green selection stays green on hover.
+   if(width===1440){
+    const nav=page.locator('#fc-dev-stats [data-stats-view]');
+    const style=el=>el.evaluate(n=>{const s=getComputedStyle(n);return {background:s.backgroundColor,border:s.borderColor,pointer:s.pointerEvents,cursor:s.cursor};});
+    const move=async el=>{const b=await el.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);};
+    for(const theme of ['dark','light']){
+     await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+     await page.mouse.move(1,1);
+     const inactive=await style(nav.nth(1)),active=await style(nav.nth(0));
+     await move(nav.nth(1));assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
+     await move(nav.nth(0));assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
+     await page.evaluate(()=>window.__stats643Supply('no-games'));
+     await page.mouse.move(1,1);
+     const disabled=await style(nav.nth(0));assert.equal(disabled.pointer,'none');assert.equal(disabled.cursor,'default');
+     for(let i=0;i<3;i++){await move(nav.nth(i));assert.deepEqual(await style(nav.nth(i)),disabled,theme+' disabled Stats stays neutral');}
+     await page.evaluate(()=>window.__stats643Supply('real'));
+    }
+    await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.mouse.move(1,1);
+   }
    const overviewFilled=await cardSizes('#fc-dev-stats .fc-dev-stats-card');
    assert.deepEqual(await page.locator('#fc-dev-stats .fc-dev-stats-card strong').allTextContents(),
     ['8','16',width===390?'2,00':'2.00'],'Overview formats its three values in the selected language');

@@ -1186,6 +1186,28 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      assert.equal(await run('location.search'),view==='history'?'':view==='records'?'?season=2':'?season=2&matchday=7');
     }
     await visit('/clubs/it/1/records');
+    await wait("document.querySelector('.club-records[aria-busy=false]')&&document.querySelectorAll('.club-records [data-record-scope]:enabled').length===2");
+    const recordsUrl=await run('location.href');
+    const recordStyle=scope=>run("(()=>{const n=document.querySelector('.club-records [data-record-scope="+JSON.stringify(scope)+"]'),s=getComputedStyle(n);return {background:s.backgroundColor,border:s.borderColor,cursor:s.cursor};})()");
+    const moveRecord=async scope=>{const point=await run("(()=>{const b=document.querySelector('.club-records [data-record-scope="+JSON.stringify(scope)+"]').getBoundingClientRect();return {x:b.x+b.width/2,y:b.y+b.height/2};})()");await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',...point,button:'none'});};
+    const originalRecordTheme=await run('document.documentElement.dataset.theme');
+    for(const theme of ['dark','light']){
+     await run('document.documentElement.dataset.theme='+JSON.stringify(theme));
+     await run("document.querySelector('.club-records [data-record-scope=season]').click()");
+     await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1,button:'none'});
+     const resting=await recordStyle('verified'),selected=await recordStyle('season');
+     await moveRecord('verified');
+     await wait("getComputedStyle(document.querySelector('.club-records [data-record-scope=verified]')).backgroundColor!=="+JSON.stringify(resting.background));
+     assert.equal((await recordStyle('verified')).cursor,'pointer',theme+' Records unselected hover');
+     await moveRecord('season');
+     assert.equal((await recordStyle('season')).background,selected.background,theme+' Records selected green stays intact');
+     await run("document.querySelector('.club-records [data-record-scope=verified]').click()");
+     assert.equal(await run("document.querySelector('.club-records [data-record-scope=verified]').getAttribute('aria-pressed')"),'true');
+     assert.equal(await run('location.href'),recordsUrl,'local Records selection never changes URL');
+    }
+    await run('document.documentElement.dataset.theme='+JSON.stringify(originalRecordTheme));
+    await run("document.querySelector('.club-records [data-record-scope=season]').click()");
+    await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1,button:'none'});
     for(const width of [1440,390]){
      await cmd('Emulation.setDeviceMetricsOverride',{width,height:900,deviceScaleFactor:1,mobile:width===390});
      const geometry=await run(`(()=>{

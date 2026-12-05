@@ -697,3 +697,13 @@ test('Stats loading observer converges: repeated navigation synchronization queu
  buttons(r)[1].emit('click');stabilize();
  mounted.update({...ready,revision:3,seasonData:null});stabilize();
 });
+
+
+test('Stats and Records use shared enabled-only hover styling and neutral disabled paint',()=>{
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ const group='.app-body :is(.fc-dev-stats-nav,.app-history-record-controls) button';
+ const disabled=css.split(group+':is(:disabled,[aria-disabled="true"])')[1]?.split('}')[0];
+ assert.ok(disabled);for(const token of ['background:transparent','border-color:rgba(128,145,145,.25)','pointer-events:none','cursor:default','box-shadow:none','transition:none'])assert.ok(disabled.includes(token),token);
+ assert.ok(css.includes(group+':not(:disabled):not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}'));
+ assert.ok(css.includes(group+':not(:disabled):not([aria-disabled="true"])[aria-pressed="true"]:hover{background:#176d61;color:#fff;border-color:var(--fc-field-hover-border)}'));
+});
