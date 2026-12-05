@@ -256,3 +256,73 @@ export function boundedMixedFreeAgentReview(){
  INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
  END`];
 }
+
+// Disposable increment: consensual release of a single original term,
+// then re-signing after that exact ordered release. No renewal override,
+// V3 lineage closure, general historical re-signing or legacy routing.
+export function boundedMixedReleaseReview(){
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('release review SQL anchor '+a);return s.replace(a,b)};
+ const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+ const release=v2+" AND NEW.kind='mutual_release'";
+ const oldHistory="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const history="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const isRelease="o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const releasePair=`EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isRelease})`;
+ const fields=['id','player_id','world_generation','club_key','signed_at_ms','start_tick','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc','signing_key','closed_tick','close_reason','clock_signed_order','clock_start_order'];
+ const pairInvalid=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_end_event_order=NEW.operation_order)<>1
+ OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_end_event_order
+ WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isRelease} AND c.id=${read('oldContractId')} AND c.player_id=${read('playerId')}
+ AND c.clock_end_kind='release' AND c.clock_end_tick=o.observed_tick AND c.clock_end_order=o.operation_order AND c.closed_tick IS NULL AND c.close_reason IS NULL)
+ OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_signed_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=NEW.generation AND x.event_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND (m.clock_start_order=NEW.operation_order OR m.clock_end_event_order=NEW.operation_order))`;
+ const closedOriginal=`c.world_generation=NEW.generation AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind='release' AND c.clock_end_tick<=NEW.observed_tick AND c.clock_end_event_order<NEW.operation_order AND EXISTS(SELECT 1 FROM player_contract_clock_operations o JOIN pc_clock_fact_completions f USING(generation,operation_order) WHERE o.generation=c.world_generation AND o.operation_order=c.clock_end_event_order AND ${isRelease} AND ${read('oldContractId')}=c.id AND ${read('playerId')}=c.player_id AND c.clock_end_tick=o.observed_tick AND c.clock_end_order=o.operation_order)`;
+ const common=boundedMixedFreeAgentReview().map(s=>{
+  if(s.startsWith('CREATE TRIGGER review_v3_receipt_admission ')||s.startsWith('CREATE TRIGGER review_mixed_v2_admission ')||s.startsWith('CREATE TRIGGER review_mixed_free_agent_admission '))s=exact(s,oldHistory,history);
+  if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,"NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign')","NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release')");
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_')){
+   const marker='OR (CASE WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o';
+   return exact(s,marker,'OR (CASE WHEN '+releasePair+' THEN ('+pairInvalid+') WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o');
+  }
+  if(s.startsWith('CREATE TRIGGER review_mixed_free_agent_admission '))return exact(s,`OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})`,`OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})>1
+ OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.player_id=${p('playerId')} AND NOT (${closedOriginal}))`);
+  if(s.startsWith('CREATE TRIGGER review_v3_signature_update '))return `CREATE TRIGGER review_v3_signature_update BEFORE UPDATE ON player_signed_contracts BEGIN
+ SELECT RAISE(ABORT,'mixed release immutable signature') WHERE ${fields.map(k=>'NEW.'+k+' IS NOT OLD.'+k).join(' OR ')}
+ OR OLD.clock_signed_order<>0 OR OLD.clock_start_order<>0 OR OLD.closed_tick IS NOT NULL OR OLD.clock_end_kind IS NOT NULL OR OLD.clock_end_tick IS NOT NULL OR OLD.clock_end_order IS NOT NULL OR OLD.clock_end_event_order IS NOT NULL
+ OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND ${isRelease}
+ AND ${read('oldContractId')}=OLD.id AND ${read('playerId')}=OLD.player_id AND NEW.clock_end_tick=o.observed_tick AND NEW.clock_end_order=o.operation_order AND NEW.clock_end_kind='release'
+ AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=o.generation AND f.operation_order=o.operation_order));
+ END`;
+  return s;
+ });
+ return [
+ 'DROP TRIGGER player_signed_contracts_close_only',
+ 'DROP TRIGGER player_signed_contracts_clock_hold_update',
+ ...common,
+ `CREATE TRIGGER review_mixed_release_admission BEFORE INSERT ON player_contract_clock_operations WHEN ${release} BEGIN
+ SELECT RAISE(ABORT,'mixed V2 original release admission') WHERE
+ ${p('kind')} IS NOT NEW.kind OR ${p('generation')} IS NOT NEW.generation OR ${p('operationOrder')} IS NOT NEW.operation_order OR ${p('observedTick')} IS NOT NEW.observed_tick OR ${p('worldRevision')} IS NOT NEW.world_revision
+ OR (SELECT COUNT(*) FROM json_each(NEW.result_json))<>16 OR json_type(NEW.result_json,'$.playerId') IS NOT 'integer' OR ${p('playerId')}<1
+ OR json_type(NEW.result_json,'$.consentDigest') IS NOT 'text' OR length(${p('consentDigest')})<>64 OR ${p('consentDigest')} GLOB '*[^0-9a-f]*'
+ OR ${['oldMandateId','mandateClosure','newTerm','newMandate','signingKey','acquisitionKey'].map(k=>"json_type(NEW.result_json,'$."+k+"') IS NOT 'null'").join(' OR ')}
+ OR json_type(NEW.result_json,'$.oldContractId') IS NOT 'integer' OR ${p('oldContractId')}<1 OR json_type(NEW.result_json,'$.termClosure') IS NOT 'object'
+ OR (SELECT COUNT(*) FROM json_each(${p('termClosure')}))<>5 OR ${p('termClosure.id')} IS NOT ${p('oldContractId')} OR ${p('termClosure.tick')} IS NOT NEW.observed_tick OR ${p('termClosure.order')} IS NOT NEW.operation_order OR ${p('termClosure.kind')} IS NOT 'release' OR ${p('termClosure.storage')} IS NOT 'primary'
+ OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})<>1
+ OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN generated_players g ON g.id=c.player_id AND g.world_generation=c.world_generation
+ WHERE c.id=${p('oldContractId')} AND c.player_id=${p('playerId')} AND c.world_generation=NEW.generation AND c.clock_signed_order=0 AND c.clock_start_order=0
+ AND c.start_tick<=NEW.observed_tick AND c.scheduled_end_tick>NEW.observed_tick AND c.closed_tick IS NULL AND c.clock_end_kind IS NULL AND json_extract(g.payload_json,'$.career_status')='active'
+ AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id=c.id OR e.successor_contract_id=c.id))
+ AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id=c.id))
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m LEFT JOIN player_accounts a ON a.id=m.account_id WHERE m.world_generation=NEW.generation AND m.player_id=${p('playerId')} AND m.end_tick IS NULL AND m.clock_end_kind IS NULL AND (a.status IS NOT 'active' OR a.email_verified_at IS NULL))
+ OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=NEW.operation_key OR o.operation_order=NEW.operation_order OR NOT ((${history}) OR json_extract(o.result_json,'$.schema') IS 'contract-renewal-facts-v3')))
+ OR NEW.operation_order IS NOT (SELECT COALESCE(MAX(operation_order),0)+1 FROM player_contract_clock_operations WHERE generation=NEW.generation) OR NEW.operation_order>128
+ OR NOT EXISTS(SELECT 1 FROM world_state w JOIN player_contract_clock_epochs e ON e.generation=w.generation WHERE w.id=1 AND w.generation=NEW.generation AND w.revision=NEW.world_revision AND w.phase='active' AND w.day BETWEEN 1 AND 55 AND NEW.observed_tick=(w.season_number-1)*56+w.day-1 AND NEW.observed_tick>=e.first_tick
+ AND NOT EXISTS(SELECT 1 FROM progression_daily_events d WHERE d.generation=w.generation AND (d.phase<>'Completed' OR (d.season=w.season_number AND d.day=w.day+1))));
+ END`,
+ `CREATE TRIGGER review_mixed_release_writer AFTER INSERT ON player_contract_clock_operations WHEN ${release} BEGIN
+ UPDATE player_signed_contracts SET clock_end_tick=NEW.observed_tick,clock_end_order=NEW.operation_order,clock_end_event_order=NEW.operation_order,clock_end_kind='release' WHERE id=${p('oldContractId')} AND world_generation=NEW.generation AND player_id=${p('playerId')};
+ INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+ INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+ END`];
+}
