@@ -6,7 +6,7 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview} from './v3-writer-review.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false){
+ if(renewalRelease&&!humanPrecontract)throw Error('effective renewal release requires mixed lifecycle fixture');
  if(humanPrecontract&&!dissolution)throw Error('human precontract requires dissolution fixture');
  if(dissolution&&!precontract)throw Error('dissolution requires precontract fixture');
  if(precontract&&!clubTransfer)throw Error('precontract requires club-transfer fixture');
@@ -107,7 +108,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=renewalRelease?boundedMixedEffectiveRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -418,6 +419,36 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
          expect(await rows('SELECT * FROM player_signed_contracts WHERE id=1008')).toEqual(currentBytes);
          expect(await rows('SELECT * FROM player_agent_mandates WHERE id=?',m.acquiredMandateId)).toEqual(mandateBytes);
          for(const q of [q16,q17,q18]){const replay=await prepareV2(db,q,now*1000+19);expect(replay.kind).toBe('replay');await db.batch(replay.statements);}
+
+         if(renewalRelease){
+          const id=old+3,prior=await history(db,finalPrefix,1);
+          expect(prior.current?.id).toBe(id);expect(prior.future).toBeNull();expect(prior.mandate?.id).toBe(e.acquiredMandateId);await db.batch(prior.guards);
+          const q19={generation:gen,playerId:1,operationKey:'effective-renewal-release',consentDigest:h,action:{kind:'mutual_release' as const}};
+          const r19={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'mutual_release',operationOrder:19,observedTick:31,worldRevision:33,consentDigest:h,oldContractId:id,oldMandateId:null,termClosure:{id,tick:31,order:19,kind:'release',storage:'primary'},mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
+          const close=async(mode='',result:unknown=r19)=>raw(19,q19.operationKey,q19,r19.kind,result,mode);
+          for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+           for(const wrong of [old,old+1,old+2])await reject(async()=>db.batch([await close(mode,{...r19,oldContractId:wrong,termClosure:{...r19.termClosure,id:wrong}})]));
+           await reject(async()=>db.batch([await close(mode,{...r19,termClosure:{...r19.termClosure,storage:'override'}})]));
+           await reject(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_release_writer'),await close(mode)]));
+          }
+          await run("UPDATE player_accounts SET status='disabled' WHERE id=?",target);
+          await reject(async()=>db.batch([await close()]));
+          await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
+          await reject(async()=>db.batch([db.prepare("CREATE TRIGGER review_renewal_release_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'renewal release fault'); END"),await close()]));
+          const bytes=await rows('SELECT * FROM player_signed_contracts WHERE id=?',id);
+          const edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
+          await db.batch([await close()]);
+          const rp=await verifyV2(db,gen,19);expect(rp.receipt).toEqual(r19);await db.batch(rp.guards);
+          expect(await rows('SELECT * FROM player_signed_contracts WHERE id=?',id)).toEqual(bytes.map(row=>({...row,clock_end_tick:31,clock_end_order:19,clock_end_event_order:19,clock_end_kind:'release'})));
+          expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+          const end=await prefix(db,{...winter,watermark:19}),released=await history(db,end,1);
+          expect(released.current).toBeNull();expect(released.future).toBeNull();expect(released.mandate).toEqual(prior.mandate);await db.batch(released.guards);
+          const atSeal=await history(db,end,1,{kind:'sealed',tick:31});expect(atSeal.current).toEqual(prior.current);expect(atSeal.future).toBeNull();await db.batch(atSeal.guards);
+          expect((await read(db,gen,8)).receipt).toEqual(renewal);
+          const rr=await prepareV2(db,q19,now*1000+20);expect(rr.kind).toBe('replay');await db.batch(rr.statements);
+          for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await reject(async()=>db.batch([await close(mode)]));
+         }
+
         }
 
        }
