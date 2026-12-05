@@ -72,7 +72,7 @@ test('canonical pages and public artifacts have no physical app directory or leg
   assert.doesNotMatch(read('vercel.json'),/\/app(?:\/|["'])/);
 });
 
-test('404 first paint prefers canonical language and migrates legacy storage without writing old keys',()=>{
+test('404 first paint prefers canonical language and ignores legacy storage',()=>{
  const page=read('404.html');
  const script=[...page.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match=>match[1]).find(source=>source.includes('dataset.fc404Lang'));
  assert.ok(script);
@@ -96,18 +96,18 @@ test('404 first paint prefers canonical language and migrates legacy storage wit
  assert.equal(canonical.document.title,'404 · Seite nicht gefunden — Football Conductor');
  assert.deepEqual(canonical.writes,[]);
  const migrated=run({saved:'invalid',legacy:'fr'});
- assert.equal(migrated.document.documentElement.lang,'fr');
- assert.equal(migrated.stored.get(key),'fr');
- assert.equal(migrated.stored.has(legacyKey),false);
+ assert.equal(migrated.document.documentElement.lang,'en');
+ assert.equal(migrated.stored.get(key),'invalid');
+ assert.equal(migrated.stored.has(legacyKey),true);
  const carried=run({saved:'de',legacy:'fr',search:'?lang=it'});
  assert.equal(carried.document.documentElement.lang,'it');
  assert.equal(carried.stored.get(key),'it');
- assert.equal(carried.stored.has(legacyKey),false);
+ assert.equal(carried.stored.has(legacyKey),true);
  assert.equal(run({saved:'es',search:'?lang=invalid'}).document.documentElement.lang,'es');
  assert.equal(run({}).document.documentElement.lang,'en');
  assert.equal(run({denyRead:true}).document.documentElement.lang,'en');
  const denied=run({legacy:'fr',denyWrite:true});
- assert.equal(denied.document.documentElement.lang,'fr');
+ assert.equal(denied.document.documentElement.lang,'en');
  assert.equal(denied.stored.get(legacyKey),'fr');
  assert.equal(run({search:'?lang=it',denyRead:true,denyWrite:true}).document.documentElement.lang,'it');
 });
@@ -122,7 +122,7 @@ test('404: localized error is a real HTTP error, with one Dashboard link and no 
  assert.deepEqual([...page.matchAll(/<main\b[\s\S]*?<\/main>/g)].flatMap(m=>[...m[0].matchAll(/<a\b[^>]*href="([^"]+)"/g)].map(a=>a[1])),['/dashboard']);
  for(const lang of ['en','de','es','fr','it'])assert.ok(page.includes('data-fc404-locale="'+lang+'"'));
  assert.ok(page.includes('football-conductor:language'));
- assert.ok(page.includes('football-architect:language'));
+ assert.ok(!page.includes('football-architect:language'));
  assert.doesNotMatch(page,new RegExp('f'+'a404(?:[-_:]|[A-Z])'));
  assert.doesNotMatch(page.match(/<main\b[\s\S]*?<\/main>/)?.[0]??'',/<select\b|<button\b|data-theme-choice=|fc404-hint|Check the address/i);
  const server=createPreviewServer({devPreview:false});

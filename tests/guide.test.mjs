@@ -28,7 +28,7 @@ function render(saved = null) {
     getElementById:id=>ids[id]||null,
     querySelectorAll:selector=>selector==="[data-language]"?controls:selector==="[data-i18n]"?labels:selector==="[data-destination]"?[]:selector==="[data-guide-section]"?guideLinks:[],
     addEventListener(){}};
-  const store = new Map(saved === null ? [] : [["football-architect:language",saved]]);
+  const store = new Map(saved === null ? [] : [["football-conductor:language",saved]]);
   const callbacks = {};
   const window={localStorage:{getItem:k=>store.get(k)||null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},location:{hash:""},addEventListener:(k,cb)=>{callbacks[k]=cb;}};
   runInNewContext(js,{document,window},{timeout:2000});

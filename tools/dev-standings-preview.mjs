@@ -43,9 +43,7 @@ const VIRTUAL = Object.freeze({
 export function resetPlayerProgressionDebugOnReload(storage,type){
  if(type!=='reload')return false;
  for(const suffix of ['standings-dev-preview','standings-dev-season','standings-dev-matchdays','calendar-dev-world-day','dev-debug-widget-position','dev-debug-sections']){
-  for(const prefix of ['football-conductor:','football-architect:']){
-   try{storage.removeItem(prefix+suffix)}catch{}
-  }
+  try{storage.removeItem("football-conductor:"+suffix)}catch{}
  }
  return true;
 }
