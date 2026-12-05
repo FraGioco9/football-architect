@@ -1,5 +1,5 @@
 import {attackDirection,validateAttackPolarity,goalwardCarryUnit,nativeOpenCarryUnit} from './match-directions.mjs';
-import {validateCarryMovementIntent,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,hasNativeOpenCarrySpace} from './solo-carry-phases.mjs';
+import {validateCarryMovementIntent,directionalCarryContactBearing,selectNativeOpenCarryPhase,planNativeCarryPhaseImpulse,hasNativeOpenCarrySpace} from './solo-carry-phases.mjs';
 // #628 research: proposal only; actual ball impulse needs authentic Rapier START.
 import {selectDefensiveIntervention,planNativeShotBlock,observeNativeShotBlock,selectPermittedDefensiveTouch} from './defensive-intervention-selection.mjs';
 import {createNativeFundamentalMask,createNativeDuelFundamentalMask,nativeDefensiveInterventionAllowed,nativePhysicalActionAllowed,nativeObservedActionAllowed,nativeKeeperDistributionAllowed} from './native-fundamental-mask.mjs';
@@ -224,7 +224,7 @@ export function chooseDirectedDribbleTouch({attackingSide,ballPosition:b,ballVel
 // One live carry geometry for free play and locked duels. Physical
 // strength and tie-break come from live state, never a fixture seed.
 // Retain the accepted opposed-dribble ceiling and open-space ceiling.
-export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,carryIntent=null}={}){
+export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,ballPosition:b,ballVelocity:v,attackPolarity=1,phase=null,playerAttributes=undefined,nativeFixedSprintLongStride=false,historicalFixedCarry=false,compactCarry=false,carryIntent=null,contactShoe=null}={}){
  const requested=validateCarryMovementIntent(carryIntent);
  if(requested&&(historicalFixedCarry||compactCarry||nativeFixedSprintLongStride))
   throw new TypeError('Explicit Carry movement requires current rolling contact');
@@ -238,18 +238,20 @@ export function planNativeCarryTouch({attacker=null,attackingSide,defender=null,
    ballSpeedMps:Math.hypot(v.x,v.y),ballGapM:Math.hypot(attacker.x-b.x,attacker.y-b.y)});
   const dir=attackDirection(attackingSide,attackPolarity);
   const unit=requested?.heading??(defender===null?(historicalFixedCarry||compactCarry?{x:dir,y:0}:nativeOpenCarryUnit(b,attackingSide,attackPolarity)):goalwardCarryUnit(b,attackingSide,attackPolarity));
-  // Intent cannot rotate the body or create a reverse kick from a forward-facing shoe.
-  // Wait for the original mover and physical shoe geometry; the exclusive START gate
-  // remains independently enforced by the existing executor.
+  // Face the real rolling contact approach, not the final outgoing
+  // bearing. Exclusive START and the separating impulse gate are unchanged.
+  const contactBearing=requested&&!requested.stop?directionalCarryContactBearing(unit,v):unit;
   if(requested&&!requested.stop&&(!Number.isFinite(attacker.facingRad)||
-     Math.cos(attacker.facingRad)*unit.x+Math.sin(attacker.facingRad)*unit.y<Math.SQRT1_2))return null;
-  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:requested});
+     Math.cos(attacker.facingRad)*contactBearing.x+Math.sin(attacker.facingRad)*contactBearing.y<Math.SQRT1_2))return null;
+  const straight=planNativeCarryPhaseImpulse({phase:selected,player:attacker,attackingSide,ballVelocity:v,ballPosition:b,attackPolarity,playerAttributes,nativeFixedSprintLongStride,historicalFixedCarry,compactCarry,unit,carryIntent:requested,contactShoe});
   // Archived/compact comparison retains its original scalar impulse and
   // rotation; current open carry consumes the actual bounded vector.
   const proposal=(historicalFixedCarry||compactCarry)&&unit.y!==0?Object.freeze({...straight,impulseNs:straight.impulseNs===null?null:Object.freeze({x:unit.x*Math.abs(straight.impulseNs.x),y:unit.y*Math.abs(straight.impulseNs.x),z:0})}):straight;
   const magnitude=Math.hypot(proposal.impulseNs?.x??0,proposal.impulseNs?.y??0);
   return Object.freeze({version:'me-628-native-carry-geometry-v1',dx:proposal.impulseNs?.x??0,dy:proposal.impulseNs?.y??0,
-   magnitudeNs:magnitude,desiredVelocity:Object.freeze({x:unit.x*proposal.controlledTargetSpeedMps,y:unit.y*proposal.controlledTargetSpeedMps}),
+   magnitudeNs:magnitude,desiredVelocity:Object.freeze(requested&&!requested.stop?
+    {x:v.x+(proposal.impulseNs?.x??0)/.43,y:v.y+(proposal.impulseNs?.y??0)/.43}:
+    {x:unit.x*proposal.controlledTargetSpeedMps,y:unit.y*proposal.controlledTargetSpeedMps}),
    targetY:defender===null?b.y:0,bypassSide:0,defenderAheadM:null,pressure:0,shieldingIntent:false,fromLiveOpponent:false,
    soloCarry:false,fromLiveBallVelocity:true,genuineRapierShoeStartRequired:true,decisionOnly:true,officialPossession:false,officialMatchAction:false,
    carryPhase:selected,phaseProposal:proposal,...(requested?{carryIntent:requested}:{}),...(!historicalFixedCarry&&!compactCarry?{rollingContact:true}:{})});

@@ -2,7 +2,7 @@
 // This module creates no world, assigns no player movement and never kicks.
 import {INITIAL_PLAYERS} from './player-movement.mjs';
 import {soloCarryPhaseConfiguration,SOLO_CARRY_PHASES} from './solo-carry-phases.mjs';
-import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryShoeTargets} from './native-open-carry-cycle.mjs';
+import {boundOpenCarryShoeStep,keepOpenCarryWithdrawal,planOpenCarryShoeTargets,opposedCarryStrideBodyStep} from './native-open-carry-cycle.mjs';
 import {FOOT_CONTACT_VERSION,FOOT_CONTACT_HALF_LENGTH_M,
  FOOT_CONTACT_FORWARD_OFFSET_M,
  FOOT_CONTACT_HALF_WIDTH_M,FOOT_CONTACT_HALF_HEIGHT_M,
@@ -845,7 +845,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(pair.cycleWithdrawal||!cycle?.strikeReady)pair.cycleFoot=null;
      desired=planOpenCarryShoeTargets({player:p,ball:position,stance:desired,profile,radiusM:radius,
       forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,cycle:cycle??{stage:'release',strikeReady:false},foot:pair.cycleFoot,
-      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]}});
+      withdrawing:pair.cycleWithdrawal||soleTrial!==null,actualFeet:{left:feet[0],right:feet[1]},
+      pushHeading:movement?.carryIntent?.stop===false?movement.carryIntent.heading:null});
      pair.cycleFoot=desired.selectedFoot;
      pair.cycleActive=true;
      pair.moderateReleasePending=false;pair.sprintReleasePending=false;
@@ -901,7 +902,8 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
        ball:preStepBall.position,velocity:preStepBall.velocity,profile,radiusM:ballCollider.radius(),
        forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,strike:false,brake:true,bodyStep:brakeBodyStep});
      }
-     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,brakeBodyStep);
+     const strideBodyStep=brakeBodyStep??opposedCarryStrideBodyStep({player:p,cycle,intent:movement?.carryIntent,velocity:preStepBall.velocity});
+     const normalTarget=recovering&&shotRelease.foot===foot?target:limitSoloFootLateralMotion(target,previous,strideBodyStep);
      const passRecovery=!recovering&&!cycleRecovery&&phase===null&&p.id===passActor&&foot===passFoot;
      const ordinaryBounded=clampActualFoot(normalTarget,previous);
      const bounded=passRecovery?clampActualFoot(nativePassShoeRecoveryTarget(ordinaryBounded,previous,preStepBall),previous):ordinaryBounded;
@@ -909,7 +911,10 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      if(currentCarryCycle&&!recovering&&cycleRecovery&&preStepBall.position.z<=ballCollider.radius()+.04)
       return boundOpenCarryShoeStep({desired:bounded,previous,ball:preStepBall.position,velocity:preStepBall.velocity,
        profile,radiusM:ballCollider.radius(),forwardOffsetM:FOOT_CONTACT_FORWARD_OFFSET_M,
-       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep});
+       strike:desired.selectedFoot===foot&&!pair.cycleWithdrawal,brake:cycle?.brakeRequested===true,bodyStep:brakeBodyStep,
+        directionalRoll:movement?.carryIntent?.stop===false&&Number.isSafeInteger(cycle?.witnessTick)&&cycle.witnessTick>0&&
+         preStepBall.velocity.x*movement.carryIntent.heading.x+preStepBall.velocity.y*movement.carryIntent.heading.y>=
+          Math.SQRT1_2*Math.hypot(preStepBall.velocity.x,preStepBall.velocity.y)});
      return currentCarryCycle&&!recovering&&!cycleRecovery&&phase==='sprint'?
       nativeSprintShoeApproachTarget(bounded,previous,preStepBall,profile,ballCollider.radius()):bounded;
     };
@@ -1019,6 +1024,7 @@ export function createPrivateRapierFootContactBridge(R,world,ballCollider,
      exclusiveFootPosition:foot===null?null:vector((foot==='left'?bodies[leftIndex]:pair.body).translation()),
      ...(id===explicitCarryTraceId?{locomotionTrace:Object.freeze({tick:nextTick,
       phaseRad:nativeStridePhases.get(id)??null,
+      cycleWithdrawalPending:pair.cycleWithdrawal,selectedCarryFoot:pair.cycleFoot,
       before:Object.freeze({...pairedPreviousPoses[id]}),
       after:Object.freeze({left:vector(bodies[leftIndex].translation()),right:vector(pair.body.translation())}),
       readOnly:true})}:{})});
