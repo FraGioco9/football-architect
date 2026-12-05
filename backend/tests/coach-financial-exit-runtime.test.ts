@@ -303,8 +303,38 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  // leave even the event and proposed closure unapplied.
  await expect(db.batch([...acquisitionPlan.guards,...acquisitionPlan.beforePosting,...acquisitionPlan.afterPosting,economicAssert(db,'SELECT 1 WHERE 0')])).rejects.toThrow();
  expect(await snapshot()).toEqual(roleBefore);
+ // CRA-03: a real outgoing replacement proposal must become terminal in
+ // the same custody batch, without releasing the incumbent or any wages.
+ const custodyOffer=await sendCoachInvitation(db,president,clubKey,'exit_outsider',
+  {initialSeasons:1,annualSalaryBase:2,autoRenew:false},crypto.randomUUID(),roleNow);
+ const beforeCustody=await snapshot();
+ const custodyState=async()=>Promise.all([
+  q('SELECT * FROM club_license_state WHERE club_key=?',clubKey).first(),
+  q('SELECT * FROM club_license_events WHERE club_key=? ORDER BY version',clubKey).all().then(r=>r.results)
+ ]);
+ const beforeCustodyState=await custodyState();
+ await q("CREATE TRIGGER fail_cra03_custody_notice BEFORE INSERT ON inbox_messages WHEN NEW.template_key='coach.invitation_cancelled' BEGIN SELECT RAISE(ABORT,'fixture custody rollback'); END").run();
+ try{await expect(custody(null,president.actor.id,1)).rejects.toMatchObject({code:'club_license_unavailable'})}
+ finally{await q('DROP TRIGGER fail_cra03_custody_notice').run()}
+ expect(await snapshot()).toEqual(beforeCustody);
+ expect(await custodyState()).toEqual(beforeCustodyState);
  await custody(null,president.actor.id,1);
  const afterRevocation=await snapshot();
+ expect(await q('SELECT status,resolved_at FROM club_coach_invitations WHERE id=?',custodyOffer.invitationId).first()).toEqual({status:'cancelled',resolved_at:roleNow});
+ const terminalId='coach-invitation-terminal:'+custodyOffer.invitationId;
+ const licenseReceipt=await q('SELECT id FROM club_license_events WHERE club_key=? AND version=2',clubKey).first<{id:string}>();
+ expect(licenseReceipt).not.toBeNull();
+ expect(await q("SELECT kind,actor_id,json_extract(payload_json,'$.reason') AS reason,json_extract(payload_json,'$.licenseEventId') AS licenseEventId FROM club_coach_events WHERE id=?",terminalId).first()).toEqual({kind:'cancelled',actor_id:admin.unified!.playerId,reason:'license_changed',licenseEventId:licenseReceipt!.id});
+ expect(await q("SELECT recipient_account_id,template_key FROM inbox_messages WHERE source_type='club_coach_event' AND source_id=? ORDER BY recipient_account_id",terminalId).all().then(r=>r.results)).toEqual([
+  {recipient_account_id:outsider.actor.id,template_key:'coach.invitation_cancelled'},
+  {recipient_account_id:president.actor.id,template_key:'coach.invitation_cancelled'}
+ ]);
+ expect(await q('SELECT * FROM club_coach_contracts WHERE id=?',acceptedHttp.contractId).first()).toEqual(incumbent);
+ expect(afterRevocation[2]).toEqual(beforeCustody[2]); // settlement receipts
+ expect(afterRevocation.slice(5)).toEqual(beforeCustody.slice(5)); // journal and available balances
+ await expect(custody(null,president.actor.id,1)).rejects.toMatchObject({code:'stale_club_license'});
+ await expect(executeCoachNewTermAcceptance(db,outsider,custodyOffer.invitationId,crypto.randomUUID(),roleNow)).rejects.toThrow();
+ expect(await snapshot()).toEqual(afterRevocation);
  await expect(db.batch([...acquisitionPlan.guards,...acquisitionPlan.beforePosting,...acquisitionPlan.afterPosting])).rejects.toThrow();
  expect(await snapshot()).toEqual(afterRevocation);
  await expect(db.batch(presidentProof.guards)).rejects.toThrow();
