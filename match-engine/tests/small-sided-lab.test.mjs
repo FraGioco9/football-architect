@@ -681,18 +681,31 @@ test('ME02-A1 boundary on the last first-half live tick retains original restart
 });
 // #962 ME02-A1: fixed bounded observation, not a match-outcome oracle.
 // Reuse four baseline cases with verified first native takes; continue in
-// the SAME session after those takes. Record second events if they emerge.
-// An absent second event or blocked ticket is NOT certified liveness.
+// the SAME session after those takes. P3 measured two complete V2 chains;
+// retain those positive gates. V3 unresolved ownership remains diagnostic,
+// never a required failure or certified liveness.
 test('ME02-A1 consecutive native restart observation keeps clocks and ticket provenance',{timeout:180000},async()=>{
  const R=await initializeRapier(rapier);
  const reports=[];
  for(const side of ['home','away'])for(const variantIndex of [2,3]){
   const session=createNativeFullFieldSession(R,{side,variantIndex,researchHalfTicks:1801});
-  const chain=[];
+  const chain=[],touchTransitions=[];
+  function recordTouchTransition(before,after){
+   if(before.referee.lastVerifiedTouch===after.referee.lastVerifiedTouch)return;
+   const foot=after.contactEvidence?.foot;
+   touchTransitions.push({tick:after.tick,phase:after.phase,
+    previous:before.referee.lastVerifiedTouch??null,current:after.referee.lastVerifiedTouch??null,
+    footStarts:foot?.started??[],footActive:foot?.active??[],
+    bodyStarts:after.body?.lowerLegBallStarts??[],bodyActive:after.body?.lowerLegBallContacts??[],
+    aerial:(after.body?.aerial??[]).filter(x=>x.contact||x.contactStarted).map(x=>({actorId:x.actorId,surface:x.surface??null,contact:x.contact,contactStarted:x.contactStarted})),
+    keepers:after.keepers.map(k=>({keeperId:k.keeperId,contact:k.contact??false,contactStarted:k.contactStarted??false,held:k.catchState?.active??false})),
+    ball:after.ball.position});
+  }
   let paused=0,stop='live-budget',previousEventTick=0,blocked=null;
   try{
    while(session.snapshot().playedTicks<1800&&chain.length<2){
     const previous=session.snapshot(),f=session.step();
+    recordTouchTransition(previous,f);
     assert.equal(f.tick,previous.tick+1);
     assert.equal(f.playedTicks,previous.playedTicks+1);
     assert.equal(f.clock.pausedPhysicsTicks,paused);
@@ -717,10 +730,15 @@ test('ME02-A1 consecutive native restart observation keeps clocks and ticket pro
      assert.throws(()=>session.placeRestart(),/verified ready boundary ticket/);
      assert.throws(()=>session.advanceRestart(),/Native restart requires/);
      assert.equal(session.snapshot(),f);
-     blocked={eventTick:event.tick,kind:event.restart.type,team:event.restart.team};
+     assert.equal(event.lastVerifiedTouch,null);
+     assert.equal(event.restart.team,null);
+     assert.equal(f.timeline.nativeRestartAwaitingTake,false);
+     blocked={eventTick:event.tick,kind:event.restart.type,team:event.restart.team,
+      ball:f.ball.position,priorTouch:previous.referee.lastVerifiedTouch??null};
      stop='unresolved-owner';break;
     }
     const placed=session.placeRestart(),ticket=placed.physicalRestart;
+    recordTouchTransition(f,placed);
     assert.equal(ticket.sourceEventTick,event.tick);
     assert.equal(ticket.sameOriginalRapierWorld,true);
     assert.equal(ticket.playerTeleports,false);
@@ -731,7 +749,8 @@ test('ME02-A1 consecutive native restart observation keeps clocks and ticket pro
     assert.throws(()=>session.step(),/paused pending authenticated restart/);
     let taken=null;
     for(let n=1;n<=1800;n++){
-     const x=session.advanceRestart();paused++;
+     const before=session.snapshot(),x=session.advanceRestart();paused++;
+     recordTouchTransition(before,x);
      assert.equal(x.tick,placed.tick+n);
      assert.equal(x.playedTicks,placed.playedTicks);
      assert.equal(x.clock.pausedPhysicsTicks,paused);
@@ -786,11 +805,20 @@ test('ME02-A1 consecutive native restart observation keeps clocks and ticket pro
     assert.equal(ledger.filter(e=>e.type==='set-piece-physical-attempt'&&e.tick===c.takeTick).length,1);
    }
    const report={side,variantIndex,stop,chain,blocked,playedTicks:final.playedTicks,physicsTicks:final.tick,pausedTicks:paused};
+   if(variantIndex===3)console.log('ME02_A1_LAST_TOUCH '+JSON.stringify({side,variantIndex,stop,blocked,transitions:touchTransitions.slice(-40)}));
    reports.push(report);
    console.log('ME02_A1_CONSECUTIVE_NATIVE '+JSON.stringify(report));
   }finally{session.dispose();}
  }
  assert.equal(reports.length,4);
+ // Observed positive P3 chains, not an invented incidental goal or a
+ // requirement that V3 remain unresolved. Preserve both native takes.
+ for(const r of reports.filter(r=>r.variantIndex===2)){
+  assert.equal(r.stop,'two-native-takes','V2 consecutive physical takes must remain live: '+r.side);
+  assert.deepEqual(r.chain.map(c=>c.kind),['goal-kick','corner']);
+  assert.ok(r.chain[0].takeTick<r.chain[1].eventTick);
+  assert.equal(r.pausedTicks,r.chain.reduce((n,c)=>n+c.approachTicks,0));
+ }
  console.log('ME02_A1_CONSECUTIVE_SUMMARY '+JSON.stringify({cases:reports.length,
   twoNativeTakes:reports.filter(r=>r.stop==='two-native-takes').length,
   unresolved:reports.filter(r=>r.stop==='unresolved-owner').length,
