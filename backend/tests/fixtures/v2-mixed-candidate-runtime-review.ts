@@ -14,7 +14,7 @@ import {prepareOrderedStructuralReceiptBatch,type StructuralRequest,type Structu
 import {profileReviewDatabase} from './ordered-resource-profile.ts';
 import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
-import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
+import {createOrderedCheckpointReviewSession as checkpointSession,type IndexedCandidateContext} from '../../src/ordered-checkpoint-review.ts';
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
 import {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
@@ -24,7 +24,7 @@ import {prepareOrderedRenewalReceipt} from '../../src/ordered-renewal-receipt.ts
 import {buildOrderedPlayerIndex,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
 import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false,reconcileProbe=false,admissionProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false,reconcileProbe=false,admissionProbe=false,candidateProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -92,6 +92,34 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const publisher=reconciler?.publish??durable?.publish;
  const recoverTrusted=async()=>{if(!trust)throw Error('trust fixture disabled');const records=trust.read(),tips=await trust.verifyCurrent(records);const result=await recoverDurableCheckpoint(db,tips[tips.length-1],tips);await trust.verifyCurrent(records);return result;};
  let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',publisher):null;
+ const candidateToken=(id:number)=>{
+  const session=checkpoints;if(!session)throw Error('missing candidate checkpoint');
+  return session.candidateContext(session.playerProof(id));
+ };
+ const compareCandidatePlans=(full:{kind:string;result:unknown;statements:unknown[]},indexed:{kind:string;result:unknown;statements:unknown[]})=>{
+  const {statements:fs,...f}=full,{statements:is,...i}=indexed;
+  expect(i).toEqual(f);expect(is.length).toBe(fs.length);
+ };
+ const indexedV2=async(q:StructuralRequest,s:typeof scope,time:number)=>{
+  const fullProfile=profileReviewDatabase(db),full=await candidate(fullProfile.db,baseline.manifest,s,q,time);
+  const start=checkpointProfile.snapshot().readCalls,prior=checkpoints?.current();
+  const result=await candidate(checkpointProfile.db,baseline.manifest,s,q,time,candidateToken(q.playerId));
+  compareCandidatePlans(full,result);
+  const fullReads=fullProfile.snapshot().readCalls,indexedReads=checkpointProfile.snapshot().readCalls-start;
+  if((prior?.checkpoint.scope.watermark??0)>0)expect(indexedReads).toBeLessThan(fullReads);else expect(indexedReads).toBe(fullReads);
+  console.log('PC_F1_CHECKPOINT_CANDIDATE '+JSON.stringify({version:'v2',kind:result.kind,action:q.action.kind,watermark:s.watermark,fullReads,indexedReads,statements:result.statements.length}));
+  return result;
+ };
+ const indexedV3=async(q:unknown,s:typeof scope)=>{
+  const encoded=await prepareOrderedRenewalReceipt(db,q),fullProfile=profileReviewDatabase(db),full=await v3(fullProfile.db,baseline.manifest,s,q);
+  const start=checkpointProfile.snapshot().readCalls,prior=checkpoints?.current();
+  const result=await v3(checkpointProfile.db,baseline.manifest,s,q,candidateToken(encoded.receipt.request.playerId));
+  compareCandidatePlans(full,result);
+  const fullReads=fullProfile.snapshot().readCalls,indexedReads=checkpointProfile.snapshot().readCalls-start;
+  if((prior?.checkpoint.scope.watermark??0)>0)expect(indexedReads).toBeLessThan(fullReads);else expect(indexedReads).toBe(fullReads);
+  console.log('PC_F1_CHECKPOINT_CANDIDATE '+JSON.stringify({version:'v3',kind:result.kind,action:encoded.receipt.request.kind,watermark:s.watermark,fullReads,indexedReads,statements:result.statements.length}));
+  return result;
+ };
  const compareIndexedAdmission=async(session:NonNullable<typeof checkpoints>,s:typeof scope,i:MixedAdmissionIdentity)=>{
   const prior=session.current();if(!prior)throw Error('missing admission checkpoint');
   const proof=JSON.parse(JSON.stringify(session.playerProof(i.playerId))) as PlayerIndexProof;
@@ -330,15 +358,28 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  if(checkpoints)await checkpointAt(scope);
  if(incrementalProbe){const p=await readPrefix(db,scope);await reject(()=>readPrefix(db,scope,{...p}));}
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
+ const genesisToken=candidateProbe?candidateToken(1):null;
+ if(candidateProbe){
+  const request=acquire(1,'canonical-before-v3');
+  await reject(()=>candidate(checkpointProfile.db,baseline.manifest,scope,request,now*1000+1,{} as IndexedCandidateContext));
+  await reject(()=>candidate(db,baseline.manifest,scope,request,now*1000+1,candidateToken(1)));
+  await reject(()=>candidate(checkpointProfile.db,baseline.manifest,scope,request,now*1000+1,candidateToken(2)));
+  await reject(()=>candidate(checkpointProfile.db,{...baseline.manifest,authorityDigest:'f'.repeat(64)},scope,request,now*1000+1,candidateToken(1)));
+ }
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
  await db.batch((genealogyAction?boundedMixedDeepGenealogyReview():genealogyProbe?boundedMixedEffectiveRenewalResignReview():canceledAction==='resign'?boundedMixedCanceledRenewalResignReview():canceledAction?boundedMixedCanceledRenewalTransferReview():effectiveResign?boundedMixedEffectiveRenewalResignReview():effectiveTransfer?boundedMixedIntegratedRenewalTransferReview():effectiveRelease?boundedMixedIntegratedRenewalReleaseReview():dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
- await db.batch(seed.statements);
+ if(candidateProbe){
+  const indexed=await indexedV2(acquire(1,'canonical-before-v3'),scope,now*1000+1);
+  await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(seed.statements));
+ }else await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
  const renewal={schema:'contract-renewal-facts-v3' as const,operationOrder:2,observedTick:0,worldRevision:6402,recordedAtMs:now*1000+2,successorContractId:old+1,
   request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'canonical-v3-renew',consentDigest:h,oldContractId:old,kind:'renewal' as const,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:first.acquiredMandateId}}};
- const renew=await v3(db,baseline.manifest,{...scope,watermark:1},renewal);expect(renew.kind).toBe('fresh');await db.batch(renew.statements);
+ const renew=await v3(db,baseline.manifest,{...scope,watermark:1},renewal);expect(renew.kind).toBe('fresh');
+ if(candidateProbe){const indexed=await indexedV3(renewal,{...scope,watermark:1});await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(renew.statements));}
+ else await db.batch(renew.statements);
  if(admissionProbe)indexedV3History.push(renewal);
  const q=acquire(2,'canonical-after-v3');
  const next=await make(q,2,3),race=await make(q,2,3);expect(next.kind).toBe('fresh');if(next.kind!=='fresh')throw Error('fresh required');
@@ -351,7 +392,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_v2_writer'),...next.statements]));
  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'candidate fault'); END"),...next.statements]));
  const terms=await rows('SELECT * FROM player_signed_contracts ORDER BY id'),edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
- await db.batch(next.statements);await reject(()=>db.batch(race.statements));
+ if(candidateProbe){const indexed=await indexedV2(q,{...scope,watermark:2},now*1000+3);await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(next.statements));}
+ else await db.batch(next.statements);
+ await reject(()=>db.batch(race.statements));
  const proof=await verifyV2(db,gen,3);expect(proof.receipt).toEqual(expected);await db.batch(proof.guards);
  const replay=await make(q,3,4);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(expected);await db.batch(replay.statements);
  await reject(()=>make({...q,consentDigest:'c'.repeat(64)},3,4));await reject(()=>make(acquire(2,'re-acquire'),3,4));
@@ -882,6 +925,11 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  }
  if(genealogyProbe){
   if(checkpoints)await checkpointAt({...scope,watermark:3});
+  if(candidateProbe&&genesisToken){
+   await reject(()=>candidate(checkpointProfile.db,baseline.manifest,{...scope,watermark:3},acquire(1,'canonical-before-v3'),now*1000+4,genesisToken));
+   const replay=await indexedV2(acquire(1,'canonical-before-v3'),{...scope,watermark:3},now*1000+4);expect(replay.kind).toBe('replay');
+   const oldFacts=await facts();await checkpointProfile.db.batch(replay.statements);expect(await facts()).toEqual(oldFacts);
+  }
   // Canonical multi-day mixed history: original -> effective first renewal
   // -> canceled second renewal -> effective replacement, with a different
   // current human mandate. Never rewrite a historical signature.
@@ -894,7 +942,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const before=await review(db,baseline.manifest,day2,[1,2]);await db.batch(before.guards);
   expect(before.players[0].current?.id).toBe(old+1);expect(before.players[0].episodeId).toBe(old);expect(before.players[0].future).toBeNull();
   const move:StructuralRequest={generation:gen,playerId:1,operationKey:'genealogy-mandate-transfer',consentDigest:h,action:{kind:'mandate_transfer',accountId:agent2}};
-  const movePlan=await day2Make(move,3,5);expect(movePlan.kind).toBe('fresh');await db.batch(movePlan.statements);
+  const movePlan=await day2Make(move,3,5);expect(movePlan.kind).toBe('fresh');
+  if(candidateProbe){const indexed=await indexedV2(move,day2,now*1000+5);await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(movePlan.statements));}
+  else await db.batch(movePlan.statements);
   const moved=await verifyV2(db,gen,4);await db.batch(moved.guards);const newMandate=moved.acquiredMandateId;
   if(!newMandate||newMandate===first.acquiredMandateId)throw Error('missing distinct mandate');
   expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);
@@ -910,7 +960,13 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const nextPlan=await planV3(next,4),nextRace=await planV3(next,4);expect(nextPlan.kind).toBe('fresh');
   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent2);await reject(()=>planV3(next,4));await reject(()=>db.batch(nextPlan.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent2);
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy renewal fault'); END"),...nextPlan.statements]));
-  await db.batch(nextPlan.statements);await reject(()=>db.batch(nextRace.statements));
+  if(candidateProbe){
+   const indexed=await indexedV3(next,{...day2,watermark:4});
+   checkpointFaultTriggers=(await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results;
+   expect(checkpointFaultTriggers.length).toBeGreaterThan(0);checkpointFault=true;try{await reject(()=>checkpointProfile.db.batch(indexed.statements));}finally{checkpointFault=false;}
+   await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(nextPlan.statements));
+  }else await db.batch(nextPlan.statements);
+  await reject(()=>db.batch(nextRace.statements));
   if(admissionProbe)indexedV3History.push(next);
   if(checkpoints&&staleCheckpoint){
    const session=checkpoints,prior=session.current();await reject(()=>session.accept(staleCheckpoint));expect(session.current()).toEqual(prior);
@@ -941,7 +997,8 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'genealogy-cancel-second',consentDigest:h,oldContractId:old+1,kind:'renewal_cancel' as const,renewalOrder:5,successorContractId:old+2}};
   const retractPlan=await planV3(retract,5);expect(retractPlan.kind).toBe('fresh');
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_retract_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy retract fault'); END"),...retractPlan.statements]));
-  await db.batch(retractPlan.statements);
+  if(candidateProbe){const indexed=await indexedV3(retract,{...day2,watermark:5});await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(retractPlan.statements));}
+  else await db.batch(retractPlan.statements);
   if(admissionProbe)indexedV3History.push(retract);
   if(checkpoints)await checkpointAt({...day2,watermark:6});
   const retracted=await review(db,baseline.manifest,{...day2,watermark:6},[1,2]);await db.batch(retracted.guards);
@@ -950,7 +1007,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   // Terminal V2 operations must remain closed until independently certified.
   if(!genealogyAction){await reject(async()=>db.batch((await day2Make(close,6,8)).statements));await reject(async()=>db.batch((await day2Make(transferRequest,6,8)).statements));}
   const replacement={...next,operationOrder:7,recordedAtMs:now*1000+8,successorContractId:old+3,request:{...next.request,operationKey:'genealogy-replacement'}};
-  const replacementPlan=await planV3(replacement,6);expect(replacementPlan.kind).toBe('fresh');await db.batch(replacementPlan.statements);
+  const replacementPlan=await planV3(replacement,6);expect(replacementPlan.kind).toBe('fresh');
+  if(candidateProbe){const indexed=await indexedV3(replacement,{...day2,watermark:6});await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(replacementPlan.statements));}
+  else await db.batch(replacementPlan.statements);
   if(admissionProbe)indexedV3History.push(replacement);
   const cutoff=await review(db,baseline.manifest,{...day2,watermark:7},[1,2]);await db.batch(cutoff.guards);
   expect(cutoff.players[0].current?.id).toBe(old+1);expect(cutoff.players[0].future?.id).toBe(old+3);
@@ -990,7 +1049,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_terminal_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'deep terminal fault'); END"),...planned.statements]));
    if(moving)await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_terminal_signature_fault BEFORE INSERT ON player_signed_contracts BEGIN SELECT RAISE(FAIL,'deep signature fault'); END"),...planned.statements]));
    const mandates3=await rows('SELECT * FROM player_agent_mandates ORDER BY id'),world3=await rows('SELECT * FROM world_state ORDER BY 1');
-   await db.batch(planned.statements);await reject(()=>db.batch(race.statements));
+   if(candidateProbe){const indexed=await indexedV2(request,{...day3,watermark:8},now*1000+11);await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(planned.statements));}
+   else await db.batch(planned.statements);
+   await reject(()=>db.batch(race.statements));
    const done=await verifyV2(db,gen,9);expect(done.receipt).toEqual(expected);await db.batch(done.guards);
    const after=await review(db,baseline.manifest,{...day3,watermark:9},[1,2]);await db.batch(after.guards);
    expect(after.players[0].current?.id??null).toBe(moving?done.successorContractId:null);expect(after.players[0].future).toBeNull();expect(after.players[0].mandate?.id).toBe(activeMandate);
@@ -1002,7 +1063,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
     const expectedSign={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'free_agent_sign',operationOrder:10,observedTick:2,worldRevision:6404,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[1,'IT-2',3,0,2,112,100,40,100,200,'contract-draft-v1',activeMandate,null],newMandate:null,signingKey:'pc-clock:'+gen+':10:term',acquisitionKey:null};
     expect(sign.result).toEqual(expectedSign);expect(sign.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',resign]));expect(sign.resultDigest).toBe(await canonicalHash(expectedSign));
     await reject(()=>make3(resign,8,12));await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),...sign.statements]));await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_resign_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'deep resign fault'); END"),...sign.statements]));
-    await db.batch(sign.statements);await reject(()=>db.batch(signRace.statements));
+    if(candidateProbe){const indexed=await indexedV2(resign,{...day3,watermark:9},now*1000+12);await checkpointProfile.db.batch(indexed.statements);await reject(()=>db.batch(sign.statements));}
+    else await db.batch(sign.statements);
+    await reject(()=>db.batch(signRace.statements));
     const signed=await verifyV2(db,gen,10);expect(signed.receipt).toEqual(expectedSign);await db.batch(signed.guards);
     const latest=await review(db,baseline.manifest,{...day3,watermark:10},[1,2]);await db.batch(latest.guards);
     expect(latest.players[0].current).toBeNull();expect(latest.players[0].future?.id).toBe(signed.successorContractId);expect(latest.players[0].future?.start).toEqual({tick:3,order:0});
@@ -1012,7 +1075,10 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    const finalWatermark=genealogyAction==='resign'?10:9;
    if(checkpoints){const result=await checkpointAt({...day3,watermark:finalWatermark});expect(result.checkpoint.sequence).toBe(6);const session=checkpoints;await reject(()=>session.prepare({...day3,watermark:finalWatermark}));}
    const historical=await review(db,baseline.manifest,{...day3,watermark:finalWatermark},[1,2],{kind:'sealed',tick:2});await db.batch(historical.guards);expect(historical.players).toEqual(latest.players);
-   for(const historicalRequest of [renewal,next,retract,replacement]){const past=await v3(db,baseline.manifest,{...day3,watermark:finalWatermark},historicalRequest);expect(past.kind).toBe('replay');expect(past.result).toEqual(historicalRequest);await db.batch(past.statements);}
+   for(const historicalRequest of [renewal,next,retract,replacement]){
+    const past=await v3(db,baseline.manifest,{...day3,watermark:finalWatermark},historicalRequest);expect(past.kind).toBe('replay');expect(past.result).toEqual(historicalRequest);await db.batch(past.statements);
+    if(candidateProbe){const indexed=await indexedV3(historicalRequest,{...day3,watermark:finalWatermark});expect(indexed.kind).toBe('replay');const oldFacts=await facts();await checkpointProfile.db.batch(indexed.statements);expect(await facts()).toEqual(oldFacts);}
+   }
    expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(frozenEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates3);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(world3);
   }
  }

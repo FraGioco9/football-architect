@@ -7,7 +7,8 @@
  */
 import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
-import {prepareOrderedMixedAdmission} from './ordered-mixed-admission.ts';
+import {prepareOrderedMixedAdmission,type MixedAdmissionIdentity} from './ordered-mixed-admission.ts';
+import {admitOrderedCheckpointCandidate,type IndexedCandidateContext} from './ordered-checkpoint-review.ts';
 import {prepareOrderedRenewalReceipt} from './ordered-renewal-receipt.ts';
 type Manifest=Parameters<typeof prepareOrderedMixedAdmission>[1];
 type Scope=Parameters<typeof prepareOrderedMixedAdmission>[2];
@@ -18,13 +19,14 @@ const termSql=`SELECT scheduled_end_tick FROM player_signed_contracts c WHERE c.
  AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
  AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.contract_id=c.id)`;
 const vacantSql="SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE id=?)";
-export async function prepareOrderedV3WriteCandidate(db:Database,manifest:Manifest,scopeInput:Scope,input:unknown){
+export async function prepareOrderedV3WriteCandidate(db:Database,manifest:Manifest,scopeInput:Scope,input:unknown,indexedContext?:IndexedCandidateContext){
  const scope={...scopeInput};
  const proof=await prepareOrderedRenewalReceipt(db,input),p=proof.receipt,q=p.request;
  if(q.generation!==scope.generation)return invalid('generation');
  // The common bounded admission owns version-aware replay, complete
  // history and fresh world/order/F4 CAS. It grants no business authority.
- const admission=await prepareOrderedMixedAdmission(db,manifest,scope,{version:'v3',generation:q.generation,playerId:q.playerId,operationKey:q.operationKey,requestHash:proof.requestHash,kind:q.kind});
+ const identity:MixedAdmissionIdentity={version:'v3',generation:q.generation,playerId:q.playerId,operationKey:q.operationKey,requestHash:proof.requestHash,kind:q.kind};
+ const admission=indexedContext===undefined?await prepareOrderedMixedAdmission(db,manifest,scope,identity):await admitOrderedCheckpointCandidate(db,manifest,scope,identity,indexedContext);
  if(admission.kind==='replay'){
   if(admission.version!=='v3')return invalid('replay_version');
   return {kind:'replay' as const,result:admission.receipt,statements:admission.guards};

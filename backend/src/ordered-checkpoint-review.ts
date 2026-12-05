@@ -27,6 +27,17 @@ export type ReviewCheckpointPublication=Readonly<{previous:Built|null;artifact:B
 export type ReviewCheckpointRecovery=Readonly<{artifact:Built;headers:Header[];seals:Seal[];anchorDigest:string;proofs:PlayerIndexProof[]}>;
 export type ReviewCheckpointPublisher=(db:Database,publication:ReviewCheckpointPublication)=>Promise<Statement[]>;
 const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
+// Opaque, process-local REVIEW capability. Neither an arbitrary admission
+// result nor a caller-supplied callback can enter the candidate path.
+declare const candidateContextBrand:unique symbol;
+export type IndexedCandidateContext=Readonly<{[candidateContextBrand]:true}>;
+type CandidateEntry={db:Database;baselineDigest:string;read:(scope:Scope,identity:MixedAdmissionIdentity)=>ReturnType<typeof prepareOrderedMixedAdmission>};
+const candidateContexts=new WeakMap<IndexedCandidateContext,CandidateEntry>();
+export async function admitOrderedCheckpointCandidate(db:Database,manifest:BaselineManifest,scope:Scope,identity:MixedAdmissionIdentity,context:IndexedCandidateContext){
+ const entry=candidateContexts.get(context);
+ if(!entry||entry.db!==db||await canonicalHash(manifest)!==entry.baselineDigest)return invalid();
+ return entry.read(scope,identity);
+}
 // Deliberately bounded by the existing complete review cohort limit.
 // Scaling the full oracle and authenticated durable checkpoints is separate.
 const MAX_POPULATION=64;
@@ -147,5 +158,17 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   if(head!==accepted||accepting)return invalid();
   return result;
  };
- return {prepare,accept,restore,admit,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
+ const candidateContext=(proofInput:PlayerIndexProof):IndexedCandidateContext=>{
+  const accepted=head;
+  if(mode!=='indexed-review'||accepting||!accepted?.index||!accepted.prefix)return invalid();
+  const proof=structuredClone(proofInput),token=Object.freeze({}) as IndexedCandidateContext;
+  candidateContexts.set(token,{db,baselineDigest:accepted.artifact.checkpoint.epoch.baselineDigest,read:async(scope,identity)=>{
+   if(head!==accepted||accepting)return invalid();
+   const result=await admit(scope,identity,proof);
+   if(head!==accepted||accepting)return invalid();
+   return result;
+  }});
+  return token;
+ };
+ return {prepare,accept,restore,admit,candidateContext,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
 }

@@ -5,7 +5,8 @@
 import type {Database} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
-import {prepareOrderedMixedAdmission} from './ordered-mixed-admission.ts';
+import {prepareOrderedMixedAdmission,type MixedAdmissionIdentity} from './ordered-mixed-admission.ts';
+import {admitOrderedCheckpointCandidate,type IndexedCandidateContext} from './ordered-checkpoint-review.ts';
 import {readOrderedRenewalReceipt} from './ordered-renewal-receipt.ts';
 import {normalizeOrderedStructuralRequest,prepareOrderedStructuralReceiptBatch,prepareOrderedV2ReceiptEvidence,type StructuralRequest,type StructuralReceipt} from './ordered-contract-fact-plan.ts';
 type Manifest=Parameters<typeof prepareOrderedMixedAdmission>[1];
@@ -19,7 +20,7 @@ const transferSql=`SELECT 1 FROM player_agent_mandates m WHERE m.id=? AND m.worl
  AND m.clock_start_order>0 AND m.start_tick=? AND m.clock_start_order=? AND (m.start_tick,m.clock_start_order)<(?,?)
  AND m.end_tick IS NULL AND m.clock_end_tick IS NULL AND m.clock_end_order IS NULL AND m.clock_end_event_order IS NULL AND m.clock_end_kind IS NULL
  AND NOT EXISTS(SELECT 1 FROM player_agent_mandates x WHERE x.world_generation=m.world_generation AND x.player_id=m.player_id AND x.id<>m.id AND x.end_tick IS NULL AND x.clock_end_kind IS NULL)`;
-export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:Manifest,scopeInput:Scope,input:StructuralRequest,recordedAtMs:number){
+export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:Manifest,scopeInput:Scope,input:StructuralRequest,recordedAtMs:number,indexedContext?:IndexedCandidateContext){
  const scope={...scopeInput},request=normalizeOrderedStructuralRequest(input);
  if(!Number.isSafeInteger(recordedAtMs)||recordedAtMs<1)return invalid('time');
  // No re-acquisition of a closed mandate history, legacy transfer or
@@ -27,7 +28,8 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  if(!['mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign','precontract_dissolve'].includes(request.action.kind))return invalid('kind_hold');
  const {generation,playerId,operationKey,consentDigest,action}=request;
  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
- const admission=await prepareOrderedMixedAdmission(db,manifest,scope,{generation,playerId,operationKey,requestHash,version:'v2',kind:action.kind});
+ const identity:MixedAdmissionIdentity={generation,playerId,operationKey,requestHash,version:'v2',kind:action.kind};
+ const admission=indexedContext===undefined?await prepareOrderedMixedAdmission(db,manifest,scope,identity):await admitOrderedCheckpointCandidate(db,manifest,scope,identity,indexedContext);
  if(admission.kind==='replay'){
   if(admission.version!=='v2'||admission.receipt.consentDigest!==consentDigest)return invalid('replay_scope');
   return {kind:'replay' as const,result:admission.receipt,statements:admission.guards};
