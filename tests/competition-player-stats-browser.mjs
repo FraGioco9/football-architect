@@ -54,19 +54,46 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
     const nav=page.locator('#fc-dev-stats [data-stats-view]');
     const style=el=>el.evaluate(n=>{const s=getComputedStyle(n);return {background:s.backgroundColor,border:s.borderColor,pointer:s.pointerEvents,cursor:s.cursor};});
     const move=async el=>{await el.scrollIntoViewIfNeeded();const b=await el.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);};
+    // Observe the actual settled state, not a transient computed style
+    // immediately following a data revision or theme change (WebKit).
+    const waitReady=()=>page.waitForFunction(()=>{
+     const panel=document.getElementById('competition-panel-stats');
+     const buttons=[...panel.querySelectorAll('#fc-dev-stats [data-stats-view]')];
+     return panel.getAttribute('aria-busy')==='false'&&buttons.length===3&&
+      buttons.every((b,i)=>!b.disabled&&b.getAttribute('aria-pressed')===String(i===0))&&
+      getComputedStyle(buttons[0]).backgroundColor==='rgb(23, 109, 97)'&&
+      getComputedStyle(buttons[1]).backgroundColor==='rgba(0, 0, 0, 0)';
+    });
+    const waitNeutral=()=>page.waitForFunction(()=>{
+     const panel=document.getElementById('competition-panel-stats');
+     const buttons=[...panel.querySelectorAll('#fc-dev-stats [data-stats-view]')];
+     return panel.getAttribute('aria-busy')==='false'&&buttons.length===3&&buttons.every(b=>{
+      const s=getComputedStyle(b);
+      return b.disabled&&b.getAttribute('aria-pressed')==='false'&&s.pointerEvents==='none'&&
+       s.cursor==='default'&&s.backgroundColor==='rgba(0, 0, 0, 0)';
+     });
+    });
     for(const theme of ['dark','light']){
      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
      await page.mouse.move(1,1);
+     await waitReady();
      const inactive=await style(nav.nth(1)),active=await style(nav.nth(0));
+     assert.equal(active.background,'rgb(23, 109, 97)',theme+' selected Stats is green at rest');
+     assert.equal(inactive.background,'rgba(0, 0, 0, 0)',theme+' unselected Stats is neutral at rest');
      await nav.nth(1).hover();
-     await page.waitForFunction(before=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');return b.matches(':hover')&&getComputedStyle(b).backgroundColor!==before;},inactive.background);
+     await page.waitForFunction(()=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');const probe=document.createElement('span');probe.style.color='var(--fc-field-hover-bg)';b.append(probe);const expected=getComputedStyle(probe).color;probe.remove();return b.matches(':hover')&&getComputedStyle(b).backgroundColor===expected;});
      assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
-     await nav.nth(0).hover();assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
+     await nav.nth(0).hover();
+     await page.waitForFunction(()=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=overview]');return b.matches(':hover')&&b.getAttribute('aria-pressed')==='true'&&getComputedStyle(b).backgroundColor==='rgb(23, 109, 97)';});
+     assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
      await page.evaluate(()=>window.__stats643Supply('no-games'));
      await page.mouse.move(1,1);
+     await waitNeutral();
      const disabled=await style(nav.nth(0));assert.equal(disabled.pointer,'none');assert.equal(disabled.cursor,'default');
      for(let i=0;i<3;i++){await move(nav.nth(i));assert.deepEqual(await style(nav.nth(i)),disabled,theme+' disabled Stats stays neutral');}
+     await page.mouse.move(1,1);
      await page.evaluate(()=>window.__stats643Supply('real'));
+     await waitReady();
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.mouse.move(1,1);
    }
