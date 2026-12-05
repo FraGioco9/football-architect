@@ -460,7 +460,7 @@ test('#578 numeric skeletons use rendered font metrics rather than guessed width
 test('#578 initial Stats score is neutral until profile, then GK is CS in all languages',()=>{
  const source=read('assets/player-detail.js'),html=read('players/_shared/index.html');
  const start=source.indexOf(' function syncStatsScoreLabel(){');
- const end=source.indexOf('\n function ensurePlayerStats(){',start);
+ const end=source.indexOf('\n function readPlayerStatistics(',start);
  assert.ok(start>=0&&end>start,'score label identity hook exists');
  const implementation=source.slice(start,end);
  assert.match(source,/syncStatsScoreLabel\(\);\s*if\(view==='stats'\)void ensurePlayerStats\(\)/,
@@ -471,8 +471,11 @@ test('#578 initial Stats score is neutral until profile, then GK is CS in all la
  const host={querySelector:s=>s==='[data-detail-stats-heading="5"]'?scoreHeader:null,
   querySelectorAll:s=>s==='.app-player-stats-loading [data-metric="score"]'?cells:[]};
  assert.equal((html.match(/data-metric="score" data-mobile-label=""/g)||[]).length,0);
+ const identitySync=new Function('statsHost','player','language',implementation+'\nreturn syncStatsScoreLabel;');
+ identitySync(host,null,()=> 'en')();
+ assert.equal(scoreHeader.textContent,'','unverified player cannot select goals or clean sheets');
+ assert.deepEqual(cells.map(x=>x.dataset.mobileLabel),['','']);
  for(const [lang,outfield] of Object.entries({en:'Gls',it:'Gol',de:'Tor.',es:'Gol',fr:'Bts'})){
-  const identitySync=new Function('statsHost','player','language',implementation+'\nreturn syncStatsScoreLabel;');
   identitySync(host,{primary_position:'GK'},()=>lang)();
   assert.equal(scoreHeader.textContent,'CS',lang+' GK header');
   assert.equal(scoreHeader.attributes['aria-label'],'CS');
