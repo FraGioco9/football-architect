@@ -24,8 +24,8 @@ type TermMeta={id:number;scheduled_end_tick:number;clock_end_kind:string|null;cl
 type TermTuple=[number,string,number,number,number,number,number,number,number,number,string,number|null,number|null];
 type Closure={id:number;tick:number;order:number;kind:'renewal'|'release'|'transfer'|'future_dissolution';storage:'primary'|'override'};
 type MandateClosure={id:number;tick:number;order:number;kind:'transfer'};
-type Receipt={schema:'contract-facts-v2';generation:string;playerId:number;kind:OrdinaryClockKind;operationOrder:number;observedTick:number;worldRevision:number;consentDigest:string;oldContractId:number|null;oldMandateId:number|null;termClosure:Closure|null;mandateClosure:MandateClosure|null;newTerm:TermTuple|null;newMandate:[number,string,number]|null;signingKey:string|null;acquisitionKey:string|null};
-function normalized(input:StructuralRequest):StructuralRequest{
+export type StructuralReceipt={schema:'contract-facts-v2';generation:string;playerId:number;kind:OrdinaryClockKind;operationOrder:number;observedTick:number;worldRevision:number;consentDigest:string;oldContractId:number|null;oldMandateId:number|null;termClosure:Closure|null;mandateClosure:MandateClosure|null;newTerm:TermTuple|null;newMandate:[number,string,number]|null;signingKey:string|null;acquisitionKey:string|null};
+export function normalizeOrderedStructuralRequest(input:StructuralRequest):StructuralRequest{
  if(!input||!text(input.generation,36)||input.generation.length!==36||!int(input.playerId,1)||!text(input.operationKey,240)||!hex.test(input.consentDigest)||!input.action)return invalid();
  const a=input.action;let action:Action;
  switch(a.kind){
@@ -56,7 +56,7 @@ async function termMeta(db:Database,a:Fresh,id:number){
 async function plan(db:Database,a:Fresh,request:StructuralRequest){
  const {current,future,mandate}=a.evidence,{action,playerId,generation,consentDigest}=request;
  const tick=a.observedTick,order=a.operationOrder,kind=action.kind,day=a.world.day;
- const result:Receipt={schema:'contract-facts-v2',generation,playerId,kind,operationOrder:order,observedTick:tick,worldRevision:a.world.revision,consentDigest,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
+ const result:StructuralReceipt={schema:'contract-facts-v2',generation,playerId,kind,operationOrder:order,observedTick:tick,worldRevision:a.world.revision,consentDigest,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
  const extra:Statement[]=[];
  const close=(m:TermMeta,kind:Closure['kind'],endTick:number,endOrder:number)=>{
   const override=m.clock_end_kind==='renewal'&&(kind==='release'||kind==='transfer');
@@ -116,7 +116,7 @@ async function plan(db:Database,a:Fresh,request:StructuralRequest){
 }
 // A digest alone does not prove that the correct kind produced its required
 // facts. Check the versioned payload and binding before constructing guards.
-function validateReceipt(r:Receipt,q:StructuralRequest){
+function validateReceipt(r:StructuralReceipt,q:StructuralRequest){
  const action=q.action,k=action.kind,o=r.operationOrder,tick=r.observedTick,t=r.newTerm,m=r.newMandate,c=r.termClosure,mc=r.mandateClosure;
  const signs='terms' in action,closes=['renewal','transfer','mutual_release','precontract_dissolve'].includes(k),mandates='accountId' in action;
  const keys=['schema','generation','playerId','kind','operationOrder','observedTick','worldRevision','consentDigest','oldContractId','oldMandateId','termClosure','mandateClosure','newTerm','newMandate','signingKey','acquisitionKey'];
@@ -139,7 +139,7 @@ function validateReceipt(r:Receipt,q:StructuralRequest){
  * merely a completion marker. Later clock closures do not erase originals.
  * No wholesale snapshot/ledger certification or authority is implied.
  */
-function factGuards(db:Database,r:Receipt,recordedAtMs:number):Statement[]{
+function factGuards(db:Database,r:StructuralReceipt,recordedAtMs:number):Statement[]{
  const g=r.generation,o=r.operationOrder,p=r.playerId,tc=r.termClosure,mc=r.mandateClosure,t=r.newTerm,m=r.newMandate;
  const counts=[['player_signed_contracts','world_generation','clock_signed_order',t?1:0],['player_signed_contracts','world_generation','clock_end_event_order',tc?.storage==='primary'?1:0],['player_contract_clock_renewal_overrides','generation','event_order',tc?.storage==='override'?1:0],['player_agent_mandates','world_generation','clock_start_order',m?1:0],['player_agent_mandates','world_generation','clock_end_event_order',mc?1:0]] as const;
  const guards=counts.map(([table,gen,col,n])=>abortUnless(db,`SELECT 1 WHERE (SELECT COUNT(*) FROM ${table} WHERE ${gen}=? AND ${col}=?)=?`,[g,o,n]));
@@ -157,23 +157,33 @@ function factGuards(db:Database,r:Receipt,recordedAtMs:number):Statement[]{
  * A failed receipt/fact postcondition must roll back the entire batch.
  */
 export async function prepareOrderedStructuralWriteCandidate(db:Database,input:StructuralRequest,recordedAtMs:number){
- const request=normalized(input);
+ const request=normalizeOrderedStructuralRequest(input);
  if(!int(recordedAtMs,1))return invalid('time');
  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
  const a=await prepareOrderedOperationAdmission(db,{generation:request.generation,playerId:request.playerId,operationKey:request.operationKey,requestHash,kind:request.action.kind});
  if(a.kind==='replay'){
   // Do not turn old unversioned receipts into a structural authority proof.
-  const r=a.result as Receipt;
+  const r=a.result as StructuralReceipt;
   if(r.schema!=='contract-facts-v2'||r.generation!==request.generation||r.playerId!==request.playerId||r.kind!==request.action.kind||r.operationOrder!==a.receipt.operation_order||r.observedTick!==a.receipt.observed_tick||r.worldRevision!==a.receipt.world_revision||r.consentDigest!==request.consentDigest)return invalid('replay_scope');
   validateReceipt(r,request);
   return {kind:'replay' as const,result:r,statements:[...a.guards,...factGuards(db,r,a.receipt.recorded_at_ms)]};
  }
  const {result,extra}=await plan(db,a,request);
+ return prepareOrderedStructuralReceiptBatch(db,request,result,recordedAtMs,[...a.guards,...extra]);
+}
+
+/** Internal structural serialization only. The caller must independently
+ * supply the complete admission and business guards. This is not permission
+ * to construct arbitrary receipts or execute an unreviewed live writer. */
+export async function prepareOrderedStructuralReceiptBatch(db:Database,input:StructuralRequest,result:StructuralReceipt,recordedAtMs:number,guards:readonly Statement[]){
+ const request=normalizeOrderedStructuralRequest(input);
+ if(!int(recordedAtMs,1))return invalid('time');
+ const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
  validateReceipt(result,request);
  const resultJson=JSON.stringify(result),resultDigest=await canonicalHash(result);
- const insert=db.prepare('INSERT INTO player_contract_clock_operations(generation,operation_order,operation_key,request_hash,observed_tick,world_revision,recorded_at_ms,kind,result_json,result_digest) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(request.generation,a.operationOrder,request.operationKey,requestHash,a.observedTick,a.world.revision,recordedAtMs,request.action.kind,resultJson,resultDigest);
- const receiptGuard=abortUnless(db,'SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND operation_key=? AND request_hash=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND kind=? AND result_json=? AND result_digest=?',[request.generation,a.operationOrder,request.operationKey,requestHash,a.observedTick,a.world.revision,recordedAtMs,request.action.kind,resultJson,resultDigest]);
- return {kind:'fresh' as const,result,requestHash,resultDigest,statements:[...a.guards,...extra,insert,receiptGuard,...factGuards(db,result,recordedAtMs)]};
+ const insert=db.prepare('INSERT INTO player_contract_clock_operations(generation,operation_order,operation_key,request_hash,observed_tick,world_revision,recorded_at_ms,kind,result_json,result_digest) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(request.generation,result.operationOrder,request.operationKey,requestHash,result.observedTick,result.worldRevision,recordedAtMs,request.action.kind,resultJson,resultDigest);
+ const receiptGuard=abortUnless(db,'SELECT 1 FROM player_contract_clock_operations WHERE generation=? AND operation_order=? AND operation_key=? AND request_hash=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND kind=? AND result_json=? AND result_digest=?',[request.generation,result.operationOrder,request.operationKey,requestHash,result.observedTick,result.worldRevision,recordedAtMs,request.action.kind,resultJson,resultDigest]);
+ return {kind:'fresh' as const,result,requestHash,resultDigest,statements:[...guards,insert,receiptGuard,...factGuards(db,result,recordedAtMs)]};
 }
 
 /** REVIEW ONLY: reconstruct the immutable ordinary v2 request and verify
@@ -186,7 +196,7 @@ export async function prepareOrderedV2ReceiptEvidence(db:Database,generation:str
  const sql='SELECT * FROM player_contract_clock_operations WHERE generation=? AND operation_order=?';
  const row=await db.prepare(sql).bind(generation,operationOrder).first<{generation:string;operation_order:number;operation_key:string;request_hash:string;observed_tick:number;world_revision:number;recorded_at_ms:number;kind:string;result_json:string;result_digest:string}>();
  if(!row||row.generation!==generation||row.operation_order!==operationOrder||!int(row.observed_tick)||!int(row.world_revision)||!int(row.recorded_at_ms,1)||!hex.test(row.request_hash)||!hex.test(row.result_digest)||typeof row.result_json!=='string')return invalid('historical_operation');
- let r:Receipt;
+ let r:StructuralReceipt;
  try{r=JSON.parse(row.result_json)}catch{return invalid('historical_json')}
  if(!r||r.schema!=='contract-facts-v2'||r.generation!==generation||r.operationOrder!==operationOrder||r.kind!==row.kind||r.observedTick!==row.observed_tick||r.worldRevision!==row.world_revision||!int(r.playerId,1)||!hex.test(r.consentDigest)||await canonicalHash(r)!==row.result_digest)return invalid('historical_binding');
  let action:Action;
@@ -203,7 +213,7 @@ export async function prepareOrderedV2ReceiptEvidence(db:Database,generation:str
   }
   default:return invalid('historical_kind');
  }
- const request=normalized({generation,playerId:r.playerId,operationKey:row.operation_key,consentDigest:r.consentDigest,action});
+ const request=normalizeOrderedStructuralRequest({generation,playerId:r.playerId,operationKey:row.operation_key,consentDigest:r.consentDigest,action});
  if(await canonicalHash(['contract-structural-request-v2',request])!==row.request_hash)return invalid('historical_request');
  validateReceipt(r,request);
  const guards=[abortUnless(db,'SELECT 1 FROM ('+sql+') WHERE operation_key=? AND request_hash=? AND kind=? AND observed_tick=? AND world_revision=? AND recorded_at_ms=? AND result_json=? AND result_digest=?',[generation,operationOrder,row.operation_key,row.request_hash,row.kind,row.observed_tick,row.world_revision,row.recorded_at_ms,row.result_json,row.result_digest]),
