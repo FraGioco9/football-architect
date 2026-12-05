@@ -80,7 +80,7 @@ test('network baseline waits for local requests and reports transport failures, 
  const {createLocalNetworkTracker}=await import('../tools/ci-local-network-tracker.mjs');
  let now=0;
  const tracker=createLocalNetworkTracker('http://app.localhost:2000',()=>now);
- const request=(url,error)=>({url:()=>url,resourceType:()=> 'fetch',failure:()=>error?{errorText:error}:null});
+ const request=(url,error)=>({url:()=>url,method:()=> 'GET',resourceType:()=> 'fetch',failure:()=>error?{errorText:error}:null});
  const local=request('http://app.localhost:2000/api/world');
  const external=request('https://example.invalid/asset');
  tracker.start(local);tracker.start(external);
@@ -102,4 +102,48 @@ test('network baseline waits for local requests and reports transport failures, 
  assert.match(baseline,/assert\.deepEqual\(unexpected,\[\]/);
  assert.match(baseline,/assert\.equal\(response\?\.status\(\),200,route\)/);
  assert.doesNotMatch(baseline,/waitUntil:\s*["']networkidle["']/);
+});
+
+test('network tracker accepts only explicitly marked empty unavailable Worker responses',async()=>{
+ const {createLocalNetworkTracker}=await import('../tools/ci-local-network-tracker.mjs');
+ const origin='http://app.localhost:2000';let now=0;
+ const t=createLocalNetworkTracker(origin,()=>now);
+ const request=(path,error)=>({url:()=>origin+path,method:()=> 'GET',resourceType:()=> 'fetch',failure:()=>({errorText:error})});
+ const headers={'content-length':'0','x-fc-dev-worker-unavailable':'1'};
+ const world=request('/api/world','net::ERR_ABORTED');
+ t.ready();t.start(world);t.response(world,404,headers);
+ now=500;assert.equal(t.settled(),true);
+ t.finish(world,true);
+ assert.equal(t.snapshot().cancelledEmpty.length,1);assert.deepEqual(t.snapshot().transportFailures,[]);
+ for(const [path,status,h] of [['/api/world',404,{'content-length':'0'}],['/api/world',500,headers],['/api/world?unexpected=1',404,headers],['/api/other',404,headers],['/api/world',404,{...headers,'content-length':'1'}]]){
+  const r=request(path,'net::ERR_ABORTED');t.start(r);t.response(r,status,h);
+  assert.equal(t.snapshot().pending.length,1);t.finish(r,true);
+ }
+ assert.equal(t.snapshot().transportFailures.length,5);
+ const r=request('/api/account/permissions','net::ERR_CONNECTION_RESET');
+ t.start(r);t.response(r,404,headers);t.finish(r,true);
+ assert.equal(t.snapshot().transportFailures.length,6);
+});
+
+test('static app preview returns marked empty 404s only for absent Worker probes',async()=>{
+ const {createPreviewServer}=await import('../tools/dev-standings-preview.mjs');
+ const {request}=await import('node:http');
+ const {once}=await import('node:events');
+ assert.ok(!process.env.FC_ADMIN_API_TARGET,'test requires standalone preview');
+ const server=createPreviewServer({subdomains:true});server.listen(0,'127.0.0.1');await once(server,'listening');
+ const get=(path,host='app.localhost:2000',method='GET')=>new Promise((resolve,reject)=>{
+  const req=request({host:'127.0.0.1',port:server.address().port,path,method,headers:{host}},res=>{
+   let body='';res.on('data',chunk=>body+=chunk);res.on('end',()=>resolve({status:res.statusCode,headers:res.headers,body}));
+  });req.on('error',reject);req.end();
+ });
+ try{
+  for(const path of ['/api/world','/api/account/permissions','/api/admin/session']){
+   const res=await get(path);assert.equal(res.status,404);assert.equal(res.headers['content-length'],'0');
+   assert.equal(res.headers['x-fc-dev-worker-unavailable'],'1');assert.equal(res.body,'');
+  }
+  for(const [path,host,method] of [['/api/unknown'],['/api/world?unexpected=1'],['/api/world','localhost:2000'],['/api/world','app.localhost:2000','POST']]){
+   const res=await get(path,host,method);assert.equal(res.headers['x-fc-dev-worker-unavailable'],undefined);
+   assert.equal(res.status,method==='POST'?405:404);
+  }
+ }finally{await new Promise(resolve=>server.close(resolve))}
 });

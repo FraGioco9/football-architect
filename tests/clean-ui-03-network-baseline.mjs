@@ -19,7 +19,11 @@ try{
    page.on("request",r=>tracker.start(r));
    page.on("requestfinished",r=>tracker.finish(r));
    page.on("requestfailed",r=>tracker.finish(r,true));
-   page.on("response",r=>{if(new URL(r.url()).origin===origin)responses.push({url:r.url(),status:r.status(),type:r.request().resourceType()})});
+   page.on("response",r=>{if(new URL(r.url()).origin===origin){
+    const headers=r.headers();
+    tracker.response(r.request(),r.status(),headers);
+    responses.push({url:r.url(),status:r.status(),type:r.request().resourceType(),method:r.request().method(),workerUnavailable:headers["x-fc-dev-worker-unavailable"]==="1"&&headers["content-length"]==="0"});
+   }});
    const deadline=performance.now()+30000;
    try{
     const response=await page.goto(origin+route,{waitUntil:"domcontentloaded",timeout:30000});
@@ -36,7 +40,7 @@ try{
    const timings=await page.evaluate(()=>performance.getEntriesByType("resource").map(e=>({name:e.name,initiatorType:e.initiatorType,transferSize:e.transferSize,encodedBodySize:e.encodedBodySize,decodedBodySize:e.decodedBodySize,duration:e.duration})));
    const resources=timings.filter(x=>x.name.startsWith(origin+"/"));
    const unknownTransfer=resources.filter(x=>x.transferSize===0&&x.decodedBodySize>0).length;
-   results.push({route,requests:responses.length,failed:responses.filter(x=>x.status>=400),timedResources:resources.length,transferBytes:resources.reduce((n,x)=>n+x.transferSize,0),decodedBytes:resources.reduce((n,x)=>n+x.decodedBodySize,0),unknownTransfer,resources});
+   results.push({route,requests:responses.length,failed:responses.filter(x=>x.status>=400),timedResources:resources.length,transferBytes:resources.reduce((n,x)=>n+x.transferSize,0),decodedBytes:resources.reduce((n,x)=>n+x.decodedBodySize,0),unknownTransfer,resources,emptyUnavailable:tracker.snapshot().emptyUnavailable,cancelledEmpty:tracker.snapshot().cancelledEmpty});
    }catch(error){
     incompleteRoute={route,error:String(error),...tracker.snapshot(),responses};
     console.error("Network baseline incomplete:",JSON.stringify(incompleteRoute));
@@ -50,18 +54,21 @@ try{
   writeFileSync("int24-browser-artifacts/clean-ui-03-network-baseline.json",JSON.stringify({measurement:"Chromium loopback DEV, cold context per route; DOM ready + 500ms same-origin request quiet window; transferSize may be 0 due to browser timing restrictions/cache",results,incompleteRoute},null,2));
  }
 }
-// The standalone loopback preview has no account/Admin Worker attached.
-// One unavailable account-permissions read is expected for Admin navigation;
-// only the dedicated Admin page may additionally probe its Admin session.
-// Every static resource and all other HTTP failures remain strict.
+// The standalone loopback preview has no Worker attached. Only explicitly
+// marked zero-body 404s for the known GET probes are expected; all other HTTP
+// and transport errors remain strict. World and permissions are bounded to one
+// probe per cold document, with Admin session allowed only on /admin.
 for(const x of results){
- const unavailablePermissions=x.failed.filter(r=>r.url===origin+"/api/account/permissions"&&r.status===404&&r.type==="fetch");
- const unavailableAdminSession=x.failed.filter(r=>x.route==="/admin"&&r.url===origin+"/api/admin/session"&&r.status===404&&r.type==="fetch");
+ const unavailable=(r,path)=>r.url===origin+path&&r.status===404&&r.type==="fetch"&&r.method==="GET"&&r.workerUnavailable;
+ const unavailableWorld=x.failed.filter(r=>unavailable(r,"/api/world"));
+ const unavailablePermissions=x.failed.filter(r=>unavailable(r,"/api/account/permissions"));
+ const unavailableAdminSession=x.failed.filter(r=>x.route==="/admin"&&unavailable(r,"/api/admin/session"));
+ assert.ok(unavailableWorld.length<=1,"unexpected repeated world probe "+x.route);
  assert.ok(unavailablePermissions.length<=1,"unexpected repeated permission probe "+x.route);
  assert.ok(unavailableAdminSession.length<=1,"unexpected repeated Admin session probe "+x.route);
- const unavailableAuth=[...unavailablePermissions,...unavailableAdminSession];
+ const unavailableAuth=[...unavailableWorld,...unavailablePermissions,...unavailableAdminSession];
  const unexpected=x.failed.filter(r=>!unavailableAuth.includes(r));
  assert.deepEqual(unexpected,[],x.route);
  assert.ok(x.requests>=1,x.route);
- console.log(`${x.route}: ${x.requests} responses, ${x.transferBytes} transfer bytes, ${x.decodedBytes} decoded bytes, unknown transfer: ${x.unknownTransfer}, unavailable auth endpoints: ${unavailableAuth.length}`);
+ console.log(`${x.route}: ${x.requests} responses, ${x.transferBytes} transfer bytes, ${x.decodedBytes} decoded bytes, unknown transfer: ${x.unknownTransfer}, unavailable Worker endpoints: ${unavailableAuth.length}`);
 }
