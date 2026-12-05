@@ -2935,7 +2935,13 @@ export function createPlayerMovement(options={}){
     if(p.id===restartPlacement.takerId&&restartPlacement.kind==='throw-in')return Object.freeze({x:clamp(at.x,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:at.y-Math.sign(at.y)*0.85});
     if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady)&&(!openingPreparation||openingReady)){
      const destination=Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
-     return ['corner','goal-kick'].includes(restartPlacement.kind)?planNativeRestartTakerApproach(p,destination,players):destination;
+     // A staged opening taker returning from the opposing half can be
+     // trapped behind an actor already at its own base. Reuse the same
+     // collision-safe restart router while still remote from the ball.
+     // Preserve the established final shoe approach and all take gates.
+     const remoteOpeningReturn=openingPreparation&&p.x*dir>1&&Math.hypot(p.x-at.x,p.y-at.y)>2.2;
+     return remoteOpeningReturn||['corner','goal-kick'].includes(restartPlacement.kind)?
+      planNativeRestartTakerApproach(p,destination,players):destination;
     }
     // First align laterally at the original X, then traverse in separate
     // lanes, then restore the mirrored shape. No crossing traffic head-on.

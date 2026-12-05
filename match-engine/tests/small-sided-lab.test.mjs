@@ -3811,7 +3811,20 @@ test('ME02-A2 native opening placement and genuine kickoff close the live gate',
  }finally{session.dispose();}
 });
 
- // ME02-A2 P3: original opening and two periods in a single native world
+ test('ME02-A2 staged opening taker can route around the measured stationary opponent',()=>{
+ for(const sx of [-1,1])for(const sy of [-1,1]){
+  const taker={id:'home-10',x:sx*20.979843293074826,y:sy*(-0.0001388884508420325),blockedBy:'away-7'};
+  const blocker={id:'away-7',x:sx*19.999107059090115,y:sy*1.209002621550204e-7};
+  const destination={x:sx*0.1,y:0};
+  const target=planNativeRestartTakerApproach(taker,destination,[taker,blocker]);
+  assert.notDeepEqual(target,destination);
+  assert.ok(Math.hypot(target.x-blocker.x,target.y-blocker.y)>=1.0);
+  assert.ok(Math.abs(target.y)>0.5);
+  assert.deepEqual(planNativeRestartTakerApproach(taker,destination,[taker,{...blocker,y:sy*5}]),destination);
+ }
+});
+
+// ME02-A2 P3: original opening and two periods in a single native world
  // per replay. Never inject a goal, exit, contact or restart assignment.
 test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native restart observation',{timeout:240000},async()=>{
  const R=await initializeRapier(rapier),reports=[];
@@ -3821,8 +3834,8 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
   // Bounded exploratory probes: no mandated incidental goal/exit or
   // new physical input. The original fixture geometry remains unchanged.
   {side:'away',variantIndex:0,researchHalfTicks:1200,requireComplete:true,requireObservedCorner:true},
-  {side:'home',variantIndex:2,researchHalfTicks:1200,requireComplete:false}]){
-  const {requireComplete,requireObservedThrow=false,requireObservedCorner=false,...options}=config;
+  {side:'home',variantIndex:2,researchHalfTicks:1200,requireComplete:false,requireOpening:true}]){
+  const {requireComplete,requireObservedThrow=false,requireObservedCorner=false,requireOpening=false,...options}=config;
   const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   const b=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   let paused=0,opening=null,half=null,stop=null;
@@ -4029,9 +4042,14 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
    const report={...options,stop,opening,half,takes,boundaries,playedTicks:end.playedTicks,
     physicsTicks:end.tick,pausedTicks:paused,score:end.provisionalScore};
    reports.push(report);
-   process.stdout.write('ME02_A2_P5_LIFECYCLE '+JSON.stringify(report)+'\n');
+   process.stdout.write('ME02_A2_P6_LIFECYCLE '+JSON.stringify(report)+'\n');
    for(const sample of openingDiagnostics)
-    process.stdout.write('ME02_A2_P5_OPENING_PROBE '+JSON.stringify({side:options.side,variantIndex:options.variantIndex,...sample})+'\n');
+    process.stdout.write('ME02_A2_P6_OPENING_PROBE '+JSON.stringify({side:options.side,variantIndex:options.variantIndex,...sample})+'\n');
+   if(requireOpening){
+    assert.ok(opening,'measured staged obstruction must recover to genuine original opening take');
+    assert.equal(opening.playedTicks,0);assert.equal(opening.actor,'home-10');
+    assert.ok(opening.takeTick>1);
+   }
    if(requireComplete)assert.equal(stop,'full-time','bounded baseline must physically complete both periods');
    if(requireObservedCorner){
     const t=takes.find(t=>t.kind==='corner'&&t.team==='away'&&t.actor==='away-8');
@@ -4060,7 +4078,7 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
   }finally{a.dispose();b.dispose();}
  }
  const kinds=[...new Set(reports.flatMap(r=>[r.opening,r.half,...r.takes].filter(Boolean).map(t=>t.kind)))].sort();
- process.stdout.write('ME02_A2_P5_SUMMARY '+JSON.stringify({cases:reports.length,
+ process.stdout.write('ME02_A2_P6_SUMMARY '+JSON.stringify({cases:reports.length,
   completed:reports.filter(r=>r.stop==='full-time').length,observedKinds:kinds,
   missingKinds:['kickoff','throw-in','corner','goal-kick'].filter(k=>!kinds.includes(k)),
   postGoalKickoffs:reports.flatMap(r=>r.takes).filter(t=>t.kind==='kickoff').length,
