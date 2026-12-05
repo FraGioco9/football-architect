@@ -679,6 +679,158 @@ test('ME02-A1 boundary on the last first-half live tick retains original restart
   }finally{session.dispose();}
  }
 });
+// P7: observe the longer second half without manufacturing a final-tick
+// crossing. If a real ready boundary occurs, use its original ticket only.
+test('ME02-A1 P7 native second-half boundary observation and bounded terminal hold',{timeout:180000},async()=>{
+ const R=await initializeRapier(rapier),reports=[];
+ for(const side of ['home','away']){
+  const halfTicks=538,session=createNativeFullFieldSession(R,{side,variantIndex:3,researchHalfTicks:halfTicks});
+  const boundaries=[],takes=[];
+  let paused=0,stop=null,halfTake=null,terminalCrossing=null;
+  function gateHeld(f){
+   assert.throws(()=>session.step(),/paused pending authenticated restart|full-time/);
+   assert.throws(()=>session.placeSecondHalf(),/exact half-time/);
+   assert.equal(session.snapshot(),f);
+  }
+  function advancePlaced(placed,budget){
+   assert.equal(placed.phase,'dead-ball-placed-awaiting-native-take');
+   gateHeld(placed);
+   assert.throws(()=>session.placeRestart(),/verified ready boundary ticket/);
+   for(let n=1;n<=budget;n++){
+    const before=session.snapshot(),f=session.advanceRestart();paused++;
+    assert.equal(f.tick,before.tick+1);
+    assert.equal(f.playedTicks,placed.playedTicks);
+    assert.equal(f.clock.pausedPhysicsTicks,paused);
+    assert.equal(f.timeline.tick,f.tick);
+    assert.equal(f.officialMatchResult,null);
+    if(f.restartTake?.tick===f.tick){
+     const t=f.restartTake;
+     assert.equal(t.sameOriginalRapierWorld,true);
+     assert.equal(t.physicalImpulseApplied,true);
+     assert.equal(t.actorId,placed.physicalRestart.takerId);
+     assert.equal(t.team,placed.physicalRestart.assignedTeam);
+     assert.equal(t.type,placed.physicalRestart.kind);
+     if(t.type==='throw-in'){
+      assert.equal(t.nativeTwoHandSolverContact,true);
+      assert.equal(t.nativeGripReleased,true);
+     }else{
+      assert.equal(hasExclusiveNativeShoeStart(f.contactEvidence.foot,t.actorId),true);
+      assert.ok(f.contactEvidence.solver.pairs.some(q=>q.id===t.actorId&&q.beganThisTick&&q.collisionActive&&q.manifolds.some(m=>m.geometricContacts>0)));
+     }
+     assert.throws(()=>session.advanceRestart(),/Native restart requires/);
+     return f;
+    }
+    assert.equal(f.phase,'dead-ball-placed-awaiting-native-take');
+    assert.equal(f.timeline.nativeHalfAwaitingTake||f.timeline.nativeRestartAwaitingTake,true);
+   }
+   gateHeld(session.snapshot());
+   return null;
+  }
+  try{
+   for(let n=1;n<=halfTicks;n++){
+    const f=session.step();assert.equal(f.playedTicks,n);
+    if(n<halfTicks)assert.equal(f.phase,'first-half');
+   }
+   const first=session.snapshot(),e=first.referee.lastEvent;
+   assert.equal(first.phase,'dead-ball-awaiting-native-restart');
+   assert.equal(e.tick,halfTicks);
+   assert.equal(e.restart.type,'throw-in');
+   assert.equal(e.restart.ready,true);
+   gateHeld(first);
+   const firstTake=advancePlaced(session.placeRestart(),1800);
+   assert.ok(firstTake,'previously measured first-half throw must remain live');
+   assert.equal(firstTake.restartTake.sourceEventTick,e.tick);
+   assert.equal(firstTake.phase,'half-time-awaiting-native-restart');
+   const half=session.placeSecondHalf();
+   assert.equal(half.playedTicks,halfTicks);
+   assert.equal(half.attackPolarity,-1);
+   assert.equal(half.timeline.nativeHalfAwaitingTake,true);
+   halfTake=advancePlaced(half,3600);
+   if(!halfTake){stop='half-take-budget';}
+   else{
+    assert.equal(halfTake.phase,'second-half');
+    assert.equal(halfTake.restartTake.periodRestart,'second-half');
+    assert.equal(halfTake.directionSwitchVerified,true);
+    assert.equal(halfTake.timeline.nativeHalfTake.tick,halfTake.tick);
+    while(session.snapshot().playedTicks<2*halfTicks){
+     const before=session.snapshot(),f=session.step();
+     assert.equal(f.tick,before.tick+1);
+     assert.equal(f.playedTicks,before.playedTicks+1);
+     assert.equal(f.clock.pausedPhysicsTicks,paused);
+     assert.equal(f.timeline.tick,f.tick);
+     assert.equal(f.attackPolarity,-1);
+     assert.equal(f.officialMatchResult,null);
+     const event=f.referee.lastEvent?.tick===f.tick?f.referee.lastEvent:null;
+     if(event){
+      const cross=detectFirstFullyOutBallB05(before.ball.position,f.ball.position);
+      assert.ok(cross?.fullBallCrossed);
+      assert.equal(cross.edge,event.kind);
+      assert.equal(f.timeline.lastNativeBoundaryEvent,event);
+      assert.equal(f.timeline.outstandingDeadBall,true);
+      boundaries.push({tick:event.tick,playedTicks:f.playedTicks,kind:event.kind,restart:event.restart.type,team:event.restart.team,ready:event.restart.ready});
+     }
+     if(f.playedTicks===2*halfTicks){
+      assert.equal(f.phase,'full-time');
+      assert.equal(f.timeline.fullTimeVerified,true);
+      assert.equal(f.timeline.nativeFullTime.tick,f.tick);
+      assert.equal(f.timeline.nativeFullTime.playedTicks,f.playedTicks);
+      assert.equal(f.timeline.nativeFullTime.boundaryPendingAtPeriodEnd,!!event);
+      assert.equal(f.pendingRestart,null);
+      assert.equal(f.timeline.nativeRestartAwaitingTake,false);
+      assert.equal(f.timeline.nativeHalfAwaitingTake,false);
+      assert.equal(f.boundedTwoPeriodsVerified,true);
+      assert.equal(f.realFull90MinutesVerified,false);
+      if(event){
+       assert.equal(f.timeline.lastNativeBoundaryEvent,event);
+       assert.equal(f.timeline.outstandingDeadBall,true);
+       assert.ok(!f.timeline.matchEvents.some(x=>x.type==='restart-placement'&&x.tick===event.tick));
+       terminalCrossing=boundaries.at(-1);
+      }
+      gateHeld(f);
+      assert.throws(()=>session.placeRestart(),/verified ready boundary ticket/);
+      assert.throws(()=>session.advanceRestart(),/Native restart requires/);
+      assert.equal(session.snapshot(),f);
+      stop=event?'terminal-crossing':'terminal-no-crossing';
+      break;
+     }
+     if(!event){assert.equal(f.phase,'second-half');continue;}
+     assert.equal(f.phase,'dead-ball-awaiting-native-restart');
+     gateHeld(f);
+     if(!event.restart.ready){
+      assert.equal(event.lastVerifiedTouch,null);
+      assert.throws(()=>session.placeRestart(),/verified ready boundary ticket/);
+      assert.throws(()=>session.advanceRestart(),/Native restart requires/);
+      assert.equal(session.snapshot(),f);
+      stop='unresolved-owner';break;
+     }
+     const placed=session.placeRestart();
+     assert.equal(placed.physicalRestart.sourceEventTick,event.tick);
+     assert.equal(placed.playedTicks,f.playedTicks);
+     assert.equal(placed.tick,f.tick);
+     const taken=advancePlaced(placed,1800);
+     if(!taken){stop='take-budget';break;}
+     assert.equal(taken.restartTake.sourceEventTick,event.tick);
+     assert.equal(taken.timeline.lastPhysicalSetPiece,taken.restartTake);
+     assert.equal(taken.phase,'second-half');
+     takes.push({sourceEventTick:event.tick,takeTick:taken.tick,kind:taken.restartTake.type,team:taken.restartTake.team});
+    }
+   }
+   const end=session.snapshot();
+   assert.ok(stop);
+   assert.equal(end.tick-end.playedTicks,paused);
+   assert.ok(end.timeline.matchEvents.every((x,i,a)=>i===0||x.tick>=a[i-1].tick));
+   const report={side,stop,halfTicks,halfTakeTick:halfTake?.tick??null,playedTicks:end.playedTicks,physicsTicks:end.tick,pausedTicks:paused,boundaries,takes,terminalCrossing};
+   reports.push(report);
+   console.log('ME02_A1_P7_TERMINAL '+JSON.stringify(report));
+  }finally{session.dispose();}
+ }
+ assert.equal(reports.length,2);
+ console.log('ME02_A1_P7_SUMMARY '+JSON.stringify({cases:reports.length,
+  completed:reports.filter(r=>r.stop.startsWith('terminal-')).length,
+  finalTickCrossings:reports.filter(r=>r.stop==='terminal-crossing').length,
+  unresolved:reports.filter(r=>r.stop==='unresolved-owner').length,
+  blocked:reports.filter(r=>r.stop.endsWith('budget')).length}));
+});
 // #962 ME02-A1: fixed bounded observation, not a match-outcome oracle.
 // Reuse four baseline cases with verified first native takes; continue in
 // the SAME session after those takes. P3 measured V2 two-take chains and
