@@ -65,7 +65,8 @@
       if(state.fcHistoryLoading!==String(historyBusy))state.fcHistoryLoading=String(historyBusy);
       for(const view of ['standings','fixtures','postseason',...views]){
         const busy=view==='history'?historyBusy:loading||Boolean(local[view]);
-        panels.get(view)?.setAttribute('aria-busy',String(busy));
+        const panel=panels.get(view);
+        if(panel&&panel.getAttribute('aria-busy')!==String(busy))panel.setAttribute('aria-busy',String(busy));
         if(views.includes(view))syncSkeleton(view,busy);
         if(view==='stats')panels.get(view)?.fcSyncStatsNavigation?.();
       }

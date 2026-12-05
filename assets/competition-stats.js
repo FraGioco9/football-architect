@@ -229,7 +229,14 @@
   const selectionAllowed=()=>!!stats&&panel.getAttribute('aria-busy')!=='true';
   function syncNavigation(){
    const enabled=selectionAllowed();
-   for(let i=0;i<navButtons.length;i++){const active=enabled&&views[i][0]===view;navButtons[i].disabled=!enabled;navButtons[i].setAttribute('aria-pressed',String(active));navButtons[i].tabIndex=active?0:-1;}
+   for(let i=0;i<navButtons.length;i++){
+    const button=navButtons[i],active=enabled&&views[i][0]===view,pressed=String(active),tabIndex=active?0:-1;
+    // The loading controller observes aria-pressed. Never write an identical
+    // value: even a same-value setAttribute queues another mutation record.
+    if(button.disabled!==!enabled)button.disabled=!enabled;
+    if(button.getAttribute('aria-pressed')!==pressed)button.setAttribute('aria-pressed',pressed);
+    if(button.tabIndex!==tabIndex)button.tabIndex=tabIndex;
+   }
   }
   panel.fcSyncStatsNavigation=syncNavigation;
   let previousPresentation=null;

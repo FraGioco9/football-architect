@@ -37,7 +37,7 @@ export function bootstrapClubFirstPaint(rosterLabels,rosterTabs,menuMarkup,statK
  if(records){
   records.hidden=view!=='records';
   records.setAttribute('aria-hidden',String(view!=='records'));
-  const scope=['verified','all-time'].includes(params.get('scope'))?'verified':'season';
+  const scope='season';
   records.dataset.recordPeriod=scope;
   for(const node of records.querySelectorAll('[data-record-label]')){
    const key=node.dataset.recordLabel;

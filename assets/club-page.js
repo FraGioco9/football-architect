@@ -38,6 +38,8 @@
  // The order is derived exclusively from validated projection data, not DOM
  // links, labels, or a remembered rank from a previously visible table.
  let rosterOrder=null;
+  // Records is a local presentation choice, not a URL route or history entry.
+  let recordPeriod='season';
  const retainedRosterOrder=()=>rosterOrder;
  let selected=initial,competitionSnapshot={source:'loading'},historySnapshot={source:'loading'},rosterSnapshot={source:'loading'};
  let refreshClubHistory=()=>{},refreshClubOverview=()=>{},refreshClubRoster=()=>{},fixturesController=null;
@@ -69,7 +71,7 @@
    if(['overview','history'].includes(selected.view)){params.delete('season');params.delete('matchday');}
    if(selected.view==='records'){
     params.delete('matchday');params.delete('competition');
-    if(!['season','verified','all-time'].includes(params.get('scope')))params.delete('scope');
+    params.delete('scope');
    }
    const query=params.size?'?'+params:'';
    if(query!==location.search)history.replaceState(null,'',location.pathname+query+location.hash);
@@ -329,7 +331,7 @@
    const panel=host.querySelector('.club-identity');if(!panel)return;
    const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason(),recordPeriod);
    const replacement=staging.content.querySelector('.club-identity');if(!replacement)return;
    panel.replaceWith(replacement);
    bindDescription(replacement);
@@ -390,7 +392,7 @@
    // must never start another image load while staging a local tab.
    const template=document.createElement('template');
    template.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason(),recordPeriod);
    const staging=template.content;
    const stagedHeader=staging.querySelector('.club-header'),stagedTabs=staging.querySelector('.club-tabs');
    let header=host.querySelector(':scope > .club-header'),tabs=previousTabs;
@@ -536,7 +538,7 @@
    const focused=panel.contains(document.activeElement),href=focused?document.activeElement.getAttribute('href'):null;
    const staging=document.createElement('template');
    staging.innerHTML=model.render(manifest,selected,language(),location.search,competitionSnapshot,competitionSeason(),historySnapshot,rosterSnapshot,
-    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason());
+    competitionSnapshot?.source==='dev'&&Number.isSafeInteger(competitionSnapshot.season)?competitionSnapshot.season:currentWorldSeason(),retainedRosterOrder(),profileState,rosterPreseason(),recordPeriod);
    const replacement=staging.content.querySelector('.club-competition');
    if(!replacement)return;
    for(const link of replacement.querySelectorAll('a'))if(window.fcAppHref)link.href=window.fcAppHref(link.getAttribute('href'));
@@ -574,8 +576,7 @@
    if(selected.view!=='records')return;
    const trigger=event.target.closest?.('[data-club-record-detail]');
    if(trigger){
-    const scope=host.querySelector('[data-record-scope][aria-pressed="true"]').dataset.recordScope;
-    const record=window.fcClubRecords.select(historySnapshot.seasons,scope).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
+    const record=window.fcClubRecords.select(historySnapshot.seasons,recordPeriod).players.find(p=>p.key===trigger.dataset.clubRecordDetail);
     if(record){
      window.fcHistoryPlayerUI.openPlayers({value:record.value,holders:window.fcClubRecords.playerHolders(record.sources,clubKey)},trigger,{
        showClub:false,seasonHref:(id,season)=>'/players/'+id+'?view=stats#player-stats-season-'+season
@@ -585,12 +586,8 @@
    }
    const button=event.target.closest?.('[data-record-scope]');
    if(!button||button.disabled||event.defaultPrevented||button.getAttribute('aria-pressed')==='true')return;
-   const url=new URL(location.href);
-   if(button.dataset.recordScope==='verified')url.searchParams.set('scope','all-time');
-   else url.searchParams.delete('scope');
-   url.searchParams.delete('season');
-   history.pushState(null,'',url);
-   paint(true);
+   recordPeriod=button.dataset.recordScope==='verified'?'verified':'season';
+    paint(true);
    host.querySelector('[data-record-scope][aria-pressed="true"]')?.focus({preventScroll:true});
   });
   // Reuse the loaded club snapshot for category switches without another request.

@@ -85,9 +85,9 @@
   }
   return [...holders.values()];
  }
- function render({selected,historySnapshot,language='en',search='',ordinal,index}){
+ function render({selected,historySnapshot,language='en',recordPeriod='season',ordinal,index}){
   const w=words[language]||words.en,clubKey=selected.countryId+'-'+selected.clubId;
-  const params=new URLSearchParams(search),scope=['verified','all-time'].includes(params.get('scope'))?'verified':'season';
+  const scope=recordPeriod==='verified'?'verified':'season';
   const valid=historySnapshot?.source==='authoritative'&&historySnapshot.clubKey===clubKey&&
    ['complete','empty'].includes(historySnapshot.coverage)&&Array.isArray(historySnapshot.seasons)&&
    Number.isInteger(historySnapshot.world?.seasonNumber)&&historySnapshot.world.seasonNumber<=2;
