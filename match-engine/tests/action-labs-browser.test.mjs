@@ -197,9 +197,9 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.equal(visiblePace.label,'Carry · Change pace');
   assert.deepEqual(visiblePace.metrics,['Player speed','Ball speed','Ball gap / peak','Requested pace','Accepted pace','Peak acceleration','Peak braking','Effective touches']);
   assert.deepEqual(visiblePace.stages.map(x=>x.values[3]),['Control','Moderate','Sprint','Moderate','Control','Control']);
-  assert.match(visiblePace.complete.tick,/Tick 900\\b/);assert.deepEqual(visiblePace.complete,visiblePace.held);
+  assert.match(visiblePace.complete.tick,/Tick 900\b/);assert.deepEqual(visiblePace.complete,visiblePace.held);
   assert.deepEqual(visiblePace.initial,visiblePace.reset);assert.deepEqual(visiblePace.stages[0],visiblePace.replay);
-  process.stdout.write('ME_985_VISIBLE_PACE '+JSON.stringify(visiblePace)+'\\n');
+  process.stdout.write('ME_985_VISIBLE_PACE '+JSON.stringify(visiblePace)+'\n');
   const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    select('action:carry-solo:brake');
