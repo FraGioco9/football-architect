@@ -19,7 +19,7 @@ afterEach(()=>{vi.restoreAllMocks();config.EMAIL.send.mockReset();config.EMAIL.s
 it('uses the configured Cloudflare Preview binding through real registration, one-time verification and password recovery',async()=>{
  const links:string[]=[];
  const transport=vi.spyOn(globalThis,'fetch').mockRejectedValue(Error('no_external_calls'));
- config.EMAIL.send.mockImplementation(async message=>{
+ config.EMAIL.send.mockImplementation(async (message:{to:string;from:string;subject:string;text:string;html:string})=>{
   expect(message.from).toBe('notifications@footballconductor.com');expect(message.to).toBe('tester@example.invalid');
   links.push(message.text.match(/https:\/\/[^\s]+/)![0]);
   return {messageId:'synthetic'};
