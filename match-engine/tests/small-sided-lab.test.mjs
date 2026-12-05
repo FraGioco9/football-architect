@@ -681,9 +681,9 @@ test('ME02-A1 boundary on the last first-half live tick retains original restart
 });
 // #962 ME02-A1: fixed bounded observation, not a match-outcome oracle.
 // Reuse four baseline cases with verified first native takes; continue in
-// the SAME session after those takes. P3 measured two complete V2 chains;
-// retain those positive gates. V3 unresolved ownership remains diagnostic,
-// never a required failure or certified liveness.
+// the SAME session after those takes. P3 measured V2 two-take chains and
+// P5 measured V3 two-take chains with genuine same-actor touch recovery.
+// Preserve those measured positive fixtures, not arbitrary future exits.
 test('ME02-A1 consecutive native restart observation keeps clocks and ticket provenance',{timeout:180000},async()=>{
  const R=await initializeRapier(rapier);
  const reports=[];
@@ -723,6 +723,31 @@ test('ME02-A1 consecutive native restart observation keeps clocks and ticket pro
     assert.equal(crossing.edge,event.kind);
     assert.equal(f.timeline.lastNativeBoundaryEvent,event);
     assert.equal(f.timeline.outstandingDeadBall,true);
+    if(variantIndex===3&&chain.length===1){
+     const verified=event.lastVerifiedTouch;
+     assert.ok(verified?.nativeSameActorMultiSurfaceContact,'P5 recovered native identity required: '+side);
+     assert.deepEqual(verified.nativeContactSurfaces,['aerial-chest','lower-leg']);
+     assert.deepEqual(verified.nativeContactStarts,['aerial-chest']);
+     assert.equal(verified.nativeExclusiveShoeStart,undefined);
+     assert.equal(verified.nativeAerialControlContact,undefined);
+     const source=touchTransitions.find(t=>t.tick===verified.tick&&t.current===verified);
+     assert.ok(source,'boundary must retain original verified native source');
+     assert.ok(source.tick>chain[0].takeTick&&source.tick<event.tick);
+     assert.deepEqual(source.bodyActive,[verified.playerId]);
+     assert.ok(source.aerial.some(a=>a.actorId===verified.playerId&&a.surface==='chest'&&a.contact&&a.contactStarted));
+     assert.equal(source.footActive.length,0);
+     assert.ok(source.keepers.every(k=>!k.contact&&!k.contactStarted&&!k.held));
+     const contested=touchTransitions.filter(t=>t.tick>chain[0].takeTick&&t.tick<source.tick&&
+      new Set(t.aerial.filter(a=>a.contactStarted).map(a=>a.actorId.split('-')[0])).size>1);
+     assert.ok(contested.length>0,'measured opposing starts must precede recovery');
+     assert.ok(contested.every(t=>t.current===null),'opposing actors must never receive arbitrary attribution');
+     assert.equal(verified.team,'away');
+     assert.equal(event.restart.type,'throw-in');
+     assert.equal(event.restart.team,'home');
+     assert.equal(event.restart.ready,true);
+     console.log('ME02_A1_P6_RECOVERY '+JSON.stringify({side,conflictTicks:contested.map(t=>t.tick),
+      sourceTick:source.tick,playerId:verified.playerId,team:verified.team,eventTick:event.tick,assignedTeam:event.restart.team}));
+    }
     assert.throws(()=>session.step(),/paused pending authenticated restart/);
     assert.throws(()=>session.placeSecondHalf(),/exact half-time/);
     assert.equal(session.snapshot(),f);
@@ -811,11 +836,12 @@ test('ME02-A1 consecutive native restart observation keeps clocks and ticket pro
   }finally{session.dispose();}
  }
  assert.equal(reports.length,4);
- // Observed positive P3 chains, not an invented incidental goal or a
- // requirement that V3 remain unresolved. Preserve both native takes.
- for(const r of reports.filter(r=>r.variantIndex===2)){
-  assert.equal(r.stop,'two-native-takes','V2 consecutive physical takes must remain live: '+r.side);
-  assert.deepEqual(r.chain.map(c=>c.kind),['goal-kick','corner']);
+ // Preserve all four measured P3/P5 native positive chains.
+ for(const r of reports){
+  assert.equal(r.stop,'two-native-takes','consecutive physical takes must remain live: '+r.side+' V'+r.variantIndex);
+  assert.equal(r.blocked,null);
+  assert.deepEqual(r.chain.map(c=>c.kind),r.variantIndex===2?['goal-kick','corner']:['throw-in','throw-in']);
+  if(r.variantIndex===3)assert.deepEqual(r.chain.map(c=>c.team),[r.side,'home']);
   assert.ok(r.chain[0].takeTick<r.chain[1].eventTick);
   assert.equal(r.pausedTicks,r.chain.reduce((n,c)=>n+c.approachTicks,0));
  }
@@ -892,7 +918,12 @@ test('UME-06D3 bounded native two halves with authentic second-half kickoff and 
    assert.equal(end.officialMatchResult,null);
    assert.throws(()=>session.step(),/full-time/);
    assert.throws(()=>session.advanceRestart(),/Native restart requires/);
+   assert.throws(()=>session.placeRestart(),/verified ready boundary ticket/);
+   assert.throws(()=>session.placeSecondHalf(),/exact half-time/);
    assert.equal(session.snapshot(),end);
+   assert.equal(end.pendingRestart,null);
+   assert.equal(end.timeline.nativeRestartAwaitingTake,false);
+   assert.equal(end.timeline.nativeHalfAwaitingTake,false);
    process.stdout.write('ME_628_UME06_TWO_PERIODS '+JSON.stringify({side,playedTicks:end.playedTicks,physicsTicks:end.tick,
     pausedTicks:end.tick-end.playedTicks,halfTakeTick:taken.tick,score:end.provisionalScore})+'\n');
   }finally{session.dispose();}
