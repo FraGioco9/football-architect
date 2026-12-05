@@ -130,7 +130,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    const stored=await durableFacts();durable.injectFailure(true);
    try{await reject(()=>session.accept(preview));}finally{durable.injectFailure(false);}
    expect(await durableFacts()).toEqual(stored);expect(session.current()).toEqual(prior);
-   if(reconciler){const intent=reconciler.pending(),records=trust!.read();expect(intent?.tip.digest).toBe(preview.digest);await reject(()=>reconciler.reconcile());expect(reconciler.pending()).toEqual(intent);expect(trust!.read()).toEqual(records);}
+   if(reconciler){const intent=reconciler.pending(),records=trust!.read();expect(intent?.tip.digest).toBe(preview.digest);await reject(()=>reconciler.reconcile());await reject(()=>reconciler.abandon(preview.digest));expect(reconciler.pending()).toEqual(intent);expect(trust!.read()).toEqual(records);}
   }
   const beforeAccept=checkpointProfile.snapshot();
   const accepted=await session.accept(preview);expect(accepted.digest).toBe(preview.digest);
@@ -182,7 +182,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
       await reject(()=>trust.advance('f'.repeat(64),nextTip,accepted.checkpoint.previousDigest));
       let signed;
       if(reconciler){
-       const intent=reconciler.pending();expect(intent?.tip).toEqual(nextTip);
+       const intent=reconciler.pending();expect(intent?.tip).toEqual(nextTip);await reject(()=>reconciler.abandon(nextTip.digest));expect(reconciler.pending()).toEqual(intent);
        // Failed publication and lost response are modeled by a fresh
        // recovery invocation using only the independently retained intent.
        // Corrupt the pending target's stored proof and reject before signing.
@@ -835,7 +835,26 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent2);await reject(()=>planV3(next,4));await reject(()=>db.batch(nextPlan.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent2);
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy renewal fault'); END"),...nextPlan.statements]));
   await db.batch(nextPlan.statements);await reject(()=>db.batch(nextRace.statements));
-  if(checkpoints&&staleCheckpoint){const session=checkpoints,prior=session.current();await reject(()=>session.accept(staleCheckpoint));expect(session.current()).toEqual(prior);await checkpointAt({...day2,watermark:5});}
+  if(checkpoints&&staleCheckpoint){
+   const session=checkpoints,prior=session.current();await reject(()=>session.accept(staleCheckpoint));expect(session.current()).toEqual(prior);
+   if(reconciler){
+    const stale=reconciler.pending();expect(stale?.tip.digest).toBe(staleCheckpoint.digest);
+    const stored=await durableFacts(),records=trust!.read();
+    await reject(()=>reconciler.reconcile());
+    await reject(()=>reconciler.abandon('f'.repeat(64)));
+    // A genuinely new reservation is not allowed until explicit fenced
+    // abandonment of the stale, never-committed candidate.
+    const replacement=await session.prepare({...day2,watermark:5});
+    await reject(()=>session.accept(replacement));expect(reconciler.pending()).toEqual(stale);
+    expect(await reconciler.abandon(staleCheckpoint.digest)).toEqual(stale);expect(reconciler.pending()).toBeNull();
+    expect(await rows('SELECT * FROM review_cp_abandoned WHERE generation=? ORDER BY sequence,digest',gen)).toEqual([{generation:gen,sequence:staleCheckpoint.checkpoint.sequence,digest:staleCheckpoint.digest}]);
+    await reject(()=>session.accept(staleCheckpoint));expect(reconciler.pending()).toBeNull();
+    await reject(()=>run('DELETE FROM review_cp_abandoned WHERE generation=?',gen));
+    expect(await durableFacts()).toEqual(stored);expect(trust!.read()).toEqual(records);
+    console.log('PC_F1_CHECKPOINT_ABANDON '+JSON.stringify({sequence:staleCheckpoint.checkpoint.sequence,watermark:4,replacementWatermark:5,stale:'fenced',registry:'unchanged'}));
+   }
+   await checkpointAt({...day2,watermark:5});
+  }
   const pending=await review(db,baseline.manifest,{...day2,watermark:5},[1,2]);await db.batch(pending.guards);
   expect(pending.players[0].current?.id).toBe(old+1);expect(pending.players[0].current?.end).toEqual({tick:2,order:0});expect(pending.players[0].future?.id).toBe(old+2);expect(pending.players[0].episodeId).toBe(old);
   const close:StructuralRequest={generation:gen,playerId:1,operationKey:'genealogy-close-hold',consentDigest:h,action:{kind:'mutual_release'}};

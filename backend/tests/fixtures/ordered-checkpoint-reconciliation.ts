@@ -3,6 +3,8 @@
  * No external durability, production signing authority or distributed
  * atomicity. A lost reservation or changed scope fails closed. */
 import type {Database} from '../../src/database.ts';
+import {abortUnless} from '../../src/atomic-guard.ts';
+import type {CheckpointScope} from '../../src/ordered-checkpoint-protocol.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import type {BaselineManifest} from '../../src/ordered-epoch-baseline.ts';
 import {prepareOrderedHistoryContext} from '../../src/ordered-history-review.ts';
@@ -12,7 +14,7 @@ import type {ReviewCheckpointPublisher,ReviewCheckpointPublication} from '../../
 import {recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
 import type {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
 type Registry=Awaited<ReturnType<typeof createReviewTrustRegistry>>;
-type Intent=Readonly<{tip:ReviewTrustTip;previousCheckpointDigest:string;expectedRecordDigest:string}>;
+type Intent=Readonly<{tip:ReviewTrustTip;previousCheckpointDigest:string;expectedRecordDigest:string;scope:CheckpointScope}>;
 const invalid=():never=>{throw Error('ordered_checkpoint_reconciliation_invalid')};
 export function createReviewReconciler(db:Database,manifestInput:BaselineManifest,registry:Registry,basePublish:ReviewCheckpointPublisher){
  const manifest=structuredClone(manifestInput);
@@ -25,12 +27,15 @@ export function createReviewReconciler(db:Database,manifestInput:BaselineManifes
    const baselineDigest=await canonicalHash(manifest),expectedRecordDigest=prior?await canonicalHash(prior):baselineDigest;
    const tip:ReviewTrustTip={generation:c.epoch.generation,sequence:c.sequence,digest:candidate.artifact.digest,anchorDigest:candidate.anchorDigest};
    if(tip.generation!==manifest.source.generation||c.epoch.baselineDigest!==baselineDigest||tip.sequence!==records.length+1||c.previousDigest!==(prior?.body.tip.digest??baselineDigest)||await canonicalHash(c)!==tip.digest)return invalid();
-   const intent:Intent={tip,previousCheckpointDigest:c.previousDigest,expectedRecordDigest};
+   const intent:Intent={tip,previousCheckpointDigest:c.previousDigest,expectedRecordDigest,scope:{...c.scope}};
+   if(await db.prepare('SELECT 1 FROM review_cp_abandoned WHERE generation=? AND sequence=? AND digest=?').bind(tip.generation,tip.sequence,tip.digest).first())return invalid();
    if(pending&&await canonicalHash(pending)!==await canonicalHash(intent))return invalid();
    const statements=await basePublish(d,candidate);
    // Reserve only inside trusted producer's publication seam, BEFORE its
    // guard+write batch. This is not a completion receipt or authorization.
-   pending=intent;return statements;
+   pending=intent;
+   // An abandonment tombstone fences delayed prepared publication batches.
+   return [abortUnless(d,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM review_cp_abandoned WHERE generation=? AND sequence=? AND digest=?)',[tip.generation,tip.sequence,tip.digest]),...statements];
   }finally{busy=false;}
  };
  const reconcile=async()=>{
@@ -79,5 +84,31 @@ export function createReviewReconciler(db:Database,manifestInput:BaselineManifes
    pending=null;return result;
   }finally{busy=false;}
  };
- return {publish,reconcile,pending:()=>pending?structuredClone(pending):null};
+ // Explicitly abandon ONLY a rolled-back reservation superseded by a
+ // monotonic sporting scope advance. No committed head/row may be removed.
+ // The tombstone and absence/head predicates share one atomic D1 batch.
+ // The test coordinator is the sole registry writer; real fencing and
+ // durable external intent storage remain a separate production contract.
+ const abandon=async(expectedDigest:string)=>{
+  if(busy||!pending||pending.tip.digest!==expectedDigest)return invalid();
+  busy=true;
+  try{
+   const intent=structuredClone(pending),{tip,scope}=intent,g=tip.generation,n=tip.sequence;
+   const records=registry.read(),prior=records[records.length-1],history=prior?await registry.verifyCurrent(records):[];
+   if(intent.expectedRecordDigest!==(prior?await canonicalHash(prior):await canonicalHash(manifest))||n!==history.length+1||intent.previousCheckpointDigest!==(prior?.body.tip.digest??await canonicalHash(manifest)))return invalid();
+   if(prior)await recoverDurableCheckpoint(db,prior.body.tip,history);
+   const count='(SELECT COUNT(*) FROM player_contract_clock_operations WHERE generation=w.generation)';
+   const absent=['artifact','completion','proof'].map(t=>'NOT EXISTS(SELECT 1 FROM review_cp_'+t+' WHERE generation=? AND sequence>=?)').join(' AND ');
+   await db.batch([
+    prior?abortUnless(db,'SELECT 1 FROM review_cp_head WHERE generation=? AND sequence=? AND digest=? AND anchor_digest=?',[g,n-1,prior.body.tip.digest,prior.body.tip.anchorDigest]):abortUnless(db,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM review_cp_head WHERE generation=?)',[g]),
+    abortUnless(db,'SELECT 1 WHERE '+absent,[g,n,g,n,g,n]),
+    abortUnless(db,'SELECT 1 FROM world_state w WHERE w.id=1 AND w.generation=? AND w.revision>=? AND '+count+'>=? AND (w.revision>? OR '+count+'>?)',[g,scope.revision,scope.watermark,scope.revision,scope.watermark]),
+    db.prepare('INSERT INTO review_cp_abandoned(generation,sequence,digest) VALUES(?,?,?)').bind(g,n,tip.digest)
+   ]);
+   if(prior)await registry.verifyCurrent(records);
+   else if(registry.read().length!==0)return invalid();
+   pending=null;return structuredClone(intent);
+  }finally{busy=false;}
+ };
+ return {publish,reconcile,abandon,pending:()=>pending?structuredClone(pending):null};
 }
