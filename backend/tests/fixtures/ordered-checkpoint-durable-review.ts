@@ -77,8 +77,9 @@ type ProofRow={player_id:number;position:number;proof_json:string};
  * pinned epoch; verify all membership proofs and final exact SQL snapshots.
  * Earlier index anchors are checked against their proofs, but only the tip
  * anchor is externally authenticated. This does not certify old roots anew. */
-export async function recoverDurableCheckpoint(db:Database,tipInput:ReviewTrustTip):Promise<ReviewCheckpointRecovery>{
- const tip=structuredClone(tipInput),g=tip.generation;
+export async function recoverDurableCheckpoint(db:Database,tipInput:ReviewTrustTip,authenticatedHistory?:readonly ReviewTrustTip[]):Promise<ReviewCheckpointRecovery>{
+ const tip=structuredClone(tipInput),g=tip.generation,history=authenticatedHistory?structuredClone(authenticatedHistory):null;
+ if(history&&(history.length!==tip.sequence||await canonicalHash(history[history.length-1])!==await canonicalHash(tip)))return invalid();
  if(!Number.isSafeInteger(tip.sequence)||tip.sequence<1||tip.sequence>128)return invalid();
  const h=await db.prepare(headSql).bind(g).first<Head>();
  if(!h||h.sequence!==tip.sequence||h.digest!==tip.digest||h.anchor_digest!==tip.anchorDigest)return invalid();
@@ -91,6 +92,7 @@ export async function recoverDurableCheckpoint(db:Database,tipInput:ReviewTrustT
  let previous:Checkpoint|null=null,digest=epoch.baseline_digest,proofs:PlayerIndexProof[]=[];
  for(let i=0;i<chain.length;i++){
   const r=chain[i],c=JSON.parse(r.checkpoint_json) as Checkpoint;
+  if(history){const pin=history[i];if(pin.generation!==g||pin.sequence!==r.sequence||pin.digest!==r.digest||pin.anchorDigest!==r.anchor_digest)return invalid();}
   if(r.sequence!==i+1||c.sequence!==r.sequence||r.previous_digest!==digest||r.completed_digest!==r.digest||r.completed_anchor!==r.anchor_digest||await canonicalHash(c)!==r.digest)return invalid();
   const hs=JSON.parse(r.headers_json) as Header[],ss=JSON.parse(r.seals_json) as Seal[];
   const rebuilt=await buildOrderedCheckpoint(anchor,digest,previous,c.scope,hs,ss,c.roots);

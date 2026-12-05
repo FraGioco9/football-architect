@@ -17,8 +17,11 @@ import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/orde
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
+import {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
+import {buildOrderedPlayerIndex,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
+import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false,trustProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -81,6 +84,8 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const durable=durableProbe?await installDurableCheckpointReview(db):null;
  const durableFacts=()=>Promise.all(['artifact','proof','completion','head'].map(t=>rows('SELECT * FROM review_cp_'+t+' ORDER BY 1,2')));
  let trustTip:ReviewTrustTip|null=null;
+ const trust=trustProbe?await createReviewTrustRegistry(gen,baseline.digest):null;
+ const recoverTrusted=async()=>{if(!trust)throw Error('trust fixture disabled');const records=trust.read(),tips=await trust.verifyCurrent(records);const result=await recoverDurableCheckpoint(db,tips[tips.length-1],tips);await trust.verifyCurrent(records);return result;};
  let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
  const checkpointAt=async(s:typeof scope)=>{
   const session=checkpoints;
@@ -164,16 +169,57 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
      if(trustTip)await reject(()=>recoverDurableCheckpoint(db,trustTip!));
      await reject(()=>recoverDurableCheckpoint(db,{...nextTip,digest:'f'.repeat(64)}));
      await reject(()=>recoverDurableCheckpoint(db,{...nextTip,anchorDigest:'f'.repeat(64)}));
-     const recovered=await recoverDurableCheckpoint(db,nextTip);
+     if(trust){
+      // D1 is already committed, independent authority not yet advanced.
+      // No automatic promotion from SQL; the old registry tip must fail.
+      const previousRecords=trust.read();await reject(recoverTrusted);
+      const expected=previousRecords.length?await canonicalHash(previousRecords[previousRecords.length-1]):baseline.digest;
+      await reject(()=>trust.advance(expected,{...nextTip,sequence:n+1},accepted.checkpoint.previousDigest));
+      await reject(()=>trust.advance('f'.repeat(64),nextTip,accepted.checkpoint.previousDigest));
+      const signed=await trust.advance(expected,nextTip,accepted.checkpoint.previousDigest);
+      await reject(()=>trust.advance(expected,nextTip,accepted.checkpoint.previousDigest));
+      const records=trust.read();expect(records.length).toBe(n);expect(records[n-1]).toEqual(signed);
+      if(previousRecords.length)await reject(()=>trust.verifyCurrent(previousRecords));
+      const corrupt=structuredClone(records);corrupt[0]={...corrupt[0],signature:'f'.repeat(64)};
+      await reject(()=>trust.verifyCurrent(corrupt));
+      const altered=structuredClone(records);altered[0]={...altered[0],body:{...altered[0].body,tip:{...altered[0].body.tip,anchorDigest:'f'.repeat(64)}}};
+      await reject(()=>trust.verifyCurrent(altered));
+      expect((await trust.verifyCurrent(records)).length).toBe(n);
+     }
+     const recovered=trust?await recoverTrusted():await recoverDurableCheckpoint(db,nextTip);
      expect(recovered.artifact).toEqual(accepted);expect(recovered.headers.length).toBe(s.watermark);
      expect(recovered.proofs.length).toBe(2);
      // New producer instance, no retained prefix, statements or previous
      // session cache. Authority tip is external to the disposable SQL DB.
      const restarted=checkpointSession(checkpointProfile.db,baseline.manifest,'indexed-review',durable.publish);
-     await restarted.restore(()=>recoverDurableCheckpoint(db,nextTip));
+     await restarted.restore(trust?recoverTrusted:()=>recoverDurableCheckpoint(db,nextTip));
      expect(restarted.current()).toEqual(accepted);expect(restarted.currentIndex()).toEqual(index);
      for(const id of [1,2])expect(await restarted.verifyPlayer(id,restarted.playerProof(id))).toEqual(await session.verifyPlayer(id,session.playerProof(id)));
      await reject(()=>restarted.restore(()=>recoverDurableCheckpoint(db,nextTip)));
+     if(trust&&n===6){
+      // Replace an earlier index and all its proofs with a self-consistent
+      // alternative, keeping the current checkpoint and anchor unchanged.
+      const oldArtifact=await db.prepare('SELECT checkpoint_json,digest,anchor_digest FROM review_cp_artifact WHERE generation=? AND sequence=1').bind(gen).first<{checkpoint_json:string;digest:string;anchor_digest:string}>();
+      if(!oldArtifact)throw Error('missing historical checkpoint');
+      const oldProofs=(await db.prepare('SELECT player_id,proof_json FROM review_cp_proof WHERE generation=? AND sequence=1 ORDER BY player_id').bind(gen).all<{player_id:number;proof_json:string}>()).results;
+      const c=JSON.parse(oldArtifact.checkpoint_json) as Checkpoint;
+      const evidence=oldProofs.map(row=>(JSON.parse(row.proof_json) as PlayerIndexProof).evidence);
+      const alternative=await buildOrderedPlayerIndex(c,oldArtifact.digest,[{...evidence[0],careerStatus:evidence[0].careerStatus==='active'?'retired':'active'},...evidence.slice(1)]);
+      expect(alternative.anchorDigest).not.toBe(oldArtifact.anchor_digest);
+      const triggers=(await db.prepare("SELECT name,sql FROM sqlite_master WHERE name IN ('review_cp_artifact_no_update','review_cp_proof_no_update','review_cp_completion_no_update') ORDER BY name").all<{name:string;sql:string}>()).results;
+      expect(triggers.length).toBe(3);
+      const replaceIndex=async(anchorDigest:string,proofJson:(id:number)=>string)=>{
+       await db.batch([...triggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare('UPDATE review_cp_artifact SET anchor_digest=? WHERE generation=? AND sequence=1').bind(anchorDigest,gen),db.prepare('UPDATE review_cp_completion SET anchor_digest=? WHERE generation=? AND sequence=1').bind(anchorDigest,gen),...oldProofs.map(row=>db.prepare('UPDATE review_cp_proof SET proof_json=? WHERE generation=? AND sequence=1 AND player_id=?').bind(proofJson(row.player_id),gen,row.player_id)),...triggers.map(t=>db.prepare(t.sql))]);
+      };
+      await replaceIndex(alternative.anchorDigest,id=>JSON.stringify(alternative.proof(id)));
+      try{
+       expect((await recoverDurableCheckpoint(db,nextTip)).artifact).toEqual(accepted);
+       await reject(recoverTrusted);
+      }finally{await replaceIndex(oldArtifact.anchor_digest,id=>oldProofs.find(row=>row.player_id===id)!.proof_json);}
+      expect(await durableFacts()).toEqual(stored);
+      expect((await recoverTrusted()).artifact).toEqual(accepted);
+      console.log('PC_F1_CHECKPOINT_TRUST '+JSON.stringify({sequence:n,signedRecords:trust.read().length,oldAnchorForgery:'rejected',staleRegistry:'rejected',gap:'hold'}));
+     }
      trustTip=nextTip;
      console.log('PC_F1_CHECKPOINT_RECOVERY '+JSON.stringify({watermark:s.watermark,sequence:n,headers:recovered.headers.length,seals:recovered.seals.length,proofs:recovered.proofs.length}));
      // Replace only after replay/negative checks on original session.
