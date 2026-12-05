@@ -23,6 +23,7 @@ import {createNativeControlEvidenceGateM29}
 import {createRealBallReleaseAuditM30} from './real-ball-release-audit-m30.mjs';
 import {createBasicMatchRefereeB05,nativeRefereeKeeperEvidence} from './basic-match-referee-b05.mjs';
 import {createBasicMatchTimelineB06,basicMatchClockB06,B06_HALF_TICKS} from './basic-match-clock-score-b06.mjs';
+import {createClockState,advanceClock,recordPeriodEnd} from './period-clock-a3.mjs';
 import {createBasicReceiveDribbleObserverB04}
  from './basic-receive-dribble-b04.mjs';
 import {createRealOpponentBallContestAuditM31}
@@ -45,10 +46,22 @@ import {ACTION_LAB_SCENARIOS,SHOT_LAB_STARTS,CROSS_LAB_STARTS,SAVE_LAB_STARTS,DE
 // policy. Existing B05/B06 independently observe the original ball.
 // A dead ball or half-time closes the live gate until physical restart
 // support is authenticated; this adapter never fabricates a restart.
-export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,researchHalfTicks=B06_HALF_TICKS,nativeOpeningRequired=false}={}){
+export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,researchHalfTicks=B06_HALF_TICKS,nativeOpeningRequired=false,diagnosticPeriodClockPolicy=null}={}){
  if(!RAPIER||typeof RAPIER.World!=='function'||!Number.isSafeInteger(researchHalfTicks)||
     researchHalfTicks<120||researchHalfTicks>B06_HALF_TICKS||typeof nativeOpeningRequired!=='boolean')
   throw new TypeError('Native full-field session requires Rapier and bounded physical half');
+ // A3-P3a is an opt-in comparison clock, not the native phase authority.
+ if(diagnosticPeriodClockPolicy!==null&&(!nativeOpeningRequired||!diagnosticPeriodClockPolicy||
+    typeof diagnosticPeriodClockPolicy!=='object'||Array.isArray(diagnosticPeriodClockPolicy)||
+    Object.keys(diagnosticPeriodClockPolicy).some(k=>!['policyVersion','ordinaryAllowanceTicks'].includes(k))))
+  throw new TypeError('A3 diagnostic clock requires authenticated opening and explicit policy');
+ let comparisonClock=diagnosticPeriodClockPolicy===null?null:createClockState({
+  ...diagnosticPeriodClockPolicy,nominalPeriodTicks:[researchHalfTicks,researchHalfTicks]});
+ let comparisonBlocked=null;
+ function comparisonSnapshot(){
+  return Object.freeze({state:comparisonClock,blocked:comparisonBlocked,
+   diagnosticOnly:true,controlsNativePhases:false,lawfulWhistleVerified:false});
+ }
  const id='full-field-native',fixture=smallSidedSetup(id,side,INITIAL_PLAYERS,{variantIndex});
  const engine=createEngine(RAPIER,fixture.ball,{
   diagnosticSmallSidedSituation:id,diagnosticSmallSidedSide:side,diagnosticSmallSidedVariantIndex:variantIndex,
@@ -63,6 +76,54 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    researchNativeFundamentals:engine.nativeFundamentalsSnapshot()});
   const ledger=createBasicMatchTimelineB06({b06bRealHalftimePause:true,nativeHalfTicks:researchHalfTicks,nativeOpeningRequired});
   let disposed=false,phase=nativeOpeningRequired?'opening-awaiting-native-placement':'first-half',playedTicks=0,secondHalfStarted=false,latest;
+  function observeComparison(tick,timeline,evidence,restartTake){
+   if(!comparisonClock||comparisonBlocked||tick===0)return;
+   const prior=comparisonClock;
+   // Unknown native ownership or allowance stops this comparison only.
+   const block=(reason,eventTick=null)=>{
+    comparisonBlocked=Object.freeze({reason,sourcePhysicsTick:tick,eventTick});
+   };
+   let input;
+   if(prior.phase==='awaiting-period'){
+    if(restartTake){
+     const opening=prior.periodIndex===-1;
+     const expected=opening?'opening':'second-half';
+     const verified=opening?timeline.nativeOpeningTake:timeline.nativeHalfTake;
+     if(restartTake.periodRestart!==expected||verified!==restartTake)
+      throw new Error('A3 period start requires original accepted ledger take');
+     input={kind:'period-start',startSource:expected+':'+tick};
+    }else input={kind:'outside'};
+   }else if(playedTicks===latest.playedTicks+1){
+    const event=evidence.lastEvent?.tick===tick?evidence.lastEvent:null;
+    if(event){
+     if(timeline.lastNativeBoundaryEvent!==event)
+      throw new Error('A3 boundary requires accepted original B05/B06 event');
+     if(!event.restart.ready||!Object.hasOwn(prior.policy.ordinaryAllowanceTicks,event.restart.type)){
+      block('unclassified-native-boundary',event.tick);return;
+     }
+    }
+    input={kind:'live',boundaryKind:event?.restart.type??null};
+   }else{
+    const episode=prior.episode;
+    if(!episode||timeline.lastNativeBoundaryEvent?.tick!==episode.eventTick||
+       timeline.lastPhysicalRestart?.sourceEventTick!==episode.eventTick||
+       restartTake&&(timeline.lastPhysicalSetPiece!==restartTake||restartTake.sourceEventTick!==episode.eventTick))
+     throw new Error('A3 dead-ball interval requires original accepted placement/take identity');
+    input={kind:'dead-ball',episodeTick:episode.eventTick,take:restartTake!==null};
+   }
+   comparisonClock=advanceClock(prior,{tick,...input});
+   if(comparisonClock.totalLiveTicks!==playedTicks)
+    throw new Error('A3 comparison and original native live clocks disagree');
+   if(phase==='half-time-awaiting-native-restart'||phase==='full-time'){
+    // Legacy live-tick gates are unchanged. Only record their observed
+    // diagnostic endpoint if the comparison minimum is satisfied.
+    if(comparisonClock.minimumTargetTicks===null||
+       comparisonClock.periodSportingTicks<comparisonClock.minimumTargetTicks){
+     block('legacy-period-end-before-comparison-target');return;
+    }
+    comparisonClock=recordPeriodEnd(comparisonClock,{tick,decisionSource:'legacy-diagnostic-'+phase+':'+tick});
+   }
+  }
   function observe(physics,frame,restartTake=null){
    const placement=latest?.physicalRestart??null;
    const foot=engine.footContactSnapshot(),raw=engine.uniformAutonomousActionSnapshot();
@@ -88,7 +149,9 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     timeline=ledger.recordNativeFullTime({physicsTick:physics.tick,playedTicks});phase='full-time';
    }else if(timeline.outstandingDeadBall)phase='dead-ball-awaiting-native-restart';
    else if(playedTicks===researchHalfTicks&&!secondHalfStarted&&phase!=='dead-ball-placed-awaiting-native-take')phase='half-time-awaiting-native-restart';
+   observeComparison(physics.tick,timeline,evidence,restartTake);
    latest=Object.freeze({
+    ...(comparisonClock?{a3ClockComparison:comparisonSnapshot()}:{}),
     tick:physics.tick,ball:physics.ball,players:frame.players,starts:foot.started,action,
     contactEvidence:physics.tick>0?Object.freeze({foot,solver:engine.footContactSolverSnapshot()}):null,
     nativeCarryContactEvents:engine.nativeCarryContactEventsSnapshot(),

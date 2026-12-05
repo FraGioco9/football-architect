@@ -3828,6 +3828,9 @@ test('ME02-A2 native opening placement and genuine kickoff close the live gate',
  // per replay. Never inject a goal, exit, contact or restart assignment.
 test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native restart observation',{timeout:240000},async()=>{
  const R=await initializeRapier(rapier),reports=[];
+ const fixtureAllowances=Object.freeze({'throw-in':120,corner:180,'goal-kick':120,kickoff:120});
+ const diagnosticPeriodClockPolicy={policyVersion:'a3-comparison-test-only',ordinaryAllowanceTicks:fixtureAllowances};
+ assert.throws(()=>createNativeFullFieldSession(R,{diagnosticPeriodClockPolicy}),/requires authenticated opening/);
  for(const config of [{side:'home',variantIndex:0,researchHalfTicks:120,requireComplete:true},
   {side:'away',variantIndex:0,researchHalfTicks:120,requireComplete:true},
   {side:'home',variantIndex:0,researchHalfTicks:600,requireComplete:true,requireObservedThrow:true},
@@ -3836,7 +3839,7 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
   {side:'away',variantIndex:0,researchHalfTicks:1200,requireComplete:true,requireObservedCorner:true},
   {side:'home',variantIndex:2,researchHalfTicks:1200,requireComplete:true,requireOpening:true}]){
   const {requireComplete,requireObservedThrow=false,requireObservedCorner=false,requireOpening=false,...options}=config;
-  const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
+  const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true,diagnosticPeriodClockPolicy});
   const b=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   let paused=0,opening=null,half=null,stop=null;
   const takes=[],boundaries=[],openingDiagnostics=[];
@@ -3847,6 +3850,15 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
     'directionSwitchVerified','boundedTwoPeriodsVerified'])
     assert.deepEqual(x[field],y[field],'deterministic '+field+' at tick '+x.tick);
    assert.equal(x.clock.pausedPhysicsTicks,paused);
+   assert.equal(y.a3ClockComparison,undefined,'legacy replay must stay opt-out');
+   const comparison=x.a3ClockComparison,c=comparison.state;
+   assert.equal(comparison.blocked,null);
+   assert.equal(comparison.diagnosticOnly,true);
+   assert.equal(comparison.controlsNativePhases,false);
+   assert.equal(comparison.lawfulWhistleVerified,false);
+   assert.equal(c.physicalTick,x.tick);
+   assert.equal(c.totalLiveTicks,x.playedTicks);
+   assert.equal(c.officialMatchAuthority,false);
    assert.equal(x.timeline.tick,x.tick);
    assert.equal(x.matchAuthority,false);assert.equal(x.officialMatchResult,null);
    assert.equal(x.realFull90MinutesVerified,false);
@@ -3858,7 +3870,7 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
    assert.equal(x.tick,before.tick+dt);
    assert.equal(x.playedTicks,before.playedTicks+(method==='step'?1:0));
    if(method==='advanceRestart')paused++;
-   if(dt===0)assert.deepEqual(x.players,before.players,'no placement teleport');
+   if(dt===0){assert.deepEqual(x.players,before.players,'no placement teleport');assert.equal(x.a3ClockComparison,before.a3ClockComparison,'placement consumes no interval');}
    else for(let i=0;i<x.players.length;i++){
     const p=x.players[i],q=before.players[i];
     assert.equal(p.id,q.id);assert.equal(p.team,q.team);
@@ -4039,6 +4051,26 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
    if(stop==='full-time')assert.equal(paused,accounted);
    else assert.ok(paused>=accounted);
    assert.equal(end.tick,end.playedTicks+paused);
+   const c=end.a3ClockComparison.state;
+   assert.equal(c.phase,'complete');
+   assert.equal(c.periodReceipts.length,2);
+   assert.equal(c.totalSportingTicks,end.playedTicks+takes.reduce((sum,t)=>sum+t.takeTick-t.eventTick,0));
+   assert.equal(c.totalSportingTicks,end.tick-opening.takeTick-(half.takeTick-half.placementTick));
+   for(const [i,receipt] of c.periodReceipts.entries()){
+    const periodTakes=takes.filter(t=>(t.takeTick<half.takeTick)===(i===0));
+    const ordinary=periodTakes.reduce((sum,t)=>sum+Math.max(0,t.takeTick-t.eventTick-fixtureAllowances[t.kind]),0);
+    assert.equal(receipt.ordinaryExcessTicks,ordinary);
+    assert.equal(receipt.qualifyingLossTicks,ordinary);
+    assert.equal(receipt.extraordinaryLossTicks,0);
+    assert.equal(receipt.liveTicks,options.researchHalfTicks);
+    assert.equal(receipt.sportingTicks,receipt.liveTicks+periodTakes.reduce((sum,t)=>sum+t.takeTick-t.eventTick,0));
+    assert.equal(receipt.initialAnnouncedMinutes,0);
+    assert.equal(receipt.initialRecoveryTicks,0);
+    assert.equal(receipt.minimumTargetTicks,receipt.nominalTicks+receipt.additionalRecoveryLossTicks);
+   }
+   process.stdout.write('ME02_A3_P3A_COMPARISON '+JSON.stringify({side:options.side,variantIndex:options.variantIndex,
+    researchHalfTicks:options.researchHalfTicks,physicsTicks:c.physicalTick,liveTicks:c.totalLiveTicks,
+    sportingTicks:c.totalSportingTicks,receipts:c.periodReceipts,officialMatchAuthority:c.officialMatchAuthority})+'\n');
    const report={...options,stop,opening,half,takes,boundaries,playedTicks:end.playedTicks,
     physicsTicks:end.tick,pausedTicks:paused,score:end.provisionalScore};
    reports.push(report);
