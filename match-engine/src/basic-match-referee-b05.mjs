@@ -148,7 +148,7 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
  validateAttackPolarity(attackPolarity);
  const mask=createNativeFundamentalMask(allowedFundamentals);
  let priorKeeperHold=null;
- let periodSwitched=false,tick=-1,last=null,previous=null,lastTouch=null,
+ let openingPlaced=false,periodSwitched=false,tick=-1,last=null,previous=null,lastTouch=null,
   event=null,restarted=false,score={home:0,away:0};
  function snapshot(){
   return freeze({version:B05_REFEREE_VERSION,tick,
@@ -257,6 +257,15 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   lastTouch=null;priorKeeperHold=null;
   return snapshot();
  }
+ // Tick-zero placement rebases the original ball centre without inventing a crossing.
+ function clearTouchForOpening(currentTick,centre){
+  if(currentTick!==0||tick!==0||openingPlaced||event||periodSwitched||attackPolarity!==1||
+     !centre||!['x','y','z'].every(k=>finite(centre[k]))||
+     Math.hypot(centre.x,centre.y)>1e-8||Math.abs(centre.z-BALL_RADIUS)>1e-6)
+   throw new TypeError('B05 opening reset requires original tick-zero centre placement');
+  openingPlaced=true;lastTouch=null;priorKeeperHold=null;previous=freeze({...centre});
+  return snapshot();
+ }
  function clearTouchForPeriod(currentTick,nextPolarity,centre){
   if(currentTick!==tick||tick<1||event&&!restarted||periodSwitched||attackPolarity!==1||
      nextPolarity!==-1||!centre||Math.hypot(centre.x,centre.y)>1e-8||Math.abs(centre.z-BALL_RADIUS)>1e-6)
@@ -274,5 +283,5 @@ export function createBasicMatchRefereeB05({attackPolarity=1,allowedFundamentals
   lastTouch=freeze({tick,playerId:take.actorId,team:take.team,nativeHandRelease:true});
   return snapshot();
  }
- return freeze({observe,snapshot,acknowledgeRestart,recordNativeThrowIn,clearTouchForPeriod});
+ return freeze({observe,snapshot,acknowledgeRestart,recordNativeThrowIn,clearTouchForOpening,clearTouchForPeriod});
 }

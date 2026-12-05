@@ -22,12 +22,16 @@ export function teamAttackingEnd(end,polarity=1){
 
 // Bounded kickoff readiness: original players in their new own half,
 // original keepers in the correct penalty areas. No formation teleport.
-export function nativeHalfFormationReady(players){
+function nativePeriodFormationReady(players,takerId,polarity){
  return Array.isArray(players)&&players.length===22&&new Set(players.map(p=>p.id)).size===22&&
  players.every(p=>['home','away'].includes(p.team)&&Number.isFinite(p.x)&&Number.isFinite(p.y)&&
-  (p.id==='away-10'||(p.x*attackDirection(p.team,-1)<=-1&&
+  (p.id===takerId||(p.x*attackDirection(p.team,polarity)<=-1&&
    (p.role!=='goalkeeper'||Math.abs(p.x)>=36&&Math.abs(p.y)<=20.16))));
 }
+
+export function nativeHalfFormationReady(players){return nativePeriodFormationReady(players,'away-10',-1);}
+// Same bounded readiness predicate at original ends; not an official assignment law.
+export function nativeOpeningFormationReady(players){return nativePeriodFormationReady(players,'home-10',1);}
 
 // Bounded forward bearing toward the opponent's goal centre.
 export function goalwardCarryUnit(ball,team,polarity=1){
