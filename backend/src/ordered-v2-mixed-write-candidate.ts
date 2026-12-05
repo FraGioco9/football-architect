@@ -1,4 +1,4 @@
-/** REVIEW ONLY R3.1: bounded mandate operations and first free-agent signing on mixed history.
+/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing and original release on mixed history.
  * No session, negotiation, treasury, or live writer authority. The caller
  * must consume every guard in one atomic batch with approved SQL.
  * No change to the existing V2 fresh admission or deployed HOLDs. */
@@ -23,7 +23,7 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  if(!Number.isSafeInteger(recordedAtMs)||recordedAtMs<1)return invalid('time');
  // No re-acquisition of a closed history, legacy transfer, re-signing or
  // other term actions. V3 renewals retain their own canonical candidate.
- if(!['mandate_acquire','mandate_transfer','free_agent_sign'].includes(request.action.kind))return invalid('kind_hold');
+ if(!['mandate_acquire','mandate_transfer','free_agent_sign','mutual_release'].includes(request.action.kind))return invalid('kind_hold');
  const {generation,playerId,operationKey,consentDigest,action}=request;
  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
  const admission=await prepareOrderedMixedAdmission(db,manifest,scope,{generation,playerId,operationKey,requestHash,version:'v2',kind:action.kind});
@@ -41,7 +41,23 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  const order=admission.operationOrder,tick=admission.observedTick;
  const guards=[...admission.guards];
  const result:StructuralReceipt={schema:'contract-facts-v2',generation,playerId,kind:action.kind,operationOrder:order,observedTick:tick,worldRevision:scope.revision,consentDigest,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
- if(action.kind==='free_agent_sign'&&'terms' in action){
+ if(action.kind==='mutual_release'){
+  // First release increment matches the certified original-term writer.
+  // Never infer that a V3 successor or a canceled history can be closed
+  // merely because the current projection has no binding future.
+  const current=player.current;
+  if(!current||player.future)return invalid('release_scope');
+  if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
+  else guards.push(await guard(vacantSql,[generation,playerId]));
+  guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
+   AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.scheduled_end_tick>?
+   AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
+   AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=1
+   AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id=c.id OR e.successor_contract_id=c.id))
+   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id=c.id)`,
+   [current.id,generation,playerId,current.clubKey,current.start.tick,tick,current.end.tick,tick]));
+  result.oldContractId=current.id;result.termClosure={id:current.id,tick,order,kind:'release',storage:'primary'};
+ }else if(action.kind==='free_agent_sign'&&'terms' in action){
   // First-ever signature only. A retired or previously signed player may
   // not be treated as a first-time free agent based on the projection alone.
   if(player.current||player.future)return invalid('binding_term');
