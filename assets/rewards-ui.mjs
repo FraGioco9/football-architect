@@ -142,7 +142,7 @@ if(admin){
  function seasonState(){evidence(admin,world?.seasonNumber===0?'rewardEvidenceZero':Number(season.value)<world?.seasonNumber?'rewardEvidenceHistory':'rewardEvidenceConfigOnly');}
  season.addEventListener('change',()=>{syncSeason();seasonState();});
  async function check(){
-  const id=++ticket;closeSeason();content.hidden=true;status.hidden=false;status.dataset.appI18n='rewardChecking';status.textContent='Checking access…';window.fcAppRenderLanguage?.();
+  const id=++ticket;closeSeason();content.hidden=true;status.hidden=true;delete status.dataset.appI18n;status.textContent='';
   try{
    const res=await fetch('/api/admin/world',{credentials:'same-origin',cache:'no-store'});
    if(id!==ticket)return;
