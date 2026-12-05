@@ -1597,11 +1597,11 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
   const lab=createCurrentActionLab(R,'carry-solo',opts);
   try{
    const stages=CARRY_PACE_LAB_STAGES.map(phase=>({phase,requestedTicks:0,acceptedTicks:0,appliedTouches:0,
-    solverTouches:0,peakPlayerMps:0,peakBallMps:0,peakGapM:0,playerSpeedSum:0,ballSpeedSum:0,
+    solverTouches:0,missingCycleTicks:0,overspeedTicks:0,firstWitnessTick:null,lastWitnessTick:null,peakPlayerMps:0,peakBallMps:0,peakGapM:0,playerSpeedSum:0,ballSpeedSum:0,
     peakAccelerationMps2:0,peakDecelerationMps2:0}));
    let previous=lab.snapshot(),playerPath=0,ballPath=0,effectiveTouches=0;
    for(let i=0;i<900;i++){
-    const intent=carryPaceLabIntent(shotSide,i),stage=stages[Math.floor(i/180)];
+    const intent=carryMovementLabIntent('change-pace',shotSide,i),stage=stages[Math.floor(i/180)];
     const frame=lab.step(intent),o=frame.carryMovementObservation;
     assert.equal(o.tick,i+1);assert.equal(o.actorId,id);assert.deepEqual(o.requested,intent);
     assert.equal(o.officialPossession,false);
@@ -1627,6 +1627,10 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
      stage.appliedTouches++;
     }
     stage.solverTouches+=o.solverCarryTouches;
+    const cycle=frame.smallSidedMovementDecisions.find(d=>d.id===id)?.carryCycle;
+    stage.missingCycleTicks+=Number(!cycle);
+    stage.overspeedTicks+=Number(o.ballSpeedMps>7.2);
+    if(cycle?.witnessTick!=null){stage.firstWitnessTick??=cycle.witnessTick;stage.lastWitnessTick=cycle.witnessTick;}
     stage.peakPlayerMps=Math.max(stage.peakPlayerMps,o.playerSpeedMps);
     stage.peakBallMps=Math.max(stage.peakBallMps,o.ballSpeedMps);
     stage.peakGapM=Math.max(stage.peakGapM,o.gapM);
@@ -1654,6 +1658,15 @@ test('#893 real Change pace five-stage mirrored observations preserve provenance
      'actual average speed falls during deceleration stages');
    }
    console.log('ME-893 PACE OBSERVATION '+JSON.stringify({shotSide,stages:stages.map(({playerSpeedSum,ballSpeedSum,...stage})=>({...stage,meanPlayerMps:playerSpeedSum/180,meanBallMps:ballSpeedSum/180}))}));
+   // P1 native evidence: every measured phase retained the rolling cycle
+   // and the authenticated witness across all four request boundaries.
+   for(const stage of stages){
+    assert.equal(stage.missingCycleTicks,0,'P1 continuous Carry regression');
+    assert.equal(stage.overspeedTicks,0,'P1 measured pace exceeded existing witnessed speed eligibility');
+    assert.ok(stage.firstWitnessTick!==null&&stage.lastWitnessTick!==null,'phase requires an observed contact witness');
+   }
+   for(let i=1;i<stages.length;i++)
+    assert.equal(stages[i].firstWitnessTick,stages[i-1].lastWitnessTick,'P1 witness continuity at pace boundary');
   }finally{lab.dispose();}
  }
 });
@@ -2046,7 +2059,7 @@ test('#893 live sole Brake trial dispatches bounded real paired shoe motion with
 });
 
 test('#893 visible Carry movement catalog selects the same shared tick requests',()=>{
- assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks,s.phase??null]),[['brake',540,null],['turn',420,'control'],['turn-moderate',420,'moderate'],['turn-sprint',420,'sprint']]);
+ assert.deepEqual(CARRY_MOVEMENT_LABS.map(s=>[s.id,s.durationTicks,s.phase??null]),[['brake',540,null],['turn',420,'control'],['turn-moderate',420,'moderate'],['turn-sprint',420,'sprint'],['change-pace',900,null]]);
  for(const side of ['home','away']){
   assert.deepEqual(carryMovementLabIntent('brake',side,180),carryBrakeLabIntent(side,180));
   assert.deepEqual(carryMovementLabIntent('turn',side,120),carryTurnLabIntent(side,120));
@@ -2059,7 +2072,8 @@ test('#893 visible Carry movement catalog selects the same shared tick requests'
    }
   }
   assert.throws(()=>carryTurnLabIntent(side,120,'fast'),TypeError);
-  assert.throws(()=>carryMovementLabIntent('change-pace',side,0),TypeError);
+  for(const tick of [0,179,180,359,360,539,540,719,720,899,900])
+   assert.deepEqual(carryMovementLabIntent('change-pace',side,tick),carryPaceLabIntent(side,tick));
  }
  assert.throws(()=>carryMovementLabIntent('invalid','home',0));
 });
