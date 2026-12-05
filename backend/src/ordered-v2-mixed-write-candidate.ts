@@ -1,4 +1,4 @@
-/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original/effective V3 release, club transfer, precontract signing and dissolution on mixed history.
+/** REVIEW ONLY R3.1: bounded mandate operations, first free-agent signing, original/effective V3 release, club transfer, precontract signing, dissolution and bounded effective-renewal re-sign on mixed history.
  * No session, negotiation, treasury, or live writer authority. The caller
  * must consume every guard in one atomic batch with approved SQL.
  * No change to the existing V2 fresh admission or deployed HOLDs. */
@@ -22,8 +22,8 @@ const transferSql=`SELECT 1 FROM player_agent_mandates m WHERE m.id=? AND m.worl
 export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:Manifest,scopeInput:Scope,input:StructuralRequest,recordedAtMs:number){
  const scope={...scopeInput},request=normalizeOrderedStructuralRequest(input);
  if(!Number.isSafeInteger(recordedAtMs)||recordedAtMs<1)return invalid('time');
- // No re-acquisition of a closed history, legacy transfer, re-signing or
- // other term actions. V3 renewals retain their own canonical candidate.
+ // No re-acquisition of a closed mandate history, legacy transfer or
+ // arbitrary re-signing. V3 renewals retain their own canonical candidate.
  if(!['mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign','precontract_dissolve'].includes(request.action.kind))return invalid('kind_hold');
  const {generation,playerId,operationKey,consentDigest,action}=request;
  const requestHash=await canonicalHash(['contract-structural-request-v2',request]);
@@ -110,10 +110,34 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
    result.signingKey='pc-clock:'+generation+':'+order+':term';
   }
  }else if(action.kind==='free_agent_sign'&&'terms' in action){
-  // First-ever signature only. A retired or previously signed player may
-  // not be treated as a first-time free agent based on the projection alone.
   if(player.current||player.future)return invalid('binding_term');
-  guards.push(await guard("SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE player_id=?)",[playerId]));
+  // A vacant projection alone is never sufficient. Admit first signature or
+  // precisely one effective V3 successor with a completed V2 primary release.
+  // Canceled siblings, changed signing mandates and arbitrary histories HOLD.
+  const sourceSql=`SELECT r.id AS released_id,a.id AS original_id,r.club_key,r.clock_signed_order AS renewal_order,r.clock_end_event_order AS release_order,r.start_tick,r.clock_end_tick AS release_tick
+   FROM player_signed_contracts r JOIN player_signed_contracts a ON a.world_generation=r.world_generation AND a.player_id=r.player_id AND a.id<>r.id
+   JOIN pc_contract_term_events e ON e.generation=r.world_generation AND e.contract_id=a.id AND e.successor_contract_id=r.id AND e.operation_order=r.clock_signed_order
+   WHERE r.world_generation=? AND r.player_id=? AND r.clock_end_tick<=? AND r.clock_end_event_order<?
+   AND r.clock_signed_order>0 AND r.clock_signed_order<r.clock_end_event_order AND r.clock_start_order=0
+   AND r.closed_tick IS NULL AND r.close_reason IS NULL AND r.clock_end_kind='release' AND r.clock_end_order=r.clock_end_event_order
+   AND r.start_tick<=r.clock_end_tick AND r.clock_end_tick<r.scheduled_end_tick
+   AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.club_key=r.club_key
+   AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.clock_end_tick IS NULL AND a.clock_end_order IS NULL AND a.clock_end_event_order IS NULL
+   AND e.kind='renewal' AND e.effective_tick=r.start_tick AND e.effective_order=0 AND e.retracts_renewal_order IS NULL
+   AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=r.player_id)=2
+   AND (SELECT COUNT(*) FROM pc_contract_term_events x WHERE x.generation=r.world_generation AND (x.contract_id IN (a.id,r.id) OR x.successor_contract_id IN (a.id,r.id)))=1
+   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=r.world_generation AND x.contract_id IN (a.id,r.id))`;
+  const sourceArgs=[generation,playerId,tick,order];
+  const source=await db.prepare(sourceSql).bind(...sourceArgs).first<{released_id:number;original_id:number;club_key:string;renewal_order:number;release_order:number;start_tick:number;release_tick:number}>();
+  if(!source)guards.push(await guard("SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts WHERE player_id=?)",[playerId]));
+  else{
+   if(!mandate||!Number.isSafeInteger(source.renewal_order)||!Number.isSafeInteger(source.release_order))return invalid('resign_scope');
+   const renewal=await readOrderedRenewalReceipt(db,generation,source.renewal_order),p=renewal.receipt,q=p.request;
+   if(q.kind!=='renewal'||q.playerId!==playerId||q.oldContractId!==source.original_id||q.clubKey!==source.club_key||q.terms.signedMandateId!==mandate.id||p.successorContractId!==source.released_id||p.observedTick+1!==source.start_tick)return invalid('resign_scope');
+   const release=await prepareOrderedV2ReceiptEvidence(db,generation,source.release_order),c=release.receipt;
+   if(c.kind!=='mutual_release'||c.playerId!==playerId||c.oldContractId!==source.released_id||c.observedTick!==source.release_tick||c.termClosure?.id!==source.released_id||c.termClosure.kind!=='release'||c.termClosure.storage!=='primary'||c.termClosure.order!==source.release_order||c.termClosure.tick!==source.release_tick)return invalid('resign_scope');
+   guards.push(...renewal.guards,...release.guards,await guard('SELECT 1 FROM ('+sourceSql+') WHERE released_id=? AND original_id=? AND club_key=? AND renewal_order=? AND release_order=? AND start_tick=? AND release_tick=?',[...sourceArgs,source.released_id,source.original_id,source.club_key,source.renewal_order,source.release_order,source.start_tick,source.release_tick]));
+  }
   const t=action.terms;
   if((mandate===null)!==(t.aiDemandCc!==null))return invalid('quote_representation');
   if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
