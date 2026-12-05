@@ -9,9 +9,10 @@ import {prepareOrderedMixedV2WriteCandidate as candidate} from '../src/ordered-v
 import {prepareOrderedV3WriteCandidate as v3} from '../src/ordered-v3-write-candidate.ts';
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../src/ordered-history-review.ts';
-import {boundedMixedWriterReview} from './fixtures/v3-writer-review.ts';
+import {boundedMixedWriterReview,boundedMixedMandateTransferReview} from './fixtures/v3-writer-review.ts';
+import type {StructuralRequest} from '../src/ordered-contract-fact-plan.ts';
 
-test('private canonical mixed V2 acquisition candidate on disposable actual 0069 D1',async()=>{
+async function runMixedCandidate(transfer:boolean){
  const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
  const db=bindings.DB;
  await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
@@ -57,14 +58,14 @@ test('private canonical mixed V2 acquisition candidate on disposable actual 0069
  await run("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,6402,?,'contract-clock-v2')",gen,now*1000);
  const scope={generation:gen,revision:6402,seasonNumber:1,day:1,phase:'active' as const,watermark:0};
  const acquire=(playerId:number,key:string,accountId:string=agent)=>({generation:gen,playerId,operationKey:key,consentDigest:h,action:{kind:'mandate_acquire' as const,accountId}});
- const make=(q:ReturnType<typeof acquire>,watermark:number,time:number)=>candidate(db,baseline.manifest,{...scope,watermark},q,now*1000+time);
+ const make=(q:StructuralRequest,watermark:number,time:number)=>candidate(db,baseline.manifest,{...scope,watermark},q,now*1000+time);
  const tables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides','economic_transactions','world_state'];
  const facts=()=>Promise.all(tables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1')));
  const reject=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
- await db.batch(boundedMixedWriterReview().map(s=>db.prepare(s)));
+ await db.batch((transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
@@ -89,5 +90,51 @@ test('private canonical mixed V2 acquisition candidate on disposable actual 0069
  const live=await review(db,baseline.manifest,{...scope,watermark:3},[1,2]);expect(live.players[0].future?.id).toBe(old+1);expect(live.players[1].mandate?.id).toBe(proof.acquiredMandateId);await db.batch(live.guards);
  const sealed=await review(db,baseline.manifest,{...scope,watermark:3},[1,2],{kind:'sealed',tick:0});expect(sealed.players[0].future).toBeNull();expect(sealed.players[1].mandate).toBeNull();await db.batch(sealed.guards);
  expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+ if(transfer){
+  const target=crypto.randomUUID();
+  await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",target,target+'@example.invalid','fixture',now,now,now);
+  const oldMandate=first.acquiredMandateId;if(!oldMandate)throw Error('missing first mandate');
+  const move:StructuralRequest={generation:gen,playerId:1,operationKey:'canonical-transfer-after-v3',consentDigest:h,action:{kind:'mandate_transfer',accountId:target}};
+  const planned=await make(move,3,4),competing=await make(move,3,4);
+  expect(planned.kind).toBe('fresh');if(planned.kind!=='fresh')throw Error('fresh transfer required');
+  const result={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'mandate_transfer',operationOrder:4,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:oldMandate,termClosure:null,mandateClosure:{id:oldMandate,tick:0,order:4,kind:'transfer'},newTerm:null,newMandate:[1,target,0],signingKey:null,acquisitionKey:'pc-clock:'+gen+':4:mandate'};
+  expect(planned.result).toEqual(result);expect(planned.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',move]));expect(planned.resultDigest).toBe(await canonicalHash(result));
+  await reject(()=>make(move,2,4));
+  await reject(()=>make({...move,action:{kind:'mandate_transfer',accountId:agent}},3,4));
+  await reject(()=>make({...move,action:{kind:'mandate_transfer',accountId:'missing'}},3,4));
+  await reject(()=>make(acquire(1,'acquire-again',target),3,4));
+  for(const account of [agent,target]){
+   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",account);
+   await reject(()=>make(move,3,4));await reject(()=>db.batch(planned.statements));
+   await run("UPDATE player_accounts SET status='active' WHERE id=?",account);
+   await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",account);
+   await reject(()=>make(move,3,4));await reject(()=>db.batch(planned.statements));
+   await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,account);
+  }
+  await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_v2_writer'),...planned.statements]));
+  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_transfer_fault BEFORE INSERT ON player_agent_mandates BEGIN SELECT RAISE(FAIL,'transfer fault'); END"),...planned.statements]));
+  await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_transfer_pair_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'transfer completion fault'); END"),...planned.statements]));
+  const mandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
+  await db.batch(planned.statements);await reject(()=>db.batch(competing.statements));
+  const moved=await verifyV2(db,gen,4);expect(moved.receipt).toEqual(result);expect(moved.acquiredMandateId).not.toBeNull();await db.batch(moved.guards);
+  const updated=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
+  expect(updated.filter(m=>m.id!==moved.acquiredMandateId)).toEqual(mandates.map(m=>m.id===oldMandate?{...m,clock_end_tick:0,clock_end_order:4,clock_end_event_order:4,clock_end_kind:'transfer'}:m));
+  expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+  const latest=await review(db,baseline.manifest,{...scope,watermark:4},[1,2]);
+  expect(latest.players[0].mandate?.id).toBe(moved.acquiredMandateId);expect(latest.players[0].mandate?.accountId).toBe(target);
+  expect(latest.players[0].future?.id).toBe(old+1);expect(latest.players[1].mandate).toEqual(live.players[1].mandate);await db.batch(latest.guards);
+  expect(await db.prepare('SELECT signed_mandate_id FROM player_signed_contracts WHERE id=?').bind(old+1).first()).toEqual({signed_mandate_id:oldMandate});
+  const sealed4=await review(db,baseline.manifest,{...scope,watermark:4},[1,2],{kind:'sealed',tick:0});expect(sealed4.players).toEqual(sealed.players);await db.batch(sealed4.guards);
+  const replay4=await make(move,4,5);expect(replay4.kind).toBe('replay');expect(replay4.result).toEqual(result);await db.batch(replay4.statements);
+  await reject(()=>make({...move,consentDigest:'c'.repeat(64)},4,5));
+  await reject(()=>make({...move,operationKey:'same-agent-again'},4,5));
+  await db.batch((await verifyV2(db,gen,1)).guards);
+  // A prior signature remains bound to its original mandate even after the
+  // current representation changes. Verify its canonical V3 replay.
+  const priorRenew=await v3(db,baseline.manifest,{...scope,watermark:4},renewal);
+  expect(priorRenew.kind).toBe('replay');expect(priorRenew.result).toEqual(renewal);await db.batch(priorRenew.statements);
+ }
  expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
-},120000);
+}
+test('private canonical mixed V2 acquisition candidate on disposable actual 0069 D1',()=>runMixedCandidate(false),120000);
+test('private canonical mixed V2 mandate transfer preserves V3 signing history on actual 0069 D1',()=>runMixedCandidate(true),120000);
