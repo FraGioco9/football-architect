@@ -19,7 +19,7 @@ export function auditDiscovery({extra=[],manifest=JSON.parse(readFileSync(manife
   if(owner==='backend-operator'&&!scripts['test:operator'].includes(file.replace(/^backend\//,'')))throw Error('Unexecuted operator test: '+file);
   if(owner==='backend-import'&&file!=='backend/tests/import-graph.test.mjs')throw Error('Unexecuted backend import test: '+file);
   if(owner==='browser'){
-   const workflows=['landing-checks.yml','int24-browser-qa.yml','admin-world-checks.yml'].map(f=>readFileSync(new URL('../.github/workflows/'+f,import.meta.url),'utf8')).join('\n');
+   const workflows=['ci-periodic-full.yml'].map(f=>readFileSync(new URL('../.github/workflows/'+f,import.meta.url),'utf8')).join('\n');
    if(!workflows.includes(file))throw Error('Unexecuted browser test: '+file);
   }
   if(owner==='migration'&&!/^backend\/tests\/test_.*migration\.py$/.test(file))throw Error('Migration runner cannot discover: '+file);
