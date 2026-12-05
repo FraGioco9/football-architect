@@ -663,3 +663,56 @@ scenario('Q2-C certifies all 6400 synthetic players in one final budgeted batch'
  console.log('PC_F1_Q2C_RESOURCE_PROBE',JSON.stringify(certificate.usage));
 });
 
+import { Miniflare, convertV4MiniflareOptions } from 'miniflare';
+test('Q2-C on local D1 certifies all pages and rolls back player and shared source drift',async()=>{
+ const mf=new Miniflare(convertV4MiniflareOptions({modules:true,script:'export default {fetch(){return new Response()}}',d1Databases:['DB']}));
+ const f=fixture();
+ try{
+  f.run("UPDATE world_state SET season_number=0,phase='unstarted',revision=6401");
+  for(let i=1;i<=131;i++){f.add(i*2);f.term(i,i*2);}
+  const a=await capture(f.db,{generation,revision:6401,seasonNumber:0},hash);
+  f.run("INSERT INTO player_contract_clock_epochs VALUES(?,0,6401,?,'contract-clock-v2')",generation,a.digest);
+  f.run("UPDATE world_state SET season_number=1,day=1,phase='active',revision=6402");
+  installReviewSchema(f);
+  f.run("UPDATE player_contract_day_cutoffs SET tick=0, world_revision=6402");
+  const raw=await mf.getD1Database('DB');
+  const schemas=f.s.prepare("SELECT name,type,sql FROM sqlite_master WHERE type IN ('table','view')").all() as {name:string;type:string;sql:string}[];
+  for(const entry of schemas)await raw.prepare(entry.sql).run();
+  for(const {name,type} of schemas){
+   if(type!=='table')continue;
+   const rows=f.s.prepare('SELECT * FROM '+name).all();
+   if(!rows.length)continue;
+   const columns=Object.keys(rows[0]);
+   const values=columns.map((_,i)=>"json_extract(value,'$["+i+"]')").join(',');
+   const insert=raw.prepare('INSERT INTO '+name+' SELECT '+values+' FROM json_each(?)');
+   for(let i=0;i<rows.length;i+=100){
+    await insert.bind(JSON.stringify(rows.slice(i,i+100).map(row=>columns.map(column=>row[column])))).run();
+   }
+  }
+  // Inject the source change in the same D1 batch, immediately before the guards.
+  let fault='',calls=0;
+  const db:Database={prepare:sql=>raw.prepare(sql) as unknown as Statement,batch:async statements=>{
+   calls++;
+   const batch=statements as unknown as ReturnType<typeof raw.prepare>[];
+   return await raw.batch(fault?[raw.prepare(fault),...batch]:batch) as unknown as SqlResult[];
+  }};
+  const scope={generation,revision:6402,seasonNumber:1,day:1,phase:'active' as const,watermark:0};
+  const session=await populationEvidence(db,a.manifest,scope);
+  const pages=[];
+  for(const page of session.plan.pages)pages.push(await session.preparePage(page.ordinal));
+  calls=0;
+  const result=await session.certify(pages);
+  assert.equal(result.populationCount,131);
+  assert.equal(calls,1);
+  fault="UPDATE generated_players SET payload_json=json_set(payload_json,'$.career_status','retired') WHERE id=262";
+  await assert.rejects(session.certify(pages));
+  assert.equal(await raw.prepare("SELECT json_extract(payload_json,'$.career_status') AS status FROM generated_players WHERE id=262").first('status'),'active');
+  fault="UPDATE world_state SET revision=6403";
+  await assert.rejects(session.certify(pages));
+  assert.equal(await raw.prepare('SELECT revision FROM world_state WHERE id=1').first('revision'),6402);
+  fault='';
+  assert.deepEqual(await session.certify(pages),result);
+  assert.equal(calls,4);
+  console.log('PC_F1_Q2_D1',JSON.stringify(result.usage));
+ }finally{f.close();await mf.dispose();}
+});
