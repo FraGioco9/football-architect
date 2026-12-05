@@ -387,6 +387,41 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  const afterRace=await snapshot();
  const replayed=await Promise.all([0,1].map(()=>executeCoachNewTermAcceptance(db,raceCandidate,winningProposal.invitationId,winningProposal.key,raceAt)));
  expect(replayed).toEqual([win,win]);expect(await snapshot()).toEqual(afterRace);
+ // CRA-01: credential/session invalidation must fail at the guarded batch,
+ // independently of the still-reserved sporting job. All identities and
+ // clocks below belong to this disposable migrated D1 fixture.
+ const winnerClub=winningProposal.clubKey;
+ const sessionAt=async(version:number,expiresAt:number)=>{
+  const digest=await digestOpaqueToken(createOpaqueToken()),csrfDigest=await digestOpaqueToken(createOpaqueToken());
+  await q('INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,?,?,?,?,?)',
+   digest,raceCandidate.actor.id,version,csrfDigest,raceAt,raceAt,expiresAt).run();
+  return {actor:raceCandidate.actor,digest,csrfDigest};
+ };
+ const expiring=await sessionAt(1,raceAt+1);
+ await db.batch((await prepareClubCapabilityGuard(db,expiring,winnerClub,'training',raceAt)).guards);
+ const expired=await prepareClubCapabilityGuard(db,expiring,winnerClub,'training',raceAt+1);
+ await expect(db.batch(expired.guards)).rejects.toThrow();
+ const revoked=await prepareClubCapabilityGuard(db,raceCandidate,winnerClub,'training',raceAt);
+ await db.batch(revoked.guards);
+ await q('DELETE FROM player_sessions WHERE token_digest=?',raceCandidate.digest).run();
+ await expect(db.batch(revoked.guards)).rejects.toThrow();
+ expect((await readClubAuthority(db,winnerClub,raceAt)).authority.coachAccount).toBe(raceCandidate.actor.id);
+ const staleCredential=await sessionAt(1,raceAt+3600);
+ const oldCredentialProof=await prepareClubCapabilityGuard(db,staleCredential,winnerClub,'training',raceAt);
+ await db.batch(oldCredentialProof.guards);
+ await q('UPDATE player_accounts SET credential_version=2 WHERE id=?',raceCandidate.actor.id).run();
+ await expect(db.batch(oldCredentialProof.guards)).rejects.toThrow();
+ const replacementCredential=await sessionAt(2,raceAt+3600);
+ const beforeDisable=await prepareClubCapabilityGuard(db,replacementCredential,winnerClub,'training',raceAt);
+ await db.batch(beforeDisable.guards);
+ await q("UPDATE player_accounts SET status='disabled' WHERE id=?",raceCandidate.actor.id).run();
+ await expect(db.batch(beforeDisable.guards)).rejects.toThrow();
+ await expect(prepareClubCapabilityGuard(db,replacementCredential,winnerClub,'training',raceAt)).rejects.toMatchObject({code:'club_role_forbidden'});
+ const disabledRole=(await readClubAuthority(db,winnerClub,raceAt)).authority;
+ expect(disabledRole).toMatchObject({formalCoach:raceCandidate.actor.id,coachAccount:null,coachStatus:'ineligible'});
+ expect(disabledRole.presidentAccount).not.toBeNull();
+ expect(await snapshot()).toEqual(afterRace);
+
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);

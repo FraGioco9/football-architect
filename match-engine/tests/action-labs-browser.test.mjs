@@ -146,7 +146,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   }
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   const activePage=await evalJs("(()=>{const el=id=>document.getElementById(id),menu=el('preset-options');return {groups:[...menu.querySelectorAll('.me-scenario-group-label')].map(x=>x.textContent),choices:menu.querySelectorAll('[role=option]').length,selected:el('preset-value').textContent,visibleComboboxes:[...document.querySelectorAll('.me-toolbar [role=combobox]')].filter(x=>x.getClientRects().length>0).length,attributesHidden:el('me-inline-rating-control').hidden,diagnosticsClosed:!el('me-observation-details').open,legacyAbsent:!menu.querySelector('[data-value=drop]'),nestedMenus:el('me-observation-details').querySelectorAll('details,select,[role=combobox]').length,legacyTextHidden:el('me-inline-observation').hidden};})()");
-  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:48,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
+  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:49,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
   const movementUI=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    select('movement:running-sprint');el('step').click();
@@ -175,7 +175,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    }
    select('action:carry-solo:moderate');return result;})()`);
   assert.equal(carryMovementUI.length,5);
-  assert.equal(await evalJs("!!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
+  assert.equal(await evalJs("!!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
   for(const sample of carryMovementUI){
     assert.equal(sample.selected,sample.label);
     assert.match(sample.initial.tick,/Tick 0\b/);
@@ -186,6 +186,20 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    assert.deepEqual(sample.metrics,sample.id==='brake'?['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']:['Player speed','Ball speed','Ball gap / peak','Body / ball error','Entry / minimum speed','Old-line player drift','Old-line ball drift','First redirection']);
    assert.equal(sample.label,{'brake':'Carry · Brake','turn':'Carry · Turn · Control','turn-moderate':'Carry · Turn · Moderate','turn-sprint':'Carry · Turn · Sprint'}[sample.id]);
   }
+  const visiblePace=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   select('action:carry-solo:change-pace');
+   const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
+   const initial=sample(),label=el('preset-value').textContent,metrics=[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),stages=[];
+   for(let i=0;i<900;i++){el('step').click();if([0,180,360,540,720,899].includes(i))stages.push(sample());}
+   const complete=sample();el('step').click();const held=sample();el('reset').click();const reset=sample();
+   el('step').click();const replay=sample();select('action:carry-solo:moderate');return {initial,label,metrics,stages,complete,held,reset,replay};})()`);
+  assert.equal(visiblePace.label,'Carry · Change pace');
+  assert.deepEqual(visiblePace.metrics,['Player speed','Ball speed','Ball gap / peak','Requested pace','Accepted pace','Peak acceleration','Peak braking','Effective touches']);
+  assert.deepEqual(visiblePace.stages.map(x=>x.values[3]),['Control','Moderate','Sprint','Moderate','Control','Control']);
+  assert.match(visiblePace.complete.tick,/Tick 900\b/);assert.deepEqual(visiblePace.complete,visiblePace.held);
+  assert.deepEqual(visiblePace.initial,visiblePace.reset);assert.deepEqual(visiblePace.stages[0],visiblePace.replay);
+  process.stdout.write('ME_985_VISIBLE_PACE '+JSON.stringify(visiblePace)+'\n');
   const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    select('action:carry-solo:brake');
