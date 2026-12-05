@@ -17,8 +17,7 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
  assert.match(code,/GITHUB_TRIGGERING_ACTOR/);
  assert.match(code,/GITHUB_SHA/);
  assert.match(code,/ci-general\.yml/);
- assert.match(code,/landing-checks\.yml/);
- assert.match(code,/int24-browser-qa\.yml/);
+ assert.doesNotMatch(code,/landing-checks\.yml|int24-browser-qa\.yml/);
  const root=mkdtempSync(join(tmpdir(),"fc-cloudflare-source-gate-"));
  try{
   writeFileSync(join(root,"gh"),'#!/usr/bin/env node\n'+
@@ -27,6 +26,7 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
    "const identity={id:1405554413,full_name:\"FraGioco9/football-conductor\"};\n"+
    "const workflows=[\"ci-general.yml\",\"landing-checks.yml\",\"int24-browser-qa.yml\"];\n"+
    "const runs=process.env.NO_CI?[]:workflows.flatMap((wf,i)=>{\n"+
+   " if(process.env.LEGACY_ONLY&&wf===\"ci-general.yml\")return [];\n"+
    " const row={id:i+1,run_number:1,run_attempt:1,head_sha:sha,event:\"push\",head_branch:\"main\",path:\".github/workflows/\"+wf,repository:identity,head_repository:identity,status:\"completed\",conclusion:\"success\"};\n"+
    " return process.env.BAD_CI&&(!process.env.BAD_CI_WF||process.env.BAD_CI_WF===wf)?[row,{...row,id:i+workflows.length+1,run_number:2,status:process.env.BAD_CI===\"pending\"?\"in_progress\":\"completed\",conclusion:process.env.BAD_CI===\"pending\"?null:\"failure\"}]:[row];\n"+
    "});\n"+
@@ -66,8 +66,7 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
   const large=check({INDEX_MISSING:'1',LARGE_CI:'1'});
   assert.equal(large.status,0,large.stderr.slice(0,2000)+large.stdout);
   assert.match(large.stdout,/Exact-head CI PASS: ci-general\.yml run=1 attempt=1 source=unfiltered/);
-  assert.match(large.stdout,/Exact-head CI PASS: landing-checks\.yml run=2 attempt=1 source=unfiltered/);
-  assert.match(large.stdout,/Exact-head CI PASS: int24-browser-qa\.yml run=3 attempt=1 source=unfiltered/);
+  assert.doesNotMatch(large.stdout,/Exact-head CI PASS: (?:landing-checks|int24-browser-qa)\.yml/);
   const largeFailure=check({INDEX_MISSING:'1',LARGE_CI:'1',BAD_CI:'failure'});
   assert.notEqual(largeFailure.status,0);
   assert.match(largeFailure.stderr,/Exact-head CI unavailable: ci-general\.yml \(latest run not successful\)/);
@@ -78,13 +77,12 @@ test("G10-ACCESS-03: real Cloudflare source gate rejects unauthorized or stale r
   }
   for(const wf of ["landing-checks.yml","int24-browser-qa.yml"]){
    const result=check({BAD_CI:"failure",BAD_CI_WF:wf});
-   assert.notEqual(result.status,0,wf);
-   assert.ok(result.stderr.includes("Exact-head CI unavailable: "+wf+" (latest run not successful)"),result.stderr);
+   assert.equal(result.status,0,wf+" legacy failure must not block General: "+result.stderr);
   }
   for(const bad of [{GITHUB_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:"intruder"},{GITHUB_TRIGGERING_ACTOR:""},
    {GITHUB_EVENT_NAME:"push"},{GITHUB_EVENT_NAME:"pull_request"},{GITHUB_REF:"refs/heads/feature"},
    {GITHUB_REPOSITORY:"other/repository"},{GITHUB_REPOSITORY:"FraGioco9/football-architect"},{GITHUB_REPOSITORY_ID:"999999999"},{GITHUB_REPOSITORY_ID:""},{EXPECTED_SHA:"main"},{EXPECTED_SHA:"b".repeat(40)},
-   {GITHUB_SHA:"b".repeat(40)},{MOVED:"1"},{NO_CI:"1"},{BAD_CI:"failure"},{BAD_CI:"pending"},{INDEX_MISSING:"1",BAD_CI:"failure"},{INDEX_MISSING:"1",NO_CI:"1"},{DIRECT_BAD:"1"}]){
+   {GITHUB_SHA:"b".repeat(40)},{MOVED:"1"},{NO_CI:"1"},{LEGACY_ONLY:"1"},{BAD_CI:"failure"},{BAD_CI:"pending"},{INDEX_MISSING:"1",BAD_CI:"failure"},{INDEX_MISSING:"1",NO_CI:"1"},{DIRECT_BAD:"1"}]){
    const result=check(bad);assert.notEqual(result.status,0,JSON.stringify(bad));
   }
  }finally{rmSync(root,{recursive:true,force:true});}

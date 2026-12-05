@@ -1,3 +1,5 @@
+// Historical pre-cutover workflow contracts use inert source fixtures, not active CI.
+// Live workflow topology and coverage are checked in ci-general-contract.test.mjs.
 import test from "node:test";
 import assert from "node:assert/strict";
 import {classifyImpact} from "../tools/ci-opt-01-impact.mjs";
@@ -26,8 +28,8 @@ test("impact combinations fail closed and targeted test paths are deterministic"
 
 test("workflow gates preserve final FULL and main browser safety",async()=>{
  const {readFileSync}=await import("node:fs");
- const node=readFileSync(new URL("../.github/workflows/landing-checks.yml",import.meta.url),"utf8")+readFileSync(new URL("../tools/ci-selected.mjs",import.meta.url),"utf8");
- const browser=readFileSync(new URL("../.github/workflows/int24-browser-qa.yml",import.meta.url),"utf8");
+ const node=readFileSync(new URL("../docs/ci/legacy-workflow-fixtures/landing-checks.yml.txt",import.meta.url),"utf8")+readFileSync(new URL("../tools/ci-selected.mjs",import.meta.url),"utf8");
+ const browser=readFileSync(new URL("../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt",import.meta.url),"utf8");
  for(const workflow of [node,browser]){
   assert.match(workflow,/ready_for_review/);
   assert.match(workflow,/branches: \[main\]/);
@@ -56,7 +58,7 @@ test("every bounded TARGETED area selects existing nonempty test files",async()=
 
 test("TARGETED browser installs only Playwright; FULL preserves image parity dependencies",async()=>{
  const {readFileSync}=await import("node:fs");
- const workflow=readFileSync(new URL("../.github/workflows/int24-browser-qa.yml",import.meta.url),"utf8");
+ const workflow=readFileSync(new URL("../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt",import.meta.url),"utf8");
  assert.match(workflow,/mode \}\}" = "targeted" ]; then\n            npm install --no-save --no-package-lock playwright@1\.58\.2/);
  assert.match(workflow,/pixelmatch@7\.1\.0 pngjs@7\.0\.0/);
  assert.match(workflow,/node tests\/clean-ui-03-webkit-iphone\.mjs/);
@@ -75,7 +77,7 @@ test("TARGETED includes each changed area test as well as baseline contracts",()
 test("only obsolete FAST/TARGETED jobs can be cancelled, FULL is protected",async()=>{
  const {readFileSync}=await import('node:fs');
  for(const file of ['landing-checks.yml','int24-browser-qa.yml']){
-  const source=readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+  const source=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/'+file+'.txt',import.meta.url),'utf8');
   assert.match(source,/cancel-in-progress:.*outputs.mode != 'full'/);
  }
 });
@@ -99,8 +101,8 @@ test("Admin World changes select bounded Settings contracts without skipping cro
 });
 test("Admin transition keeps exact-head contracts and full runtime until planner verification",async()=>{
  const {readFileSync}=await import("node:fs");
- const admin=readFileSync(new URL("../.github/workflows/admin-world-checks.yml",import.meta.url),"utf8");
- const site=readFileSync(new URL("../.github/workflows/landing-checks.yml",import.meta.url),"utf8")+readFileSync(new URL("../tools/ci-selected.mjs",import.meta.url),"utf8");
+ const admin=readFileSync(new URL("../docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt",import.meta.url),"utf8");
+ const site=readFileSync(new URL("../docs/ci/legacy-workflow-fixtures/landing-checks.yml.txt",import.meta.url),"utf8")+readFileSync(new URL("../tools/ci-selected.mjs",import.meta.url),"utf8");
  assert.match(admin,/Test password and world contracts/);
  assert.match(admin,/Verify D1-compatible SQLite migration locally/);
  assert.match(admin,/Typecheck backend with pinned TypeScript/);
@@ -133,7 +135,7 @@ test('CI-OPT-06: unrelated reviewed public-page Draft changes do not start heavy
    assert.equal(classifyAdminScope(paths),'full',paths.join(','));
  }
  const {readFileSync}=await import('node:fs');
- const admin=readFileSync(new URL('../.github/workflows/admin-world-checks.yml',import.meta.url),'utf8');
+ const admin=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt',import.meta.url),'utf8');
  assert.doesNotMatch(admin,/node tools\/ci-opt-06-admin-impact\.mjs/); // historical selector retained but not active during transition
  assert.match(admin,/echo 'mode=full'/);
  assert.match(admin,/needs\.scope\.outputs\.mode == 'full'/);
@@ -148,7 +150,7 @@ test('CI-OPT-06: catalog tests are owned by Site FULL without separate launches'
  const plan=buildPlan();
  for(const file of ['tests/players-names-catalog.test.mjs','tests/surnames-01-catalog.test.mjs'])
    assert.equal([...plan.parallel,...plan.serial].filter(p=>p===file).length,1,file);
- const site=readFileSync(new URL('../.github/workflows/landing-checks.yml',import.meta.url),'utf8');
+ const site=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/landing-checks.yml.txt',import.meta.url),'utf8');
  assert.ok(site.includes('node tools/ci-opt-01-node-runner.mjs'));
  assert.ok(site.includes('node tools/ci-opt-06-surname-scope.mjs'));
  assert.ok(site.includes('Restore SURNAMES-01 provenance for FULL contracts'));
@@ -176,7 +178,7 @@ test('CI-OPT-06: surname data scope keeps the original cross-catalog guard',asyn
 
 test('CI-OPT-06: Match Engine checks only engine changes, never generic DEV preview',async()=>{
  const {readFileSync}=await import('node:fs');
- const me=readFileSync(new URL('../.github/workflows/match-engine-01.yml',import.meta.url),'utf8');
+ const me=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/match-engine-01.yml.txt',import.meta.url),'utf8');
  const triggers=me.split('    paths:')[1]?.split('jobs:')[0];
  assert.ok(triggers);
  assert.ok(triggers.includes('match-engine/**'));
@@ -191,7 +193,7 @@ test('CI-OPT-06: Match Engine checks only engine changes, never generic DEV prev
 
 test('Browser matrix job concurrency isolates siblings and preserves FULL run identity',async()=>{
  const {readFileSync}=await import('node:fs');
- const source=readFileSync(new URL('../.github/workflows/int24-browser-qa.yml',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt',import.meta.url),'utf8');
  const lane=source.split('\n  chromium:')[1]?.split('\n  browser-result:')[0];
  assert.ok(lane);
  const group=lane.split('\n').find(line=>line.trimStart().startsWith('group:'));

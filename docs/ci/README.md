@@ -1,5 +1,22 @@
 # CI and QA — current operating guide
 
+## CI-ARCH-02 — active architecture (cutover candidate, #785)
+
+- **General CI** (`ci-general.yml`): every PR to main (including drafts) and main push, independent of changed paths or PR body. Five fixed lanes and native `CI Result`; every lane must actually succeed. Strict up-to-date branch protection remains.
+- **FULL Regression** (`ci-periodic-full.yml`): Sunday 02:17 UTC or manual dispatch on exact SHA; all exhaustive local suites, both browser engines, optional explicit ancestor CSS/visual parity. It is not a PR gate.
+- **Diagnostics** (`ci-diagnostics.yml`): fixed owner-only manual specialist choices, exact source.
+- **Manual Cloudflare DEV Preview**, **Debug manifest hash**, **public Debug audit**: unchanged owner/exact-source boundaries. Preview now requires the latest successful exact-main General push and all six actual job records.
+- No automatic deploy or remote database action. General smoke is not a substitute for FULL regression. For risky changes use the manual FULL or appropriate explicit diagnostic.
+
+Owner reported adding `CI Result` then removing the two legacy required contexts; settings cannot be read or changed through the connector. Confirm ruleset configuration separately in GitHub. Main `cbac36fc` has passed General (47464460370) and standalone FULL (47464504319). Final cutover must pass exact-head General and standalone FULL again. Align open PRs and measure representative normal usage before closing #785.
+
+The previous guide below is retained as historical documentation; its selectors, old check identities and trigger instructions no longer describe active CI.
+
+---
+
+# Historical pre-cutover operating guide
+
+
 **Living source baseline:** `main@f9b595636d02d4a1ebfdbd967e1a97c18f2dd41d` (2026-11-06). Actual workflow authority: `.github/workflows/landing-checks.yml`, `int24-browser-qa.yml`, `admin-world-checks.yml`, `ci-opt-03-full-gate.yml`, plus `tools/ci-opt-01-impact.mjs`, `tools/ci-discovery.mjs` and `tools/ci-test-ownership.json`.
 
 ## Modes and gates
