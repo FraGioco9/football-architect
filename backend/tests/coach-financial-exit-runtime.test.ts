@@ -10,6 +10,7 @@ import {createOpaqueToken,digestOpaqueToken} from '../src/session-tokens.ts';
 import {executeCoachFinancialExit,prepareCoachExit} from '../src/club-coach-exit-plans.ts';
 import {executeCoachNewTermAcceptance} from '../src/club-coach-invitation-plans.ts';
 import {handlePlayer} from '../src/http-player.ts';
+import {playerCsrfFor} from '../src/player-auth.ts';
 import {prepareExistingCoachCommitments,verifyOpeningCoachCommitments} from '../src/club-coach-funding.ts';
 import {readWorld} from '../src/world-repository.ts';
 import {seedUnifiedOperator} from './fixtures/unified-operator.ts';
@@ -35,7 +36,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  await fundOpeningFixture(db,now);
  const generation=(await q('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
  const session=async(id:string)=>{
-  const token=createOpaqueToken(),csrfToken=createOpaqueToken();
+  const token=createOpaqueToken(),csrfToken=await playerCsrfFor(token);
   const digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(csrfToken);
   await db.batch([
    q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?, 'synthetic',1,?,'active',?,?)",id,id+'@example.invalid',now,now,now),
@@ -546,7 +547,7 @@ it('executes authenticated financial exits in a genuinely funded opening world',
   const wallNow=Math.floor(Date.now()/1000),signedAt=wallNow-604830,threshold=signedAt+604800;
   const invitation=crypto.randomUUID(),term=crypto.randomUUID();
   const seedIdentity=async(id:string)=>{
-   const token=createOpaqueToken(),csrfToken=createOpaqueToken(),digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(csrfToken);
+   const token=createOpaqueToken(),csrfToken=await playerCsrfFor(token),digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(csrfToken);
    await db.batch([
     q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",id,id+'@example.invalid',activityVerifier,signedAt-10,signedAt-10,signedAt-10),
     q("INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)",digest,id,csrfDigest,wallNow,wallNow,wallNow+3600)
