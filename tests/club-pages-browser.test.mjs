@@ -1195,6 +1195,7 @@ test('CLUB-01 browser: desktop/mobile, themes, five languages, keyboard, refresh
      await run('document.documentElement.dataset.theme='+JSON.stringify(theme));
      await run("document.querySelector('.club-records [data-record-scope=season]').click()");
      await cmd('Input.dispatchMouseEvent',{type:'mouseMoved',x:1,y:1,button:'none'});
+     await wait("getComputedStyle(document.querySelector('.club-records [data-record-scope=season]')).backgroundColor==='rgb(23, 109, 97)'&&getComputedStyle(document.querySelector('.club-records [data-record-scope=verified]')).backgroundColor==='rgba(0, 0, 0, 0)'");
      const resting=await recordStyle('verified'),selected=await recordStyle('season');
      await moveRecord('verified');
      await wait("getComputedStyle(document.querySelector('.club-records [data-record-scope=verified]')).backgroundColor!=="+JSON.stringify(resting.background));

@@ -1259,7 +1259,7 @@ svg.site-chevron>path{translate:0 .5px}
  transition:var(--fc-field-transition);
 }
 @media(hover:hover){
- .app-body :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select,.language-trigger):not(:disabled):not([aria-disabled="true"]):hover:not(:focus){
+ .app-body :is(input:not([type="checkbox"]):not([type="radio"]),textarea,select,.language-trigger:not([data-stats-view])):not(:disabled):not([aria-disabled="true"]):hover:not(:focus){
   background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border);
  }
 }
