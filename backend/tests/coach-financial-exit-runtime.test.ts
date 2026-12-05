@@ -236,6 +236,17 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(detail.status).toBe(200);
  expect((await get('invitations/'+newOffer.invitationId+'?extra=1',next)).status).toBe(422);
  expect((await detail.json() as {actions:string[]}).actions).toContain('accept');
+ // CRA-04: invitation detail is party-scoped, not club-roster-scoped.
+ // A former Coach and an unrelated verified account cannot read its terms.
+ const inviterDetail=await get('invitations/'+newOffer.invitationId,president);
+ expect(inviterDetail.status).toBe(200);
+ expect(await inviterDetail.json()).toMatchObject({id:newOffer.invitationId,actions:['cancel']});
+ for(const nonParty of [outsider]){
+  const denied=await get('invitations/'+newOffer.invitationId,nonParty);
+  expect(denied.status).toBe(404);
+  expect(await denied.json()).toEqual({error:{code:'coach_invitation_not_found'}});
+  expect(denied.headers.get('Cache-Control')).toContain('private');
+ }
  const pendingHttp=await snapshot();
  expect((await get(acceptPath,next)).status).toBe(405);
  expect((await post(acceptPath,next,{},httpKey,'invalid')).status).toBe(403);
