@@ -14,6 +14,7 @@ import {createPrivatePhysicalActionExecutor}
 import {nativeLabFundamentalMask,nativeLabAerialSequence,nativeKeeperSequenceInterrupted,nativePermittedAerialSurfaces} from './native-fundamental-mask.mjs';
 import {INITIAL_PLAYERS} from './player-movement.mjs';
 import {createBasicMatchRefereeB05,nativeRefereeKeeperEvidence} from './basic-match-referee-b05.mjs';
+import {requireDiagnosticEndReceipt} from './period-clock-a3.mjs';
 import {smallSidedSetup,supportsNativeOpenPlay} from './small-sided-lab-scenarios.mjs';
 import {createNativeBallControlObserver,createDribbleTransitionObserver} from './isolated-dribble-touches.mjs';
 import {createSmallSidedNativeBodyGuard,createNativeKeeperDive,createNativeThrowInHands}
@@ -151,6 +152,7 @@ export function createEngine(RAPIER, input = {}, {
   diagnosticCollectiveActions = false,
   diagnosticNativeHalfTicks = null,
   diagnosticNativeOpeningRequired = false,
+  diagnosticPeriodAuthority = null,
   diagnosticNativeAerialEnabled = false,
   diagnosticKeeperSingleShot = false,
   diagnosticDirectedDribble = false,
@@ -293,6 +295,8 @@ export function createEngine(RAPIER, input = {}, {
    throw new TypeError('Native match half requires guarded full-field physical clock');
   if(typeof diagnosticNativeOpeningRequired!=='boolean'||diagnosticNativeOpeningRequired&&diagnosticNativeHalfTicks===null)
    throw new TypeError('Native opening requires guarded full-field period clock');
+  if(diagnosticPeriodAuthority!==null&&(typeof diagnosticPeriodAuthority!=='function'||!diagnosticNativeOpeningRequired))
+   throw new TypeError('A3 diagnostic authority requires original native opening');
   if(typeof diagnosticDirectedDribble!=='boolean'||(diagnosticDirectedDribble&&
      (diagnosticSmallSidedSituation!=='dribble-1v1'||!diagnosticSmallSidedBodyGuardEnabled)))
    throw new TypeError('Directed dribble requires original guarded 1v1');
@@ -855,10 +859,11 @@ export function createEngine(RAPIER, input = {}, {
   let basicRestartTick = -1;
   // Only the private full-field native session exposes its own original
   // referee ticket; an externally assembled boundary object is not authority.
-  const nativeMatchReferee=smallSided?.fullField&&diagnosticCollectiveActions?createBasicMatchRefereeB05({allowedFundamentals:nativeFundamentals}):null;
+  const nativeMatchReferee=smallSided?.fullField&&diagnosticCollectiveActions?createBasicMatchRefereeB05({allowedFundamentals:nativeFundamentals,diagnosticPeriodAuthority}):null;
   const restartMask=createNativeRestartMask({fullField:!!nativeMatchReferee,boundaryEnabled:diagnosticBasicRestartEnabled,boundaryType:diagnosticBasicRestartSource,kickoffEnabled:diagnosticB06bHalftimeTick!==null});
   let nativeRestartPending=null,nativeRestartTake=null,nativeMatchFrame=null,nativeThrowHands=null;
   let nativePlayedTicks=0,nativeOpeningPlacement=null,nativeOpeningTake=null,nativeHalfPlacement=null,nativeHalfTake=null,nativeAttackPolarity=1;
+  let diagnosticFirstEnd=null,diagnosticFinalEnd=null;
   let b06bOpeningKickoff=null,b06bHalftimePlacement=null,b06bKickoff=null;
   let b06bGoalPending=null,b06bGoalLastTick=-1,b06bGoalPausedTicks=0;
   let b05bOutboundAction=null,b05bTake=null,b05bRestartTicket=null;
@@ -928,12 +933,19 @@ export function createEngine(RAPIER, input = {}, {
      throw new Error('Native dead ball placed; authenticated restart take required');
     if(diagnosticNativeOpeningRequired&&!nativeOpeningTake&&!restarting)
      throw new Error('Native opening live gate requires authenticated kickoff');
-    if(diagnosticNativeHalfTicks!==null&&!restarting&&(
+    if(diagnosticPeriodAuthority){
+     const a=diagnosticPeriodAuthority();
+     if(a.blocked||diagnosticFinalEnd||a.state?.physicalTick!==tick||a.state.totalLiveTicks!==nativePlayedTicks||tick>=a.physicalBudgetTicks||
+        a.state.phase==='awaiting-period'&&!restarting||a.state.phase==='complete')
+      throw new Error('A3 diagnostic physical gate closed');
+    }
+    if(!diagnosticPeriodAuthority&&diagnosticNativeHalfTicks!==null&&!restarting&&(
      nativePlayedTicks>=2*diagnosticNativeHalfTicks||
      nativePlayedTicks===diagnosticNativeHalfTicks&&!nativeHalfTake&&
      (!nativeMatchReferee.snapshot().lastEvent||nativeMatchReferee.snapshot().restartApplied)))
      throw new Error('Native regulation live gate closed at period boundary');
-    if(nativeMatchReferee&&!restarting&&nativeMatchReferee.snapshot().lastEvent&&!nativeMatchReferee.snapshot().restartApplied)
+    const refereeGate=nativeMatchReferee?.snapshot();
+    if(refereeGate&&!restarting&&refereeGate.lastEvent&&!refereeGate.restartApplied&&refereeGate.periodEndCancelledEventTick!==refereeGate.lastEvent.tick)
      throw new Error('Native full-ball exit requires verified restart placement');
     if(!shoeBridge&&!bodyBridge&&playerFrame!==undefined)
       throw new TypeError('Canonical player frame requires explicit physics opt-in');
@@ -1215,7 +1227,9 @@ export function createEngine(RAPIER, input = {}, {
     // Match the existing bounded native terminal live gate. An original
     // boundary ticket cannot reopen a completed diagnostic session.
     // Official final-tick precedence and added time remain ME02-A3.
-    if(!disposed&&native&&diagnosticNativeHalfTicks!==null&&nativePlayedTicks>=2*diagnosticNativeHalfTicks)
+    if(diagnosticPeriodAuthority&&(diagnosticPeriodAuthority().blocked||diagnosticPeriodAuthority().state.phase!=='period-active'||diagnosticFinalEnd))
+      throw new Error('A3 diagnostic restart gate closed');
+    if(!diagnosticPeriodAuthority&&!disposed&&native&&diagnosticNativeHalfTicks!==null&&nativePlayedTicks>=2*diagnosticNativeHalfTicks)
       throw new Error('Native regulation restart placement closed at full-time');
     if(disposed||(!diagnosticBasicRestartEnabled&&!native)||
        (native&&(nativeRestartPending!==null||nativeMatchReferee.snapshot().lastEvent!==event||
@@ -1308,13 +1322,40 @@ export function createEngine(RAPIER, input = {}, {
    nativeRestartPending=placement;nativeRestartTake=null;nativeOpeningPlacement=placement;
    return placement;
   }
+  // A3 shared end receipt is accepted only from the enclosing private
+  // session after original physics and B06 observations have been checked.
+  function recordDiagnosticPeriodEnd(receipt,{validateOnly=false}={}){
+   if(disposed||!diagnosticPeriodAuthority||diagnosticFinalEnd||!nativeOpeningTake)
+    throw new TypeError('A3 native end gate unavailable');
+   const referee=nativeMatchReferee.snapshot(),event=referee.lastEvent;
+   const index=nativeHalfTake?1:0;
+   requireDiagnosticEndReceipt(diagnosticPeriodAuthority,receipt,tick,nativePlayedTicks,index,event);
+   const cancelled=receipt.boundaryEvent;
+   const pending=event&&!referee.restartApplied&&referee.periodEndCancelledEventTick!==event.tick||nativeRestartPending!==null;
+   if((index===0&&diagnosticFirstEnd)||index===1&&!diagnosticFirstEnd||
+      Boolean(cancelled)!==Boolean(pending)||cancelled&&(cancelled.restart.type==='penalty'||
+      nativeRestartPending?.periodRestart||nativeRestartPending&&nativeRestartPending.sourceEventTick!==cancelled.tick))
+    throw new TypeError('A3 native end receipt does not match pending ordinary restart');
+   if(cancelled)nativeMatchReferee.cancelForDiagnosticPeriodEnd(receipt,tick,{validateOnly:true});
+   if(validateOnly)return receipt;
+   if(cancelled){
+    nativeMatchReferee.cancelForDiagnosticPeriodEnd(receipt,tick);
+    if(nativeThrowHands){nativeThrowHands.dispose();nativeThrowHands=null;}
+    nativeRestartPending=null;
+   }
+   if(index===0)diagnosticFirstEnd=receipt;else diagnosticFinalEnd=receipt;
+   return receipt;
+  }
   // Exact physical half boundary, not a fabricated B05 goal/out event.
   // Reuse the identical native kickoff approach/take path; switch the
   // orientation once at the cleared dead-ball period boundary.
   function placeNativeSecondHalf(){
-   if(disposed||!nativeRestartAllowed(restartMask,'kickoff')||diagnosticNativeHalfTicks===null||nativePlayedTicks!==diagnosticNativeHalfTicks||
+   const a=diagnosticPeriodAuthority?.();
+   const referee=nativeMatchReferee?.snapshot();
+   if(disposed||!nativeRestartAllowed(restartMask,'kickoff')||diagnosticNativeHalfTicks===null||
+      (a?(!diagnosticFirstEnd||a.endReceipt!==diagnosticFirstEnd||a.blocked||a.state.phase!=='awaiting-period'||diagnosticFirstEnd.playedTicks!==nativePlayedTicks):nativePlayedTicks!==diagnosticNativeHalfTicks)||
       nativeRestartPending||nativeHalfPlacement||!nativeMatchFrame||diagnosticNativeOpeningRequired&&!nativeOpeningTake||
-      nativeMatchReferee.snapshot().lastEvent&&!nativeMatchReferee.snapshot().restartApplied)
+      referee?.lastEvent&&!referee.restartApplied&&referee.periodEndCancelledEventTick!==referee.lastEvent.tick)
     throw new TypeError('Native second-half placement requires exact completed first half and no outstanding restart');
    clearNativeDeadBallState();
    const at=Object.freeze({x:0,y:0,z:BALL_RADIUS});
@@ -1585,6 +1626,7 @@ export function createEngine(RAPIER, input = {}, {
   }
   return Object.freeze({scenario, ballProperties, snapshot, angularVelocity, step, dispose,
     ...(diagnosticNativeOpeningRequired?{placeNativeOpening}:{}),
+    ...(diagnosticPeriodAuthority?{recordDiagnosticPeriodEnd}:{}),
     ...(diagnosticNativeHalfTicks!==null?{placeNativeSecondHalf,
       nativePlayedTicksSnapshot:()=>nativePlayedTicks,nativeAttackPolaritySnapshot:()=>nativeAttackPolarity}:{}),
     ...(diagnosticBasicRestartEnabled||nativeMatchReferee?{applyBasicRestartAtBoundary}:{}),
