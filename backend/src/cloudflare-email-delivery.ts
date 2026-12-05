@@ -1,14 +1,16 @@
 import type {VerificationDelivery} from './player-registration.ts';
 
 // Native Cloudflare Email Service adapter. No send_email binding or activation vars
-// are shipped in wrangler.toml. Only an explicitly provisioned production environment
-// can enable it; local/Preview and incomplete configurations fail closed.
+// are shipped in wrangler.toml. Production retains its existing opt-in; Preview
+// has a separate, restricted opt-in. Local and incomplete configurations fail closed.
 type EmailBinding={send(message:{to:string;from:string;subject:string;text:string;html:string}):Promise<unknown>};
 export interface CloudflareDeliveryEnv{
  PLAYER_MODE?:string;
+ PLAYER_TRUSTED_SOURCE?:string;
  PLAYER_ORIGIN?:string;
  PLAYER_EMAIL_DELIVERY_ENABLED?:string;
  PLAYER_EMAIL_FROM?:string;
+ PLAYER_EMAIL_PREVIEW_RECIPIENTS?:string;
  EMAIL?:EmailBinding;
 }
 const escapeHtml=(value:string)=>value.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
@@ -46,8 +48,13 @@ export function buildAccountDeliveryMessage(kind:'verification'|'reset',origin:s
  return {to:email,from,subject,text:lead+'\n'+url+'\n'+ignore,
   html:'<p>'+escapeHtml(lead)+'</p><p><a href="'+escapeHtml(url)+'">'+escapeHtml(lead)+'</a></p><p>'+escapeHtml(ignore)+'</p>'};
 }
+const previewOrigin='https://app.preview.footballconductor.com';
+const previewFrom='notifications@footballconductor.com';
+const safePreviewAddress=(value:string)=>value.length<=254&&value===value.trim().toLowerCase()&&/^[a-z0-9.!#$%&'*+\/=?^_`{|}~-]+@[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,}$/.test(value);
 export function cloudflareEmailDeliveries(env:CloudflareDeliveryEnv):{verification?:VerificationDelivery;reset?:VerificationDelivery}{
- if(env.PLAYER_EMAIL_DELIVERY_ENABLED!=='cloudflare'||env.PLAYER_MODE!=='production'||!env.EMAIL||typeof env.EMAIL.send!=='function')return {};
+ const preview=env.PLAYER_MODE==='preview'&&env.PLAYER_EMAIL_DELIVERY_ENABLED==='cloudflare-preview';
+ const production=env.PLAYER_MODE==='production'&&env.PLAYER_EMAIL_DELIVERY_ENABLED==='cloudflare';
+ if((!preview&&!production)||!env.EMAIL||typeof env.EMAIL.send!=='function')return {};
  let origin:URL;
  try{
   origin=new URL(env.PLAYER_ORIGIN??'');
@@ -55,8 +62,23 @@ export function cloudflareEmailDeliveries(env:CloudflareDeliveryEnv):{verificati
  }catch{return {}}
  const from=env.PLAYER_EMAIL_FROM??'';
  if(!/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(from)||/[\r\n]/.test(from))return {};
+ const binding=env.EMAIL;
+ let allowlist:Set<string>|undefined;
+ if(preview){
+  if(env.PLAYER_TRUSTED_SOURCE!=='cloudflare'||env.PLAYER_ORIGIN!==previewOrigin||from!==previewFrom)return {};
+  const recipients=(env.PLAYER_EMAIL_PREVIEW_RECIPIENTS??'').split(',');
+  if(recipients.length>10||!recipients.every(safePreviewAddress)||new Set(recipients).size!==recipients.length)return {};
+  allowlist=new Set(recipients);
+ }
  const build=(kind:'verification'|'reset'):VerificationDelivery=>async(email,token,requestedLocale)=>{
-  await env.EMAIL!.send(buildAccountDeliveryMessage(kind,origin.origin,from,email,token,requestedLocale));
+  if(!allowlist){
+   await binding.send(buildAccountDeliveryMessage(kind,origin.origin,from,email,token,requestedLocale));
+   return;
+  }
+  try{
+   if(!safePreviewAddress(email)||!allowlist.has(email))throw Error('email_delivery_unavailable');
+   await binding.send(buildAccountDeliveryMessage(kind,origin.origin,from,email,token,requestedLocale));
+  }catch{throw Error('email_delivery_unavailable')} // Never retry or expose provider details.
  };
  return {verification:build('verification'),reset:build('reset')};
 }
