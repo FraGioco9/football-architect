@@ -17,7 +17,7 @@ import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/orde
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -77,7 +77,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  let checkpointFault=false;
  const checkpointDb:Database={prepare:sql=>db.prepare(sql),batch:statements=>checkpointFault?db.batch([...checkpointFaultTriggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare("UPDATE player_contract_clock_operations SET result_json=result_json||' ' WHERE generation=? AND operation_order=1").bind(gen),...statements]):db.batch(statements)};
  const checkpointProfile=profileReviewDatabase(checkpointDb);
- const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,packedProbe?'retained-packed':incrementalProbe?'retained':'full'):null;
+ const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full'):null;
  const checkpointAt=async(s:typeof scope)=>{
   if(!checkpoints)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
@@ -87,7 +87,8 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(preview.checkpoint.roots.population).toBe(reference.populationDigest);
   expect(preview.checkpoint.roots.authority).toBe(h);
   expect(preview.populationCount).toBe(2);
-  const prior=checkpoints.current();
+  const prior=checkpoints.current(),priorIndex=checkpoints.currentIndex();
+  const priorProof=indexedProbe&&priorIndex?checkpoints.playerProof(1):null;
   expect(preview.checkpoint.previousDigest).toBe(prior?.digest??baseline.digest);
   expect(preview.checkpoint.sequence).toBe((prior?.checkpoint.sequence??0)+1);
   // Independently rebuild the exact full scope, not from checkpoint state.
@@ -115,6 +116,22 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const beforeAccept=checkpointProfile.snapshot();
   const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
   if(packedProbe)console.log('PC_F1_CHECKPOINT_PACKED '+JSON.stringify({watermark:s.watermark,statements:checkpointProfile.snapshot().batchStatements-beforeAccept.batchStatements}));
+  if(indexedProbe){
+   const index=checkpoints.currentIndex();expect(index).not.toBeNull();expect(index!.anchor.context.checkpointDigest).toBe(accepted.digest);expect(index!.anchor.count).toBe(2);
+   if(priorProof)await reject(()=>checkpoints.verifyPlayer(1,priorProof));
+   for(const id of [1,2]){
+    const proof=JSON.parse(JSON.stringify(checkpoints.playerProof(id)));
+    const evidence=await checkpoints.verifyPlayer(id,proof);
+    const {playerId,entrySeason,...projection}=reference.players[id-1];
+    expect(evidence.history).toEqual(projection);expect(evidence.identity[0]).toBe(playerId);expect(evidence.identity[1]).toBe(entrySeason);
+    await reject(()=>checkpoints.verifyPlayer(3-id,proof));
+    await reject(()=>checkpoints.verifyPlayer(id,{...proof,evidence:{...proof.evidence,careerStatus:'retired'}}));
+    await reject(()=>checkpoints.verifyPlayer(id,{...proof,siblings:['f'.repeat(64)]}));
+    await reject(()=>checkpoints.verifyPlayer(id,{...proof,anchor:{...proof.anchor,count:3}}));
+   }
+   expect(()=>checkpoints.playerProof(3)).toThrow('ordered_checkpoint_player_index_invalid');
+   console.log('PC_F1_CHECKPOINT_INDEX '+JSON.stringify({watermark:s.watermark,count:index!.anchor.count,proofDepth:checkpoints.playerProof(1).siblings.length}));
+  }
   await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);
   return accepted;

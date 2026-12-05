@@ -97,6 +97,7 @@
     "backend/tests/ordered-contract-checkpoint-suffix-runtime.test.ts",
     "backend/tests/ordered-contract-prefix-packed-runtime.test.ts",
     "backend/tests/ordered-contract-checkpoint-packed-runtime.test.ts",
+    "backend/tests/ordered-contract-checkpoint-index-runtime.test.ts",
     "backend/tests/cloudflare-preview-delivery-runtime.test.ts"
   ]
 }

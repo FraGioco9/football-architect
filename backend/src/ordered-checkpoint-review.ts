@@ -11,18 +11,19 @@ import {prepareOrderedHistoryContext} from './ordered-history-review.ts';
 import type {OperationPrefix} from './ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistoryEvidence} from './ordered-player-history.ts';
 import {buildOrderedCheckpoint,type Header,type Seal} from './ordered-checkpoint-protocol.ts';
+import {buildOrderedPlayerIndex,verifyOrderedPlayerIndexProof,type PlayerEvidence,type PlayerIndexProof} from './ordered-checkpoint-player-index.ts';
 type Scope=Parameters<typeof prepareOrderedHistoryContext>[2];
 type Built=Awaited<ReturnType<typeof buildOrderedCheckpoint>>;
 type Player=Awaited<ReturnType<typeof prepareOrderedPlayerHistoryEvidence>>['history']&{playerId:number;entrySeason:number};
 type Preview=Built&{players:Player[];historyDigest:string;prefixDigest:string;cutoffDigest:string;populationCount:number};
-type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix};
+type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix;index:Awaited<ReturnType<typeof buildOrderedPlayerIndex>>|null};
 type Pending={previous:Accepted|null;next:Accepted;previewDigest:string;guards:Statement[]};
 const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
 // Deliberately bounded by the existing complete review cohort limit.
 // Scaling the full oracle and authenticated durable checkpoints is separate.
 const MAX_POPULATION=64;
-export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'|'retained-packed'='full'){
- if(mode!=='full'&&mode!=='retained'&&mode!=='retained-packed')return invalid();
+export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'|'retained-packed'|'indexed-review'='full'){
+ if(mode!=='full'&&mode!=='retained'&&mode!=='retained-packed'&&mode!=='indexed-review')return invalid();
  const manifest=structuredClone(input),pending=new WeakMap<Preview,Pending>();
  let head:Accepted|null=null,accepting=false;
  const prepare=async(scopeInput:Scope):Promise<Preview>=>{
@@ -31,13 +32,15 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   const {baseline,prefix,chain,cohort}=context,g=prefix.scope.generation;
   if(cohort.count<1||cohort.count>MAX_POPULATION)return invalid();
   const guards=new Set<Statement>([...baseline.guards,...chain.guards,...cohort.guards]);
-  const players:Player[]=[],termEvidence:unknown[]=[],mandateEvidence:unknown[]=[];
-  for(const [id,entry] of cohort.rows){
+  const players:Player[]=[],termEvidence:unknown[]=[],mandateEvidence:unknown[]=[],indexEvidence:PlayerEvidence[]=[];
+  for(const identity of cohort.rows){
+   const [id,entry]=identity;
    const {history,evidence,guards:own}=await prepareOrderedPlayerHistoryEvidence(db,prefix,id);
    if(evidence.entrySeason!==entry||entry>scope.seasonNumber)return invalid();
    players.push({playerId:id,entrySeason:entry,...history});
    termEvidence.push([id,evidence.careerStatus,evidence.termRows,history.current,history.future,history.episodeId]);
    mandateEvidence.push([id,evidence.careerStatus,evidence.mandateRows,history.mandate]);
+   if(mode==='indexed-review')indexEvidence.push({playerId:id,identity:[...identity],careerStatus:evidence.careerStatus,termRows:evidence.termRows,mandateRows:evidence.mandateRows,history});
    for(const guard of own)guards.add(guard);
   }
   // Existing baseline and full receipt guards authenticate immutable
@@ -64,7 +67,8 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   const artifact=await buildOrderedCheckpoint(epoch,previous?.artifact.digest??baseline.digest,previous?.artifact.checkpoint??null,nextScope,headers.slice(priorHeaders.length),seals.slice(priorSeals.length),roots);
   const historyDigest=await canonicalHash(['contract-history-review-v1',baseline.digest,prefix.digest,chain.digest,cohort.digest,{kind:'latest'},players]);
   const preview:Preview={...structuredClone(artifact),players:structuredClone(players),historyDigest,prefixDigest:prefix.digest,cutoffDigest:chain.digest,populationCount:cohort.count};
-  pending.set(preview,{previous,next:{artifact:structuredClone(artifact),headers:structuredClone(headers),seals:structuredClone(seals),prefix},previewDigest:await canonicalHash(preview),guards:[...guards]});
+  const index=mode==='indexed-review'?await buildOrderedPlayerIndex(artifact.checkpoint,artifact.digest,indexEvidence):null;
+  pending.set(preview,{previous,next:{artifact:structuredClone(artifact),headers:structuredClone(headers),seals:structuredClone(seals),prefix,index},previewDigest:await canonicalHash(preview),guards:[...guards]});
   return preview;
  };
  const accept=async(preview:Preview):Promise<Built>=>{
@@ -76,10 +80,19 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
    if(await canonicalHash(preview)!==p.previewDigest)return invalid();
    // This is a read-only certification batch (abort guards only). No
    // checkpoint INSERT, live clock advancement or production write.
-   await db.batch(mode==='retained-packed'?packReviewGuards(db,p.guards):p.guards);
+   await db.batch((mode==='retained-packed'||mode==='indexed-review')?packReviewGuards(db,p.guards):p.guards);
    head=p.next;pending.delete(preview);
    return structuredClone(head.artifact);
   }finally{accepting=false;}
  };
- return {prepare,accept,current:()=>head?structuredClone(head.artifact):null};
+ // Only the accepted, private session head can supply the expected index
+ // digest. No public import or arbitrary trusted-head argument.
+ const currentIndex=()=>head?.index?{anchor:structuredClone(head.index.anchor),anchorDigest:head.index.anchorDigest}:null;
+ const playerProof=(id:number)=>head?.index?head.index.proof(id):invalid();
+ const verifyPlayer=async(id:number,proof:PlayerIndexProof)=>{
+  const accepted=head;if(!accepted?.index)return invalid();
+  const result=await verifyOrderedPlayerIndexProof(accepted.artifact.checkpoint,accepted.artifact.digest,accepted.index.anchorDigest,id,proof);
+  if(head!==accepted)return invalid();return result;
+ };
+ return {prepare,accept,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
 }
