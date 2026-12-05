@@ -3,7 +3,7 @@ import model from "../assets/competition-model.js";
 export function validateProvisionalAllocations(manifest,divisionData,clubData){
   const fail=message=>{throw Error("Provisional division allocations: "+message);};
   const check=(condition,message)=>{if(!condition)fail(message);};
-  check(manifest?.schema==="football-architect-season-one-preview-v1","unexpected schema");
+  check(manifest?.schema==="football-conductor-season-one-preview-v1","unexpected schema");
   check(manifest.status==="provisional"&&manifest.approved===false,"allocation must remain provisional");
   check(manifest.season===1&&manifest.source==="backend/catalogues/season-1.participants.json","season/source changed");
   const divisions=divisionData,clubs=clubData;
