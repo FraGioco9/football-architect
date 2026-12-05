@@ -79,7 +79,7 @@ test('QA-11: all generated competition templates expose accessible loading Stats
    const section=html.slice(start,end);
    assert.ok(!section.includes('data-competition-skeleton-root="stats-'+mode+'" aria-hidden="true"'),definition.slug+' nav accessible');
    assert.equal((section.match(/data-stats-view=/g)||[]).length,3,definition.slug+' nav buttons');
-   assert.ok(!section.includes('disabled aria-pressed='),definition.slug+' buttons enabled');
+   assert.equal((section.match(/disabled aria-pressed="false" tabindex="-1"/g)||[]).length,3,definition.slug+' neutral disabled buttons');
    assert.doesNotMatch(section,/app-skeleton-bar|fc-dev-stats-grid|fc-dev-stats-leader-grid/,definition.slug+' only navigation before data');
   }
  }
@@ -98,9 +98,9 @@ test('PAGE-LOAD-03C: parser-time selected view exclusively unhides its panel',()
  }
 });
 
-test('QA-11: parser-time Stats shell switches via click and keyboard before hydration',()=>{
+test('QA-11: parser-time Stats shell rejects click and keyboard before hydration',()=>{
  const handlers={},events=[];let current='overview',focused=null;
- const button=id=>({dataset:{statsView:id},closest(sel){
+ const button=id=>({disabled:true,dataset:{statsView:id},closest(sel){
   if(sel==='[data-stats-view]')return this;
   if(sel==='[data-competition-skeleton-root]')return {dataset:{competitionSkeletonRoot:'stats-'+current}};
   return null;
@@ -118,13 +118,12 @@ test('QA-11: parser-time Stats shell switches via click and keyboard before hydr
  },documentElement:{dataset:{competitionView:'stats'},removeAttribute(){}}};
  class CustomEvent{constructor(type,opts){this.type=type;this.detail=opts.detail}}
  runInNewContext('('+viewSkeletonFirstPaint.toString()+')("stats")',{document,window:{},CustomEvent});
- handlers.click({target:button('teams')});assert.equal(current,'teams');
- assert.equal(panel.dataset.fcStatsSelectedView,'teams');
+ handlers.click({target:button('teams')});assert.equal(current,'overview');
+ assert.equal(panel.dataset.fcStatsSelectedView,undefined);
  assert.equal(Object.hasOwn(panel.dataset,'faStatsSelectedView'),false);
  handlers.keydown({target:button('teams'),key:'ArrowRight',preventDefault(){}});
- assert.equal(current,'players');assert.equal(focused,'players');
  handlers.keydown({target:button('players'),key:'Home',preventDefault(){}});
- assert.equal(current,'overview');assert.deepEqual(events,['teams','players','overview']);
+ assert.equal(current,'overview');assert.equal(focused,null);assert.deepEqual(events,[]);
 });
 function inspectHistoryPrepaint({debugEnabled,devSeason,progress}){
  let removed=0,emptyShown=0;

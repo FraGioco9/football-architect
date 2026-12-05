@@ -1169,7 +1169,7 @@ test('NAV-PERSIST-01 Player Detail owns its public request and refuses stale cro
  const window={matchMedia:()=>({matches:false,addEventListener:(name,fn,opts)=>events.push({name,fn,opts})}),
   addEventListener:(name,fn,opts)=>events.push({name,fn,opts}),clearTimeout(){}};
  const history={state:null,replaceState(){throw Error('unexpected history write')},pushState(){throw Error('unexpected history write')}};
- runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,
+ runInNewContext(script,{window,document:doc,location,history,URL,URLSearchParams,AbortController,fcWorldState:{get:()=>({source:'authoritative',worldStatus:'unavailable'})},
   MutationObserver:class{constructor(fn){this.fn=fn;observers.push(this)}observe(){}disconnect(){this.disconnected=true}},
   fetch:(url,opts)=>new Promise(resolve=>requests.push({url,opts,resolve}))});
  const root=makeRoot(),dispose=window.fcMountPlayerDetail(root);

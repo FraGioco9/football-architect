@@ -146,6 +146,13 @@ test('#983 Club Records paints only neutral scope controls until data is verifie
    assert.equal((pending.match(/aria-pressed="false" disabled/g)||[]).length,2);
    assert.doesNotMatch(pending,/app-competition-stat-card|app-skeleton-bar|data-record-placeholder/);
   }
+  for(const source of ['unavailable','dev']){
+   const noData=render({search,historySnapshot:{source}});
+   assert.equal((noData.match(/data-record-scope="/g)||[]).length,2);
+   assert.equal((noData.match(/aria-pressed="true"/g)||[]).length,1);
+   assert.doesNotMatch(noData,/data-record-scope="[^"]+"[^>]* disabled/);
+   assert.match(noData,new RegExp('data-record-scope="'+(search?'verified':'season')+'" aria-pressed="true"'));
+  }
   const settled=render({search});
   assert.equal((settled.match(/aria-pressed="true"/g)||[]).length,1);
   assert.equal((settled.match(/class="app-competition-stat-card"/g)||[]).length,12);
