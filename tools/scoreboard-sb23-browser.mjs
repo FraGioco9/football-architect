@@ -14,10 +14,13 @@ async function snapshot(page){
  return page.evaluate(()=>{
   const rect=n=>{if(!n)return null;const r=n.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom}};
   const fits=n=>!n||n.scrollWidth<=n.clientWidth+1;
+  // The added-time badge is an intentional absolute sibling-like extension.
+  // scrollWidth on its parent includes that extension, not just clock text.
+  const clockTextRect=n=>{const range=document.createRange(),text=[...n.childNodes].find(x=>x.nodeType===Node.TEXT_NODE);if(!text)return null;range.selectNodeContents(text);const r=range.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,right:r.right,bottom:r.bottom};};
   return [...document.querySelectorAll('.scoreboard')].map(b=>{
    const row=b.querySelector('.main-row'),logo=b.querySelector('.logo img'),clock=b.querySelector('.status'),score=b.querySelector('.score'),context=b.querySelector('.context'),banner=b.querySelector('.event-banner');
    const team=t=>{const ab=t.querySelector('.abbr'),subs=t.querySelector('.subs'),stripe=t.querySelector('.kit-stripe'),css=stripe&&getComputedStyle(stripe);return {r:rect(t),abbr:rect(ab),labelFits:fits(ab),marks:[...subs.children].map(rect),used:subs.querySelectorAll('.sub.used').length,stripe:rect(stripe),borderless:!css||(css.borderTopWidth==='0px'&&css.outlineWidth==='0px'&&css.boxShadow==='none'&&css.borderTopLeftRadius==='2px'),arrows:subs.querySelectorAll('svg').length,hasSubs:t.classList.contains('has-subs')};};
-   return {id:b.getAttribute('aria-label'),row:rect(row),stage:rect(b.closest('.stage')),logo:rect(logo),decoded:logo.complete&&logo.naturalWidth===1024&&logo.naturalHeight===1024&&logo.src.startsWith('data:image/svg+xml'),clock:rect(clock),clockFits:fits(clock),score:rect(score),digits:[...score.children].map(n=>({r:rect(n),fits:fits(n),text:n.textContent})),context:rect(context),visible:context.classList.contains('visible'),home:team(row.children[0]),away:team(row.children[2]),redHome:[...b.querySelectorAll('.cards-home .red')].map(rect),redAway:[...b.querySelectorAll('.cards-away .red')].map(rect),banner:rect(banner),bannerClass:banner?.className,bannerFits:!banner||banner.scrollHeight<=banner.clientHeight+1,playerFits:fits(banner?.querySelector('.event-player')),lines:banner?[...banner.querySelectorAll('.event-line')].map(n=>({r:rect(n),icon:rect(n.querySelector('svg')),name:rect(n.querySelector('.event-name')),fits:fits(n.querySelector('.event-name'))})):[]};
+   return {id:b.getAttribute('aria-label'),row:rect(row),stage:rect(b.closest('.stage')),logo:rect(logo),decoded:logo.complete&&logo.naturalWidth===1024&&logo.naturalHeight===1024&&logo.src.startsWith('data:image/svg+xml'),clock:rect(clock),clockText:clockTextRect(clock),added:rect(clock.querySelector('.added-time')),addedFits:fits(clock.querySelector('.added-time')),score:rect(score),digits:[...score.children].map(n=>({r:rect(n),fits:fits(n),text:n.textContent})),context:rect(context),visible:context.classList.contains('visible'),home:team(row.children[0]),away:team(row.children[2]),redHome:[...b.querySelectorAll('.cards-home .red')].map(rect),redAway:[...b.querySelectorAll('.cards-away .red')].map(rect),banner:rect(banner),bannerClass:banner?.className,bannerFits:!banner||banner.scrollHeight<=banner.clientHeight+1,playerFits:fits(banner?.querySelector('.event-player')),lines:banner?[...banner.querySelectorAll('.event-line')].map(n=>({r:rect(n),icon:rect(n.querySelector('svg')),name:rect(n.querySelector('.event-name')),fits:fits(n.querySelector('.event-name'))})):[]};
   });
  });
 }
@@ -44,7 +47,14 @@ export async function verifyScoreboardSB23(browser){
   check(b.decoded,'official SVG decoded',d);
   check(near(b.row.h,48*s)&&near(b.score.w,90*s)&&near(b.home.r.w,82*s)&&near(b.away.r.w,82*s),'core geometry',d);
   check(near(b.logo.w,44*s)&&near(b.logo.h,44*s),'logo size',d);
-  check(near(b.clock.w,112*s)&&near(b.clock.h,24*s)&&b.clockFits,'clock fit',d);
+  check(near(b.clock.w,112*s)&&near(b.clock.h,24*s),'clock geometry',d);
+  check(!!b.clockText&&b.clockText.x>=b.clock.x+9*s-.8&&b.clockText.right<=b.clock.right-9*s+.8&&b.clockText.y>=b.clock.y-.8&&b.clockText.bottom<=b.clock.bottom+.8,'clock text fit',d);
+  const addedExpected=tag.includes('/firstAdded/')||tag.includes('/added/');
+  check(!!b.added===addedExpected,'announced time presence',d);
+  if(b.added){
+   check(near(b.added.x-b.clock.right,3*s)&&near(b.added.y,b.clock.y)&&near(b.added.h,b.clock.h)&&b.added.w>=30*s-.8,'announced time independent geometry',d);
+   check(b.addedFits&&b.added.right<=b.stage.right+.8,'announced time fit',d);
+  }
   check(near(b.score.x+b.score.w/2,b.clock.x+b.clock.w/2),'clock centered',d);
   check(b.logo.x>=b.stage.x-.8&&b.row.right<=b.stage.right+.8,'stage containment',d);
   if(b.visible)check(b.context.right<=b.stage.right+.8&&b.context.x>=b.row.right,'context containment',d);
@@ -93,7 +103,7 @@ export async function verifyScoreboardSB23(browser){
      check(await page.locator('.theme-line').evaluateAll((ns,id)=>ns.every(n=>n.textContent.includes(id)),id),'filtered identity',{width,id,theme});
     }
     await set(page,'competition','all');await set(page,'theme','both');await set(page,'names','short');
-    for(const scenario of ['live','stress','kitThree','kitContrast']){
+    for(const scenario of ['live','stress','kitThree','kitContrast','firstAdded','added']){
      await set(page,'scenario',scenario);await ready(page);
      await shot(page,width+'-'+scenario);
     }
@@ -120,6 +130,7 @@ export async function verifyScoreboardSB23(browser){
     if(width===1440){
      await set(page,'competition','DE-2');await set(page,'theme','light');await set(page,'scenario','stress');await ready(page);
      logImage('stress-DE-2',await shot(page,'sample-stress-DE-2',page.locator('.stage').first()));
+     for(const scenario of ['firstAdded','added']){await set(page,'scenario',scenario);await ready(page);logImage(scenario,await shot(page,'sample-'+scenario,page.locator('.stage').first()));}
     }
    }finally{await context.close();}
   }
@@ -137,7 +148,7 @@ export async function verifyScoreboardSB23(browser){
  finally{
   report.passed=report.failures.length===0;
   writeFileSync(join(dir,'report.json'),JSON.stringify(report,null,2)+'\n');
-  console.log('SB23_REPORT '+JSON.stringify({...report,failures:report.failures.slice(0,20),failureCount:report.failures.length}));
+  console.log('SB23_REPORT '+JSON.stringify({...report,failures:report.failures.slice(0,20),failureCount:report.failures.length,failureGroups:Object.fromEntries([...new Set(report.failures.map(x=>x.label))].map(label=>[label,report.failures.filter(x=>x.label===label).length]))}));
  }
  assert.equal(report.passed,true,'SB-23 dedicated desktop audit; see report and artifacts');
  return report;
