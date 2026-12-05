@@ -91,14 +91,16 @@ export default {
      const headers=new Headers({...privateHeaders,'Content-Type':'text/html; charset=utf-8',
        'X-Frame-Options':'DENY'});
      if(env.PREVIEW_SOURCE_SHA&&/^[a-f0-9]{40}$/.test(env.PREVIEW_SOURCE_SHA))
-      headers.set('X-FA-Source-SHA',env.PREVIEW_SOURCE_SHA);
+      headers.set('X-FC-Source-SHA',env.PREVIEW_SOURCE_SHA);
      return new Response(request.method==='HEAD'?null:fallback.body,{status:404,headers});
     }
    }
    const headers=new Headers(response.headers);headers.delete('Set-Cookie');
+   // Only the configured build SHA can establish provenance; never forward asset claims.
+   headers.delete('X-FC-Source-SHA');headers.delete('X-FA-Source-SHA');
    headers.set('X-Content-Type-Options','nosniff');headers.set('X-Robots-Tag','noindex, nofollow');
    if(target.file!.endsWith('.html')||response.status!==200)for(const [key,value] of Object.entries(privateHeaders))headers.set(key,value);
-   if(env.PREVIEW_SOURCE_SHA&&/^[a-f0-9]{40}$/.test(env.PREVIEW_SOURCE_SHA))headers.set('X-FA-Source-SHA',env.PREVIEW_SOURCE_SHA);
+   if(env.PREVIEW_SOURCE_SHA&&/^[a-f0-9]{40}$/.test(env.PREVIEW_SOURCE_SHA))headers.set('X-FC-Source-SHA',env.PREVIEW_SOURCE_SHA);
    // Match documents must reach the browser without waiting for D1. The
    // reserved, neutral first-paint shell is fully static; match-detail.js
    // fetches the official identity, context and colours asynchronously.
