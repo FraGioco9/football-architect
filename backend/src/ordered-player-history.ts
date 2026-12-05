@@ -2,7 +2,7 @@
  * prefix and project contract/mandate history. No baseline authentication,
  * commercial authority, runtime routing or live writer. Consume all guards
  * in the same transaction; never substitute a current roster for a seal. */
-import type {Database} from './database.ts';
+import type {Database,Statement} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {resolveRenewalLineage,type LineageTerm,type LineageEvent} from './ordered-renewal-lineage.ts';
 import type {prepareOrderedOperationPrefix} from './ordered-operation-prefix.ts';
@@ -18,10 +18,42 @@ const str=(v:unknown):string=>typeof v==='string'&&v.length>0?v:invalid();
 const tuple=(v:unknown,n:number):unknown[]=>Array.isArray(v)&&v.length===n?v:invalid();
 const cmp=(a:Point,b:Point)=>a.tick-b.tick||a.order-b.order;
 const MAX_ROWS=256;
-const snapshotSql=`SELECT json_array(p.id,p.world_generation,p.entry_season,json_extract(p.payload_json,'$.career_status'),
+const snapshotQuery=(playerId:string)=>`SELECT json_array(p.id,p.world_generation,p.entry_season,json_extract(p.payload_json,'$.career_status'),
  json(COALESCE((SELECT json_group_array(json(row_json)) FROM (SELECT json_array(c.id,c.player_id,c.world_generation,c.club_key,c.start_tick,c.clock_start_order,c.clock_signed_order,c.scheduled_end_tick,c.closed_tick,c.close_reason,c.signed_mandate_id) AS row_json FROM player_signed_contracts c WHERE c.player_id=p.id ORDER BY c.id LIMIT ${MAX_ROWS+1})),'[]')),
  json(COALESCE((SELECT json_group_array(json(row_json)) FROM (SELECT json_array(m.id,m.player_id,m.world_generation,m.account_id,m.start_tick,m.clock_start_order,m.end_tick,m.clock_end_tick,m.clock_end_order,m.clock_end_event_order,m.clock_end_kind) AS row_json FROM player_agent_mandates m WHERE m.player_id=p.id ORDER BY m.id LIMIT ${MAX_ROWS+1})),'[]'))) AS snapshot
- FROM generated_players p WHERE p.id=? AND p.world_generation=?`;
+ FROM generated_players p WHERE p.id=${playerId} AND p.world_generation=?`;
+const snapshotSql=snapshotQuery('?');
+const playerSources=new WeakMap<Statement,{db:Database;generation:string;id:number;snapshot:string}>();
+
+/** Recheck the same byte-exact snapshots using one bound JSON value per group. */
+export function packOrderedPlayerSourceGuards(db:Database,generation:string,guards:readonly Statement[],count:number){
+ const result:Statement[]=[], encoder=new TextEncoder();
+ let group:string[]=[],bytes=2,players=0;
+ const flush=()=>{
+  if(!group.length)return;
+  const query=snapshotQuery('CAST(json_extract(expected.value,\'$[0]\') AS INTEGER)');
+  result.push(abortUnless(db,`SELECT 1 WHERE NOT EXISTS(
+   SELECT 1 FROM json_each(?) expected WHERE NOT EXISTS(
+    SELECT 1 FROM (${query}) actual WHERE actual.snapshot=json_extract(expected.value,'$[1]') COLLATE BINARY
+   )
+  )`,['['+group.join(',')+']',generation]));
+  group=[];bytes=2;
+ };
+ for(const guard of guards){
+  const source=playerSources.get(guard);
+  if(!source){result.push(guard);continue;}
+  if(source.db!==db||source.generation!==generation)return invalid();
+  const row=JSON.stringify([source.id,source.snapshot]),size=encoder.encode(row).byteLength;
+  // Keep the original predicate for a row that cannot fit a packed value.
+  if(size+2>65536){flush();result.push(guard);players++;continue;}
+  if(group.length===64||bytes+size+(group.length?1:0)>65536)flush();
+  bytes+=size+(group.length?1:0);
+  group.push(row);players++;
+ }
+ flush();
+ if(players!==count)return invalid();
+ return result;
+}
 const cutoffSql=`SELECT json_array(d.sealed_order,d.world_revision,d.sealed_at_ms,d.policy_version) AS snapshot FROM player_contract_day_cutoffs d
  WHERE d.generation=? AND d.tick=? AND d.sealed_order<=? AND d.world_revision<=? AND d.world_revision>?
  AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=d.generation AND ((o.operation_order<=d.sealed_order AND (o.observed_tick>d.tick OR o.world_revision>=d.world_revision)) OR (o.operation_order>d.sealed_order AND o.world_revision<d.world_revision)))`;
@@ -33,7 +65,9 @@ export async function prepareOrderedPlayerHistoryEvidence(db:Database,prefix:Pre
  if(!row||typeof row.snapshot!=='string'||row.snapshot.length>500000)return invalid();
  const s=tuple(JSON.parse(row.snapshot),6),entry=num(s[2]);
  if(s[0]!==playerId||s[1]!==g||entry>scope.seasonNumber||!['active','retired'].includes(str(s[3]))||!Array.isArray(s[4])||!Array.isArray(s[5])||s[4].length>MAX_ROWS||s[5].length>MAX_ROWS)return invalid();
- const guards=[...prefix.guards,abortUnless(db,`SELECT 1 FROM (${snapshotSql}) WHERE snapshot=?`,[...args,row.snapshot])];
+ const sourceGuard=abortUnless(db,`SELECT 1 FROM (${snapshotSql}) WHERE snapshot=?`,[...args,row.snapshot]);
+ playerSources.set(sourceGuard,{db,generation:g,id:playerId,snapshot:row.snapshot});
+ const guards=[...prefix.guards,sourceGuard];
  const sign=new Map<number,{order:number;tick:number}>(),signatureMandates=new Map<number,{order:number;tick:number;mandateId:number|null}>(),acquire=new Map<number,{order:number;tick:number}>(),close=new Map<number,{order:number;tick:number;kind:'transfer'|'retirement'}>(),events:LineageEvent[]=[];
  const addClose=(id:number,order:number,tick:number,kind:'transfer'|'retirement')=>{if(close.has(id))return invalid();close.set(id,{order,tick,kind})};
  for(const o of prefix.operations){
@@ -98,3 +132,4 @@ export async function prepareOrderedPlayerHistoryEvidence(db:Database,prefix:Pre
 export async function prepareOrderedPlayerHistory(db:Database,prefix:Prefix,playerId:number,target:Target={kind:'latest'}){
  const {history,guards}=await prepareOrderedPlayerHistoryEvidence(db,prefix,playerId,target);return {...history,guards};
 }
+

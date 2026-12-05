@@ -1,13 +1,14 @@
 /** REVIEW ONLY Q2-B: compose bounded player evidence on one captured context.
  * An aggregate is UNACCEPTED, even if all page digests agree. No durable
  * publication, head, signer, candidate context, or partial guard execution.
- * All shared and player SQL predicates must survive the future finalizer.
+ * The review certificate checks all shared and player predicates atomically.
  */
 import type {Database,Statement} from './database.ts';
+import {finishReviewGuardBatch,packReviewGuards} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import type {BaselineManifest} from './ordered-epoch-baseline.ts';
 import {prepareOrderedHistoryContext} from './ordered-history-review.ts';
-import {prepareOrderedPlayerHistoryEvidence} from './ordered-player-history.ts';
+import {packOrderedPlayerSourceGuards,prepareOrderedPlayerHistoryEvidence} from './ordered-player-history.ts';
 import {buildOrderedCheckpointPopulationPlan} from './ordered-checkpoint-population-plan.ts';
 import type {Header,Seal} from './ordered-checkpoint-protocol.ts';
 type Scope=Parameters<typeof prepareOrderedHistoryContext>[2];
@@ -71,5 +72,13 @@ export async function createOrderedCheckpointPopulationEvidenceReview(db:Databas
   const digest=await canonicalHash(['contract-checkpoint-population-aggregate-review-v1',planDigest,pageDigests,roots,historyDigest]);
   return {...structuredClone({status:'unaccepted' as const,planDigest,pageDigests,digest,roots,historyDigest,players,indexEvidence,epoch,scope:coordinate,headers,seals,populationCount:cohort.count}),guards:[...guards]};
  };
- return {plan:structuredClone(plan),planDigest,preparePage,assemble};
+ const certify=async(pages:readonly PageEvidence[])=>{
+  const aggregate=await assemble(pages);
+  const guards=packReviewGuards(db,packOrderedPlayerSourceGuards(db,prefix.scope.generation,aggregate.guards,aggregate.populationCount));
+  // Review ceilings for the whole guard batch, pending native resource proof.
+  const usage=await finishReviewGuardBatch(db,guards,{maxCalls:2,maxBatchStatements:512,maxBatchPayloadBytes:4*1024*1024});
+  return {status:'review-certified' as const,digest:aggregate.digest,populationCount:aggregate.populationCount,usage};
+ };
+ return {plan:structuredClone(plan),planDigest,preparePage,assemble,certify};
 }
+

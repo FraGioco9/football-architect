@@ -619,6 +619,12 @@ scenario('Q2-B exact multi-page coverage rejects omissions, reordering, copies, 
  for(const p of session.plan.pages)pages.push(await session.preparePage(p.ordinal));
  const p=await session.assemble(pages);
  assert.equal(p.populationCount,131);assert.deepEqual(p.players.map(x=>x.playerId),[...Array.from({length:129},(_,i)=>(i+1)*2),259,260]);
+ const certificate=await session.certify(pages);
+ assert.equal(certificate.status,'review-certified');
+ assert.equal(certificate.digest,p.digest);
+ assert.equal(certificate.populationCount,131);
+ assert.ok(certificate.usage.statements<p.guards.length);
+ await assert.rejects(session.certify(pages.slice(0,2)));
  const projections=[];
  for(const page of session.plan.pages)projections.push(...(await review(f.db,a.manifest,reviewScope,page.identities.map(i=>i[0]))).players);
  assert.deepEqual(p.players,projections);
@@ -635,6 +641,25 @@ scenario('Q2-B exact multi-page coverage rejects omissions, reordering, copies, 
  await f.db.batch(p.guards);
  f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"retired\"}' WHERE id=2");
  await assert.rejects(f.db.batch(p.guards));
+ await assert.rejects(session.certify(pages));
  f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"active\"}' WHERE id=2");
  await f.db.batch(p.guards);
+ assert.deepEqual(await session.certify(pages),certificate);
+ // World revision is a shared source predicate and must survive packing.
+ f.run('UPDATE world_state SET revision=revision+1');
+ await assert.rejects(session.certify(pages));
 });
+
+scenario('Q2-C certifies all 6400 synthetic players in one final budgeted batch',async f=>{
+ for(let i=1;i<=6400;i++){f.add(i*2);f.term(i,i*2);}
+ const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
+ const session=await populationEvidence(f.db,a.manifest,reviewScope),pages=[];
+ for(const page of session.plan.pages)pages.push(await session.preparePage(page.ordinal));
+ const certificate=await session.certify(pages);
+ assert.equal(pages.length,100);
+ assert.equal(certificate.populationCount,6400);
+ assert.equal(certificate.usage.calls,1);
+ assert.ok(certificate.usage.largestBatch<=512);
+ console.log('PC_F1_Q2C_RESOURCE_PROBE',JSON.stringify(certificate.usage));
+});
+

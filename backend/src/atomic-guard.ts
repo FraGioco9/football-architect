@@ -1,4 +1,5 @@
 import type {Database,Statement} from './database.ts';
+import {createOrderedReviewBudget,type ReviewBudget} from './ordered-review-budget.ts';
 type Predicate={db:Database;condition:string;values:unknown[]};
 // Only predicates constructed by this module can be packed; ordinary
 // statements and foreign database statements are never reinterpreted.
@@ -9,6 +10,17 @@ export function abortUnless(db:Database,condition:string,values:unknown[]):State
   .bind('00000000-0000-4000-8000-000000000000',...values);
  predicates.set(statement,{db,condition,values:[...values]});
  return statement;
+}
+/** Execute only locally issued predicates through the existing review meter. */
+export async function finishReviewGuardBatch(db:Database,statements:readonly Statement[],policy:ReviewBudget){
+ const meter=createOrderedReviewBudget(db,policy);
+ const batch=statements.map(statement=>{
+  const predicate=predicates.get(statement);
+  if(!predicate||predicate.db!==db)throw Error('ordered_checkpoint_untracked_guard');
+  return abortUnless(meter.db,predicate.condition,predicate.values);
+ });
+ await meter.finish(batch);
+ return meter.metrics();
 }
 /** REVIEW ONLY: pack adjacent, bounded, simple exact predicates into
  * conjunctions of EXISTS. Never omit any condition or move a check across a
@@ -41,3 +53,4 @@ export function packReviewGuards(db:Database,statements:readonly Statement[]):St
  }
  flush();return out;
 }
+
