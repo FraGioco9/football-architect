@@ -398,3 +398,47 @@ export function boundedMixedClubTransferReview(){
  END`;
  return [...common,close,sign,writer];
 }
+
+// Disposable increment: one original current term and one future
+// precontract with another club at the exact natural expiry coordinate.
+// General predecessor history, dissolution and business consent remain HOLD.
+export function boundedMixedPrecontractReview(){
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('precontract review SQL anchor '+a);return s.replace(a,b)};
+ const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+ const oldHistory="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const history="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const signKind="o.kind='free_agent_sign' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const signKinds="o.kind IN ('free_agent_sign','precontract_sign') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const nt=(i:number)=>p('newTerm['+i+']');
+ const admissionNames=['review_v3_receipt_admission','review_mixed_v2_admission','review_mixed_free_agent_admission','review_mixed_release_admission','review_mixed_transfer_close_admission','review_mixed_transfer_sign_admission'];
+ const common=boundedMixedClubTransferReview().map(s=>{
+  if(admissionNames.some(n=>s.startsWith('CREATE TRIGGER '+n+' ')))s=exact(s,oldHistory,history);
+  if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,"NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer')","NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign')");
+  if(s.startsWith('CREATE TRIGGER review_v3_signature_insert '))return exact(s,"o.kind IN ('free_agent_sign','transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'","o.kind IN ('free_agent_sign','transfer','precontract_sign') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'");
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_')){
+   if(s.split(signKind).length!==3)throw Error('precontract pair source');
+   return s.split(signKind).join(signKinds);
+  }
+  return s;
+ });
+ const find=(name:string)=>{const a=common.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('precontract missing source '+name);return a[0]};
+ let sign=find('review_mixed_free_agent_admission');
+ sign=exact(sign,'review_mixed_free_agent_admission','review_mixed_precontract_admission');
+ sign=exact(sign,v2+" AND NEW.kind='free_agent_sign' BEGIN",v2+" AND NEW.kind='precontract_sign' BEGIN");
+ sign=exact(sign,`${nt(2)} IS NOT NEW.observed_tick+1 OR ${nt(3)} IS NOT 0`,`${nt(2)} IS NOT ((NEW.observed_tick/56)+1)*56 OR ${nt(3)} IS NOT 0`);
+ sign=exact(sign,'AND w.day BETWEEN 1 AND 55','AND w.day BETWEEN 32 AND 55');
+ const from=sign.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
+ const to=sign.indexOf(' OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=',from);
+ if(from<0||to<=from)throw Error('precontract predecessor scope');
+ sign=sign.slice(0,from)+` OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})<>1
+ OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND c.club_key IS NOT ${nt(1)}
+ AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick<=NEW.observed_tick AND c.scheduled_end_tick=${nt(2)}
+ AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind IS NULL
+ AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id=c.id OR e.successor_contract_id=c.id))
+ AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id=c.id))
+`+sign.slice(to);
+ let writer=find('review_mixed_free_agent_writer');
+ writer=exact(writer,'review_mixed_free_agent_writer','review_mixed_precontract_writer');
+ writer=exact(writer,v2+" AND NEW.kind='free_agent_sign' BEGIN",v2+" AND NEW.kind='precontract_sign' BEGIN");
+ return [...common,sign,writer];
+}
