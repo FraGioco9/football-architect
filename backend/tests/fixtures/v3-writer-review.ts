@@ -134,3 +134,52 @@ export function boundedMixedWriterReview(){
  INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
  END`];
 }
+
+// Extension of the certified bounded mixed fixture, not a live migration.
+// Existing acquisition and V3 dispatch remain separately exercised.
+// Only post-epoch mandate transfer is added; legacy routing is still HOLD.
+export function boundedMixedMandateTransferReview(){
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('transfer review SQL anchor '+a);return s.replace(a,b)};
+ const v2History="o.kind IN ('mandate_acquire','mandate_transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const oldHistory="o.kind='mandate_acquire' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const closure="json_extract(o.result_json,'$.mandateClosure.id')";
+ const active="m.end_tick IS NULL AND m.clock_end_kind IS NULL";
+ const fields=['id','player_id','world_generation','account_id','start_tick','end_tick','acquired_at_ms','acquisition_key','clock_start_order'];
+ const pairClosure=`(SELECT COUNT(*) FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND m.clock_end_event_order=NEW.operation_order) IS NOT
+ (SELECT CASE WHEN o.kind='mandate_transfer' THEN 1 ELSE 0 END FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND o.kind='mandate_transfer'
+ AND NOT EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.id=${closure} AND m.player_id=${read('playerId')} AND m.world_generation=o.generation AND m.end_tick IS NULL
+ AND m.clock_end_tick=o.observed_tick AND m.clock_end_order=o.operation_order AND m.clock_end_event_order=o.operation_order AND m.clock_end_kind='transfer'))`;
+ const current=`SELECT 1 FROM player_agent_mandates m JOIN player_accounts a ON a.id=m.account_id WHERE m.world_generation=NEW.generation AND m.player_id=${p('playerId')} AND m.id=${p('oldMandateId')} AND ${active} AND (m.start_tick,m.clock_start_order)<(NEW.observed_tick,NEW.operation_order) AND a.status='active' AND a.email_verified_at IS NOT NULL AND m.account_id IS NOT ${p('newMandate[1]')}`;
+ const transferShape=`json_type(NEW.result_json,'$.oldMandateId') IS NOT 'integer' OR ${p('oldMandateId')}<1 OR json_type(NEW.result_json,'$.mandateClosure') IS NOT 'object'
+ OR (SELECT COUNT(*) FROM json_each(${p('mandateClosure')}))<>4 OR ${p('mandateClosure.id')} IS NOT ${p('oldMandateId')} OR ${p('mandateClosure.tick')} IS NOT NEW.observed_tick OR ${p('mandateClosure.order')} IS NOT NEW.operation_order OR ${p('mandateClosure.kind')} IS NOT 'transfer' OR NOT EXISTS(${current})`;
+ const common=boundedMixedWriterReview().map(s=>{
+  if(s.includes(oldHistory))s=exact(s,oldHistory,v2History);
+  if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,"NEW.kind='mandate_acquire'","NEW.kind IN ('mandate_acquire','mandate_transfer')");
+  if(s.startsWith('CREATE TRIGGER review_mixed_v2_admission ')){
+   s=exact(s,"NEW.kind IS NOT 'mandate_acquire'","NEW.kind NOT IN ('mandate_acquire','mandate_transfer')");
+   for(const k of ['oldMandateId','mandateClosure'])s=exact(s," OR json_type(NEW.result_json,'$."+k+"') IS NOT 'null'","");
+   return exact(s,`OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND m.player_id=${p('playerId')});`,`OR (NEW.kind='mandate_acquire' AND (json_type(NEW.result_json,'$.oldMandateId') IS NOT 'null' OR json_type(NEW.result_json,'$.mandateClosure') IS NOT 'null' OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND m.player_id=${p('playerId')})))
+ OR (NEW.kind='mandate_transfer' AND (${transferShape}));`);
+  }
+  if(s.startsWith('CREATE TRIGGER review_mixed_mandate_binding '))return exact(s,'(m.world_generation=NEW.world_generation AND m.player_id=NEW.player_id)','(m.world_generation=NEW.world_generation AND m.player_id=NEW.player_id AND m.end_tick IS NULL AND m.clock_end_kind IS NULL)');
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_'))return exact(s,"AND m.end_tick IS NULL AND m.clock_end_kind IS NULL)<>1","AND m.end_tick IS NULL AND m.clock_end_kind IS NULL)<>1 OR "+pairClosure);
+  if(s.startsWith('CREATE TRIGGER review_mixed_mandate_immutable '))return `CREATE TRIGGER review_mixed_mandate_immutable BEFORE UPDATE ON player_agent_mandates BEGIN
+ SELECT RAISE(ABORT,'mixed review immutable mandate') WHERE ${fields.map(k=>'NEW.'+k+' IS NOT OLD.'+k).join(' OR ')}
+ OR OLD.end_tick IS NOT NULL OR OLD.clock_end_kind IS NOT NULL OR OLD.clock_end_tick IS NOT NULL OR OLD.clock_end_order IS NOT NULL OR OLD.clock_end_event_order IS NOT NULL
+ OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND o.kind='mandate_transfer' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'
+ AND ${closure}=OLD.id AND ${read('playerId')}=OLD.player_id AND NEW.clock_end_tick=o.observed_tick AND NEW.clock_end_order=o.operation_order AND NEW.clock_end_kind='transfer'
+ AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions c WHERE c.generation=o.generation AND c.operation_order=o.operation_order));
+ END`;
+  if(s.startsWith('CREATE TRIGGER review_mixed_v2_writer '))return exact(s,' INSERT INTO player_agent_mandates(', ` UPDATE player_agent_mandates SET clock_end_tick=NEW.observed_tick,clock_end_order=NEW.operation_order,clock_end_event_order=NEW.operation_order,clock_end_kind='transfer' WHERE NEW.kind='mandate_transfer' AND id=${p('oldMandateId')} AND world_generation=NEW.generation AND player_id=${p('playerId')};
+ INSERT INTO player_agent_mandates(`);
+  return s;
+ });
+ return [
+ 'DROP INDEX player_agent_mandates_current',
+ 'CREATE UNIQUE INDEX review_mixed_mandates_current ON player_agent_mandates(player_id) WHERE end_tick IS NULL AND clock_end_kind IS NULL',
+ 'DROP TRIGGER player_agent_mandates_insert_guard',
+ 'DROP TRIGGER player_agent_mandates_close_only',
+ 'DROP TRIGGER player_agent_mandates_clock_hold_update',
+ ...common];
+}
