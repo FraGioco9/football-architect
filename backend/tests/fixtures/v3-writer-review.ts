@@ -801,3 +801,65 @@ export function boundedMixedPrecontractReview(){
   END`;
   return [...mixed.map(s=>s===base?common:s),ordinary,historical];
  }
+
+ // Bounded re-sign after the release of an effective V3 successor.
+ // A completed release certifies the immutable source proof at its own
+ // coordinate; this guard additionally rejects any intervening live term.
+ export function boundedMixedEffectiveRenewalResignReview(){
+  const mixed=boundedMixedCanceledRenewalResignReview();
+  const pick=(name:string)=>{const a=mixed.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('effective re-sign source '+name);return a[0]};
+  const historical=pick('review_canceled_renewal_resign_admission');
+  const scope=`EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND c.clock_signed_order>0 AND c.clock_end_kind='release')`;
+  const header=historical.indexOf(' BEGIN\n');if(header<0)throw Error('effective re-sign header');
+  const original=`a.world_generation=NEW.generation AND a.player_id=${p('playerId')} AND a.clock_signed_order=0`;
+  const released=`r.world_generation=NEW.generation AND r.player_id=${p('playerId')} AND r.clock_signed_order>0 AND r.clock_end_kind='release'`;
+  const lineage=`FROM player_signed_contracts a JOIN player_signed_contracts r ON r.world_generation=a.world_generation AND r.player_id=a.player_id
+   JOIN pc_contract_term_events e ON e.generation=a.world_generation AND e.contract_id=a.id AND e.successor_contract_id=r.id AND e.operation_order=r.clock_signed_order
+   JOIN player_contract_clock_operations v ON v.generation=e.generation AND v.operation_order=e.operation_order
+   JOIN pc_clock_fact_completions f ON f.generation=v.generation AND f.operation_order=v.operation_order
+   JOIN pc_clock_fact_obligations b ON b.generation=v.generation AND b.operation_order=v.operation_order
+   WHERE ${original} AND ${released}`;
+  const lineageChecks=[
+   "a.clock_start_order=0 AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.club_key=r.club_key",
+   "e.kind='renewal' AND e.effective_tick=r.start_tick AND e.effective_order=0 AND r.clock_start_order=0 AND r.start_tick<=r.clock_end_tick AND r.clock_end_tick<r.scheduled_end_tick",
+   "v.kind='renewal' AND json_extract(v.result_json,'$.schema') IS 'contract-renewal-facts-v3' AND json_extract(v.result_json,'$.request.oldContractId')=a.id AND json_extract(v.result_json,'$.successorContractId')=r.id",
+   "NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.kind='renewal_cancel' AND z.retracts_renewal_order=e.operation_order)",
+   "NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=e.generation AND z.contract_id=r.id)"
+  ];
+  const other=`FROM player_signed_contracts a JOIN player_signed_contracts r ON r.world_generation=a.world_generation AND r.player_id=a.player_id
+   JOIN player_signed_contracts c ON c.world_generation=a.world_generation AND c.player_id=a.player_id AND c.id<>a.id AND c.id<>r.id WHERE ${original} AND ${released}`;
+  const canceled=`FROM pc_contract_term_events e JOIN pc_contract_term_events z ON z.generation=e.generation AND z.retracts_renewal_order=e.operation_order
+   JOIN player_contract_clock_operations v ON v.generation=e.generation AND v.operation_order=e.operation_order
+   JOIN player_contract_clock_operations w ON w.generation=z.generation AND w.operation_order=z.operation_order
+   JOIN pc_clock_fact_completions f ON f.generation=v.generation AND f.operation_order=v.operation_order
+   JOIN pc_clock_fact_completions g ON g.generation=w.generation AND g.operation_order=w.operation_order
+   JOIN pc_clock_fact_obligations b ON b.generation=v.generation AND b.operation_order=v.operation_order
+   JOIN pc_clock_fact_obligations k ON k.generation=w.generation AND k.operation_order=w.operation_order
+   WHERE e.generation=a.world_generation AND e.contract_id=a.id AND e.successor_contract_id=c.id AND e.operation_order=c.clock_signed_order`;
+  const cancelChecks=[
+   "e.kind='renewal' AND e.effective_tick=c.start_tick AND e.effective_order=0 AND z.kind='renewal_cancel' AND z.contract_id=a.id AND z.successor_contract_id=c.id",
+   "z.operation_order>e.operation_order AND z.operation_order<r.clock_end_event_order AND z.effective_tick=v.observed_tick AND z.effective_order=z.operation_order AND w.observed_tick=v.observed_tick",
+   "v.kind='renewal' AND w.kind='renewal_cancel' AND json_extract(v.result_json,'$.schema') IS 'contract-renewal-facts-v3' AND json_extract(w.result_json,'$.schema') IS 'contract-renewal-facts-v3'",
+   "json_extract(v.result_json,'$.request.oldContractId')=a.id AND json_extract(v.result_json,'$.successorContractId')=c.id",
+   "json_extract(w.result_json,'$.request.oldContractId')=a.id AND json_extract(w.result_json,'$.successorContractId')=c.id AND json_extract(w.result_json,'$.request.renewalOrder')=e.operation_order"
+  ];
+  const admission=`CREATE TRIGGER review_effective_renewal_resign_admission BEFORE INSERT ON player_contract_clock_operations WHEN json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2' AND NEW.kind='free_agent_sign' AND (${scope}) BEGIN
+   SELECT RAISE(ABORT,'effective re-sign unique baseline') WHERE (SELECT COUNT(*) FROM player_signed_contracts a WHERE ${original})<>1;
+   SELECT RAISE(ABORT,'effective re-sign unique release') WHERE (SELECT COUNT(*) FROM player_signed_contracts r WHERE ${released})<>1;
+   SELECT RAISE(ABORT,'effective re-sign completed release') WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts r
+    JOIN player_contract_clock_operations o ON o.generation=r.world_generation AND o.operation_order=r.clock_end_event_order
+    JOIN pc_clock_fact_completions f ON f.generation=o.generation AND f.operation_order=o.operation_order
+    JOIN pc_clock_fact_obligations b ON b.generation=o.generation AND b.operation_order=o.operation_order
+    WHERE ${released} AND r.closed_tick IS NULL AND r.close_reason IS NULL AND r.clock_end_tick=o.observed_tick AND r.clock_end_order=o.operation_order
+    AND o.operation_order<NEW.operation_order AND o.observed_tick<=NEW.observed_tick AND o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'
+    AND ${read('oldContractId')}=r.id AND ${read('playerId')}=r.player_id);
+   SELECT RAISE(ABORT,'effective re-sign unique lineage') WHERE (SELECT COUNT(*) ${lineage})<>1;
+   ${lineageChecks.map((check,i)=>`SELECT RAISE(ABORT,'effective re-sign lineage ${i}') WHERE NOT EXISTS(SELECT 1 ${lineage} AND (${check}));`).join('\n   ')}
+   SELECT RAISE(ABORT,'effective re-sign override') WHERE EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_renewal_overrides x ON x.generation=c.world_generation AND x.contract_id=c.id WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')});
+   SELECT RAISE(ABORT,'effective re-sign other term shape') WHERE EXISTS(SELECT 1 ${other} AND (c.clock_signed_order<=0 OR c.clock_start_order<>0 OR c.closed_tick IS NOT NULL OR c.clock_end_kind IS NOT NULL OR c.club_key IS NOT a.club_key));
+   SELECT RAISE(ABORT,'effective re-sign unique retraction') WHERE EXISTS(SELECT 1 ${other} AND (SELECT COUNT(*) ${canceled})<>1);
+   ${cancelChecks.map((check,i)=>`SELECT RAISE(ABORT,'effective re-sign retraction ${i}') WHERE EXISTS(SELECT 1 ${other} AND NOT EXISTS(SELECT 1 ${canceled} AND (${check}))); `).join('\n   ')}
+   SELECT RAISE(ABORT,'effective re-sign unexpected edge') WHERE EXISTS(SELECT 1 FROM player_signed_contracts c JOIN pc_contract_term_events e ON e.generation=c.world_generation AND e.contract_id=c.id WHERE c.world_generation=NEW.generation AND c.player_id=${p('playerId')} AND (c.clock_signed_order<>0 OR e.kind NOT IN ('renewal','renewal_cancel') OR NOT EXISTS(SELECT 1 FROM player_signed_contracts s WHERE s.id=e.successor_contract_id AND s.world_generation=c.world_generation AND s.player_id=c.player_id AND s.clock_signed_order>0)));
+  END`;
+  return [...mixed.map(s=>s===historical?s.slice(0,header)+' AND NOT ('+scope+')'+s.slice(header):s),admission];
+ }
