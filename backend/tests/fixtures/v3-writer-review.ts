@@ -564,28 +564,51 @@ export function boundedMixedPrecontractReview(){
   const source=(c:string,tick:string,order:string)=>`EXISTS(SELECT 1 FROM review_effective_renewal_release_sources s
    WHERE s.id=${c}.id AND s.world_generation=${c}.world_generation AND s.player_id=${c}.player_id
    AND s.tick=${tick} AND s.clock_signed_order=${c}.clock_signed_order AND s.clock_signed_order<${order})`;
-  return [view,...boundedMixedPrecontractDissolutionReview().map(s=>{
-   if(s.startsWith('CREATE TRIGGER review_mixed_release_admission ')){
-    const from=s.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
-    const to=s.indexOf(' OR EXISTS(SELECT 1 FROM player_agent_mandates m LEFT JOIN',from);
-    if(from<0||to<=from)throw Error('effective renewal release admission scope');
-    const common=s.slice(0,from)+s.slice(to);
-    return exact(common,'\n END',`\n SELECT RAISE(ABORT,'mixed effective renewal release predecessor') WHERE (${s.slice(from+4,to)}) AND NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN generated_players g ON g.id=c.player_id AND g.world_generation=c.world_generation
-     WHERE c.id=${p('oldContractId')} AND c.player_id=${p('playerId')} AND c.world_generation=NEW.generation AND json_extract(g.payload_json,'$.career_status')='active'
-     AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND ${source('c','NEW.observed_tick','NEW.operation_order')})
-    ;\n END`);
-   }
-   if(s.startsWith('CREATE TRIGGER review_v3_signature_update ')){
-    const from=s.indexOf(' OR ((OLD.clock_signed_order<>0'),to=s.lastIndexOf(';');
-    if(from<0||to<=from)throw Error('effective renewal release update scope');
-    return s.slice(0,from)+`;\n SELECT RAISE(ABORT,'mixed release closure scope') WHERE (${s.slice(from+4,to)}) AND NOT (
-     OLD.clock_end_kind IS NULL AND OLD.clock_end_tick IS NULL AND OLD.clock_end_order IS NULL AND OLD.clock_end_event_order IS NULL
-     AND EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order
-      AND o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'
-      AND ${read('oldContractId')}=OLD.id AND ${read('playerId')}=OLD.player_id AND NEW.clock_end_tick=o.observed_tick AND NEW.clock_end_order=o.operation_order AND NEW.clock_end_kind='release'
-      AND ${source('OLD','o.observed_tick','o.operation_order')}
-      AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=o.generation AND f.operation_order=o.operation_order)))`+s.slice(to);
-   }
-   return s;
-  })];
+
+  // Terminal, release-only review phase. Install atomically only AFTER the
+  // full certified mixed fixture has written its history. Do not compose
+  // another writer into the near-limit trigger graph. Existing facts remain
+  // immutable and every other new operation or fact kind is rejected.
+  const mixed=boundedMixedPrecontractDissolutionReview();
+  const names=mixed.flatMap(s=>{
+   const m=/^CREATE TRIGGER (\w+) (BEFORE|AFTER) (INSERT|UPDATE) ON (\w+)/.exec(s);
+   return m&&['player_contract_clock_operations','player_signed_contracts','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_agent_mandates'].includes(m[4])?[m[1]]:[];
+  });
+  const find=(name:string)=>{const a=mixed.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1||!names.includes(name))throw Error('terminal release source '+name);return a[0]};
+  const release=find('review_mixed_release_admission');
+  const from=release.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
+  const to=release.indexOf(' OR EXISTS(SELECT 1 FROM player_agent_mandates m LEFT JOIN',from);
+  if(from<0||to<=from)throw Error('terminal release admission scope');
+  const admission=exact(release.slice(0,from)+release.slice(to),'\n END',`\n SELECT RAISE(ABORT,'terminal effective renewal release predecessor') WHERE NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN generated_players g ON g.id=c.player_id AND g.world_generation=c.world_generation
+   WHERE c.id=${p('oldContractId')} AND c.player_id=${p('playerId')} AND c.world_generation=NEW.generation AND json_extract(g.payload_json,'$.career_status')='active'
+   AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND ${source('c','NEW.observed_tick','NEW.operation_order')});
+  END`);
+  const fields=['id','player_id','world_generation','club_key','signed_at_ms','start_tick','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc','signing_key','closed_tick','close_reason','clock_signed_order','clock_start_order'];
+  const isRelease="o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+  const pairInvalid=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_end_event_order=NEW.operation_order)<>1
+   OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_end_event_order
+    WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isRelease} AND c.id=${read('oldContractId')} AND c.player_id=${read('playerId')}
+    AND c.clock_end_kind='release' AND c.clock_end_tick=o.observed_tick AND c.clock_end_order=o.operation_order AND c.closed_tick IS NULL AND c.close_reason IS NULL)
+   OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_signed_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=NEW.generation AND x.event_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND (m.clock_start_order=NEW.operation_order OR m.clock_end_event_order=NEW.operation_order))`;
+  return [
+   ...names.map(n=>'DROP TRIGGER '+n),view,
+   "CREATE TRIGGER review_terminal_dispatch BEFORE INSERT ON player_contract_clock_operations BEGIN SELECT RAISE(ABORT,'terminal release only') WHERE NEW.kind IS NOT 'mutual_release' OR json_extract(NEW.result_json,'$.schema') IS NOT 'contract-facts-v2'; END",
+   admission,find('review_mixed_release_writer'),
+   `CREATE TRIGGER review_terminal_signature_update BEFORE UPDATE ON player_signed_contracts BEGIN
+    SELECT RAISE(ABORT,'terminal immutable signature') WHERE ${fields.map(k=>'NEW.'+k+' IS NOT OLD.'+k).join(' OR ')};
+    SELECT RAISE(ABORT,'terminal receipt-bound release') WHERE OLD.clock_end_kind IS NOT NULL OR OLD.clock_end_tick IS NOT NULL OR OLD.clock_end_order IS NOT NULL OR OLD.clock_end_event_order IS NOT NULL
+    OR NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND ${isRelease}
+     AND ${read('oldContractId')}=OLD.id AND ${read('playerId')}=OLD.player_id AND NEW.clock_end_tick=o.observed_tick AND NEW.clock_end_order=o.operation_order AND NEW.clock_end_kind='release'
+     AND ${source('OLD','o.observed_tick','o.operation_order')}
+     AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=o.generation AND f.operation_order=o.operation_order));
+   END`,
+   ...['player_signed_contracts','pc_contract_term_events','player_agent_mandates'].map(table=>`CREATE TRIGGER review_terminal_${table}_insert BEFORE INSERT ON ${table} BEGIN SELECT RAISE(ABORT,'terminal release no new facts'); END`),
+   "CREATE TRIGGER review_terminal_mandate_update BEFORE UPDATE ON player_agent_mandates BEGIN SELECT RAISE(ABORT,'terminal immutable mandate'); END",
+   ...['pc_clock_fact_obligations','pc_clock_fact_completions'].map(table=>`CREATE TRIGGER review_terminal_${table}_insert BEFORE INSERT ON ${table} BEGIN
+    SELECT RAISE(ABORT,'terminal exact release pair') WHERE EXISTS(SELECT 1 FROM ${table} x WHERE x.generation=NEW.generation AND x.operation_order=NEW.operation_order) OR ${pairInvalid};
+   END`)
+  ];
  }

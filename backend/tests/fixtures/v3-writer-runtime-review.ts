@@ -108,7 +108,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=renewalRelease?boundedMixedEffectiveRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -422,11 +422,17 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
 
          if(renewalRelease){
           const id=old+3,prior=await history(db,finalPrefix,1);
+          const beforeTerminal=await facts();
+          await db.batch(boundedMixedEffectiveRenewalReleaseReview().map(s=>db.prepare(s)));
+          expect(await facts()).toEqual(beforeTerminal);
           expect(await rows('SELECT id,player_id,clock_signed_order,tick FROM review_effective_renewal_release_sources ORDER BY id')).toEqual([{id,player_id:1,clock_signed_order:8,tick:31}]);
           expect(prior.current?.id).toBe(id);expect(prior.future).toBeNull();expect(prior.mandate?.id).toBe(e.acquiredMandateId);await db.batch(prior.guards);
           const q19={generation:gen,playerId:1,operationKey:'effective-renewal-release',consentDigest:h,action:{kind:'mutual_release' as const}};
           const r19={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'mutual_release',operationOrder:19,observedTick:31,worldRevision:33,consentDigest:h,oldContractId:id,oldMandateId:null,termClosure:{id,tick:31,order:19,kind:'release',storage:'primary'},mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
           const close=async(mode='',result:unknown=r19)=>raw(19,q19.operationKey,q19,r19.kind,result,mode);
+          await reject(async()=>db.batch([await raw(19,'terminal-forbidden-mandate',q16,r16.kind,{...r16,operationOrder:19})]));
+          await reject(()=>run("UPDATE player_signed_contracts SET clock_end_tick=31,clock_end_order=19,clock_end_event_order=19,clock_end_kind='release' WHERE id=?",id));
+          await reject(()=>run('UPDATE player_agent_mandates SET account_id=account_id WHERE id=?',e.acquiredMandateId));
           for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
            for(const wrong of [old,old+1,old+2])await reject(async()=>db.batch([await close(mode,{...r19,oldContractId:wrong,termClosure:{...r19.termClosure,id:wrong}})]));
            await reject(async()=>db.batch([await close(mode,{...r19,termClosure:{...r19.termClosure,storage:'override'}})]));
