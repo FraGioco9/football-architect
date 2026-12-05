@@ -1,6 +1,7 @@
 import {beforeAll,expect,it} from 'vitest';
 import {env} from 'cloudflare:workers';
 import {applyD1Migrations} from 'cloudflare:test';
+import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
 import type {Database} from '../src/database.ts';
 import {economicAssert,postEconomicOperation,provisionClubAccounts,provisionWallet,readEconomicBalance,reconcileEconomy,economicReconciliationGuard,reserveEconomicFunds,releaseEconomicFunds,financeSessionGuard,reconcileAndFreezeEconomy,type LedgerIntent} from '../src/economic-ledger.ts';
 
@@ -266,6 +267,26 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  await db.prepare('DELETE FROM player_sessions WHERE token_digest=?').bind(otherDigest).run();
  await expect(readPrivateFinanceActualCc(db,other,wallet,new URLSearchParams(),now)).rejects.toMatchObject({status:503});
  await expect(readPrivateFinanceCcBalance(db,other,wallet,now)).rejects.toMatchObject({status:503});
+ expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual(beforeJournal);
+
+ // D01-M02 General native coverage: an authorized President in this
+ // legacy synthetic economy must not see a provisioned treasury as a
+ // completed canonical Genesis. No positive certified opening is faked.
+ const snapshot=await loadApprovedSnapshot();
+ const activeClubs=snapshot.bindings.filter(b=>!b.competitionId.startsWith('int-')).flatMap(b=>b.clubIds);
+ const clubKey=activeClubs[0],scope={kind:'club',clubKey} as const;
+ await expect(readPrivateFinanceCcBalance(db,session,scope,now)).rejects.toMatchObject({status:403});
+ await db.prepare('INSERT INTO club_license_state(club_key,account_id,version,updated_at,updated_by) VALUES(?,?,?,?,?)').bind(clubKey,id,1,now,id).run();
+ const incomplete=await readPrivateFinanceCcBalance(db,session,scope,now);
+ expect(incomplete.current).toMatchObject({status:'unavailable',balance:null});
+ const unavailableHistory=await readPrivateFinanceActualCc(db,session,scope,new URLSearchParams(),now);
+ expect(unavailableHistory.current).toEqual(incomplete.current);
+ expect(unavailableHistory.transactions).toMatchObject({status:'unavailable',rows:[],totals:null});
+ expect(unavailableHistory.unassignedClubTransactions).toBeNull();
+ await expect(readPrivateFinanceCcBalance(db,session,{kind:'club',clubKey:activeClubs[1]},now)).rejects.toMatchObject({status:403});
+ await db.prepare('UPDATE club_license_state SET account_id=NULL,version=2 WHERE club_key=?').bind(clubKey).run();
+ await expect(readPrivateFinanceCcBalance(db,session,scope,now)).rejects.toMatchObject({status:403});
+ expect((await readPrivateFinanceCcBalance(db,session,wallet,now)).current).toEqual(own.current);
  expect(await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first()).toEqual(beforeJournal);
 
  const guard=()=>[financeSessionGuard(db,id,digest,csrf,'read',now)];

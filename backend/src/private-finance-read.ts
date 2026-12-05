@@ -65,20 +65,33 @@ async function prepareScope(db:Database,session:ClubSessionIdentity,scope:Privat
  }
  return {id:userWalletId(session.actor.id),kind:'USER_WALLET',owner:session.actor.id,guards:[clubSessionGuard(db,session,now)]};
 }
-const ownedSql="SELECT id,kind FROM economic_accounts WHERE id=? AND kind=? AND owner_id=?";
+const ownedSql="SELECT id,kind,owner_id FROM economic_accounts WHERE id=? AND kind=? AND owner_id=?";
 const ownedArgs=(s:OwnedScope)=>[s.id,s.kind,s.owner];
 function metaStatement(db:Database,s:OwnedScope,season:number|null){
- // Club opening requires completed same-generation genesis AND its own
- // positive opening leg. Frozen posting does not invalidate existing reads.
+ // The wallet has no dependency on Genesis policy or seasonal history.
+ // Only the club branch reads those facts, and matches its opening credit
+ // to the completed policy's exact own-club key, amount and configuration.
+ // Frozen posting does not invalidate otherwise verified read facts.
+ const club=s.kind==='CLUB_TREASURY';
+ const seasonFields=club?`COALESCE(?,w.season_number) AS selected_season,
+ CASE WHEN ? IS NULL OR ?=w.season_number OR EXISTS(SELECT 1 FROM seasons p WHERE p.generation=w.generation AND p.season_number=?) THEN 1 ELSE 0 END AS season_known`:
+ 'w.season_number AS selected_season,1 AS season_known';
+ const funding=club?`CASE WHEN EXISTS(
+ SELECT 1 FROM economic_genesis_status g JOIN economic_policy_versions p ON p.version=g.version
+ JOIN json_each(p.club_opening_json) j ON j.key=a.owner_id
+ JOIN economic_entries e ON e.account_id=a.id
+ JOIN economic_transactions t ON t.id=e.transaction_id
+ WHERE g.generation=w.generation AND g.completed=1 AND g.funded_clubs=g.expected_funded_clubs
+ AND j.type='integer' AND j.value>0 AND e.amount_cc=j.value
+ AND t.purpose='CLUB_OPENING' AND t.config_version=g.version AND t.source_id=a.owner_id
+ AND t.business_key='economic-genesis:club:'||a.owner_id AND t.generation IS NULL
+ ) THEN 1 ELSE 0 END`:'0';
  return db.prepare(`WITH owned AS (${ownedSql})
- SELECT w.generation,w.season_number,COALESCE(?,w.season_number) AS selected_season,
- CASE WHEN ? IS NULL OR ?=w.season_number OR EXISTS(SELECT 1 FROM seasons p WHERE p.generation=w.generation AND p.season_number=?) THEN 1 ELSE 0 END AS season_known,
- CASE WHEN b.id IS NULL THEN 0 ELSE 1 END AS account_exists,
- b.balance_cc,b.reserved_cc,b.available_cc,
- CASE WHEN EXISTS(SELECT 1 FROM economic_genesis_status g WHERE g.generation=w.generation AND g.completed=1 AND g.funded_clubs=g.expected_funded_clubs)
- AND EXISTS(SELECT 1 FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id JOIN owned a ON a.id=e.account_id WHERE t.purpose='CLUB_OPENING' AND e.amount_cc>0)
- THEN 1 ELSE 0 END AS club_funded
- FROM world_state w LEFT JOIN owned a ON 1=1 LEFT JOIN economic_available_balances b ON b.id=a.id WHERE w.id=1`).bind(...ownedArgs(s),season,season,season,season);
+ SELECT w.generation,w.season_number,${seasonFields},
+ CASE WHEN a.id IS NULL THEN 0 ELSE 1 END AS account_exists,
+ b.balance_cc,b.reserved_cc,b.available_cc,${funding} AS club_funded
+ FROM world_state w LEFT JOIN owned a ON 1=1 LEFT JOIN economic_available_balances b ON b.id=a.id WHERE w.id=1`)
+ .bind(...ownedArgs(s),...(club?[season,season,season,season]:[]));
 }
 type Meta={generation:string;selectedSeason:number;status:'available'|'uninitialized'|'unavailable';balance:{balanceCc:string;heldCc:string;availableCc:string}|null;seasonKnown:boolean};
 function projectMeta(rows:Record<string,unknown>[],scope:PrivateFinanceScope):Meta{
@@ -100,7 +113,7 @@ function projectMeta(rows:Record<string,unknown>[],scope:PrivateFinanceScope):Me
 // category follows the original only if a matching opposite own leg exists.
 // Restrict classification to journal-backed purposes; commercial source
 // details and competition/Academy subtype attribution remain unproven.
-const scopedCte=`WITH owned AS (${ownedSql}),
+function scopedCte(receiptOnly=false){return `WITH owned AS (${ownedSql}),
  legs AS (
  SELECT t.id,t.occurred_at,t.generation,t.season,t.day,e.amount_cc,
  CASE WHEN t.purpose='REVERSAL' AND o.purpose<>'REVERSAL' AND oe.amount_cc=-e.amount_cc THEN o.id ELSE NULL END AS original_ref,
@@ -111,6 +124,7 @@ const scopedCte=`WITH owned AS (${ownedSql}),
  JOIN world_state w ON w.id=1
  LEFT JOIN economic_transactions o ON o.id=t.reversal_of
  LEFT JOIN economic_entries oe ON oe.transaction_id=o.id AND oe.account_id=a.id
+ ${receiptOnly?'WHERE t.id=?':''}
  ), classified AS (
  SELECT id,occurred_at,generation,season,day,amount_cc,original_ref,current_generation,
  CASE
@@ -122,7 +136,8 @@ const scopedCte=`WITH owned AS (${ownedSql}),
  WHEN source_purpose='COACH_DISMISSAL' AND ((scope_kind='CLUB_TREASURY' AND source_amount<0) OR (scope_kind='USER_WALLET' AND source_amount>0)) THEN 'coach-dismissal'
  WHEN source_purpose='COACH_RESIGNATION' AND ((scope_kind='CLUB_TREASURY' AND source_amount>0) OR (scope_kind='USER_WALLET' AND source_amount<0)) THEN 'coach-resignation'
  ELSE 'other' END AS category FROM legs
- )`;
+ )`;}
+const scopedHistory=scopedCte();
 function filtered(scope:PrivateFinanceScope,q:FinanceQuery){
  const where:string[]=[],args:unknown[]=[];
  if(scope.kind==='club'){
@@ -193,12 +208,12 @@ export async function readPrivateFinanceActualCc(db:Database,session:ClubSession
  const order=q.order==='asc'?'ASC':'DESC';
  const [meta,page,totals,groups,...nonseason]=await guardedRead(db,s,[
   metaStatement(db,s,q.season),
-  db.prepare(scopedCte+' SELECT '+selection+' FROM classified'+f.sql+' ORDER BY '+key+' '+order+',id '+order+' LIMIT 51').bind(...bind),
-  db.prepare(scopedCte+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql).bind(...bind),
-  db.prepare(scopedCte+" SELECT category,COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql+" GROUP BY category ORDER BY category").bind(...bind),
+  db.prepare(scopedHistory+' SELECT '+selection+' FROM classified'+f.sql+' ORDER BY '+key+' '+order+',id '+order+' LIMIT 51').bind(...bind),
+  db.prepare(scopedHistory+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql).bind(...bind),
+  db.prepare(scopedHistory+" SELECT category,COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified"+f.sql+" GROUP BY category ORDER BY category").bind(...bind),
   ...(scope.kind==='club'?[
-  db.prepare(scopedCte+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified WHERE generation IS NULL").bind(...ownedArgs(s)),
-  db.prepare(scopedCte+' SELECT '+selection+' FROM classified WHERE generation IS NULL ORDER BY occurred_at DESC,id DESC LIMIT 51').bind(...ownedArgs(s))
+  db.prepare(scopedHistory+" SELECT COUNT(*) AS n,CAST(COALESCE(SUM(CASE WHEN amount_cc>0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS incoming,CAST(COALESCE(SUM(CASE WHEN amount_cc<0 THEN amount_cc ELSE 0 END),0) AS TEXT) AS outgoing,CAST(COALESCE(SUM(amount_cc),0) AS TEXT) AS net FROM classified WHERE generation IS NULL").bind(...ownedArgs(s)),
+  db.prepare(scopedHistory+' SELECT '+selection+' FROM classified WHERE generation IS NULL ORDER BY occurred_at DESC,id DESC LIMIT 51').bind(...ownedArgs(s))
  ]:[])
  ]);
  const m=projectMeta(meta.results,scope);
@@ -236,7 +251,7 @@ export async function readPrivateFinanceActualCc(db:Database,session:ClubSession
 export async function readPrivateFinanceCcReceipt(db:Database,session:ClubSessionIdentity,scope:PrivateFinanceScope,receiptRef:string,now:number){
  const s=await prepareScope(db,session,scope,now);
  if(!isUuid(receiptRef))throw missing();
- const [meta,row]=await guardedRead(db,s,[metaStatement(db,s,null),db.prepare(scopedCte+' SELECT '+selection+' FROM classified WHERE id=? LIMIT 2').bind(...ownedArgs(s),receiptRef)]);
+ const [meta,row]=await guardedRead(db,s,[metaStatement(db,s,null),db.prepare(scopedCte(true)+' SELECT '+selection+' FROM classified LIMIT 2').bind(...ownedArgs(s),receiptRef)]);
  const m=projectMeta(meta.results,scope);
  if(m.status!=='available'||row.results.length===0)throw missing();
  if(row.results.length!==1)throw unavailable();
