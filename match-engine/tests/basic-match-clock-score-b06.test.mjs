@@ -4,9 +4,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as rapier from '@dimforge/rapier3d-deterministic-compat';
-import {initializeRapier,createEngine,ENGINE_VERSION,FIXED_DT} from '../src/core.mjs';
+import {initializeRapier,createEngine,ENGINE_VERSION,FIXED_DT,BALL_RADIUS} from '../src/core.mjs';
+import {FOOT_SOLVER_EVIDENCE_VERSION} from '../src/player-foot-contact-solver.mjs';
 import {createPlayerMovement} from '../src/player-movement.mjs';
-import {createBasicMatchRefereeB05,resolveB05BoundaryRestart} from '../src/basic-match-referee-b05.mjs';
+import {createBasicMatchRefereeB05,resolveB05BoundaryRestart,detectFirstFullyOutBallB05,B05_REFEREE_VERSION} from '../src/basic-match-referee-b05.mjs';
 import {attackDirection,teamAttackingEnd} from '../src/match-directions.mjs';
 import {createControlledActionLab} from '../src/action-labs.mjs';
 import {createBasicMatchTimelineB06,basicMatchClockB06,
@@ -229,5 +230,134 @@ test('UME-06D4A opposite physical goal belongs to correct reversed team on origi
    assert.ok(verified,'actual reversed-end full-ball goal crossing required');
    process.stdout.write('ME_628_UME06_REVERSED_GOAL '+JSON.stringify(verified)+'\n');
   }finally{engine.dispose();}
+ }
+});
+
+// ME02-A1: deliberately synthetic ledger contract fixtures. These exercise
+// ordering/rejection in the observer only, NOT physical Rapier provenance.
+// Real HOME/AWAY native restart and period evidence is tested in UME-06.
+const a1Point=(x,y=0)=>({x,y,z:BALL_RADIUS});
+const a1Ball=position=>({position,velocity:{x:0,y:0,z:0}});
+function a1Observation(tick,position,lastEvent=null,goals={home:0,away:0},polarity=1,restartApplied=false){
+ return {physics:{version:ENGINE_VERSION,tick,ball:a1Ball(position)},refereeEvidence:{
+  version:B05_REFEREE_VERSION,tick,attackPolarity:polarity,lastEvent,restartApplied,
+  original22Source:true,readOnlyObservation:true,matchAuthority:false,
+  officialMatchResult:null,officialPossession:false,provisionalGoals:goals}};
+}
+function a1Event(tick,prior,position,team,polarity=1){
+ const crossing=detectFirstFullyOutBallB05(prior,position);
+ assert.ok(crossing);
+ const scorer=crossing.goal?teamAttackingEnd(crossing.side,polarity):null;
+ return Object.freeze({tick,gameClockS:tick*FIXED_DT,kind:crossing.edge,crossing,
+  scoringTeam:scorer,lastVerifiedTouch:team?{team,playerId:team+'-10'}:null,
+  restart:resolveB05BoundaryRestart({edge:crossing.edge,side:crossing.side,
+   intersection:crossing.intersection,lastTouchTeam:team,attackPolarity:polarity}),
+  provisionalGoalScored:crossing.goal,goalCountedOnlyInDevLab:crossing.goal,
+  originalRapierSource:true,officialResult:false,officialMatchPossession:false});
+}
+function a1Placement(event){
+ const team=event.restart.team;
+ return {tick:event.tick,sourceEventTick:event.tick,kind:event.restart.type,
+  assignedTeam:team,takerId:team+'-10',ball:a1Ball(event.restart.spot),
+  originalRapierBallRepositioned:true,realShoeContact:false,sameOriginalRapierWorld:true,
+  deadBallPlacementOnly:true,playerTeleports:false,officialMatchResult:null};
+}
+function a1Take(event,tick){
+ return {tick,sourceEventTick:event.tick,type:event.restart.type,team:event.restart.team,
+  actorId:event.restart.team+'-10',singleOriginalRapierBall:true,sameOriginalRapierWorld:true,
+  physicalImpulseApplied:true,originalNativeShoeStart:true,currentRapierContactManifold:true,
+  provisionalHandReleaseWithoutHandCollider:false,officialMatchAction:false,
+  officialPossession:false,officialMatchResult:null};
+}
+function a1Ledger(){
+ return createBasicMatchTimelineB06({b06bRealHalftimePause:true,nativeHalfTicks:120});
+}
+test('ME02-A1 ledger contract: consecutive boundary tickets require distinct authenticated takes; invalid input is non-consuming',()=>{
+ for(const end of [1,-1]){
+  const ledger=a1Ledger(),attacker=teamAttackingEnd(end,1);
+  const defender=attacker==='home'?'away':'home';
+  const before=a1Point(end*52.4,7),outside=a1Point(end*52.8,7);
+  ledger.observe(a1Observation(0,before));
+  const first=a1Event(1,before,outside,defender);
+  assert.equal(first.restart.type,'corner');
+  ledger.observe(a1Observation(1,outside,first));
+  const placement=a1Placement(first),receipt={physicsTick:1,
+   refereeEvidence:a1Observation(1,outside,first,undefined,1,true).refereeEvidence,physicalRestart:placement};
+  ledger.recordRestart(receipt);
+  assert.equal(ledger.snapshot().nativeRestartAwaitingTake,true);
+  const placed=ledger.snapshot();
+  assert.throws(()=>ledger.recordRestart(receipt),/exact-tick/);
+  const premature=a1Event(2,first.restart.spot,outside,attacker);
+  assert.throws(()=>ledger.observe(a1Observation(2,outside,premature)),/authenticated prior restart/);
+  assert.deepEqual(ledger.snapshot(),placed);
+  assert.throws(()=>ledger.observe(a1Observation(2,first.restart.spot)),/swapped\/stale/);
+  assert.deepEqual(ledger.snapshot(),placed);
+  ledger.observe(a1Observation(2,first.restart.spot,first,undefined,1,true));
+  const waiting=ledger.snapshot(),take=a1Take(first,2);
+  assert.throws(()=>ledger.recordSetPiece({physicsTick:2,take:{...take,actorId:attacker+'-9'}}),/genuine original shoe/);
+  assert.throws(()=>ledger.recordSetPiece({physicsTick:2,take:{...take,sourceEventTick:0}}),/genuine original shoe/);
+  assert.throws(()=>ledger.recordSetPiece({physicsTick:2,take:{...take,currentRapierContactManifold:false}}),/genuine original shoe/);
+  assert.deepEqual(ledger.snapshot(),waiting);
+  ledger.recordSetPiece({physicsTick:2,take});
+  assert.equal(ledger.snapshot().nativeRestartAwaitingTake,false);
+  assert.throws(()=>ledger.recordSetPiece({physicsTick:2,take}),/genuine original shoe/);
+  const second=a1Event(3,first.restart.spot,outside,attacker);
+  assert.equal(second.restart.type,'goal-kick');
+  const settled=ledger.snapshot();
+  assert.throws(()=>ledger.observe(a1Observation(3,outside,second,{home:1,away:0})),/B06 score/);
+  assert.deepEqual(ledger.snapshot(),settled);
+  ledger.observe(a1Observation(3,outside,second));
+  ledger.recordRestart({physicsTick:3,refereeEvidence:a1Observation(3,outside,second,undefined,1,true).refereeEvidence,
+   physicalRestart:a1Placement(second)});
+  ledger.observe(a1Observation(4,second.restart.spot,second,undefined,1,true));
+  ledger.recordSetPiece({physicsTick:4,take:a1Take(second,4)});
+  const final=ledger.snapshot();
+  assert.equal(final.nativeRestartAwaitingTake,false);
+  assert.deepEqual(final.matchEvents.map(e=>[e.type,e.tick]),[
+   ['goal-line',1],['restart-placement',1],['set-piece-physical-attempt',2],
+   ['goal-line',3],['restart-placement',3],['set-piece-physical-attempt',4]]);
+  assert.equal(final.officialMatchResult,null);
+ }
+});
+test('ME02-A1 ledger contract: unresolved boundary never grants a restart; terminal boundary is retained without choosing A3 rules',()=>{
+ for(const end of [1,-1]){
+  const before=a1Point(end*52.4,7),outside=a1Point(end*52.8,7);
+  const unresolved=a1Ledger(),event=a1Event(1,before,outside,null);
+  unresolved.observe(a1Observation(0,before));
+  unresolved.observe(a1Observation(1,outside,event));
+  const held=unresolved.snapshot();
+  assert.equal(held.outstandingDeadBall,true);assert.equal(event.restart.ready,false);
+  assert.throws(()=>unresolved.recordRestart({physicsTick:1,
+   refereeEvidence:a1Observation(1,outside,event,undefined,1,true).refereeEvidence,
+   physicalRestart:{}}),/exact-tick/);
+  assert.deepEqual(unresolved.snapshot(),held);
+
+  const ledger=a1Ledger(),centre=a1Point(0);
+  for(let n=0;n<=120;n++)ledger.observe(a1Observation(n,centre));
+  const half={tick:120,playedTicks:120,periodRestart:'second-half',kind:'kickoff',
+   assignedTeam:'away',takerId:'away-10',attackPolarity:-1,originalRapierBallRepositioned:true,
+   sameOriginalRapierWorld:true,realShoeContact:false,playerTeleports:false,
+   officialMatchResult:null,sourceEventTick:null,ball:a1Ball(centre)};
+  ledger.recordNativeHalfPlacement({physicsTick:120,playedTicks:120,placement:half});
+  ledger.observe(a1Observation(121,centre,null,undefined,-1));
+  assert.equal(ledger.snapshot().nativeHalfAwaitingTake,true);
+  const take={tick:121,playedTicks:120,periodRestart:'second-half',sourceEventTick:null,
+   type:'kickoff',actorId:'away-10',team:'away',attackPolarity:-1,formationReady:true,
+   impulseNs:{x:1,y:0,z:0},originalNativeShoeStart:true,currentRapierContactManifold:true,
+   physicalImpulseApplied:true,sameOriginalRapierWorld:true,officialMatchResult:null,officialPossession:false};
+  const foot={tick:121,started:['away-10'],active:['away-10']};
+  const solver={version:FOOT_SOLVER_EVIDENCE_VERSION,tick:121,
+   pairs:[{id:'away-10',beganThisTick:true,collisionActive:true,manifolds:[{geometricContacts:1}]}]};
+  ledger.recordNativeHalfTake({physicsTick:121,playedTicks:120,take,foot,solver});
+  for(let n=122;n<=240;n++)ledger.observe(a1Observation(n,n===240?before:centre,null,undefined,-1));
+  const terminal=a1Event(241,before,outside,teamAttackingEnd(end,-1),-1);
+  ledger.observe(a1Observation(241,outside,terminal,undefined,-1));
+  const full=ledger.recordNativeFullTime({physicsTick:241,playedTicks:240});
+  assert.equal(full.nativeFullTime.boundaryPendingAtPeriodEnd,true);
+  assert.equal(full.outstandingDeadBall,true);
+  assert.equal(full.fullTimeVerified,true);assert.equal(full.officialMatchResult,null);
+  assert.throws(()=>ledger.observe(a1Observation(242,outside,terminal,undefined,-1)),/terminal/);
+  assert.throws(()=>ledger.recordRestart({physicsTick:241,refereeEvidence:{},physicalRestart:{}}),/exact-tick/);
+  assert.deepEqual(ledger.snapshot(),full);
  }
 });

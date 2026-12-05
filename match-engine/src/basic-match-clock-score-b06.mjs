@@ -151,7 +151,11 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
    if(lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick||
       nativeRestartAwaitingTake()||nativeHalfAwaitingTake())
     throw new TypeError('B06 rejects a new event before an authenticated prior restart');
-   if(goal)score=freeze({...score,[scorer]:score[scorer]+1});
+   const nextScore=goal?freeze({...score,[scorer]:score[scorer]+1}):score;
+   // Validate the prospective scoreboard before committing any event state.
+   if(nextScore.home!==refereeEvidence.provisionalGoals.home||nextScore.away!==refereeEvidence.provisionalGoals.away)
+    throw new TypeError('B06 score must match independently verified original B05 goals');
+   score=nextScore;
    lastEvent=latest;lastRestart=null;lastSetPiece=null;
    lastGoalKickoff=null;
    add(freeze({
@@ -163,7 +167,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
     originalRapierCrossing:true,
     officialMatchEvent:false
    }));
-  }else if(latest!==null&&lastEvent!==latest){
+  }else if(lastEvent!==latest&&(latest!==null||nativeHalfTicks!==null)){
    throw new TypeError('B06 rejects a swapped/stale B05 event without a new crossing');
   }
   if(score.home!==refereeEvidence.provisionalGoals.home||
