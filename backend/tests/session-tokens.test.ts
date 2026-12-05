@@ -27,6 +27,7 @@ test('session expiry policy is bounded to eight hours absolute and 30 minutes id
 
 // G08-A1/A2: pure contracts only, no Worker, Cloudflare account or DB.
 import {readG08IsolatedPage,G08_CATEGORIES,G08_PAGE_SIZE,G08_TOKEN_AGE,type G08Context,type G08Query,type G08Snapshot,type G08Leg,type G08Dependencies,type G08Grant,type G08Continuation} from '../src/private-finance-g08.ts';
+import gClubs from '../../data/clubs.json' with {type:'json'};
 const gNow=1770000000;
 const gGeneration='11111111-1111-4111-8111-111111111111';
 const gId=(i:number)=>'22222222-2222-4222-8222-'+i.toString(16).padStart(12,'0');
@@ -246,4 +247,22 @@ test('G08: malformed or wrong-environment grant, source exception and invalid ke
  await assert.rejects(failure.read(),gDown);assert.equal(failure.grants.size,0);
  const insecure=await gFixture();insecure.keys.set('test-key',await crypto.subtle.importKey('raw',new Uint8Array(32),'AES-GCM',true,['encrypt','decrypt']));
  await assert.rejects(insecure.read(),gDown);
+});
+
+test('G08: all 320 canonical club identities supported, membership still requires live authority',async()=>{
+ const f=await gFixture(0),catalogue=new Set(gClubs.map(c=>'club:'+c.countryId+'-'+c.clubId));
+ assert.equal(catalogue.size,320);
+ for(const scope of catalogue){
+  const c:G08Context={...gContext,scope:scope as G08Context['scope']};f.setContext(c);
+  const p=await f.read(gQuery,null,c);assert.equal(p.rows.length,0);
+ }
+ // Catalogue membership is not permission, even for an otherwise valid ID.
+ const inactive:G08Context={...gContext,scope:'club:IT-40'};
+ f.setContext(inactive);f.setAllowed(false);
+ const before=f.counters.captures;await assert.rejects(f.read(gQuery,null,inactive),gDenied);assert.equal(f.counters.captures,before);
+ f.setAllowed(true);
+ for(const scope of ['club:IT-41','club:XX-1','club:IT-01','club:IT-0']){
+  const c:G08Context={...gContext,scope:scope as G08Context['scope']};f.setContext(c);await assert.rejects(f.read(gQuery,null,c),gDenied);
+ }
+ assert.equal(f.grants.size,0);
 });

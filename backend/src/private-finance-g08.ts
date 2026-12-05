@@ -2,6 +2,9 @@
  * real key provisioning or restore control plane. Only trusted, injected
  * source/fence/key providers. A3 and native D1 adapter remain HOLD. */
 import {ApiError} from './errors.ts';
+import clubs from '../../data/clubs.json' with {type:'json'};
+// Static catalogue validates identity only, never active status or authority.
+const canonicalClubScopes=new Set(clubs.map(c=>'club:'+c.countryId+'-'+c.clubId));
 import {baseToCc,CC_DENOMINATION} from '../../assets/cc-denomination.mjs';
 
 export const G08_PAGE_SIZE=50;
@@ -95,7 +98,7 @@ type Checkpoint=readonly [string,string,string,number,number]; // epoch, query h
 type Cursor=readonly [string,string,string,number,number,string,string]; // same claims, exact checkpoint hash, anchor id
 function validateContext(c:G08Context){
  if(!c||!str(c.environment,128)||!str(c.subject,160)||!hex(c.sessionBinding)||
-    !(c.scope==='wallet'||typeof c.scope==='string'&&/^club:(BR|DE|ENG|ES|FR|IT|NL|PT)-([1-9]|[12][0-9]|3[0-2])$/.test(c.scope)))throw denied();
+    !(c.scope==='wallet'||typeof c.scope==='string'&&canonicalClubScopes.has(c.scope)))throw denied();
  return Object.freeze({environment:c.environment,subject:c.subject,sessionBinding:c.sessionBinding,scope:c.scope});
 }
 function validateQuery(c:G08Context,q:G08Query){
