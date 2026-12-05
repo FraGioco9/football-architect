@@ -16,8 +16,9 @@ import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-ope
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
+import {installDurableCheckpointReview,readDurableCheckpointPlayer} from './ordered-checkpoint-durable-review.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -77,7 +78,9 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  let checkpointFault=false;
  const checkpointDb:Database={prepare:sql=>db.prepare(sql),batch:statements=>checkpointFault?db.batch([...checkpointFaultTriggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare("UPDATE player_contract_clock_operations SET result_json=result_json||' ' WHERE generation=? AND operation_order=1").bind(gen),...statements]):db.batch(statements)};
  const checkpointProfile=profileReviewDatabase(checkpointDb);
- const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full'):null;
+ const durable=durableProbe?await installDurableCheckpointReview(db):null;
+ const durableFacts=()=>Promise.all(['artifact','proof','completion','head'].map(t=>rows('SELECT * FROM review_cp_'+t+' ORDER BY 1,2')));
+ const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
  const checkpointAt=async(s:typeof scope)=>{
   if(!checkpoints)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
@@ -113,6 +116,11 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    expect(checkpoints.current()).toEqual(prior);
    expect((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results).toEqual(checkpointFaultTriggers);
   }
+  if(durable){
+   const stored=await durableFacts();durable.injectFailure(true);
+   try{await reject(()=>checkpoints.accept(preview));}finally{durable.injectFailure(false);}
+   expect(await durableFacts()).toEqual(stored);expect(checkpoints.current()).toEqual(prior);
+  }
   const beforeAccept=checkpointProfile.snapshot();
   const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
   if(packedProbe)console.log('PC_F1_CHECKPOINT_PACKED '+JSON.stringify({watermark:s.watermark,statements:checkpointProfile.snapshot().batchStatements-beforeAccept.batchStatements}));
@@ -131,6 +139,25 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    }
    expect(()=>checkpoints.playerProof(3)).toThrow('ordered_checkpoint_player_index_invalid');
    console.log('PC_F1_CHECKPOINT_INDEX '+JSON.stringify({watermark:s.watermark,count:index!.anchor.count,proofDepth:checkpoints.playerProof(1).siblings.length}));
+   if(durable){
+    const n=accepted.checkpoint.sequence,stored=await durableFacts();
+    expect(stored.map(x=>x.length)).toEqual([n,n*2,n,1]);
+    for(const id of [1,2]){
+     const recovered=await readDurableCheckpointPlayer(db,gen,id);
+     expect(recovered.checkpoint).toEqual(accepted.checkpoint);expect(recovered.digest).toBe(accepted.digest);expect(recovered.anchorDigest).toBe(index!.anchorDigest);
+     expect(recovered.evidence).toEqual(await checkpoints.verifyPlayer(id,checkpoints.playerProof(id)));
+    }
+    await reject(()=>readDurableCheckpointPlayer(db,gen,3));
+    await reject(()=>readDurableCheckpointPlayer(db,crypto.randomUUID(),1));
+    await reject(()=>run('UPDATE review_cp_artifact SET digest=? WHERE generation=? AND sequence=?','f'.repeat(64),gen,n));
+    await reject(()=>run('DELETE FROM review_cp_completion WHERE generation=? AND sequence=?',gen,n));
+    await reject(()=>run('UPDATE review_cp_head SET sequence=? WHERE generation=?',n-1,gen));
+    // Simulate a competing writer replaying the previously accepted CAS.
+    const competing=await durable.publish(db,{previous:prior,artifact:accepted,anchorDigest:index!.anchorDigest,proofs:[checkpoints.playerProof(1),checkpoints.playerProof(2)]});
+    await reject(()=>db.batch(competing));
+    expect(await durableFacts()).toEqual(stored);
+    console.log('PC_F1_CHECKPOINT_DURABLE '+JSON.stringify({watermark:s.watermark,sequence:n,artifacts:n,proofs:n*2,completions:n,head:1}));
+   }
   }
   await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);

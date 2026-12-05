@@ -18,11 +18,17 @@ type Player=Awaited<ReturnType<typeof prepareOrderedPlayerHistoryEvidence>>['his
 type Preview=Built&{players:Player[];historyDigest:string;prefixDigest:string;cutoffDigest:string;populationCount:number};
 type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix;index:Awaited<ReturnType<typeof buildOrderedPlayerIndex>>|null};
 type Pending={previous:Accepted|null;next:Accepted;previewDigest:string;guards:Statement[]};
+/** Internal disposable test publication seam. Not a request parameter or
+ * production storage interface. Implementations are trusted test code.
+ * All statements must be consumed in the SAME batch as full evidence guards. */
+export type ReviewCheckpointPublication=Readonly<{previous:Built|null;artifact:Built;anchorDigest:string;proofs:PlayerIndexProof[]}>;
+export type ReviewCheckpointPublisher=(db:Database,publication:ReviewCheckpointPublication)=>Promise<Statement[]>;
 const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
 // Deliberately bounded by the existing complete review cohort limit.
 // Scaling the full oracle and authenticated durable checkpoints is separate.
 const MAX_POPULATION=64;
-export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'|'retained-packed'|'indexed-review'='full'){
+export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'|'retained-packed'|'indexed-review'='full',publish?:ReviewCheckpointPublisher){
+ if(publish&&mode!=='indexed-review')return invalid();
  if(mode!=='full'&&mode!=='retained'&&mode!=='retained-packed'&&mode!=='indexed-review')return invalid();
  const manifest=structuredClone(input),pending=new WeakMap<Preview,Pending>();
  let head:Accepted|null=null,accepting=false;
@@ -78,9 +84,15 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   accepting=true;
   try{
    if(await canonicalHash(preview)!==p.previewDigest)return invalid();
-   // This is a read-only certification batch (abort guards only). No
-   // checkpoint INSERT, live clock advancement or production write.
-   await db.batch((mode==='retained-packed'||mode==='indexed-review')?packReviewGuards(db,p.guards):p.guards);
+   const guards=(mode==='retained-packed'||mode==='indexed-review')?packReviewGuards(db,p.guards):p.guards;
+   let publication:Statement[]=[];
+   if(publish){
+    const index=p.next.index;if(!index)return invalid();
+    publication=await publish(db,{previous:p.previous?structuredClone(p.previous.artifact):null,artifact:structuredClone(p.next.artifact),anchorDigest:index.anchorDigest,proofs:preview.players.map(player=>index.proof(player.playerId))});
+   }
+   // Default remains guard-only. Test publisher is never called outside
+   // acceptance and cannot advance the local head on a failed transaction.
+   await db.batch([...guards,...publication]);
    head=p.next;pending.delete(preview);
    return structuredClone(head.artifact);
   }finally{accepting=false;}
