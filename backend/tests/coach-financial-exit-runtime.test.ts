@@ -424,6 +424,101 @@ it('executes authenticated financial exits in a genuinely funded opening world',
  expect(disabledRole.presidentAccount).not.toBeNull();
  expect(await snapshot()).toEqual(afterRace);
 
+ // CRA-02: seed two historical signed terms in the disposable funded world.
+ // Use real wall-clock HTTP requests against fresh sessions, not client time
+ // or fake timers. Seed old timestamps to avoid a seven-day test wait.
+ const activityPassword='Disposable Activity Fixture Password 855';
+ const activityVerifier=await hashPassword(activityPassword);
+ const activityClubs=(await q("SELECT value AS club FROM json_each(?) j WHERE NOT EXISTS(SELECT 1 FROM club_license_state l WHERE l.club_key=j.value) AND NOT EXISTS(SELECT 1 FROM club_coach_contracts c WHERE c.club_key=j.value AND c.closed_at IS NULL) ORDER BY value LIMIT 2",JSON.stringify(clubs)).all<{club:string}>()).results;
+ expect(activityClubs).toHaveLength(2);
+ for(const [index,entry] of activityClubs.entries()){
+  const club=entry.club,ownerId='activity-president-'+index,coachId='activity-coach-'+index;
+  const wallNow=Math.floor(Date.now()/1000),signedAt=wallNow-604830,threshold=signedAt+604800;
+  const invitation=crypto.randomUUID(),term=crypto.randomUUID();
+  const seedIdentity=async(id:string)=>{
+   const token=createOpaqueToken(),csrfToken=createOpaqueToken(),digest=await digestOpaqueToken(token),csrfDigest=await digestOpaqueToken(csrfToken);
+   await db.batch([
+    q("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",id,id+'@example.invalid',activityVerifier,signedAt-10,signedAt-10,signedAt-10),
+    q("INSERT INTO player_sessions(token_digest,account_id,credential_version,csrf_digest,created_at,last_seen_at,expires_at) VALUES(?,?,1,?,?,?,?)",digest,id,csrfDigest,wallNow,wallNow,wallNow+3600)
+   ]);
+   return {actor:{id},digest,csrfDigest,token,csrfToken};
+  };
+  const owner=await seedIdentity(ownerId),historicalCoach=await seedIdentity(coachId);
+  await q('INSERT INTO club_license_state VALUES(?,?,1,?,?)',club,ownerId,signedAt-2,'admin').run();
+  await provisionWallet(db,coachId,wallNow,[economicAssert(db,'SELECT 1')]);
+  await db.batch([
+   q(`INSERT INTO club_coach_invitations
+     (id,club_key,inviter_id,candidate_id,license_version,generation,kind,initial_seasons,annual_salary_base,auto_renew,created_at,expires_at)
+     VALUES(?,?,?,?,1,?,'appointment',1,0,1,?,?)`,invitation,club,ownerId,coachId,generation,signedAt-1,signedAt-1+604800),
+   q("UPDATE club_coach_invitations SET status='accepted',resolved_at=? WHERE id=?",signedAt,invitation),
+   q(`INSERT INTO club_coach_contracts
+     (id,club_key,coach_id,invitation_id,generation,signed_at,start_season,start_day,first_payday_tick,initial_seasons,end_season,annual_salary_base,auto_renew)
+     VALUES(?,?,?,?,?,?,1,1,28,1,1,0,1)`,term,club,coachId,invitation,generation,signedAt),
+   q('INSERT INTO account_game_activity(account_id,last_access_at) VALUES(?,?)',coachId,signedAt)
+  ]);
+  expect((await readClubAuthority(db,club,threshold-1)).authority).toMatchObject({formalCoach:coachId,coachAccount:coachId,coachStatus:'active'});
+  expect((await readClubAuthority(db,club,threshold)).authority).toMatchObject({formalCoach:coachId,coachAccount:null,coachStatus:'inactive',presidentAccount:ownerId});
+  const readActivity=()=>q('SELECT last_access_at FROM account_game_activity WHERE account_id=?',coachId).first();
+  const readTerm=()=>q('SELECT version,auto_renew,renewal_disabled_at,renewal_disabled_reason,closed_at,annual_salary_base FROM club_coach_contracts WHERE id=?',term).first();
+  const readAccount=(path:string,who:typeof owner)=>handlePlayer(new Request(origin+'/api/account/'+path,{headers:{Cookie:'fa_player_local='+who.token}}),httpEnv);
+  const inactive={status:'available',clubKey:club,formalCoach:true,effectiveCoach:false,coachStatus:'inactive',capabilities:[]};
+  const untouched=await snapshot(),termBefore=await readTerm();
+  for(const path of ['session','permissions']){
+   const response=await readAccount(path,historicalCoach);
+   expect(response.status).toBe(200);
+   expect(await response.json()).toMatchObject({clubAuthority:inactive});
+  }
+  const roleDetail=await readAccount('club-roles',historicalCoach);
+  expect(roleDetail.status).toBe(200);
+  expect(await roleDetail.json()).toMatchObject({authority:{clubKey:club,formalCoach:true,effectiveCoach:false,coachStatus:'inactive',capabilities:[]}});
+  const ownerPermissions=await readAccount('permissions',owner);
+  expect(ownerPermissions.status).toBe(200);
+  expect(await ownerPermissions.json()).toMatchObject({clubAuthority:{status:'available',clubKey:club,effectivePresident:true,effectiveCoach:false,capabilities:['license','finances','club-contracts','academy','coach-appointment','roster']}});
+  expect((await get('activity',historicalCoach)).status).toBe(405);
+  expect((await post('activity',historicalCoach,{},crypto.randomUUID(),'invalid')).status).toBe(403);
+  expect((await post('activity',historicalCoach,{now:signedAt},crypto.randomUUID())).status).toBe(422);
+  expect(await readActivity()).toEqual({last_access_at:signedAt});
+  expect(await readTerm()).toEqual(termBefore);
+  expect(await snapshot()).toEqual(untouched);
+
+  // A failure in a source-bound notification must roll back the entire
+  // reactivation, including irreversible opt-out and activity time.
+  await q("CREATE TRIGGER fail_cra02_activity_notice BEFORE INSERT ON inbox_messages WHEN NEW.template_key='coach.reactivated' BEGIN SELECT RAISE(ABORT,'fixture activity rollback'); END").run();
+  try{
+   expect((await post('activity',historicalCoach,{},crypto.randomUUID())).ok).toBe(false);
+  }finally{await q('DROP TRIGGER fail_cra02_activity_notice').run()}
+  expect(await readActivity()).toEqual({last_access_at:signedAt});
+  expect(await readTerm()).toEqual(termBefore);
+  expect(await snapshot()).toEqual(untouched);
+
+  const reactivationStart=Math.floor(Date.now()/1000);
+  if(index===0){
+   const response=await post('activity',historicalCoach,{},crypto.randomUUID());
+   expect(response.status).toBe(200);
+   expect(await response.json()).toMatchObject({clubAuthority:{status:'available',clubKey:club,formalCoach:true,effectiveCoach:true,coachStatus:'active',capabilities:['lineup','tactics','training','roster']}});
+  }else{
+   const response=await handlePlayer(new Request(origin+'/api/account/login',{method:'POST',headers:{Origin:origin,'Content-Type':'application/json'},body:JSON.stringify({email:coachId+'@example.invalid',password:activityPassword})}),httpEnv);
+   expect(response.status).toBe(200);
+   expect(await response.json()).toMatchObject({actor:{id:coachId},clubActivityStatus:'recorded'});
+  }
+  const reactivationEnd=Math.floor(Date.now()/1000);
+  const activity=(await q('SELECT last_access_at FROM account_game_activity WHERE account_id=?',coachId).first<{last_access_at:number}>())!.last_access_at;
+  expect(activity).toBeGreaterThanOrEqual(reactivationStart);expect(activity).toBeLessThanOrEqual(reactivationEnd);
+  expect(await readTerm()).toEqual({version:2,auto_renew:1,renewal_disabled_at:threshold,renewal_disabled_reason:'inactivity',closed_at:null,annual_salary_base:0});
+  expect((await readClubAuthority(db,club,reactivationEnd)).authority).toMatchObject({formalCoach:coachId,coachAccount:coachId,coachStatus:'active',presidentAccount:ownerId});
+  const events=(await q('SELECT id,kind,occurred_at FROM club_coach_events WHERE contract_id=? ORDER BY kind',term).all<{id:string;kind:string;occurred_at:number}>()).results;
+  expect(events.map(e=>({kind:e.kind,occurred_at:e.occurred_at}))).toEqual([{kind:'inactive',occurred_at:threshold},{kind:'reactivated',occurred_at:activity},{kind:'renewal_disabled',occurred_at:threshold}]);
+  for(const e of events){
+   const deliveries=(await q("SELECT recipient_account_id,template_key FROM inbox_messages WHERE source_type='club_coach_event' AND source_id=? ORDER BY recipient_account_id",e.id).all()).results;
+   expect(deliveries).toEqual([{recipient_account_id:coachId,template_key:'coach.'+e.kind},{recipient_account_id:ownerId,template_key:'coach.'+e.kind}].sort((a,b)=>a.recipient_account_id.localeCompare(b.recipient_account_id)));
+  }
+  const reacted=await snapshot();
+  const repeated=await post('activity',historicalCoach,{},crypto.randomUUID());
+  expect(repeated.status).toBe(200);
+  expect(await snapshot()).toEqual(reacted); // time can refresh, never repeat events/notices or restore renewal
+  expect(await readTerm()).toEqual({version:2,auto_renew:1,renewal_disabled_at:threshold,renewal_disabled_reason:'inactivity',closed_at:null,annual_salary_base:0});
+ }
+
  expect((await reconcileEconomy(db,access.access)).ok).toBe(true);
  expect((await q('PRAGMA foreign_key_check').all()).results).toEqual([]);
 },120_000);
