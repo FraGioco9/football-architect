@@ -1,0 +1,89 @@
+import {test,expect} from 'vitest';
+import {env} from 'cloudflare:workers';
+import {applyD1Migrations} from 'cloudflare:test';
+import type {Database} from '../src/database.ts';
+import {loadApprovedSnapshot} from '../src/approved-season-one.ts';
+import {canonicalHash} from '../src/catalogue-snapshot.ts';
+import {prepareOrderedBaselineCapture as capture} from '../src/ordered-epoch-baseline.ts';
+import {prepareOrderedMixedV2WriteCandidate as candidate} from '../src/ordered-v2-mixed-write-candidate.ts';
+import {prepareOrderedV3WriteCandidate as v3} from '../src/ordered-v3-write-candidate.ts';
+import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../src/ordered-contract-fact-plan.ts';
+import {prepareOrderedHistoryReview as review} from '../src/ordered-history-review.ts';
+import {boundedMixedWriterReview} from './fixtures/v3-writer-review.ts';
+
+test('private canonical mixed V2 acquisition candidate on disposable actual 0069 D1',async()=>{
+ const bindings=env as unknown as {DB:Database;TEST_MIGRATIONS:Parameters<typeof applyD1Migrations>[1]};
+ const db=bindings.DB;
+ await applyD1Migrations(db as Parameters<typeof applyD1Migrations>[0],bindings.TEST_MIGRATIONS);
+ const gen=(await db.prepare('SELECT generation FROM world_state WHERE id=1').first<{generation:string}>())!.generation;
+ const batch=crypto.randomUUID(),agent=crypto.randomUUID(),operator=crypto.randomUUID(),now=1800000000,h='a'.repeat(64),root='b'.repeat(64);
+ const run=(sql:string,...args:unknown[])=>db.prepare(sql).bind(...args).run();
+ const rows=async(sql:string,...args:unknown[])=>(await db.prepare(sql).bind(...args).all()).results;
+ await run("INSERT INTO player_generation_drafts(id,world_generation,season_number,account_id,options_json,candidates_json,count,seed,status,created_at,expires_at,committed_at) VALUES(?,?,0,'fixture','{}','[]',2,'fixture','committed',?,?,?)",batch,gen,now,now+3600,now);
+ for(const id of [1,2])await run('INSERT INTO generated_players(id,batch_id,world_generation,entry_season,payload_json,created_at) VALUES(?,?,?,0,?,?)',id,batch,gen,JSON.stringify({id,age:22,retirement_age:40,career_status:'active'}),now);
+ await run("INSERT INTO player_signed_contracts(player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,ai_demand_cc,signing_key) VALUES(1,?,'IT-1',?,0,1,56,125,40,100,200,'contract-draft-v1',125,'review-v3-baseline')",gen,now*1000);
+ await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",agent,agent+'@example.invalid','fixture',now,now,now);
+ await run('INSERT INTO admin_accounts(id,email_normalized,password_verifier,created_at) VALUES(?,?,?,?)',operator,operator+'@example.invalid','fixture',now);
+ const old=(await db.prepare('SELECT id FROM player_signed_contracts WHERE player_id=1').first<{id:number}>())!.id;
+ const snapshot=await loadApprovedSnapshot();
+ await run('INSERT INTO seasons(season_number,generation,participants_hash,rules_hash,snapshot_json,created_at) VALUES(1,?,?,?,?,?)',gen,snapshot.participantsHash,snapshot.rulesHash,JSON.stringify(snapshot),now);
+ await run("UPDATE world_state SET season_number=1,day=0,phase='preparing',revision=6401 WHERE id=1");
+ // Synthetic publication evidence solely for the baseline reader. The real
+ // publication writer requires 6400 slots and finance; do not claim parity.
+ // Suspend only the two journal tables' triggers inside ONE isolated batch,
+ // then restore byte-identical definitions before capturing the manifest.
+ const triggerSql="SELECT name,sql FROM sqlite_master WHERE type='trigger' AND tbl_name IN ('opening_world_runs','admin_operations') ORDER BY name";
+ const triggers=(await db.prepare(triggerSql).all<{name:string;sql:string}>()).results;
+ expect(triggers.length).toBeGreaterThan(0);
+ expect(triggers.every(t=>/^[a-zA-Z0-9_]+$/.test(t.name)&&typeof t.sql==='string')).toBe(true);
+ const opening=db.prepare('INSERT INTO opening_world_runs(run_key,world_generation,batch_index,request_hash,before_high_water,after_high_water,payload_json,draft_id,created_at) VALUES(?,?,?,?,?,?,?,?,?)');
+ const journal=[opening.bind(root,gen,-1,root,0,0,JSON.stringify({schema:'opening-persistence-v2',runKey:root,worldGeneration:gen,worldRevision:0,slotCount:6400,batchSize:25,initialHighWater:0,batchIntentHashes:Array(256).fill(h),contractClubs:Array.from({length:256},(_,i)=>'fixture-'+i),contractTerms:Array(6400).fill(1),baseline:[]}),null,now),
+  ...Array.from({length:256},(_,i)=>opening.bind(root,gen,i,h,25*i,25*(i+1),JSON.stringify({schema:'opening-batch-v1',runKey:root,index:i}),null,now)),
+  opening.bind(root,gen,256,h,6400,6400,JSON.stringify({schema:'opening-publication-v1',runKey:root}),null,now)];
+ await db.batch([...triggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),...journal,
+  db.prepare('INSERT INTO admin_operations(id,generation,idempotency_key,request_hash,account_id,command,expected_revision,resulting_revision,outcome_json,created_at) VALUES(?,?,?,?,?,?,?,?,?,?)').bind('review-publication',gen,'review-publication',h,operator,'publish-opening-world-v1',6400,6401,JSON.stringify({openingRunKey:root}),now),
+  ...triggers.map(t=>db.prepare(t.sql))]);
+ expect(await rows(triggerSql)).toEqual(triggers);
+ expect(await rows('SELECT * FROM opening_world_staging')).toEqual([]);
+ const baseline=await capture(db,{generation:gen,revision:6401,seasonNumber:1},h);await db.batch(baseline.guards);
+ expect(baseline.manifest.players.length).toBe(2);expect(baseline.manifest.terms.count).toBe(1);expect(baseline.manifest.mandates.count).toBe(0);
+ await db.batch(['player_contract_clock_epochs_hold_insert','player_contract_day_cutoffs_hold_insert'].map(n=>db.prepare('DROP TRIGGER '+n)));
+ await run("INSERT INTO player_contract_clock_epochs VALUES(?,0,6401,?,?,'contract-clock-v2')",gen,baseline.digest,now*1000);
+ await run("UPDATE world_state SET day=1,phase='active',revision=6402 WHERE id=1");
+ await run("INSERT INTO player_contract_day_cutoffs VALUES(?,0,0,6402,?,'contract-clock-v2')",gen,now*1000);
+ const scope={generation:gen,revision:6402,seasonNumber:1,day:1,phase:'active' as const,watermark:0};
+ const acquire=(playerId:number,key:string,accountId=agent)=>({generation:gen,playerId,operationKey:key,consentDigest:h,action:{kind:'mandate_acquire' as const,accountId}});
+ const make=(q:ReturnType<typeof acquire>,watermark:number,time:number)=>candidate(db,baseline.manifest,{...scope,watermark},q,now*1000+time);
+ const tables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides','economic_transactions','world_state'];
+ const facts=()=>Promise.all(tables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1')));
+ const reject=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
+ const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
+ await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
+ const initial=await facts();
+ await db.batch(boundedMixedWriterReview().map(s=>db.prepare(s)));
+ expect(await facts()).toEqual(initial);
+ await db.batch(seed.statements);
+ const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
+ const renewal={schema:'contract-renewal-facts-v3' as const,operationOrder:2,observedTick:0,worldRevision:6402,recordedAtMs:now*1000+2,successorContractId:old+1,
+  request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'canonical-v3-renew',consentDigest:h,oldContractId:old,kind:'renewal' as const,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:first.acquiredMandateId}}};
+ const renew=await v3(db,baseline.manifest,{...scope,watermark:1},renewal);expect(renew.kind).toBe('fresh');await db.batch(renew.statements);
+ const q=acquire(2,'canonical-after-v3');
+ const next=await make(q,2,3),race=await make(q,2,3);expect(next.kind).toBe('fresh');if(next.kind!=='fresh')throw Error('fresh required');
+ const expected={schema:'contract-facts-v2',generation:gen,playerId:2,kind:'mandate_acquire',operationOrder:3,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:[2,agent,0],signingKey:null,acquisitionKey:'pc-clock:'+gen+':3:mandate'};
+ expect(next.result).toEqual(expected);expect(next.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',q]));expect(next.resultDigest).toBe(await canonicalHash(expected));
+ await reject(()=>make(q,1,3));
+ await reject(()=>make(acquire(1,'duplicate-mandate'),2,3));
+ await reject(()=>make(acquire(2,'missing-account','missing'),2,3));
+ await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>make(q,2,3));await reject(()=>db.batch(next.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+ await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_v2_writer'),...next.statements]));
+ await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'candidate fault'); END"),...next.statements]));
+ const terms=await rows('SELECT * FROM player_signed_contracts ORDER BY id'),edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
+ await db.batch(next.statements);await reject(()=>db.batch(race.statements));
+ const proof=await verifyV2(db,gen,3);expect(proof.receipt).toEqual(expected);await db.batch(proof.guards);
+ const replay=await make(q,3,4);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(expected);await db.batch(replay.statements);
+ await reject(()=>make({...q,consentDigest:'c'.repeat(64)},3,4));await reject(()=>make(acquire(2,'re-acquire'),3,4));
+ const live=await review(db,baseline.manifest,{...scope,watermark:3},[1,2]);expect(live.players[0].future?.id).toBe(old+1);expect(live.players[1].mandate?.id).toBe(proof.acquiredMandateId);await db.batch(live.guards);
+ const sealed=await review(db,baseline.manifest,{...scope,watermark:3},[1,2],{kind:'sealed',tick:0});expect(sealed.players[0].future).toBeNull();expect(sealed.players[1].mandate).toBeNull();await db.batch(sealed.guards);
+ expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);
+ expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
+},120000);
