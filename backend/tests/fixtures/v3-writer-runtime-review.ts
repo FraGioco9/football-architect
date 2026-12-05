@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false,pendingRenewal=false){
+ if(pendingRenewal&&!renewalTransfer)throw Error('pending renewal review requires integrated transfer fixture');
  if(renewalTransfer&&!integratedRelease)throw Error('renewed transfer requires integrated fixture');
  if(integratedRelease&&!renewalRelease)throw Error('integrated release requires renewed-term fixture');
  if(renewalRelease&&!humanPrecontract)throw Error('effective renewal release requires mixed lifecycle fixture');
@@ -227,6 +228,47 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
    expect(renewed.future?.id).toBe(old+3);expect(renewed.mandate?.id).toBe(e.acquiredMandateId);await db.batch(renewed.guards);
    await db.batch((await verifyV2(db,gen,1)).guards);await db.batch((await verifyV2(db,gen,7)).guards);
    expect((await read(db,gen,2)).receipt).toEqual(first);
+   if(pendingRenewal){
+    // Full integrated writer installed, but still on the same day as the
+    // last renewal. A binding successor must not be mistaken for an active
+    // term or for a precontract. Keep direct compound close/transfer HOLD.
+    const installed=await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name");
+    const frozen=await rows('SELECT * FROM player_signed_contracts ORDER BY id');
+    const beforeMandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
+    expect(renewed.current?.id).toBe(old);expect(renewed.current?.end).toEqual({tick:1,order:0});
+    expect(renewed.future?.id).toBe(old+3);expect(renewed.future?.start).toEqual({tick:1,order:0});
+    const pendingTerms={clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null};
+    const rejectPending=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
+    const forbidden=async(kind:'mutual_release'|'transfer'|'precontract_dissolve',id:number,mode:string)=>{
+     const q={generation:gen,playerId:1,operationKey:'pending-renewal-'+kind,consentDigest:h,action:kind==='transfer'?{kind,terms:pendingTerms}:{kind}};
+     const r={schema:'contract-facts-v2',generation:gen,playerId:1,kind,operationOrder:9,observedTick:0,worldRevision:2,consentDigest:h,oldContractId:id,oldMandateId:null,termClosure:{id,tick:0,order:9,kind:kind==='transfer'?'transfer':kind==='mutual_release'?'release':'future_dissolution',storage:'primary'},mandateClosure:null,newTerm:kind==='transfer'?[1,'IT-2',0,9,2,112,100,40,100,200,'contract-draft-v1',e.acquiredMandateId,null]:null,newMandate:null,signingKey:kind==='transfer'?'pc-clock:'+gen+':9:term':null,acquisitionKey:null};
+     return db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,9,q.operationKey,await canonicalHash(['contract-structural-request-v2',q]),0,2,now*1000+9,kind,JSON.stringify(r),await canonicalHash(r));
+    };
+    for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+     for(const kind of ['mutual_release','transfer','precontract_dissolve'] as const){
+      for(const id of [old,old+3])await rejectPending(async()=>db.batch([await forbidden(kind,id,mode)]));
+     }
+    }
+    const retract=receipt(8,'renewal_cancel',old+3,7),cancelPending=await write(retract);
+    await run("UPDATE player_accounts SET status='disabled' WHERE id=?",target);
+    await rejectPending(()=>db.batch([cancelPending.insert,...cancelPending.e.guards]));
+    await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
+    await rejectPending(()=>db.batch([db.prepare("CREATE TRIGGER review_pending_cancel_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'pending cancel fault'); END"),cancelPending.insert,...cancelPending.e.guards]));
+    await db.batch([cancelPending.insert,...cancelPending.e.guards]);
+    const canceledPrefix=await prefix(db,{...scope,watermark:9}),canceled=await history(db,canceledPrefix,1);
+    expect(canceled.current?.id).toBe(old);expect(canceled.current?.end).toEqual({tick:56,order:0});expect(canceled.future).toBeNull();expect(canceled.mandate).toEqual(renewed.mandate);await db.batch(canceled.guards);
+    await expect(db.batch(renewed.guards)).rejects.toThrow();
+    const oldSeal=await history(db,canceledPrefix,1,{kind:'sealed',tick:0});expect(oldSeal.current).toEqual(sealed.current);expect(oldSeal.future).toBeNull();expect(oldSeal.mandate).toBeNull();await db.batch(oldSeal.guards);
+    expect((await read(db,gen,8)).receipt).toEqual(renewal);expect((await read(db,gen,9)).receipt).toEqual(retract);
+    for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){const duplicate=await write(retract,mode);await rejectPending(()=>db.batch([duplicate.insert]));}
+    expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(frozen);
+    expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(beforeMandates);
+    expect(await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")).toEqual(installed);
+    expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);
+    expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(initial[8]);
+    expect(await rows('PRAGMA foreign_key_check')).toEqual([]);
+    return;
+   }
    if(freeAgent){
     if(!proof.acquiredMandateId)throw Error('missing human mandate');
     const before=await facts();
