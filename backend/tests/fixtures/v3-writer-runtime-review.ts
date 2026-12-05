@@ -6,7 +6,7 @@ import {loadApprovedSnapshot} from '../../src/approved-season-one.ts';
 import {prepareOrderedRenewalReceipt as prepare,readOrderedRenewalReceipt as read,type RenewalReceiptV3} from '../../src/ordered-renewal-receipt.ts';
 import {prepareOrderedOperationPrefix as prefix} from '../../src/ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistory as history} from '../../src/ordered-player-history.ts';
-import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedCanceledRenewalReleaseReview,boundedMixedCanceledRenewalTransferReview} from './v3-writer-review.ts';
+import {v3WriterReview,boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedEffectiveRenewalReleaseReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedCanceledRenewalReleaseReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview} from './v3-writer-review.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
 import {prepareOrderedStructuralWriteCandidate as prepareV2,prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-evidence.ts';
@@ -15,7 +15,8 @@ import {readOrderedContractEvidence as readV2} from '../../src/ordered-contract-
 // V2 mandate acquisition followed by V3 term facts in the same generation.
 // Mixed mode additionally exercises the bounded two-version dispatch after
 // the historical seed. This is not a full ordinary writer cutover.
-export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false,pendingRenewal=false,canceledRelease=false,canceledTransfer=false){
+export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=false,release=false,clubTransfer=false,precontract=false,dissolution=false,humanPrecontract=false,renewalRelease=false,integratedRelease=false,renewalTransfer=false,pendingRenewal=false,canceledRelease=false,canceledTransfer=false,canceledResign=false){
+ if(canceledResign&&(!canceledRelease||canceledTransfer))throw Error('re-sign requires original release fixture');
  if(canceledTransfer&&!canceledRelease)throw Error('canceled transfer requires canceled release fixture');
  if(canceledRelease&&!pendingRenewal)throw Error('canceled release requires pending renewal fixture');
  if(pendingRenewal&&!renewalTransfer)throw Error('pending renewal review requires integrated transfer fixture');
@@ -113,7 +114,7 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
  }
  const initial=await facts();
  // V3-only negative control versus the bounded mixed dispatch fixture.
- const review=canceledTransfer?boundedMixedCanceledRenewalTransferReview():canceledRelease?boundedMixedCanceledRenewalReleaseReview():renewalTransfer?boundedMixedIntegratedRenewalTransferReview():integratedRelease?boundedMixedIntegratedRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
+ const review=canceledResign?boundedMixedCanceledRenewalResignReview():canceledTransfer?boundedMixedCanceledRenewalTransferReview():canceledRelease?boundedMixedCanceledRenewalReleaseReview():renewalTransfer?boundedMixedIntegratedRenewalTransferReview():integratedRelease?boundedMixedIntegratedRenewalReleaseReview():dissolution?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():freeAgent?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():mixed?boundedMixedWriterReview():v3WriterReview;
  await db.batch(review.map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  // No receipt writer, no facts: reciprocal FK prevents commit.
@@ -284,6 +285,13 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
      await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
      await rejectPending(async()=>db.batch([db.prepare("CREATE TRIGGER review_canceled_release_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled release fault'); END"),await close()]));
      const edges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order');
+     const makeResign=async(order:number,mode='',change:Record<string,unknown>={})=>{
+      const q={generation:gen,playerId:1,operationKey:'re-sign-after-retractions-'+order,consentDigest:h,action:{kind:'free_agent_sign' as const,terms:pendingTerms}};
+      const r={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'free_agent_sign',operationOrder:order,observedTick:0,worldRevision:2,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[1,'IT-2',1,0,2,112,100,40,100,200,'contract-draft-v1',e.acquiredMandateId,null],newMandate:null,signingKey:'pc-clock:'+gen+':'+order+':term',acquisitionKey:null};
+      const result={...r,...change};
+      return {q,r,insert:db.prepare('INSERT '+mode+' INTO player_contract_clock_operations VALUES(?,?,?,?,?,?,?,?,?,?)').bind(gen,order,q.operationKey,await canonicalHash(['contract-structural-request-v2',q]),0,2,now*1000+order,r.kind,JSON.stringify(result),await canonicalHash(result))};
+     };
+     if(canceledResign)for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectPending(async()=>db.batch([(await makeResign(10,mode)).insert]));
      await db.batch([await close()]);
      const proof10=await verifyV2(db,gen,10);expect(proof10.receipt).toEqual(r10);await db.batch(proof10.guards);
      const finalPrefix=await prefix(db,{...scope,watermark:10}),released=await history(db,finalPrefix,1);
@@ -297,6 +305,29 @@ export async function runV3WriterReview(mixed:boolean,transfer=false,freeAgent=f
      expect((await read(db,gen,8)).receipt).toEqual(renewal);expect((await read(db,gen,9)).receipt).toEqual(retract);
      const replay=await prepareV2(db,q10,now*1000+11);expect(replay.kind).toBe('replay');await db.batch(replay.statements);
      for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectPending(async()=>db.batch([await close(mode)]));
+     if(canceledResign){
+      const sign=await makeResign(11);
+      for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE']){
+       const wrong=[...sign.r.newTerm];wrong[11]=mandate;await rejectPending(async()=>db.batch([(await makeResign(11,mode,{newTerm:wrong})).insert]));
+       const immediate=[...sign.r.newTerm];immediate[2]=0;immediate[3]=11;await rejectPending(async()=>db.batch([(await makeResign(11,mode,{newTerm:immediate})).insert]));
+       await rejectPending(async()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),(await makeResign(11,mode)).insert]));
+      }
+      await run("UPDATE player_accounts SET status='disabled' WHERE id=?",target);
+      await rejectPending(()=>db.batch([sign.insert]));
+      await run("UPDATE player_accounts SET status='active' WHERE id=?",target);
+      await rejectPending(()=>db.batch([db.prepare("CREATE TRIGGER review_canceled_resign_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled re-sign fault'); END"),sign.insert]));
+      await db.batch([sign.insert]);
+      const proof11=await verifyV2(db,gen,11);expect(proof11.receipt).toEqual(sign.r);await db.batch(proof11.guards);
+      const tail=await prefix(db,{...scope,watermark:11}),latest=await history(db,tail,1);
+      expect(latest.current).toBeNull();expect(latest.future?.id).toBe(proof11.successorContractId);expect(latest.future?.clubKey).toBe('IT-2');expect(latest.future?.start).toEqual({tick:1,order:0});expect(latest.future?.end.tick).toBe(112);expect(latest.mandate).toEqual(canceled.mandate);await db.batch(latest.guards);
+      const seal11=await history(db,tail,1,{kind:'sealed',tick:0});expect(seal11.current).toEqual(sealed.current);expect(seal11.future).toBeNull();await db.batch(seal11.guards);
+      const afterSign=await rows('SELECT * FROM player_signed_contracts ORDER BY id');expect(afterSign.filter(row=>row.id!==proof11.successorContractId)).toEqual(signedAfter);expect(afterSign.length).toBe(signedAfter.length+1);
+      expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(beforeMandates);
+      await db.batch((await verifyV2(db,gen,10)).guards);
+      const replay11=await prepareV2(db,sign.q,now*1000+12);expect(replay11.kind).toBe('replay');await db.batch(replay11.statements);
+      for(const mode of ['','OR FAIL','OR IGNORE','OR REPLACE'])await rejectPending(async()=>db.batch([(await makeResign(11,mode)).insert]));
+      await rejectPending(async()=>db.batch([(await makeResign(12)).insert]));
+     }
     }
     expect(await rows("SELECT name,sql FROM sqlite_master WHERE type='trigger' ORDER BY name")).toEqual(installed);
     expect(await rows('SELECT * FROM economic_transactions ORDER BY 1')).toEqual(initial[7]);

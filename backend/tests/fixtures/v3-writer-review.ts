@@ -737,3 +737,49 @@ export function boundedMixedPrecontractReview(){
   const base=pick('review_mixed_transfer_close_admission');
   return [...mixed.map(s=>s===base?exact(s,' BEGIN\n SELECT RAISE(ABORT,',' AND NOT ('+scope+') BEGIN\n SELECT RAISE(ABORT,'):s),admission];
  }
+
+ // One new free-agent signature after an original term was released
+ // following explicit V3 retractions. No other historical term shapes.
+ export function boundedMixedCanceledRenewalResignReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('canceled renewal re-sign anchor '+a);return s.replace(a,b)};
+  const mixed=boundedMixedCanceledRenewalTransferReview();
+  const pick=(name:string)=>{const a=mixed.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('canceled re-sign source '+name);return a[0]};
+  const base=pick('review_mixed_free_agent_admission');
+  const scope=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=${p('playerId')})>1`;
+  const original=`(SELECT id FROM player_signed_contracts WHERE world_generation=NEW.generation AND player_id=${p('playerId')} AND clock_signed_order=0)`;
+  const releaseOrder=`(SELECT clock_end_event_order FROM player_signed_contracts WHERE id=${original})`;
+  const from=base.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
+  const to=base.indexOf(' OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=',from);
+  if(from<0||to<=from)throw Error('canceled re-sign predecessor scope');
+  // Preserve the exact ordinary closed-original evidence, restricting it
+  // to the original row. All other rows must satisfy the retraction proof.
+  const baseline=base.slice(from,to);
+  const pos=baseline.indexOf(' OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.player_id=');
+  if(pos<0)throw Error('canceled re-sign baseline source');
+  const closed=exact(baseline.slice(pos),`c.player_id=${p('playerId')} AND NOT (`,`c.player_id=${p('playerId')} AND c.id=${original} AND NOT (`);
+  let admission=base.slice(0,from)+closed+base.slice(to);
+  admission=exact(admission,'CREATE TRIGGER review_mixed_free_agent_admission ','CREATE TRIGGER review_canceled_renewal_resign_admission ');
+  admission=exact(admission,' BEGIN\n SELECT RAISE(ABORT,',' AND ('+scope+') BEGIN\n SELECT RAISE(ABORT,');
+  const prior=pick('review_canceled_renewal_release_admission');
+  const marker=" SELECT RAISE(ABORT,'canceled renewal release scope')";
+  const start=prior.indexOf(marker);
+  if(start<0||!prior.endsWith('\n END'))throw Error('canceled re-sign lineage scope');
+  // Re-evaluate the exact certified lineage predicates against the release
+  // coordinate, not the later signing coordinate. Retractions must precede
+  // the completed release; a missing or ambiguous original is rejected.
+  const lineage=prior.slice(start,-5).replaceAll(p('oldContractId'),original).replaceAll('NEW.operation_order',releaseOrder);
+  admission=exact(admission,'\n END',`\n SELECT RAISE(ABORT,'canceled re-sign completed original release') WHERE NOT EXISTS(
+   SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_end_event_order
+   JOIN pc_clock_fact_completions f ON f.generation=o.generation AND f.operation_order=o.operation_order
+   JOIN pc_clock_fact_obligations b ON b.generation=o.generation AND b.operation_order=o.operation_order
+   WHERE c.id=${original} AND c.world_generation=NEW.generation AND c.player_id=${p('playerId')}
+   AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.closed_tick IS NULL AND c.close_reason IS NULL
+   AND c.clock_end_kind='release' AND c.clock_end_tick=o.observed_tick AND c.clock_end_order=o.operation_order
+   AND o.operation_order<NEW.operation_order AND o.observed_tick<=NEW.observed_tick
+   AND o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'
+   AND ${read('oldContractId')}=c.id AND ${read('playerId')}=c.player_id
+   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id=c.id));
+  ${lineage}
+ END`);
+  return [...mixed.map(s=>s===base?exact(s,' BEGIN\n SELECT RAISE(ABORT,',' AND NOT ('+scope+') BEGIN\n SELECT RAISE(ABORT,'):s),admission];
+ }
