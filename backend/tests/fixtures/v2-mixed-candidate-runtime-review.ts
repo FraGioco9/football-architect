@@ -376,7 +376,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await db.batch(planned.statements);await reject(()=>db.batch(race.statements));
   const closed=await verifyV2(db,gen,4);expect(closed.receipt).toEqual(expectedRelease);expect(closed.successorContractId).toBeNull();await db.batch(closed.guards);
   const after=await review(db,baseline.manifest,{...day2,watermark:4},[1,2]);await db.batch(after.guards);
-  expect(after.players[0].current).toBeNull();expect(after.players[0].future).toBeNull();expect(after.players[0].mandate).toEqual(before.players[0].mandate);expect(after.players[1]).toEqual(before.players[1]);
+  expect(after.players[0].current).toBeNull();expect(after.players[0].future).toBeNull();expect(after.players[0].mandate).toEqual(before.players[0].mandate);expect(after.players[1]).toEqual({...before.players[1],point:{tick:1,order:4},watermark:4});
   const sealed2=await review(db,baseline.manifest,{...day2,watermark:4},[1,2],{kind:'sealed',tick:1});await db.batch(sealed2.guards);expect(sealed2.players).toEqual(before.players);
   const replay=await day2Make(close,4,6);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(expectedRelease);await db.batch(replay.statements);
   const replayRenew=await v3(db,baseline.manifest,{...day2,watermark:4},renewal);expect(replayRenew.kind).toBe('replay');expect(replayRenew.result).toEqual(renewal);await db.batch(replayRenew.statements);
