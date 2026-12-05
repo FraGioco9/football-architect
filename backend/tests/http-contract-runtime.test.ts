@@ -1,7 +1,7 @@
 import {test,expect} from 'vitest';
 import {ApiError} from '../src/errors.ts';
 import {DEV_OPERATOR_MAX_BYTES} from '../src/dev-operator-wire.mjs';
-import {httpJson,httpError,routeMethod,readSessionCookie,readJsonBody} from '../src/http-contract.ts';
+import {httpJson,httpError,routeMethod,readSessionCookie,readCompatibleSessionCookie,readJsonBody} from '../src/http-contract.ts';
 
 test('public and authenticated responses keep distinct wire/cache contracts',async()=>{
  const a=httpJson('account',200,{ok:true},{'Set-Cookie':'session=secret; HttpOnly'});
@@ -63,4 +63,16 @@ test('operator JSON wire bound is exact and ordinary requests retain 4 KiB limit
  const parsed=await readJsonBody(req(data),cap) as {data:string};
  expect(parsed.data.length).toBe(cap-11);
  await expect(readJsonBody(req(data+' '),cap)).rejects.toMatchObject({status:413,code:'request_too_large'});
+});
+
+test('cookie bridge keeps the selected name and rejects equal, empty and duplicate aliases',()=>{
+ for(const [legacy,canonical] of [['fa_player_local','fc_player_local'],['__Host-fa_player','__Host-fc_player']]){
+  const req=(cookie:string)=>new Request('https://example.invalid/',{headers:{Cookie:cookie}});
+  expect(readCompatibleSessionCookie(req('other=x'),legacy,canonical)).toEqual({name:legacy,token:''});
+  for(const name of [legacy,canonical]){
+   expect(readCompatibleSessionCookie(req(name+'=value'),legacy,canonical)).toEqual({name,token:'value'});
+   expect(()=>readCompatibleSessionCookie(req(name+'=; '+name+'=value'),legacy,canonical)).toThrow(ApiError);
+  }
+  for(const value of ['value',''])expect(()=>readCompatibleSessionCookie(req(legacy+'='+value+'; '+canonical+'='+value),legacy,canonical)).toThrow(ApiError);
+ }
 });
