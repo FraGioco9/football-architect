@@ -55,6 +55,7 @@
     "backend/tests/ordered-contract-v3-release-runtime.test.ts",
     "backend/tests/ordered-contract-v3-club-transfer-runtime.test.ts",
     "backend/tests/ordered-contract-v3-precontract-runtime.test.ts",
-    "backend/tests/ordered-contract-v3-dissolution-runtime.test.ts"
+    "backend/tests/ordered-contract-v3-dissolution-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-human-precontract-runtime.test.ts"
   ]
 }
