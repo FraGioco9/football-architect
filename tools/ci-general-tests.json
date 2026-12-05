@@ -68,6 +68,7 @@
     "backend/tests/ordered-contract-v2-mixed-candidate-runtime.test.ts",
     "backend/tests/ordered-contract-v2-mixed-transfer-runtime.test.ts",
     "backend/tests/ordered-contract-v2-mixed-first-sign-runtime.test.ts",
-    "backend/tests/ordered-contract-v2-mixed-release-runtime.test.ts"
+    "backend/tests/ordered-contract-v2-mixed-release-runtime.test.ts",
+    "backend/tests/ordered-contract-v2-mixed-club-transfer-runtime.test.ts"
   ]
 }
