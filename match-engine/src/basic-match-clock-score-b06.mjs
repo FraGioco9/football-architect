@@ -50,6 +50,10 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   events=freeze([]),
   score=freeze({home:0,away:0});
  const eventTicks=new Set();
+ // A placement is not a take. Only the modern native period ledger uses
+ // this stricter distinction; historical DEV comparators retain their contract.
+ const nativeRestartAwaitingTake=()=>nativeHalfTicks!==null&&lastRestart!==null&&lastSetPiece===null;
+ const nativeHalfAwaitingTake=()=>nativeHalfTicks!==null&&nativeHalfPlacement!==null&&nativeHalfTake===null;
  function snapshot(){
   const clock=basicMatchClockB06(Math.max(0,tick));
   const deadBall=lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick;
@@ -67,7 +71,9 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
    outstandingDeadBall:deadBall,
    scoreSource:'original-full-ball-rapier-crossing-only',
    halfTimeRestartVerified:nativeHalfTake!==null,fullTimeVerified:nativeFullTime!==null,
-   ...(nativeHalfTicks!==null?{nativeHalfPlacement,nativeHalfTake,nativeFullTime}:{}),
+   ...(nativeHalfTicks!==null?{nativeHalfPlacement,nativeHalfTake,nativeFullTime,
+    nativeRestartAwaitingTake:nativeRestartAwaitingTake(),
+    nativeHalfAwaitingTake:nativeHalfAwaitingTake()}:{}),
    officialMatchScore:null,officialMatchResult:null,
    officialPossession:false,matchAuthority:false,readOnly:true
   });
@@ -81,6 +87,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   events=freeze([...events,event].slice(-2048));
  }
  function observe({physics,refereeEvidence}={}){
+  if(nativeFullTime)throw new TypeError('B06 native full-time ledger is terminal');
   const n=physics?.tick,b=physics?.ball?.position;
   if(!positiveInteger(n)||n!==tick+1||
     n>(b06bRealHalftimePause?B06_FULL_TICKS+7200:B06_FULL_TICKS)||
@@ -141,7 +148,8 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
       (restart.ready===false&&(restart.team!==null||
        !restart.type.startsWith('unresolved-'))))
     throw new TypeError('B06 rejects forged goal, team or restart ownership');
-   if(lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick)
+   if(lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick||
+      nativeRestartAwaitingTake()||nativeHalfAwaitingTake())
     throw new TypeError('B06 rejects a new event before an authenticated prior restart');
    if(goal)score=freeze({...score,[scorer]:score[scorer]+1});
    lastEvent=latest;lastRestart=null;lastSetPiece=null;
@@ -165,7 +173,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  function recordRestart({physicsTick,refereeEvidence,physicalRestart}={}){
-  if(tick<1||physicsTick!==tick||!lastEvent||
+  if(nativeFullTime||tick<1||physicsTick!==tick||!lastEvent||
     lastEvent.tick!==tick||lastRestart!==null||
     refereeEvidence?.lastEvent!==lastEvent||
     refereeEvidence.restartApplied!==true||
@@ -176,9 +184,15 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
     physicalRestart.realShoeContact!==false||
     physicalRestart.officialMatchResult!==null||
     physicalRestart.kind!==lastEvent.restart.type||
-    physicalRestart.assignedTeam!==lastEvent.restart.team)
+    physicalRestart.assignedTeam!==lastEvent.restart.team||
+    nativeHalfTicks!==null&&(physicalRestart.sameOriginalRapierWorld!==true||
+     physicalRestart.deadBallPlacementOnly!==true||physicalRestart.playerTeleports!==false||
+     typeof physicalRestart.takerId!=='string'||!physicalRestart.takerId.startsWith(physicalRestart.assignedTeam+'-')||
+     !ballXYZ(physicalRestart.ball?.position)||!ballXYZ(physicalRestart.ball?.velocity)||
+     Math.hypot(...Object.values(physicalRestart.ball.velocity))!==0))
    throw new TypeError('B06 cannot invent a restart without original exact-tick Rapier placement');
   lastRestart=physicalRestart;
+  if(nativeHalfTicks!==null)lastBall=freeze({...physicalRestart.ball.position});
   add(freeze({
    type:'restart-placement',tick,kind:physicalRestart.kind,
    team:physicalRestart.assignedTeam,
@@ -330,7 +344,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  function recordSetPiece({physicsTick,take}={}){
-  if(physicsTick!==tick||!lastEvent||!lastRestart||
+  if(nativeFullTime||physicsTick!==tick||!lastEvent||!lastRestart||
     !take||take.tick!==tick||tick<=lastRestart.tick||
     lastSetPiece!==null||
     take.type!==lastRestart.kind||
@@ -342,6 +356,10 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
     take.officialMatchAction!==false||
     take.officialPossession!==false||
     take.officialMatchResult!==null||
+    nativeHalfTicks!==null&&(take.sourceEventTick!==lastEvent.tick||
+     take.actorId!==lastRestart.takerId||take.sameOriginalRapierWorld!==true||
+     (take.type!=='throw-in'&&take.currentRapierContactManifold!==true)||
+     (take.type==='throw-in'&&take.originalNativeHandContact!==true))||
     !(take.originalNativeShoeStart===true&&
       take.provisionalHandReleaseWithoutHandCollider===false&&
       take.type!=='throw-in'||
@@ -369,7 +387,7 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
  }
  function recordNativeHalfPlacement({physicsTick,playedTicks,placement}={}){
   if(nativeHalfTicks===null||nativeHalfPlacement||physicsTick!==tick||playedTicks!==nativeHalfTicks||
-     lastEvent&&lastRestart?.sourceEventTick!==lastEvent.tick||
+     lastEvent&&lastRestart?.sourceEventTick!==lastEvent.tick||nativeRestartAwaitingTake()||nativeFullTime||
      placement?.tick!==tick||placement.playedTicks!==playedTicks||placement.periodRestart!=='second-half'||
      placement.kind!=='kickoff'||placement.assignedTeam!=='away'||placement.takerId!=='away-10'||
      attackPolarity!==1||placement.attackPolarity!==-1||
@@ -403,9 +421,12 @@ export function createBasicMatchTimelineB06({b06bRealHalftimePause=false,nativeH
   return snapshot();
  }
  function recordNativeFullTime({physicsTick,playedTicks}={}){
-  if(nativeHalfTicks===null||!nativeHalfTake||nativeFullTime||physicsTick!==tick||playedTicks!==2*nativeHalfTicks)
+  if(nativeHalfTicks===null||!nativeHalfTake||nativeFullTime||nativeRestartAwaitingTake()||physicsTick!==tick||playedTicks!==2*nativeHalfTicks)
    throw new TypeError('B06 requires two completed native physical periods');
   nativeFullTime=freeze({tick,playedTicks,abbreviatedResearchRun:nativeHalfTicks!==B06_HALF_TICKS,
+   // Preserve the current bounded terminal gate; A3 will decide the law
+   // for boundary events coinciding with the final live tick.
+   boundaryPendingAtPeriodEnd:lastEvent!==null&&lastRestart?.sourceEventTick!==lastEvent.tick,
    matchAuthority:false,officialMatchResult:null});
   add(freeze({type:'full-time',tick,playedTicks,officialMatchEvent:false}));
   return snapshot();
