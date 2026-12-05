@@ -75,14 +75,14 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
   if(action.kind==='transfer'&&(!('terms' in action)||current.clubKey===action.terms.clubKey||!(scope.day<=12||scope.day>=32&&scope.day<=34)))return invalid('transfer_scope');
   if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
   else guards.push(await guard(vacantSql,[generation,playerId]));
-  // A separate bounded source proof for release of a single effective V3
-  // successor. Transfer, canceled siblings and arbitrary lineage stay HOLD.
+  // Shared bounded source proof for release/transfer of a single effective
+  // V3 successor. Canceled siblings and arbitrary lineage stay HOLD.
   const source=await db.prepare('SELECT clock_signed_order FROM player_signed_contracts WHERE id=? AND world_generation=? AND player_id=?').bind(current.id,generation,playerId).first<{clock_signed_order:number}>();
   if(!source)return invalid('stale_or_locked');
-  if(action.kind==='mutual_release'&&source.clock_signed_order>0){
-   if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid('renewed_release_scope');
+  if((action.kind==='mutual_release'||action.kind==='transfer')&&source.clock_signed_order>0){
+   if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid(action.kind==='transfer'?'renewed_transfer_scope':'renewed_release_scope');
    const proof=await readOrderedRenewalReceipt(db,generation,source.clock_signed_order),p=proof.receipt,q=p.request;
-   if(q.kind!=='renewal'||q.playerId!==playerId||q.clubKey!==current.clubKey||p.successorContractId!==current.id||q.terms.signedMandateId!==mandate.id||p.observedTick+1!==current.start.tick||current.start.tick>tick||current.end.tick<=tick)return invalid('renewed_release_scope');
+   if(q.kind!=='renewal'||q.playerId!==playerId||q.clubKey!==current.clubKey||p.successorContractId!==current.id||q.terms.signedMandateId!==mandate.id||p.observedTick+1!==current.start.tick||current.start.tick>tick||current.end.tick<=tick)return invalid(action.kind==='transfer'?'renewed_transfer_scope':'renewed_release_scope');
    guards.push(...proof.guards);
    guards.push(await guard(`SELECT 1 FROM player_signed_contracts c JOIN player_signed_contracts a ON a.world_generation=c.world_generation AND a.player_id=c.player_id AND a.id<>c.id
     WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=? AND c.clock_signed_order=? AND c.clock_start_order=0 AND c.start_tick=? AND c.scheduled_end_tick=?

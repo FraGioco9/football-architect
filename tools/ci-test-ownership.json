@@ -42,6 +42,7 @@
     "backend/tests/ordered-contract-v2-mixed-precontract-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-v2-mixed-dissolution-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-v2-mixed-effective-release-runtime.test.ts": "backend-runtime",
+    "backend/tests/ordered-contract-v2-mixed-effective-transfer-runtime.test.ts": "backend-runtime",
     "backend/tests/fixtures/v3-writer-review.ts": "support",
     "backend/tests/fixtures/v3-writer-runtime-review.ts": "support",
     "backend/tests/fixtures/v2-mixed-candidate-runtime-review.ts": "support",
