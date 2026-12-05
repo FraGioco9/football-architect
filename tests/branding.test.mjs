@@ -443,6 +443,10 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
   ["tools/validate-provisional-allocations.mjs","hexadecimal regex, not a namespace",[["~M-f",1]]]
  ];
  const reviewedNonCodeRecords=[
+  ["docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt","Byte-exact retired CI source fixture",[["~L-ci-arti~Lcts",4],["~L-trusted-base",2]]],
+  ["docs/ci/legacy-workflow-fixtures/ci-opt-03-full-gate.yml.txt","Byte-exact retired CI source fixture",[["~L-candidate",2],["~L-trusted-base",2]]],
+  ["docs/ci/legacy-workflow-fixtures/int24-browser-qa.yml.txt","Byte-exact retired CI source fixture",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-trusted-public",2]]],
+  ["docs/ci/legacy-workflow-fixtures/landing-checks.yml.txt","Byte-exact retired CI source fixture",[["~L-ci-arti~Lcts",8],["~L-site-",2],["~L-trusted-public",2]]],
   ["docs/architecture/api-cleanup-01.md","currency transport #891/#894", [["X-~U-CC-Denomination",1]]],
   ["backend/docs-account-shared-controls-profile.md","Phase 5 historical design or behavioral evidence review",[["~LBindCompetitionMenu",1]]],
   ["backend/docs-auth-security-be-05.md","Phase 3/4 security and operator documentation",[["X-~U-Expected-Pool",1],["~L-admin-csrf-v1",1],["~L-player-csrf-v1",1],["~L_player",1],["~L_player_local",1]]],
@@ -511,10 +515,6 @@ if(process.env.GITHUB_ACTIONS==='true')test('BRAND-CLEANUP-01 exact checkout nam
  // Remaining code outside frontend, top-level tests and tooling: explicit path/count
  // ownership routing from the reconciled native inventory, not migration approval.
  const reviewedOtherCodeRecords=[
-  [".github/workflows/admin-world-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",4],["~L-trusted-base",2]]],
-  [".github/workflows/ci-opt-03-full-gate.yml","Phase 3 CI artifact, environment or seed contract",[["~L-candidate",2],["~L-trusted-base",2]]],
-  [".github/workflows/int24-browser-qa.yml","Phase 3 CI artifact, environment or seed contract",[["~L-browser-",1],["~L-browser-lane-",1],["~L-ci-arti~Lcts",1],["~L-trusted-public",2]]],
-  [".github/workflows/landing-checks.yml","Phase 3 CI artifact, environment or seed contract",[["~L-ci-arti~Lcts",8],["~L-site-",2],["~L-trusted-public",2]]],
   [".github/workflows/manual-cloudflare-dev-preview.yml","Phase 3 CI artifact, environment or seed contract",[["~L-cloudflare-preview-package",2],["~L-response",5],["~L-wrangler",2]]],
   [".github/workflows/ci-diagnostics.yml","Retained CI report and deterministic seed contracts",[["~L-ci-arti~Lcts",19],["~L-official-trial-01",8]]],
   [".github/workflows/ci-periodic-full.yml","Retained FULL report directory contract",[["~L-ci-arti~Lcts",7]]],
