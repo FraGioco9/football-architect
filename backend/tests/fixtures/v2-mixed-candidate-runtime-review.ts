@@ -12,6 +12,8 @@ import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-r
 import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview,boundedMixedDeepGenealogyReview} from './v3-writer-review.ts';
 import {prepareOrderedStructuralReceiptBatch,type StructuralRequest,type StructuralReceipt} from '../../src/ordered-contract-fact-plan.ts';
 import {profileReviewDatabase} from './ordered-resource-profile.ts';
+import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-operation-prefix.ts';
+import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
 
 export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
@@ -114,7 +116,12 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    expect(h.scope.watermark).toBe(w);expect(h.populationCount).toBe(130);expect(h.players.length).toBe(n);
    expect(h.players[0].current?.id).toBe(old);expect(h.players[0].future?.id).toBe(old+1);
    expect(h.players.every(v=>v.watermark===w)).toBe(true);
-   expect(prep.readCalls).toBeGreaterThan(0);expect(total.batchStatements-prep.batchStatements).toBe(guards);
+   // Exact certified R3.2a fixture coefficients, minus one read per
+   // ordinary operation; all atomic guard predicates/counts are preserved.
+   expect(prep.readCalls).toBe(10+2*w+Math.ceil(w/16)+n);
+   expect(guards).toBe(12*w+12+n);
+   expect(prep.batchStatements).toBe(11);
+   expect(total.batchStatements-prep.batchStatements).toBe(guards);
    const item={kind:'history',watermark:w,selected:n,guards,preparationMs,commitMs,prep,total,digest:h.digest};
    metrics.push(item);console.log('PC_F1_R3_2 '+JSON.stringify(item));return item;
   };
@@ -128,6 +135,27 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    expect(total.batchStatements-prep.batchStatements).toBe(plan.statements.length);
    metrics.push(item);console.log('PC_F1_R3_2 '+JSON.stringify(item));return item;
   };
+  // Independent ordinary reader remains the reference for each paged
+  // dispatch. Verify the same normalized event, ownership IDs and guard
+  // cardinality, including the exact previously fetched raw JSON predicate.
+  const compareDispatch=async(w:number)=>{
+   const p=await readPrefix(db,{...scope,watermark:w});await db.batch(p.guards);
+   const snapshots=await db.prepare('SELECT operation_order,kind,result_json FROM player_contract_clock_operations WHERE generation=? ORDER BY operation_order').bind(gen).all<{operation_order:number;kind:string;result_json:string}>();
+   expect(snapshots.results.length).toBe(w);
+   for(const row of snapshots.results){
+    const direct=await normalize(db,gen,row.operation_order),paged=await normalize(db,gen,row.operation_order,{kind:row.kind,result_json:row.result_json});
+    const {guards:d,...a}=direct,{guards:b,...c}=paged;
+    expect(c).toEqual(a);expect(p.operations[row.operation_order-1]).toEqual(a);expect(b.length).toBe(d.length);await db.batch([...d,...b]);
+   }
+   const first=snapshots.results[0],renew=snapshots.results[1];
+   // A valid but differently encoded V2 result is not the pinned raw row.
+   await reject(async()=>{const bad=await normalize(db,gen,1,{kind:first.kind,result_json:' '+first.result_json});await db.batch(bad.guards)});
+   await reject(()=>normalize(db,gen,1,{kind:'transfer',result_json:first.result_json}));
+   await reject(()=>normalize(db,gen,1,{kind:first.kind,result_json:renew.result_json}));
+   await reject(()=>normalize(db,gen,2,{kind:renew.kind,result_json:' '+renew.result_json}));
+   await reject(()=>normalize(db,gen,1,{kind:'season_boundary',result_json:first.result_json}));
+  };
+  await compareDispatch(3);
   const firstMetric=await measure(3,1),multi=await measure(3,64);
   expect(multi.guards-firstMetric.guards).toBe(63);expect(multi.prep.readCalls-firstMetric.prep.readCalls).toBe(63);
   await measureCandidate(3,q,true);
@@ -151,6 +179,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(cap.guards).toBeGreaterThan(previous.guards);
   expect(capMulti.guards-cap.guards).toBe(63);expect(capMulti.prep.readCalls-cap.prep.readCalls).toBe(63);
   await measureCandidate(w,capRequest,true);
+  await compareDispatch(w);
   const before=await facts();
   // No cap relaxation or partial prefix fallback. Fresh 129 and selection
   // beyond 64 fail closed; an existing receipt remains replayable at 128.

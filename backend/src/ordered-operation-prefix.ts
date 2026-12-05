@@ -11,7 +11,7 @@ import {readOrderedBoundaryReceipt} from './ordered-season-boundary-receipt.ts';
 import type {LineageEvent} from './ordered-renewal-lineage.ts';
 type Scope=Readonly<{generation:string;revision:number;seasonNumber:number;day:number;phase:'active'|'closed';watermark:number}>;
 type Pin={first_tick:number;baseline_revision:number;baseline_digest:string};
-type Header={operation_order:number;observed_tick:number;world_revision:number;recorded_at_ms:number;kind:string;operation_key:string;request_hash:string;result_digest:string};
+type Header={operation_order:number;observed_tick:number;world_revision:number;recorded_at_ms:number;kind:string;operation_key:string;request_hash:string;result_digest:string;ordinary_result_json:string|null};
 type Ordinary=Readonly<{version:'v2'|'v3';operationOrder:number;observedTick:number;playerId:number;successorContractId:number|null;acquiredMandateId:number|null;closedMandateId:number|null;event:LineageEvent|null}>;
 type Boundary=Readonly<{version:'boundary-v1';operationOrder:number;observedTick:number;events:readonly {playerId:number;event:LineageEvent}[];mandateClosures:readonly (readonly [number,number])[]}>;
 const invalid=():never=>{throw Error('ordered_operation_prefix_invalid')};
@@ -41,7 +41,11 @@ const pinSql=`SELECT e.first_tick,e.baseline_revision,e.baseline_digest
  OR NOT EXISTS(SELECT 1 FROM pc_clock_fact_obligations b WHERE b.generation=o.generation AND b.operation_order=o.operation_order)))
  `+refs.map(([table,gen,col])=>` AND NOT EXISTS(SELECT 1 FROM ${table} f WHERE f.${gen}=w.generation AND f.${col} IS NOT NULL AND f.${col}<>0 AND NOT EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=w.generation AND o.operation_order=f.${col}))`).join('');
 const columns='operation_order,observed_tick,world_revision,recorded_at_ms,kind,operation_key,request_hash,result_digest';
-const pageSql=`SELECT ${columns} FROM player_contract_clock_operations WHERE generation=? AND operation_order>? ORDER BY operation_order LIMIT ${PAGE}`;
+// Include only ordinary receipt dispatch snapshots in the bounded page.
+ // Boundary payloads can be much larger and retain their dedicated reader.
+ // The ordinary receipt verifier still independently re-reads its full row
+ // and owns all exact fact guards. This only removes a redundant read.
+const pageSql=`SELECT ${columns},CASE WHEN kind='season_boundary' THEN NULL ELSE result_json END AS ordinary_result_json FROM player_contract_clock_operations WHERE generation=? AND operation_order>? ORDER BY operation_order LIMIT ${PAGE}`;
 export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
  if(!input||typeof input.generation!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.generation)||!whole(input.revision)||!whole(input.seasonNumber,1)||input.seasonNumber>1000000000||!whole(input.day,1)||input.day>56||!(input.phase==='active'||input.phase==='closed'&&input.day===56)||!whole(input.watermark)||input.watermark>MAX_OPERATIONS)return invalid();
  const scope={generation:input.generation,revision:input.revision,seasonNumber:input.seasonNumber,day:input.day,phase:input.phase,watermark:input.watermark};
@@ -72,7 +76,8 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
     operations.push({version:'boundary-v1',operationOrder:o,observedTick:t,events:e.events,mandateClosures:e.receipt.mandateClosures});
     guards.push(...e.guards);
    }else{
-    const e=await prepareOrderedOrdinaryLineageEvidence(db,g,o);
+    if(typeof row.ordinary_result_json!=='string')return invalid();
+    const e=await prepareOrderedOrdinaryLineageEvidence(db,g,o,{kind,result_json:row.ordinary_result_json});
     if(e.operationOrder!==o||e.observedTick!==t)return invalid();
     const {guards:own,...op}=e;
     operations.push(op);guards.push(...own);
