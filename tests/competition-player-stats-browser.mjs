@@ -53,13 +53,15 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    if(width===1440){
     const nav=page.locator('#fc-dev-stats [data-stats-view]');
     const style=el=>el.evaluate(n=>{const s=getComputedStyle(n);return {background:s.backgroundColor,border:s.borderColor,pointer:s.pointerEvents,cursor:s.cursor};});
-    const move=async el=>{const b=await el.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);};
+    const move=async el=>{await el.scrollIntoViewIfNeeded();const b=await el.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);};
     for(const theme of ['dark','light']){
      await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
      await page.mouse.move(1,1);
      const inactive=await style(nav.nth(1)),active=await style(nav.nth(0));
-     await move(nav.nth(1));assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
-     await move(nav.nth(0));assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
+     await nav.nth(1).hover();
+     await page.waitForFunction(before=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');return b.matches(':hover')&&getComputedStyle(b).backgroundColor!==before;},inactive.background);
+     assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
+     await nav.nth(0).hover();assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
      await page.evaluate(()=>window.__stats643Supply('no-games'));
      await page.mouse.move(1,1);
      const disabled=await style(nav.nth(0));assert.equal(disabled.pointer,'none');assert.equal(disabled.cursor,'default');
