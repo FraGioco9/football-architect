@@ -7,6 +7,7 @@ import {economicAssert,postEconomicOperation,provisionClubAccounts,provisionWall
 
 import {parseEconomyPage,readAdminEconomyLedger} from '../src/admin-inspection.ts';
 import {parsePrivateFinanceQuery,readPrivateFinanceActualCc,readPrivateFinanceCcBalance,readPrivateFinanceCcReceipt} from '../src/private-finance-read.ts';
+import {parsePrivateFinanceIntent,validatePrivateFinanceBalance,validatePrivateFinanceDto} from '../src/private-finance-contract.ts';
 import {planRewardSettlement,rewardPostingIntents,reconcileRewardPlan} from '../src/reward-settlement-plan.mjs';
 
 const binding=env as any,db=binding.DB as Database;
@@ -205,6 +206,16 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  expect(await balance('club:IT-1')).toBe(preScaleClub);
  const beforeJournal=await db.prepare('SELECT COUNT(*) AS n FROM economic_transactions').first();
  const own=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams(),now);
+ const walletIntent=parsePrivateFinanceIntent('GET','/api/account/wallet/cc/transactions');
+ if(!walletIntent||walletIntent.operation!=='transactions')throw new Error('Expected wallet transactions intent');
+ expect(validatePrivateFinanceDto(walletIntent,own)).toBe(own);
+ const walletBalance=await readPrivateFinanceCcBalance(db,session,wallet,now);
+ expect(validatePrivateFinanceBalance(wallet,walletBalance)).toBe(walletBalance);
+ await expect(readPrivateFinanceCcBalance(db,{...session,csrfDigest:'c'.repeat(64)},wallet,now))
+  .rejects.toMatchObject({status:503,message:'private_finance_unavailable'});
+ await expect(readPrivateFinanceCcBalance(db,session,wallet,now+1000))
+  .rejects.toMatchObject({status:503,message:'private_finance_unavailable'});
+
  const ledgerBalance=await readEconomicBalance(db,'user:'+id,access());
  expect(ledgerBalance).not.toBeNull();
  expect(own.current).toMatchObject({status:'available',balance:{
@@ -216,17 +227,24 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  expect(own.transactions.rows).toHaveLength(50);
  expect(own.transactions.hasMore).toBe(true);
  expect(own.transactions.continuationStatus).toBe('unavailable');
- expect((await readPrivateFinanceCcBalance(db,session,wallet,now)).current).toEqual(own.current);
+ expect(walletBalance.current).toEqual(own.current);
  expect(own.transactions.rows.every(r=>r.balanceAfterCc===null)).toBe(true);
  expect(own.transactions.nextCursor).toBeNull();
  const expectedOwn=(await db.prepare('SELECT t.id,e.amount_cc FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? ORDER BY t.occurred_at DESC,t.id DESC LIMIT 50').bind('user:'+id).all<{id:string;amount_cc:number}>()).results;
  expect(own.transactions.rows.map(r=>[r.receiptRef,r.amountCc])).toEqual(expectedOwn.map(r=>[r.id,String(r.amount_cc*1000)]));
  const receipt=await readPrivateFinanceCcReceipt(db,session,wallet,expectedOwn[0].id,now);
+ const receiptIntent=parsePrivateFinanceIntent('GET','/api/account/wallet/cc/transactions/'+expectedOwn[0].id);
+ if(!receiptIntent||receiptIntent.operation!=='receipt')throw new Error('Expected wallet receipt intent');
+ expect(validatePrivateFinanceDto(receiptIntent,receipt)).toBe(receipt);
+
  expect(receipt.receipt.amountCc).toBe(String(expectedOwn[0].amount_cc*1000));
  for(const forbidden of ['account_id','owner_id','actor_id','business_key','request_key','lines_json','source_id','generation'])expect(receipt.receipt).not.toHaveProperty(forbidden);
  const foreign=await db.prepare("SELECT t.id FROM economic_transactions t WHERE NOT EXISTS(SELECT 1 FROM economic_entries e WHERE e.transaction_id=t.id AND e.account_id=?) LIMIT 1").bind('user:'+id).first<{id:string}>();
  expect(foreign).not.toBeNull();
- await expect(readPrivateFinanceCcReceipt(db,session,wallet,foreign!.id,now)).rejects.toMatchObject({status:404});
+ for(const unavailableRef of [foreign!.id,crypto.randomUUID()]){
+  await expect(readPrivateFinanceCcReceipt(db,session,wallet,unavailableRef,now))
+   .rejects.toMatchObject({status:404,message:'private_finance_receipt_not_found'});
+ }
  const outgoing=await readPrivateFinanceActualCc(db,session,wallet,new URLSearchParams('direction=out&sort=amount&order=asc'),now);
  expect(outgoing.transactions.rows.every(r=>Number(r.amountCc)<0)).toBe(true);
  const byAmount=(await db.prepare('SELECT t.id,e.amount_cc FROM economic_entries e JOIN economic_transactions t ON t.id=e.transaction_id WHERE e.account_id=? AND e.amount_cc<0 ORDER BY e.amount_cc ASC,t.id ASC LIMIT 50').bind('user:'+id).all<{id:string;amount_cc:number}>()).results;
@@ -303,6 +321,9 @@ it('checks dedicated live capability, blocks reset after initialization, reconci
  const incomplete=await readPrivateFinanceCcBalance(db,session,scope,now);
  expect(incomplete.current).toMatchObject({status:'unavailable',balance:null});
  const unavailableHistory=await readPrivateFinanceActualCc(db,session,scope,new URLSearchParams(),now);
+ const clubIntent=parsePrivateFinanceIntent('GET','/api/clubs/'+clubKey+'/finances/overview');
+ if(!clubIntent||clubIntent.operation!=='overview')throw new Error('Expected club overview intent');
+ expect(validatePrivateFinanceDto(clubIntent,unavailableHistory)).toBe(unavailableHistory);
  expect(unavailableHistory.current).toEqual(incomplete.current);
  expect(unavailableHistory.transactions).toMatchObject({status:'unavailable',rows:[],totals:null});
  expect(unavailableHistory.unassignedClubTransactions).toBeNull();
