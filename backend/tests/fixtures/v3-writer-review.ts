@@ -637,3 +637,34 @@ export function boundedMixedPrecontractReview(){
   });
   return [...common,...views,newAdmission,newUpdate];
  }
+
+ // Bounded mixed transfer from an effective V3 renewal. Reuse the certified
+ // shallow source proof and exact existing transfer signing/pair checks.
+ // No pending successor, override, changed mandate or finance authority.
+ export function boundedMixedIntegratedRenewalTransferReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('integrated renewal transfer anchor '+a);return s.replace(a,b)};
+  const mixed=boundedMixedIntegratedRenewalReleaseReview();
+  const pick=(name:string)=>{const a=mixed.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('renewed transfer source '+name);return a[0]};
+  const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+  const scope=`EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.id=${p('oldContractId')} AND c.clock_signed_order>0)`;
+  const updateScope=`OLD.clock_signed_order>0 AND EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=OLD.world_generation AND o.operation_order=NEW.clock_end_event_order AND o.kind='transfer' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2')`;
+  let admission=pick('review_integrated_renewed_release_admission');
+  admission=exact(admission,'CREATE TRIGGER review_integrated_renewed_release_admission ','CREATE TRIGGER review_integrated_renewed_transfer_admission ');
+  admission=exact(admission,"NEW.kind='mutual_release'","NEW.kind='transfer'");
+  for(const k of ['newTerm','signingKey'])admission=exact(admission," OR json_type(NEW.result_json,'$."+k+"') IS NOT 'null'","");
+  admission=exact(admission,`${p('termClosure.kind')} IS NOT 'release'`,`${p('termClosure.kind')} IS NOT 'transfer'`);
+  admission=exact(admission,'AND w.day BETWEEN 1 AND 55','AND (w.day BETWEEN 1 AND 12 OR w.day BETWEEN 32 AND 34)');
+  admission=exact(admission,'AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL',`AND c.club_key IS NOT ${p('newTerm[1]')} AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL`);
+  let update=pick('review_integrated_renewed_release_update');
+  update=exact(update,'CREATE TRIGGER review_integrated_renewed_release_update ','CREATE TRIGGER review_integrated_renewed_transfer_update ');
+  // The WHEN and receipt-owner conditions each name the operation kind.
+  if(update.split("o.kind='mutual_release'").length!==3)throw Error('renewed transfer update kind');
+  update=update.replaceAll("o.kind='mutual_release'","o.kind='transfer'");
+  update=exact(update,"NEW.clock_end_kind='release'","NEW.clock_end_kind='transfer'");
+  const common=mixed.map(s=>{
+   if(s.startsWith('CREATE TRIGGER review_mixed_transfer_close_admission '))return exact(s,'WHEN '+v2+" AND NEW.kind='transfer' BEGIN",'WHEN '+v2+" AND NEW.kind='transfer' AND NOT ("+scope+') BEGIN');
+   if(s.startsWith('CREATE TRIGGER review_v3_signature_update '))return exact(s,') BEGIN\n SELECT RAISE(ABORT,',') AND NOT ('+updateScope+') BEGIN\n SELECT RAISE(ABORT,');
+   return s;
+  });
+  return [...common,admission,update];
+ }
