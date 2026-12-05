@@ -396,6 +396,7 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.58.2 pixelmatch@7.1.0 pngjs@7.0.0
           npx playwright install chromium webkit
       - name: Execute full browser lane
+        shell: bash
         env:
           LANE: ${{ matrix.lane }}
           EVENT: ${{ github.event_name }}
@@ -479,6 +480,7 @@ jobs:
           npm install --no-save --no-package-lock --no-audit --no-fund playwright@1.58.2 pixelmatch@7.1.0 pngjs@7.0.0
           npx playwright install chromium webkit
       - name: Validate explicit ancestor and execute applicable parity
+        shell: bash
         env:
           PR_BASE_SHA: ${{ inputs.base_sha }}
         run: |
