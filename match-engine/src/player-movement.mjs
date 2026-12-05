@@ -1,4 +1,4 @@
-import {attackDirection,validateAttackPolarity,nativeHalfFormationReady,nativeCarryBodyMaxX} from './match-directions.mjs';
+import {attackDirection,validateAttackPolarity,nativeHalfFormationReady,nativeOpeningFormationReady,nativeCarryBodyMaxX} from './match-directions.mjs';
 import {directedDribbleApproachTarget,planNativeOpposedCarryMotion,planDribbleDefender,resolveDuelActors,isDuelGettingUp,chooseDribbleDefensiveTouch,planShoulderBalanceRecovery,isShoulderCollecting,isSlideCollecting,routeDuelAroundOpponent,planDuelRecoveryApproach,planLooseDuelApproaches,planDuelPostContactAlignment,planDribbleContactRelease,dribbleReleaseApproach,planNativeDefensiveIntervention,isNativeRecoveryLocked} from './isolated-dribble-touches.mjs';
 import {createNativeFundamentalMask,nativeLabFundamentalMask,nativeDefensiveInterventionAllowed,nativePermittedAerialSurfaces,NATIVE_AERIAL_APPROACH_HEIGHTS,selectNativeCrossProfile,nativeCrossTargetHeight,nativeLabAerialSequence} from './native-fundamental-mask.mjs';
 import {advanceSlidingTackle,planSlidingTackle,SLIDE_MAX_SPEED_MPS,SLIDE_ACCEL_MPS2,SLIDE_BRAKE_MPS2} from './sliding-tackle.mjs';
@@ -2356,6 +2356,10 @@ export function createPlayerMovement(options={}){
    ![restartPlacement.spot?.x,restartPlacement.spot?.y].every(finite)||
    !Number.isSafeInteger(restartPlacement.tick)||restartPlacement.tick>tick))
    throw new TypeError('Original full-field restart placement required');
+  if(restartPlacement?.periodRestart==='opening'&&
+     (attackPolarity!==1||restartPlacement.attackPolarity!==1||restartPlacement.tick!==0||
+      restartPlacement.assignedTeam!=='home'||restartPlacement.takerId!=='home-10'))
+   throw new TypeError('Native opening requires original home kickoff placement');
   if(restartPlacement?.periodRestart==='second-half'&&attackPolarity===-1){
    if(restartPlacement.attackPolarity!==-1||restartPlacement.assignedTeam!=='away'||restartPlacement.takerId!=='away-10')
     throw new TypeError('Native period transition requires original away kickoff placement');
@@ -2921,13 +2925,15 @@ export function createPlayerMovement(options={}){
     nativeHalfFormationPhase='ready';
   }
   const halfReady=halfPreparation&&nativeHalfFormationPhase==='ready'&&nativeHalfFormationReady(players);
+  const openingPreparation=restartPlacement?.periodRestart==='opening';
+  const openingReady=openingPreparation&&nativeOpeningFormationReady(players);
   const runningIntent=runningActor?runningLabIntent(options.researchRunningScenario,options.researchRunningSide,tick):null;
   const targets=players.map(p=>{
    if(runningIntent)return p.id===runningActor?runningIntent.target:Object.freeze({x:p.x,y:p.y});
    if(restartPlacement){
     const at=restartPlacement.spot,dir=attackDirection(restartPlacement.assignedTeam,attackPolarity);
     if(p.id===restartPlacement.takerId&&restartPlacement.kind==='throw-in')return Object.freeze({x:clamp(at.x,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:at.y-Math.sign(at.y)*0.85});
-    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady)){
+    if(p.id===restartPlacement.takerId&&(!halfPreparation||halfReady)&&(!openingPreparation||openingReady)){
      const destination=Object.freeze({x:clamp(at.x+dir*0.10,-PLAYER_KINEMATIC_LIMITS.maxX,PLAYER_KINEMATIC_LIMITS.maxX),y:clamp(at.y,-PLAYER_KINEMATIC_LIMITS.maxY,PLAYER_KINEMATIC_LIMITS.maxY)});
      return ['corner','goal-kick'].includes(restartPlacement.kind)?planNativeRestartTakerApproach(p,destination,players):destination;
     }

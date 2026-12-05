@@ -3749,3 +3749,64 @@ test('LOC-07 corner taker routes around a nearby opposing keeper without changin
   assert.deepEqual(planNativeRestartTakerApproach(taker,destination,[taker,{...keeper,y:-sy*20}]),destination);
  }
 });
+
+ // ME02-A2 P2: physical opening through the common native session.
+test('ME02-A2 native opening placement and genuine kickoff close the live gate',{timeout:120000},async()=>{
+ const R=await initializeRapier(rapier);
+ const session=createNativeFullFieldSession(R,{side:'home',variantIndex:0,researchHalfTicks:120,nativeOpeningRequired:true});
+ try{
+  const start=session.snapshot();
+  assert.equal(start.phase,'opening-awaiting-native-placement');
+  assert.equal(start.tick,0);assert.equal(start.playedTicks,0);
+  assert.throws(()=>session.step(),/paused pending authenticated restart/);
+  assert.throws(()=>session.advanceRestart(),/placed ready ticket/);
+  assert.throws(()=>session.placeSecondHalf(),/exact half-time/);
+  assert.equal(session.snapshot(),start);
+  const placed=session.placeOpening();
+  assert.equal(placed.tick,0);assert.equal(placed.playedTicks,0);
+  assert.equal(placed.physicalRestart.periodRestart,'opening');
+  assert.equal(placed.physicalRestart.takerId,'home-10');
+  assert.equal(placed.physicalRestart.sourceEventTick,null);
+  assert.equal(placed.timeline.nativeOpeningAwaitingTake,true);
+  assert.equal(placed.pendingRestart,null);
+  assert.deepEqual(placed.players,start.players);
+  assert.equal(Math.hypot(placed.ball.position.x,placed.ball.position.y),0);
+  assert.equal(Math.hypot(...Object.values(placed.ball.velocity)),0);
+  assert.throws(()=>session.placeOpening(),/original tick zero/);
+  assert.throws(()=>session.step(),/paused pending authenticated restart/);
+  assert.equal(session.snapshot(),placed);
+  let taken=null,prior=placed;
+  for(let n=1;n<=1800;n++){
+   const f=session.advanceRestart();
+   assert.equal(f.tick,n);assert.equal(f.playedTicks,0);
+   assert.equal(f.clock.pausedPhysicsTicks,n);
+   assert.equal(f.referee.lastEvent,null);
+   assert.deepEqual(f.provisionalScore,{home:0,away:0});
+   for(let i=0;i<f.players.length;i++){
+    const p=f.players[i],q=prior.players[i];
+    assert.equal(p.id,q.id);assert.equal(p.team,q.team);
+    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<=7/60+1e-6);
+   }
+   if(f.restartTake?.tick===f.tick){taken=f;break;}
+   assert.equal(f.phase,'dead-ball-placed-awaiting-native-take');
+   assert.equal(Math.hypot(...Object.values(f.ball.velocity)),0);
+   assert.equal(f.timeline.nativeOpeningAwaitingTake,true);
+   prior=f;
+  }
+  if(!taken)process.stdout.write('ME02_A2_OPENING_STALLED '+JSON.stringify({tick:session.snapshot().tick,players:session.snapshot().players,ball:session.snapshot().ball})+'\n');
+  assert.ok(taken,'actual original opening kickoff required');
+  assert.equal(taken.phase,'first-half');
+  assert.equal(taken.restartTake.periodRestart,'opening');
+  assert.equal(taken.restartTake.actorId,'home-10');
+  assert.equal(taken.restartTake.attackPolarity,1);
+  assert.equal(taken.restartTake.formationReady,true);
+  assert.ok(taken.restartTake.impulseNs.x>0);
+  assert.deepEqual(taken.starts,['home-10']);
+  assert.equal(taken.timeline.nativeOpeningTake,taken.restartTake);
+  assert.equal(taken.timeline.openingKickoffVerified,true);
+  assert.equal(taken.officialMatchResult,null);
+  assert.throws(()=>session.advanceRestart(),/placed ready ticket/);
+  assert.equal(session.step().playedTicks,1);
+  process.stdout.write('ME02_A2_OPENING '+JSON.stringify({tick:taken.tick,playedTicks:taken.playedTicks,actor:taken.restartTake.actorId,impulse:taken.restartTake.impulseNs})+'\n');
+ }finally{session.dispose();}
+});
