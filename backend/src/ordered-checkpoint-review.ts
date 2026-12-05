@@ -16,12 +16,14 @@ type Scope=Parameters<typeof prepareOrderedHistoryContext>[2];
 type Built=Awaited<ReturnType<typeof buildOrderedCheckpoint>>;
 type Player=Awaited<ReturnType<typeof prepareOrderedPlayerHistoryEvidence>>['history']&{playerId:number;entrySeason:number};
 type Preview=Built&{players:Player[];historyDigest:string;prefixDigest:string;cutoffDigest:string;populationCount:number};
-type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix;index:Awaited<ReturnType<typeof buildOrderedPlayerIndex>>|null};
+type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix|undefined;index:Awaited<ReturnType<typeof buildOrderedPlayerIndex>>|null};
 type Pending={previous:Accepted|null;next:Accepted;previewDigest:string;guards:Statement[]};
 /** Internal disposable test publication seam. Not a request parameter or
  * production storage interface. Implementations are trusted test code.
  * All statements must be consumed in the SAME batch as full evidence guards. */
-export type ReviewCheckpointPublication=Readonly<{previous:Built|null;artifact:Built;anchorDigest:string;proofs:PlayerIndexProof[]}>;
+export type ReviewCheckpointPublication=Readonly<{previous:Built|null;artifact:Built;anchorDigest:string;proofs:PlayerIndexProof[];headers?:Header[];seals?:Seal[]}>;
+/** Trusted internal recovery adapter, never a request-supplied digest. */
+export type ReviewCheckpointRecovery=Readonly<{artifact:Built;headers:Header[];seals:Seal[];anchorDigest:string;proofs:PlayerIndexProof[]}>;
 export type ReviewCheckpointPublisher=(db:Database,publication:ReviewCheckpointPublication)=>Promise<Statement[]>;
 const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
 // Deliberately bounded by the existing complete review cohort limit.
@@ -32,6 +34,24 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
  if(mode!=='full'&&mode!=='retained'&&mode!=='retained-packed'&&mode!=='indexed-review')return invalid();
  const manifest=structuredClone(input),pending=new WeakMap<Preview,Pending>();
  let head:Accepted|null=null,accepting=false;
+ // A restart never imports normalized receipt caches or SQL guard objects.
+ // Re-read and certify full history on the next prepare, then compare the
+ // recovered immutable header/seal prefix before extending the chain.
+ const restore=async(load:()=>Promise<ReviewCheckpointRecovery>)=>{
+  if(mode!=='indexed-review'||head||accepting)return invalid();
+  accepting=true;
+  try{
+   const saved=structuredClone(await load()),{artifact,headers,seals,anchorDigest,proofs}=saved,c=artifact.checkpoint;
+   if(c.epoch.generation!==manifest.source.generation||c.epoch.baselineDigest!==await canonicalHash(manifest)||await canonicalHash(c)!==artifact.digest||headers.length!==c.scope.watermark||seals.length!==(c.scope.seasonNumber-1)*56+c.scope.day-c.epoch.firstTick||proofs.length<1||proofs.length>MAX_POPULATION)return invalid();
+   const evidence:PlayerEvidence[]=[];
+   for(const proof of proofs)evidence.push(await verifyOrderedPlayerIndexProof(c,artifact.digest,anchorDigest,proof.evidence.playerId,proof));
+   evidence.sort((a,b)=>a.playerId-b.playerId);
+   const index=await buildOrderedPlayerIndex(c,artifact.digest,evidence);
+   if(index.anchorDigest!==anchorDigest)return invalid();
+   head={artifact,headers,seals,prefix:undefined,index};
+   return structuredClone(artifact);
+  }finally{accepting=false;}
+ };
  const prepare=async(scopeInput:Scope):Promise<Preview>=>{
   const previous=head,scope={...scopeInput};
   const context=await prepareOrderedHistoryContext(db,manifest,scope,mode!=='full'?previous?.prefix:undefined);
@@ -88,7 +108,7 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
    let publication:Statement[]=[];
    if(publish){
     const index=p.next.index;if(!index)return invalid();
-    publication=await publish(db,{previous:p.previous?structuredClone(p.previous.artifact):null,artifact:structuredClone(p.next.artifact),anchorDigest:index.anchorDigest,proofs:preview.players.map(player=>index.proof(player.playerId))});
+    publication=await publish(db,{previous:p.previous?structuredClone(p.previous.artifact):null,artifact:structuredClone(p.next.artifact),anchorDigest:index.anchorDigest,proofs:preview.players.map(player=>index.proof(player.playerId)),headers:structuredClone(p.next.headers.slice(p.previous?.headers.length??0)),seals:structuredClone(p.next.seals.slice(p.previous?.seals.length??0))});
    }
    // Default remains guard-only. Test publisher is never called outside
    // acceptance and cannot advance the local head on a failed transaction.
@@ -106,5 +126,5 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   const result=await verifyOrderedPlayerIndexProof(accepted.artifact.checkpoint,accepted.artifact.digest,accepted.index.anchorDigest,id,proof);
   if(head!==accepted)return invalid();return result;
  };
- return {prepare,accept,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
+ return {prepare,accept,restore,current:()=>head?structuredClone(head.artifact):null,currentIndex,playerProof,verifyPlayer};
 }

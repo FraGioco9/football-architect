@@ -16,9 +16,9 @@ import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-ope
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 import {abortUnless,packReviewGuards} from '../../src/atomic-guard.ts';
-import {installDurableCheckpointReview,readDurableCheckpointPlayer} from './ordered-checkpoint-durable-review.ts';
+import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurableCheckpoint,type ReviewTrustTip} from './ordered-checkpoint-durable-review.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false,packedProbe=false,indexedProbe=false,durableProbe=false,recoveryProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -80,7 +80,8 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const checkpointProfile=profileReviewDatabase(checkpointDb);
  const durable=durableProbe?await installDurableCheckpointReview(db):null;
  const durableFacts=()=>Promise.all(['artifact','proof','completion','head'].map(t=>rows('SELECT * FROM review_cp_'+t+' ORDER BY 1,2')));
- const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
+ let trustTip:ReviewTrustTip|null=null;
+ let checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,indexedProbe?'indexed-review':packedProbe?'retained-packed':incrementalProbe?'retained':'full',durable?.publish):null;
  const checkpointAt=async(s:typeof scope)=>{
   if(!checkpoints)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
@@ -97,7 +98,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   // Independently rebuild the exact full scope, not from checkpoint state.
   const fullProfile=profileReviewDatabase(db),fresh=checkpointSession(fullProfile.db,baseline.manifest),full=await fresh.prepare(s),fullReads=fullProfile.snapshot().readCalls;
   if(incrementalProbe){
-   if((prior?.checkpoint.scope.watermark??0)>0)expect(incrementalReads).toBeLessThan(fullReads);else expect(incrementalReads).toBe(fullReads);
+   if(!recoveryProbe&&(prior?.checkpoint.scope.watermark??0)>0)expect(incrementalReads).toBeLessThan(fullReads);else if(!recoveryProbe||!prior)expect(incrementalReads).toBe(fullReads);
    console.log('PC_F1_CHECKPOINT_SUFFIX '+JSON.stringify({watermark:s.watermark,previous:prior?.checkpoint.scope.watermark??0,incrementalReads,fullReads}));
   }
   expect(full.checkpoint.roots).toEqual(preview.checkpoint.roots);expect(full.players).toEqual(preview.players);
@@ -157,9 +158,29 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
     await reject(()=>db.batch(competing));
     expect(await durableFacts()).toEqual(stored);
     console.log('PC_F1_CHECKPOINT_DURABLE '+JSON.stringify({watermark:s.watermark,sequence:n,artifacts:n,proofs:n*2,completions:n,head:1}));
+    if(recoveryProbe){
+     const nextTip:ReviewTrustTip={generation:gen,sequence:n,digest:accepted.digest,anchorDigest:index!.anchorDigest};
+     if(trustTip)await reject(()=>recoverDurableCheckpoint(db,trustTip!));
+     await reject(()=>recoverDurableCheckpoint(db,{...nextTip,digest:'f'.repeat(64)}));
+     await reject(()=>recoverDurableCheckpoint(db,{...nextTip,anchorDigest:'f'.repeat(64)}));
+     const recovered=await recoverDurableCheckpoint(db,nextTip);
+     expect(recovered.artifact).toEqual(accepted);expect(recovered.headers.length).toBe(s.watermark);
+     expect(recovered.proofs.length).toBe(2);
+     // New producer instance, no retained prefix, statements or previous
+     // session cache. Authority tip is external to the disposable SQL DB.
+     const restarted=checkpointSession(checkpointProfile.db,baseline.manifest,'indexed-review',durable.publish);
+     await restarted.restore(()=>recoverDurableCheckpoint(db,nextTip));
+     expect(restarted.current()).toEqual(accepted);expect(restarted.currentIndex()).toEqual(index);
+     for(const id of [1,2])expect(await restarted.verifyPlayer(id,restarted.playerProof(id))).toEqual(await checkpoints!.verifyPlayer(id,checkpoints!.playerProof(id)));
+     await reject(()=>restarted.restore(()=>recoverDurableCheckpoint(db,nextTip)));
+     trustTip=nextTip;
+     console.log('PC_F1_CHECKPOINT_RECOVERY '+JSON.stringify({watermark:s.watermark,sequence:n,headers:recovered.headers.length,seals:recovered.seals.length,proofs:recovered.proofs.length}));
+     // Replace only after replay/negative checks on original session.
+     await reject(()=>checkpoints!.accept(preview));checkpoints=restarted;
+    }
    }
   }
-  await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
+  await reject(()=>checkpoints!.accept(preview));expect(checkpoints.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);
   return accepted;
  };

@@ -5,12 +5,12 @@
 import type {Database,Statement} from '../../src/database.ts';
 import {abortUnless} from '../../src/atomic-guard.ts';
 import {canonicalHash} from '../../src/catalogue-snapshot.ts';
-import type {ReviewCheckpointPublisher,ReviewCheckpointPublication} from '../../src/ordered-checkpoint-review.ts';
+import type {ReviewCheckpointPublisher,ReviewCheckpointPublication,ReviewCheckpointRecovery} from '../../src/ordered-checkpoint-review.ts';
 import {verifyOrderedPlayerIndexProof,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
-import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
+import {buildOrderedCheckpoint,type Checkpoint,type Header,type Seal} from '../../src/ordered-checkpoint-protocol.ts';
 const invalid=():never=>{throw Error('ordered_checkpoint_durable_review_invalid')};
 const schema=[
- `CREATE TABLE review_cp_artifact(generation TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence>0), digest TEXT NOT NULL CHECK(length(digest)=64), previous_digest TEXT NOT NULL CHECK(length(previous_digest)=64), anchor_digest TEXT NOT NULL CHECK(length(anchor_digest)=64), checkpoint_json TEXT NOT NULL CHECK(json_valid(checkpoint_json)), proof_count INTEGER NOT NULL CHECK(proof_count BETWEEN 1 AND 64), PRIMARY KEY(generation,sequence), UNIQUE(generation,digest))`,
+ `CREATE TABLE review_cp_artifact(generation TEXT NOT NULL, sequence INTEGER NOT NULL CHECK(sequence>0), digest TEXT NOT NULL CHECK(length(digest)=64), previous_digest TEXT NOT NULL CHECK(length(previous_digest)=64), anchor_digest TEXT NOT NULL CHECK(length(anchor_digest)=64), checkpoint_json TEXT NOT NULL CHECK(json_valid(checkpoint_json)), proof_count INTEGER NOT NULL CHECK(proof_count BETWEEN 1 AND 64), headers_json TEXT NOT NULL CHECK(json_valid(headers_json)), seals_json TEXT NOT NULL CHECK(json_valid(seals_json)), PRIMARY KEY(generation,sequence), UNIQUE(generation,digest))`,
  `CREATE TABLE review_cp_proof(generation TEXT NOT NULL, sequence INTEGER NOT NULL, player_id INTEGER NOT NULL CHECK(player_id>0), position INTEGER NOT NULL CHECK(position>=0), proof_json TEXT NOT NULL CHECK(json_valid(proof_json)), PRIMARY KEY(generation,sequence,player_id), UNIQUE(generation,sequence,position), FOREIGN KEY(generation,sequence) REFERENCES review_cp_artifact(generation,sequence))`,
  `CREATE TABLE review_cp_completion(generation TEXT NOT NULL, sequence INTEGER NOT NULL, digest TEXT NOT NULL, anchor_digest TEXT NOT NULL, PRIMARY KEY(generation,sequence), FOREIGN KEY(generation,sequence) REFERENCES review_cp_artifact(generation,sequence))`,
  `CREATE TABLE review_cp_head(generation TEXT PRIMARY KEY, sequence INTEGER NOT NULL, digest TEXT NOT NULL, anchor_digest TEXT NOT NULL, FOREIGN KEY(generation,sequence) REFERENCES review_cp_completion(generation,sequence))`,
@@ -39,7 +39,7 @@ export async function installDurableCheckpointReview(db:Database){
    if(ids.has(id)||positions.has(proof.position)||proof.anchor.count!==proofs.length)return invalid();ids.add(id);positions.add(proof.position);
   }
   const statements:Statement[]=[previous?abortUnless(d,'SELECT 1 FROM review_cp_head WHERE generation=? AND sequence=? AND digest=?',[g,n-1,previous.digest]):abortUnless(d,'SELECT 1 WHERE NOT EXISTS(SELECT 1 FROM review_cp_head WHERE generation=?)',[g])];
-  statements.push(d.prepare('INSERT INTO review_cp_artifact VALUES(?,?,?,?,?,?,?)').bind(g,n,artifact.digest,c.previousDigest,anchorDigest,JSON.stringify(c),proofs.length));
+  statements.push(d.prepare('INSERT INTO review_cp_artifact VALUES(?,?,?,?,?,?,?,?,?)').bind(g,n,artifact.digest,c.previousDigest,anchorDigest,JSON.stringify(c),proofs.length,JSON.stringify(p.headers??[]),JSON.stringify(p.seals??[])));
   for(const proof of proofs)statements.push(d.prepare('INSERT INTO review_cp_proof VALUES(?,?,?,?,?)').bind(g,n,proof.evidence.playerId,proof.position,JSON.stringify(proof)));
   statements.push(d.prepare('INSERT INTO review_cp_completion VALUES(?,?,?,?)').bind(g,n,artifact.digest,anchorDigest));
   statements.push(previous?d.prepare('UPDATE review_cp_head SET sequence=?,digest=?,anchor_digest=? WHERE generation=? AND sequence=? AND digest=?').bind(n,artifact.digest,anchorDigest,g,n-1,previous.digest):d.prepare('INSERT INTO review_cp_head VALUES(?,?,?,?)').bind(g,n,artifact.digest,anchorDigest));
@@ -62,4 +62,57 @@ export async function readDurableCheckpointPlayer(db:Database,g:string,id:number
  const evidence=await verifyOrderedPlayerIndexProof(c,h.digest,h.anchor_digest,id,proof);
  await db.batch([abortUnless(db,'SELECT 1 FROM ('+headSql+') WHERE sequence=? AND digest=? AND anchor_digest=? AND checkpoint_json=? AND proof_count=?',[g,h.sequence,h.digest,h.anchor_digest,h.checkpoint_json,h.proof_count]),abortUnless(db,'SELECT 1 FROM review_cp_proof WHERE generation=? AND sequence=? AND player_id=? AND proof_json=?',[g,h.sequence,id,row.proof_json])]);
  return {checkpoint:c,digest:h.digest,anchorDigest:h.anchor_digest,evidence};
+}
+
+/** Test authority separate from SQL data. A real external authenticated
+ * monotonic registry is NOT implemented here. The expected tip is issued
+ * only from a successfully accepted producer, not selected from the DB. */
+export type ReviewTrustTip=Readonly<{generation:string;sequence:number;digest:string;anchorDigest:string}>;
+type ChainRow={sequence:number;digest:string;previous_digest:string;anchor_digest:string;checkpoint_json:string;proof_count:number;headers_json:string;seals_json:string;completed_digest:string;completed_anchor:string};
+const chainSql=`SELECT a.sequence,a.digest,a.previous_digest,a.anchor_digest,a.checkpoint_json,a.proof_count,a.headers_json,a.seals_json,c.digest AS completed_digest,c.anchor_digest AS completed_anchor FROM review_cp_artifact a LEFT JOIN review_cp_completion c USING(generation,sequence) WHERE a.generation=? ORDER BY a.sequence LIMIT 129`;
+const proofSql=`SELECT player_id,position,proof_json FROM review_cp_proof WHERE generation=? AND sequence=? ORDER BY position LIMIT 65`;
+type ProofRow={player_id:number;position:number;proof_json:string};
+/** Independently pinned expected tip prevents accepting a self-consistent
+ * rolled-back/forged database. Rebuild every stored segment against the
+ * pinned epoch; verify all membership proofs and final exact SQL snapshots.
+ * Earlier index anchors are checked against their proofs, but only the tip
+ * anchor is externally authenticated. This does not certify old roots anew. */
+export async function recoverDurableCheckpoint(db:Database,tipInput:ReviewTrustTip):Promise<ReviewCheckpointRecovery>{
+ const tip=structuredClone(tipInput),g=tip.generation;
+ if(!Number.isSafeInteger(tip.sequence)||tip.sequence<1||tip.sequence>128)return invalid();
+ const h=await db.prepare(headSql).bind(g).first<Head>();
+ if(!h||h.sequence!==tip.sequence||h.digest!==tip.digest||h.anchor_digest!==tip.anchorDigest)return invalid();
+ const epoch=await db.prepare('SELECT first_tick,baseline_revision,baseline_digest FROM player_contract_clock_epochs WHERE generation=?').bind(g).first<{first_tick:number;baseline_revision:number;baseline_digest:string}>();
+ if(!epoch)return invalid();
+ const anchor={generation:g,firstTick:epoch.first_tick,baselineRevision:epoch.baseline_revision,baselineDigest:epoch.baseline_digest};
+ const chain=(await db.prepare(chainSql).bind(g).all<ChainRow>()).results;
+ if(chain.length!==tip.sequence)return invalid();
+ const headers:Header[]=[],seals:Seal[]=[],guards:Statement[]=[];
+ let previous:Checkpoint|null=null,digest=epoch.baseline_digest,proofs:PlayerIndexProof[]=[];
+ for(let i=0;i<chain.length;i++){
+  const r=chain[i],c=JSON.parse(r.checkpoint_json) as Checkpoint;
+  if(r.sequence!==i+1||c.sequence!==r.sequence||r.previous_digest!==digest||r.completed_digest!==r.digest||r.completed_anchor!==r.anchor_digest||await canonicalHash(c)!==r.digest)return invalid();
+  const hs=JSON.parse(r.headers_json) as Header[],ss=JSON.parse(r.seals_json) as Seal[];
+  const rebuilt=await buildOrderedCheckpoint(anchor,digest,previous,c.scope,hs,ss,c.roots);
+  if(rebuilt.digest!==r.digest||await canonicalHash(rebuilt.checkpoint)!==await canonicalHash(c))return invalid();
+  headers.push(...hs);seals.push(...ss);
+  const rows=(await db.prepare(proofSql).bind(g,r.sequence).all<ProofRow>()).results;
+  if(rows.length!==r.proof_count||rows.length<1||rows.length>64)return invalid();
+  proofs=[];
+  for(let j=0;j<rows.length;j++){
+   const row=rows[j],p=JSON.parse(row.proof_json) as PlayerIndexProof;
+   if(row.position!==j||p.position!==j||p.anchor.count!==rows.length||p.evidence.playerId!==row.player_id||(j>0&&row.player_id<=rows[j-1].player_id))return invalid();
+   await verifyOrderedPlayerIndexProof(c,r.digest,r.anchor_digest,row.player_id,p);proofs.push(p);
+   guards.push(abortUnless(db,'SELECT 1 FROM review_cp_proof WHERE generation=? AND sequence=? AND player_id=? AND position=? AND proof_json=?',[g,r.sequence,row.player_id,j,row.proof_json]));
+  }
+  guards.push(abortUnless(db,'SELECT 1 WHERE (SELECT COUNT(*) FROM review_cp_proof WHERE generation=? AND sequence=?)=?',[g,r.sequence,rows.length]));
+  guards.push(abortUnless(db,'SELECT 1 FROM review_cp_artifact a JOIN review_cp_completion c USING(generation,sequence) WHERE a.generation=? AND a.sequence=? AND a.digest=? AND a.previous_digest=? AND a.anchor_digest=? AND a.checkpoint_json=? AND a.proof_count=? AND a.headers_json=? AND a.seals_json=? AND c.digest=? AND c.anchor_digest=?',[g,r.sequence,r.digest,r.previous_digest,r.anchor_digest,r.checkpoint_json,r.proof_count,r.headers_json,r.seals_json,r.completed_digest,r.completed_anchor]));
+  previous=c;digest=r.digest;
+ }
+ if(!previous||digest!==tip.digest||chain[chain.length-1].anchor_digest!==tip.anchorDigest)return invalid();
+ guards.push(abortUnless(db,'SELECT 1 FROM player_contract_clock_epochs WHERE generation=? AND first_tick=? AND baseline_revision=? AND baseline_digest=?',[g,epoch.first_tick,epoch.baseline_revision,epoch.baseline_digest]));
+ guards.push(abortUnless(db,'SELECT 1 WHERE (SELECT COUNT(*) FROM review_cp_artifact WHERE generation=?)=? AND (SELECT COUNT(*) FROM review_cp_completion WHERE generation=?)=?',[g,tip.sequence,g,tip.sequence]));
+ guards.push(abortUnless(db,'SELECT 1 FROM ('+headSql+') WHERE sequence=? AND digest=? AND anchor_digest=? AND checkpoint_json=? AND proof_count=?',[g,h.sequence,h.digest,h.anchor_digest,h.checkpoint_json,h.proof_count]));
+ await db.batch(guards);
+ return {artifact:{checkpoint:previous,digest},headers,seals,anchorDigest:tip.anchorDigest,proofs};
 }
