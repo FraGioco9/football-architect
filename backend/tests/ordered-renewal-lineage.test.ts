@@ -49,3 +49,19 @@ test('same-order group rejects duplicate term, mixed tick and ordinary event',()
   assert.throws(()=>r(56,2,terms,events),/invalid_ordered_renewal_lineage/);
  assert.throws(()=>r(11,1,[old,renewed],[renewal,{...cancel,order:1}]));
 });
+
+test('deep renewal chain with canceled child preserves one episode and immutable historical seals',()=>{
+ const t1=term(1,0,0,56),t2=term(2,11,1,112),t3=term(3,12,2,168),t4=term(4,12,4,168),t5=term(5,56,5,224);
+ const events:LineageEvent[]=[{kind:'renewal',oldId:1,newId:2,tick:10,order:1},{kind:'renewal',oldId:2,newId:3,tick:11,order:2},{kind:'cancel_renewal',oldId:2,newId:3,renewalOrder:2,tick:11,order:3},{kind:'renewal',oldId:2,newId:4,tick:11,order:4},{kind:'renewal',oldId:4,newId:5,tick:55,order:5}];
+ const terms=[t1,t2,t3,t4,t5],original=JSON.stringify([terms,events]);
+ assert.deepEqual(ids(r(10,1,terms,events,1)),[1,2,1]);assert.deepEqual(ids(r(11,2,terms,events,2)),[2,3,1]);
+ assert.deepEqual(ids(r(11,3,terms,events,3)),[2,null,1]);assert.equal(r(11,3,terms,events,3).current?.end.tick,112);
+ assert.deepEqual(ids(r(12,4,terms,events)),[4,null,1]);assert.deepEqual(ids(r(56,5,terms,events)),[5,null,1]);
+ const close:LineageEvent={kind:'close',termId:5,reason:'release',tick:57,order:6};
+ assert.deepEqual(ids(r(57,6,terms,[...events,close],6)),[null,null,null]);
+ const transfer:LineageEvent={kind:'close',termId:5,reason:'transfer',tick:57,order:6},newTerm=term(6,57,6,168,'IT-2',6);
+ assert.deepEqual(ids(r(57,6,[...terms,newTerm],[...events,transfer],6)),[6,null,6]);
+ assert.deepEqual(ids(r(11,4,terms,[...events,close],4)),[2,4,1]);assert.equal(JSON.stringify([terms,events]),original);
+ assert.throws(()=>r(56,5,terms,[...events.slice(0,4),{...events[4],oldId:1}] as LineageEvent[]));
+ assert.throws(()=>r(56,5,terms,[...events.slice(0,4),{...events[4],oldId:3}] as LineageEvent[]));
+});

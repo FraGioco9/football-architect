@@ -82,6 +82,7 @@
     "backend/tests/ordered-contract-v2-mixed-multiple-canceled-resign-runtime.test.ts",
     "backend/tests/ordered-contract-v2-mixed-effective-canceled-release-runtime.test.ts",
     "backend/tests/ordered-contract-v2-mixed-effective-canceled-transfer-runtime.test.ts",
-    "backend/tests/ordered-contract-v2-mixed-effective-canceled-resign-runtime.test.ts"
+    "backend/tests/ordered-contract-v2-mixed-effective-canceled-resign-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-deep-mixed-genealogy-runtime.test.ts"
   ]
 }
