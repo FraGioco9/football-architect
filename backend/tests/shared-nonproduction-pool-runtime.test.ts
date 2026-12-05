@@ -20,3 +20,31 @@ it('Production-stamped data cannot be opened by local or Preview modes, includin
  expect((await call('production')).status).toBe(401);
  for(const mode of ['local','preview'])for(const path of ['/api/account/session','/api/admin/world','/api/world','/api/competitions/IT-1/seasons/1','/api/calendar/seasons/1/days/1'])expect((await call(mode,path)).status).toBe(503);
 });
+
+it('both guard names reject invalid or duplicate values and non-Preview pools before dispatch',async()=>{
+ const names=['X-FA-Expected-Pool','X-FC-Expected-Pool'];
+ const cases:Record<string,string>[]=[{},...names.map(name=>({[name]:'dev-preview'})),{'X-FA-Expected-Pool':'dev-preview','X-FC-Expected-Pool':'dev-preview'}];
+ const forbidden:Record<string,string>[]=names.flatMap(name=>['','production','dev-preview, dev-preview','DEV-PREVIEW'].map(value=>({[name]:value})));
+ forbidden.push({'X-FA-Expected-Pool':'dev-preview','X-FC-Expected-Pool':'production'});
+ for(const headers of [...cases,...forbidden])for(const mode of ['local','production','preview']){
+  const valid=cases.includes(headers)&&(Object.keys(headers).length===0||mode==='preview');
+  const res=await worker.fetch(new Request('https://preview.example.invalid/not-a-route',{headers}),{...binding,PLAYER_MODE:mode});
+  expect(res.status).toBe(valid?404:503);
+ }
+ for(const headers of [...forbidden,...cases.slice(1)]){
+  const poison={...binding,PLAYER_MODE:'production',get DB(){throw Error('guard dispatched')}};
+  const res=await worker.fetch(new Request('https://preview.example.invalid/api/dev/environment',{headers}),poison);
+  expect(res.status).toBe(503);
+  expect(await res.json()).toEqual({error:{code:'environment_unavailable'}});
+ }
+});
+
+it('combined duplicate pool headers cannot bypass the guard on a real login route',async()=>{
+ for(const name of ['X-FA-Expected-Pool','X-FC-Expected-Pool']){
+  const headers=new Headers({'Content-Type':'application/json'});headers.append(name,'dev-preview');headers.append(name,'dev-preview');
+  let reads=0;
+  const poison={...binding,PLAYER_MODE:'preview',get DB(){reads++;throw Error('guard dispatched')}};
+  const res=await worker.fetch(new Request('https://preview.example.invalid/api/account/login',{method:'POST',headers,body:'{}'}),poison);
+  expect(res.status).toBe(503);expect(await res.json()).toEqual({error:{code:'environment_unavailable'}});expect(reads).toBe(0);
+ }
+});
