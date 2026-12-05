@@ -26,7 +26,6 @@ const keys='title season day current country competition search all internationa
 const firstSeasonNotStarted={en:'Season 1 has not started.',it:'La stagione 1 non è ancora iniziata.',de:'Saison 1 hat noch nicht begonnen.',es:'La temporada 1 aún no ha comenzado.',fr:'La saison 1 n’a pas encore commencé.'};
 let words,locale,world=null,rows=[],state='loading',epoch=0,loaded='',pending='';
 let dayCache=new Map(),cacheWorld=null;
-const skeleton=el('list').innerHTML;
 function node(tag,text,className){
  const element=document.createElement(tag);
  if(text!=null)element.textContent=text;
@@ -189,7 +188,7 @@ function render(){
   root.dataset.matchesInauguralEmpty='true';
  }else delete root.dataset.matchesInauguralEmpty;
  list.setAttribute('aria-busy',String(state==='loading'));
- if(state==='loading'){list.innerHTML=skeleton;status.textContent='';return}
+ if(state==='loading'){list.replaceChildren();status.textContent='';return}
  list.replaceChildren();status.textContent='';
  if(state==='error'){const retry=node('button',words.retry);retry.onclick=()=>start();status.append(words.unavailable+' ',retry);return}
  if(['zero','unpublished','unavailable'].includes(state)){status.textContent=compact?firstSeasonNotStarted[locale]:words[state];return}

@@ -375,7 +375,7 @@
    }).join('')+
    '</tr></thead><tbody>'+body+'</tbody></table></div>')+'</section>';
  }
- function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null,overviewProfileState='ready',confirmedRosterPreseason=false){
+ function render(manifest,selected,language='en',search='',snapshot=null,activeSeason=null,historySnapshot=null,rosterSnapshot=null,currentWorldSeason=null,retainedRosterOrder=null,overviewProfileState='ready',confirmedRosterPreseason=false,recordPeriod='season'){
   const lang=Object.hasOwn(copies,language)?language:'en',t=copies[lang];
   const index=getIndex(manifest),c=index.clubs.get(selected.countryId+'-'+selected.clubId);
   if(!c)throw Error('Unknown club identity');
@@ -532,7 +532,7 @@
   }else if(selected.view==='roster'){
    content=renderRoster(clubKey,lang,t,rosterSnapshot,search,retainedRosterOrder,confirmedRosterPreseason);
   }else if(selected.view==='records'){
-   content=recordsUI.render({selected,historySnapshot,language:lang,search,ordinal,index});
+   content=recordsUI.render({selected,historySnapshot,language:lang,recordPeriod,ordinal,index});
   }else if(selected.view==='history'){
    const words={
     en:{season:'Season',competition:'Competition',result:'Result',played:'MP',won:'W',drawn:'D',lost:'L',gf:'GF',ga:'GA',gd:'GD',points:'Pts',total:'Total',show:'Show competitions for',empty:'No games played',without:'No competitions this season.',unavailable:'Club history is temporarily unavailable.'},

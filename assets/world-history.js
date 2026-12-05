@@ -24,13 +24,11 @@
  let payload=null,clubNames=new Map(),clubCrests=new Map(),competitionNames=new Map(),competitionLogos=new Map(),loading=false,error=false,request=0;
  // User toggles survive filter, locale and identity refreshes; defaults are view-local.
  const expandedSeasons=new Map();
- // Keep the exact server-rendered skeleton for all pending public/Debug loads.
- const skeletonMarkup=archive.innerHTML;
- const showSkeleton=()=>{
+ // Keep filters visible while the archive is unknown. No guessed season or rows.
+ const showPendingArchive=()=>{
   filterGroup.hidden=false;
   archive.setAttribute('aria-busy','true');
-  archive.innerHTML=skeletonMarkup;
-  if(debugActive())for(const row of [...archive.querySelectorAll('.fc-world-history-skeleton-row')].slice(16))row.remove();
+  archive.replaceChildren();
  };
  const debugActive=()=>window.fcDevPreviewMode===true&&window.fcDebugEnabled===true;
  const text=(node,value)=>{node.textContent=value;return node};
@@ -289,11 +287,11 @@
   const token=++request;
   loading=true;error=false;retry.hidden=true;
   if(debugActive()){
-   payload=null;labels();showSkeleton();
+   payload=null;labels();showPendingArchive();
    void loadIdentity();
    setFilterDisabled(true);render();return;
   }
-  showSkeleton();
+  showPendingArchive();
   setFilterDisabled(true);
   status.textContent='';status.hidden=true;
   try{
@@ -319,7 +317,7 @@
  function pendingDebug(){
   if(!active()||!debugActive())return;
   ++request;payload=null;error=false;loading=true;
-  showSkeleton();
+  showPendingArchive();
   setFilterDisabled(true);retry.hidden=true;labels();render();
  }
  window.addEventListener('fc:source-change',()=>{

@@ -286,6 +286,8 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       const target=new URL(route,devOrigin);
       await wait("location.origin==="+JSON.stringify(target.origin)+
         "&&location.pathname==="+JSON.stringify(target.pathname)+
+        "&&document.querySelector('#competition-panel-history')?.getAttribute('aria-busy')==='false'"+
+        "&&!document.querySelector('#competition-panel-history > [data-competition-skeleton-root]')"+
         "&&[...document.querySelectorAll('.app-history-dev-archive>li')].length===4"+
         "&&[...document.querySelectorAll('.app-history-dev-archive>li')].every(row=>row.querySelector('a.app-history-dev-season-link[href]'))");
     };
@@ -1030,15 +1032,40 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await snap('HISTORY '+width+' '+theme,width,900);
       const historyLabelGeometry=await run("(()=>{const l=document.querySelector('.app-history-dev [data-history-record=attack]>.app-competition-stat-label'),c=l.parentElement,s=getComputedStyle(l),a=l.getBoundingClientRect(),b=c.getBoundingClientRect();return {family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,line:s.lineHeight,color:s.color,spacing:s.letterSpacing,caps:s.textTransform,top:Math.round((a.top-b.top)*100)/100,left:Math.round((a.left-b.left)*100)/100,slot:getComputedStyle(c).getPropertyValue('--fc-record-heading').trim()}})()");
       await cmd('Page.navigate',{url:devOrigin+'/competitions/it-1/stats?season=3'});
-      await wait("location.pathname==='/competitions/it-1/stats'&&document.readyState==='complete'&&document.querySelector('#competition-tab-stats')?.getAttribute('aria-selected')==='true'&&document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card').length===3&&[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card')].every(card=>card.getBoundingClientRect().height>0)");
-      await run("sessionStorage.removeItem('football-conductor:standings-dev-preview');window.dispatchEvent(new Event('fc:fictional-standings-change'))");
-      // Diagnostic-only: sample layout after two paint frames without changing the acceptance thresholds.
-      const statsGeometry=await run(" (async()=>{const settle=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));const dimensions=elements=>elements.map(e=>({height:e.getBoundingClientRect().height,scroll:e.scrollHeight,client:e.clientHeight})),offset=e=>{const m=e.querySelector('.fc-dev-stats-empty');return m?Math.round(m.getBoundingClientRect().top-e.getBoundingClientRect().top):null};await settle();const overview=[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card')],overviewDim=dimensions(overview),overviewOffsets=overview.map(offset),baseline=overviewOffsets[0],overviewAligned=overview.every((c,i)=>c.isConnected&&overviewOffsets[i]===baseline);for(let attempt=0;attempt<30;attempt++){const button=document.querySelector('#fc-dev-stats [data-stats-view=\"players\"]');if(!button)throw Error('Stats Players navigation missing');if(button.getAttribute('aria-pressed')!=='true')button.click();await settle();if(button.isConnected&&button.getAttribute('aria-pressed')==='true'&&document.querySelectorAll('#fc-dev-stats .fc-dev-stats-leader-card').length===8)break;}const players=[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-leader-card')],playerDim=dimensions(players),playerOffsets=players.map(offset),expected=innerWidth<=650?71:57,aligned=baseline===expected&&overviewAligned&&players.every((c,i)=>c.isConnected&&playerOffsets[i]===baseline);document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')[1].click();return {overview:overviewDim,players:playerDim,teams:document.querySelectorAll('#fc-dev-stats .fc-dev-stats-team-card').length,aligned,baseline,expected,overviewOffsets,playerOffsets}})() ");
+      await wait("location.pathname==='/competitions/it-1/stats'&&document.readyState==='complete'&&document.querySelector('#competition-tab-stats')?.getAttribute('aria-selected')==='true'&&document.querySelector('#competition-panel-stats')?.getAttribute('aria-busy')==='false'&&!document.querySelector('#competition-panel-stats > [data-competition-skeleton-root]')&&document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card').length===3&&[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card')].every(card=>card.getBoundingClientRect().height>0)");
+      await wait("document.querySelectorAll('#fc-dev-stats [data-stats-view]:enabled').length===3&&!!window.fcCompetitionContext?.seasonData?.statistics?.overview?.matchesPlayed");
+       // Preserve the actual DEV fixture; toggling preferences can asynchronously republish data.
+       await run("window.__themeStatsFixture=structuredClone(window.fcCompetitionContext.seasonData);window.fcCompetitionContextApi.clearSeasonData()");
+       // Diagnostic-only: sample layout after two paint frames without changing the acceptance thresholds.
+      // Empty navigation is intentionally inert. Exercise the empty geometry by
+      // selecting a view with real supplied data, then withdrawing that data.
+      const statsEmptyReady="document.querySelector('#competition-panel-stats')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('#fc-dev-stats [data-stats-view]:disabled[aria-pressed=\"false\"]').length===3";
+      const statsDataReady="document.querySelector('#competition-panel-stats')?.getAttribute('aria-busy')==='false'&&document.querySelectorAll('#fc-dev-stats [data-stats-view]:enabled').length===3";
+      const sampleStats=selector=>run("(()=>{const cards=[...document.querySelectorAll("+JSON.stringify(selector)+")],dimensions=cards.map(e=>({height:e.getBoundingClientRect().height,scroll:e.scrollHeight,client:e.clientHeight})),offsets=cards.map(e=>{const m=e.querySelector('.fc-dev-stats-empty');return m?Math.round(m.getBoundingClientRect().top-e.getBoundingClientRect().top):null}),l=cards[0].querySelector('.app-competition-stat-label'),c=l.parentElement,s=getComputedStyle(l),a=l.getBoundingClientRect(),b=c.getBoundingClientRect();return {dimensions,offsets,label:{family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,line:s.lineHeight,color:s.color,spacing:s.letterSpacing,caps:s.textTransform,top:Math.round((a.top-b.top)*100)/100,left:Math.round((a.left-b.left)*100)/100,slot:getComputedStyle(c).getPropertyValue('--fc-record-heading').trim()}}})()");
+      const showStats=async view=>{
+       assert.equal(await run("window.fcCompetitionContextApi.replaceSeasonData(window.__themeStatsFixture,window.fcCompetitionContext.revision)"),true);
+        await wait(statsDataReady);
+       await run("document.querySelector('#fc-dev-stats [data-stats-view="+JSON.stringify(view)+"]').click()");
+       await wait("document.querySelector('#fc-dev-stats [data-stats-view="+JSON.stringify(view)+"]')?.getAttribute('aria-pressed')==='true'");
+      };
+      const hideStats=async(selector,count)=>{
+       await run("window.fcCompetitionContextApi.clearSeasonData()");
+        await wait(statsEmptyReady+"&&document.querySelectorAll("+JSON.stringify(selector)+").length==="+count);
+       return sampleStats(selector);
+      };
+      await wait(statsEmptyReady);
+      const overviewStats=await sampleStats('#fc-dev-stats .fc-dev-stats-card');
+      await showStats('players');
+      const playerStats=await hideStats('#fc-dev-stats .fc-dev-stats-leader-card',8);
+      await showStats('teams');
+      const teamStats=await hideStats('#fc-dev-stats .fc-dev-stats-team-card',7);
+      const baseline=overviewStats.offsets[0],expected=width<=650?71:57;
+      const statsGeometry={overview:overviewStats.dimensions,players:playerStats.dimensions,teams:teamStats.dimensions.length,baseline,expected,overviewOffsets:overviewStats.offsets,playerOffsets:playerStats.offsets,aligned:baseline===expected&&overviewStats.offsets.every(v=>v===baseline)&&playerStats.offsets.every(v=>v===baseline)};
       assert.ok(statsGeometry.overview.length===3&&statsGeometry.players.length===8&&statsGeometry.teams===7&&(statsGeometry.aligned||(statsGeometry.overviewOffsets.every(v=>v===null)&&statsGeometry.playerOffsets.every(v=>v===statsGeometry.expected)))&&[...statsGeometry.overview,...statsGeometry.players].every(c=>c.height>=107.5&&c.scroll<=c.client+1),'Stats Overview/Players use a shared label slot and grow without clipping at '+width+' '+theme+' '+JSON.stringify(statsGeometry));
-      const statsLabelGeometry=await run("(()=>{const nav=[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')],sample=()=>{const l=document.querySelector('#fc-dev-stats .app-competition-stat-label'),c=l.parentElement,s=getComputedStyle(l),a=l.getBoundingClientRect(),b=c.getBoundingClientRect();return {family:s.fontFamily,size:s.fontSize,weight:s.fontWeight,line:s.lineHeight,color:s.color,spacing:s.letterSpacing,caps:s.textTransform,top:Math.round((a.top-b.top)*100)/100,left:Math.round((a.left-b.left)*100)/100,slot:getComputedStyle(c).getPropertyValue('--fc-record-heading').trim()}};const teams=sample();nav[2].click();const players=sample();nav[0].click();const overview=sample();return {teams,players,overview}})()");
+      const statsLabelGeometry={teams:teamStats.label,players:playerStats.label,overview:overviewStats.label};
       for(const [view,geometry] of Object.entries(statsLabelGeometry))assert.deepEqual(geometry,historyLabelGeometry,'History and Stats '+view+' labels have identical computed typography and placement at '+width+' '+theme);
       assert.ok(Math.abs(parseFloat(historyLabelGeometry.size)-14)<.1,'Shared Stats/History label uses 14px at '+width+' '+theme);
-      await run("sessionStorage.setItem('football-conductor:standings-dev-preview','on');window.dispatchEvent(new Event('fc:fictional-standings-change'));document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')[0].click()");
+      await showStats('overview');
       await wait("document.querySelectorAll('#fc-dev-stats .app-competition-stat-value').length===3");
       assert.equal(await run("[...document.querySelectorAll('#fc-dev-stats .fc-dev-stats-card')].every(c=>c.getBoundingClientRect().height>=107.5&&c.scrollHeight<=c.clientHeight+1&&!!c.querySelector('.app-competition-stat-value'))"),true,'Populated Stats Overview retains visible values with flexible height at '+width+' '+theme);
       await run("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')[1].click()");
@@ -1184,7 +1211,7 @@ test("UI-THEME Chrome render matrix 1440/390/320 Dark/Light (no deploy)",{timeou
       await snap('CLUB-CRESTS FIXTURES '+width,width,900);
     }
     await run("window.fcCompetitionRoute.set({view:'stats'})");
-    await wait("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button').length===3");
+    await wait("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button:enabled').length===3&&document.querySelector('#competition-panel-stats')?.getAttribute('aria-busy')==='false'");
     await run("document.querySelectorAll('#fc-dev-stats .fc-dev-stats-nav button')[1].click()");
     await wait("!!document.querySelector('#fc-dev-stats .fc-dev-stats-expand')");
     await run("document.querySelector('#fc-dev-stats .fc-dev-stats-expand').click()");

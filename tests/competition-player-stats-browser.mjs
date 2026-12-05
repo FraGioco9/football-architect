@@ -48,9 +48,79 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
    phaseStart=timing.now();
    const cardSizes=async selector=>page.locator(selector).evaluateAll(nodes=>nodes.map(el=>({width:el.getBoundingClientRect().width,height:el.getBoundingClientRect().height})));
    await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+   // Real pointer movement: enabled controls highlight, disabled controls
+   // remain neutral, and the active green selection stays green on hover.
+   if(width===1440){
+    const nav=page.locator('#fc-dev-stats [data-stats-view]');
+    const style=el=>el.evaluate(n=>{const s=getComputedStyle(n);return {background:s.backgroundColor,border:s.borderColor,pointer:s.pointerEvents,cursor:s.cursor};});
+    const move=async el=>{await el.scrollIntoViewIfNeeded();const b=await el.boundingBox();assert.ok(b);await page.mouse.move(b.x+b.width/2,b.y+b.height/2);};
+    // Observe the actual settled state, not a transient computed style
+    // immediately following a data revision or theme change (WebKit).
+    const waitReady=()=>page.waitForFunction(()=>{
+     const panel=document.getElementById('competition-panel-stats');
+     const buttons=[...panel.querySelectorAll('#fc-dev-stats [data-stats-view]')];
+     return panel.getAttribute('aria-busy')==='false'&&buttons.length===3&&
+      buttons.every((b,i)=>!b.disabled&&b.getAttribute('aria-pressed')===String(i===0))&&
+      getComputedStyle(buttons[0]).backgroundColor==='rgb(23, 109, 97)'&&
+      getComputedStyle(buttons[1]).backgroundColor==='rgba(0, 0, 0, 0)';
+    });
+    const waitNeutral=()=>page.waitForFunction(()=>{
+     const panel=document.getElementById('competition-panel-stats');
+     const buttons=[...panel.querySelectorAll('#fc-dev-stats [data-stats-view]')];
+     return panel.getAttribute('aria-busy')==='false'&&buttons.length===3&&buttons.every(b=>{
+      const s=getComputedStyle(b);
+      return b.disabled&&b.getAttribute('aria-pressed')==='false'&&s.pointerEvents==='none'&&
+       s.cursor==='default'&&s.backgroundColor==='rgba(0, 0, 0, 0)';
+     });
+    });
+    for(const theme of ['dark','light']){
+     await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
+     await page.mouse.move(1,1);
+     await waitReady();
+     const inactive=await style(nav.nth(1)),active=await style(nav.nth(0));
+     assert.equal(active.background,'rgb(23, 109, 97)',theme+' selected Stats is green at rest');
+     assert.equal(inactive.background,'rgba(0, 0, 0, 0)',theme+' unselected Stats is neutral at rest');
+     await nav.nth(1).hover();
+     await page.waitForFunction(()=>{
+      const b=document.querySelector('#fc-dev-stats [data-stats-view=teams]');
+      const token=getComputedStyle(b).getPropertyValue('--fc-field-hover-bg').trim();
+      const rgb=token.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i);
+      const expected=rgb?'rgb('+rgb.slice(1).map(hex=>parseInt(hex,16)).join(', ')+')':token;
+      return b.matches(':hover')&&getComputedStyle(b).backgroundColor===expected;
+     });
+     assert.notEqual((await style(nav.nth(1))).background,inactive.background,theme+' enabled Stats hover');
+     await nav.nth(0).hover();
+     await page.waitForFunction(()=>{const b=document.querySelector('#fc-dev-stats [data-stats-view=overview]');return b.matches(':hover')&&b.getAttribute('aria-pressed')==='true'&&getComputedStyle(b).backgroundColor==='rgb(23, 109, 97)';});
+     assert.equal((await style(nav.nth(0))).background,active.background,theme+' selected Stats retains highlight');
+     await page.evaluate(()=>window.__stats643Supply('no-games'));
+     await page.mouse.move(1,1);
+     await waitNeutral();
+     const disabled=await style(nav.nth(0));assert.equal(disabled.pointer,'none');assert.equal(disabled.cursor,'default');
+     for(let i=0;i<3;i++){await move(nav.nth(i));assert.deepEqual(await style(nav.nth(i)),disabled,theme+' disabled Stats stays neutral');}
+     await page.mouse.move(1,1);
+     await page.evaluate(()=>window.__stats643Supply('real'));
+     await waitReady();
+    }
+    await page.evaluate(()=>document.documentElement.dataset.theme='dark');await page.mouse.move(1,1);
+   }
    const overviewFilled=await cardSizes('#fc-dev-stats .fc-dev-stats-card');
    assert.deepEqual(await page.locator('#fc-dev-stats .fc-dev-stats-card strong').allTextContents(),
     ['8','16',width===390?'2,00':'2.00'],'Overview formats its three values in the selected language');
+   // Test the actual pending-shell selector, while retaining the isolated
+   // latent geometry oracle below for previously accepted card geometry.
+   const pendingVisibility=await page.evaluate(()=>{
+    const panel=document.getElementById('competition-panel-stats');
+    return ['overview','teams','players'].map(view=>{
+     const shell=document.createElement('div');shell.className='app-competition-view-skeleton';
+     shell.dataset.competitionSkeletonRoot='stats-'+view;
+     shell.style.display='block';shell.innerHTML=window.fcCompetitionStats.renderPendingNavigation(view);
+     panel.append(shell);
+     try{return {view,nav:shell.querySelector('.fc-dev-stats-nav').getClientRects().length>0,
+      visibleCards:[...shell.querySelectorAll('.app-competition-stat-card')].filter(n=>n.getClientRects().length).length};}
+     finally{shell.remove();}
+    });
+   });
+   assert.deepEqual(pendingVisibility,['overview','teams','players'].map(view=>({view,nav:true,visibleCards:0})));
    const overviewShell=await page.evaluate(()=>{
     const live=document.getElementById('fc-dev-stats');
     const shell=document.createElement('div');
@@ -68,7 +138,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
       skeletonSlots:slots(shell),liveSlots:slots(live)};
     }finally{shell.remove()}
    });
-   assert.deepEqual(overviewShell.cards,overviewFilled,'Overview first paint reserves exact populated box dimensions');
+   assert.deepEqual(overviewShell.cards,overviewFilled,'Overview latent card dimensions match populated boxes');
    assert.deepEqual(overviewShell.skeletonSlots,overviewShell.liveSlots,'Overview number slots align with the skeletons');
    assert.ok(overviewShell.liveSlots.every(slot=>slot.height===50),'every Overview value has one 50px track');
    await page.evaluate(()=>{document.documentElement.lang='de'});
@@ -128,7 +198,7 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
       noTooltip:!live.querySelector('.fc-dev-stats-player-label [title]')};
     }finally{shell.remove()}
    });
-   assert.deepEqual(loadingGeometry.cards,filledSizes,'first-paint player cards must match their hydrated dimensions');
+   assert.deepEqual(loadingGeometry.cards,filledSizes,'latent player card geometry matches hydrated dimensions');
    assert.equal(loadingGeometry.rows,true,'all 40 pending player rows have the same height');
    assert.equal(loadingGeometry.rowHeight,width===390?52:60);
    assert.equal(loadingGeometry.portrait.width,width===390?40:48);
@@ -171,11 +241,20 @@ export async function verifyCompetitionPlayerStats(browser,{engine='chromium'}={
      assert.deepEqual(emptySizes,filledSizes,'every card must keep exactly the same dimensions without players');
      assert.equal((await goals.boundingBox()).height,before.height,'empty leaderboard keeps its populated height');
      if(mode==='no-games'){
-      await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
-      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-card'),overviewFilled,'Overview box dimensions must match with and without data');
-      await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
-      assert.deepEqual(await cardSizes('#fc-dev-stats .fc-dev-stats-team-card'),teamsFilled,'Teams box dimensions must match with and without data');
-      await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
+      const nav=page.locator('#fc-dev-stats [data-stats-view]');
+      assert.equal(await nav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false')),true);
+      await nav.nth(0).evaluate(n=>n.click());
+      assert.equal(await cards.count(),8,'empty navigation must not change the stored Players view');
+      for(const [view,selector,filled] of [['overview','#fc-dev-stats .fc-dev-stats-card',overviewFilled],['teams','#fc-dev-stats .fc-dev-stats-team-card',teamsFilled]]){
+       await page.evaluate(()=>window.__stats643Supply('real'));
+       await page.locator('#fc-dev-stats [data-stats-view="'+view+'"]').click();
+       await page.evaluate(()=>window.__stats643Supply('no-games'));
+       assert.equal(await nav.evaluateAll(nodes=>nodes.every(n=>n.disabled)),true);
+       assert.deepEqual(await cardSizes(selector),filled,view+' box dimensions must match with and without data');
+      }
+      await page.evaluate(()=>window.__stats643Supply('real'));
+      await nav.nth(2).click();
+      await page.evaluate(()=>window.__stats643Supply('no-games'));
      }
     }
     else {

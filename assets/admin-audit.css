@@ -15,7 +15,7 @@
 .app-admin-view .audit-filters [data-audit-apply],.audit-panel [data-audit-refresh]{margin:0;white-space:nowrap;min-height:var(--fc-control-height-regular)}
 .audit-toolbar{display:flex;justify-content:flex-end;align-items:center;min-height:var(--fc-control-height-regular)}
 .audit-live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.app-admin-view .audit-panel .audit-table{height:auto;max-height:none;margin:0;overflow-x:auto;overflow-y:hidden;box-sizing:border-box}
+ .app-admin-view .audit-panel .audit-table{height:auto;min-height:602px;max-height:none;margin:0;overflow-x:auto;overflow-y:hidden;box-sizing:border-box}
 .app-admin-view .audit-table table.app-players-table[data-inspection-table]{min-width:660px}
 .app-admin-view .audit-table table.app-players-table[data-inspection-table] :is(th,td){text-align:left;overflow:hidden;text-overflow:clip;white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding-block:2px}
 .app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody tr,.app-admin-view .audit-table table.app-players-table[data-inspection-table] tbody td{height:56px;font-size:13px}
@@ -47,3 +47,6 @@
 .audit-id-dialog [data-audit-full-id]{margin:12px 0;overflow-wrap:anywhere;user-select:text}
 @media(max-width:1050px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.app-admin-view .audit-panel .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}}
+
+/* #983: initial unknown operations never paint artificial rows. */
+[data-admin-audit][aria-busy="true"] .inspection-skeleton{display:none!important}

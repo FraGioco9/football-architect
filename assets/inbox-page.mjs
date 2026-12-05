@@ -40,7 +40,6 @@ export function mountInbox(root,win=window){
  if(mounted.has(root))return mounted.get(root);
  const doc=root.ownerDocument,by=id=>root.querySelector('#'+id),layout=by('inbox-layout'),list=by('inbox-list'),detail=by('inbox-detail'),filter=by('inbox-filter'),refresh=by('inbox-refresh'),read=by('inbox-read'),back=by('inbox-back'),status=by('inbox-status'),login=by('inbox-login');
  const rowsHost=by('inbox-rows'),more=by('inbox-more'),retryMore=by('inbox-retry-more'),moreSkeleton=more.querySelector('.inbox-more-skeleton');
- const listSkeleton=rowsHost.cloneNode(true),detailSkeleton=detail.cloneNode(true);
  const filterControl=by('inbox-filter-control'),filterTrigger=by('inbox-filter-trigger'),filterMenu=by('inbox-filter-menu'),filterLabel=by('inbox-filter-value');
  const dropdownAbort=new win.AbortController();
  const filterBinding=win.fcBindCompetitionMenu(filterTrigger,filterMenu,[...filterMenu.querySelectorAll('[data-menu-value]')],value=>{
@@ -57,7 +56,6 @@ export function mountInbox(root,win=window){
  const lang=()=>doc.documentElement.lang,t=()=>words[lang()]??words.en;
  const url=()=>new URL(win.location.href);
  const el=(tag,cls,value)=>{const n=doc.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
- const skeleton=(node,source)=>node.replaceChildren(...Array.from(source.children,x=>x.cloneNode(true)));
  function paintMore(){
   more.hidden=phase!=='ready'||!nextCursor;
   moreSkeleton.hidden=!moreController;
@@ -65,8 +63,8 @@ export function mountInbox(root,win=window){
   list.setAttribute('aria-busy',String(phase==='loading'||!!moreController));
  }
  function cancelMore(){moreController?.abort();moreController=null;if(frame){win.cancelAnimationFrame(frame);frame=0;}paintMore();}
- function resetList(){cancelMore();rows=[];nextCursor=null;moreError=false;consumed.clear();listScroll=0;list.scrollTop=0;skeleton(rowsHost,listSkeleton);paintMore();}
- function clearPrivate(){session=null;current=null;resetList();read.hidden=true;login.hidden=true;skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');list.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());syncFilter();}
+ function resetList(){cancelMore();rows=[];nextCursor=null;moreError=false;consumed.clear();listScroll=0;list.scrollTop=0;rowsHost.replaceChildren();paintMore();}
+ function clearPrivate(){session=null;current=null;resetList();read.hidden=true;login.hidden=true;detail.replaceChildren();layout.setAttribute('aria-busy','true');list.setAttribute('aria-busy','true');layout.toggleAttribute('data-detail',!!selectedMessage(url()));filter.disabled=refresh.disabled=true;back.hidden=!selectedMessage(url());syncFilter();}
  function start(){cancelMore();controller?.abort();controller=new win.AbortController();return {ticket:++epoch,signal:controller.signal}}
  const live=job=>!disposed&&!suspended&&job.ticket===epoch&&!job.signal.aborted;
  async function request(path,job,body){
@@ -98,8 +96,7 @@ export function mountInbox(root,win=window){
    meta.lastElementChild.dateTime=new Date(current.createdAt*1000).toISOString();
    detail.append(el('h2','',content.subject),meta,el('p','',content.body));
    read.hidden=false;read.disabled=busy;read.textContent=current.readAt===null?w.markRead:w.markUnread;
-  }else if(detailState==='loading')skeleton(detail,detailSkeleton);
-  else detail.append(el('p','inbox-empty',detailState==='missing'?w.missing:w.select));
+  }else if(detailState!=='loading')detail.append(el('p','inbox-empty',detailState==='missing'?w.missing:w.select));
   if(!busy)scheduleMore();
  }
  function rowNode(m,id){
@@ -171,7 +168,7 @@ export function mountInbox(root,win=window){
   }catch(error){if(!live(job))return;if(error?.status===404){current=null;detailState='missing'}else throw error}
  }
  async function load({authenticate=false,mark=true}={}){
-  const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{resetList();skeleton(detail,detailSkeleton);layout.setAttribute('aria-busy','true');filter.disabled=refresh.disabled=true;read.hidden=true}
+  const job=start();busy=true;phase='loading';if(authenticate)clearPrivate();else{resetList();detail.replaceChildren();layout.setAttribute('aria-busy','true');filter.disabled=refresh.disabled=true;read.hidden=true}
   render();
   try{
    if(authenticate||!session){const value=await request('/api/account/session',job);if(!live(job))return;if(!value?.authenticated||typeof value.csrfToken!=='string')throw {status:401};session=value;win.fcInboxNavigation?.accept(value);win.fcClubTrainingNavigation?.accept(value)}
