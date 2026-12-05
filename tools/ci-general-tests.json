@@ -52,6 +52,7 @@
     "backend/tests/ordered-contract-v3-mixed-runtime.test.ts",
     "backend/tests/ordered-contract-v3-mandate-transfer-runtime.test.ts",
     "backend/tests/ordered-contract-v3-free-agent-runtime.test.ts",
-    "backend/tests/ordered-contract-v3-release-runtime.test.ts"
+    "backend/tests/ordered-contract-v3-release-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-club-transfer-runtime.test.ts"
   ]
 }

@@ -326,3 +326,75 @@ export function boundedMixedReleaseReview(){
  INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
  END`];
 }
+
+// Disposable increment: atomic original-term transfer and immediate V2
+// successor. V3 lineage closures, override and general transfer history HOLD.
+export function boundedMixedClubTransferReview(){
+ const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('club transfer review SQL anchor '+a);return s.replace(a,b)};
+ const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+ const transfer=v2+" AND NEW.kind='transfer'";
+ const oldHistory="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const history="o.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const isTransfer="o.kind='transfer' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+ const transferPair=`EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isTransfer})`;
+ const nt=(i:number)=>p('newTerm['+i+']'),rt=(i:number)=>read('newTerm['+i+']');
+ const columns=['player_id','club_key','start_tick','clock_start_order','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc'];
+ const termMatch=(alias:string)=>columns.map((col,i)=>alias+'.'+col+' IS '+rt(i)).join(' AND ');
+ const pairInvalid=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_signed_order=NEW.operation_order)<>1
+ OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_end_event_order=NEW.operation_order)<>1
+ OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_signed_order
+ JOIN player_signed_contracts predecessor ON predecessor.world_generation=o.generation AND predecessor.id=${read('oldContractId')}
+ WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isTransfer} AND ${termMatch('c')}
+ AND c.signing_key=${read('signingKey')} AND c.signed_at_ms=o.recorded_at_ms AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind IS NULL
+ AND predecessor.player_id=c.player_id AND predecessor.club_key<>c.club_key AND predecessor.clock_end_kind='transfer'
+ AND predecessor.clock_end_tick=o.observed_tick AND predecessor.clock_end_order=o.operation_order AND predecessor.clock_end_event_order=o.operation_order
+ AND predecessor.closed_tick IS NULL AND predecessor.close_reason IS NULL)
+ OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=NEW.generation AND x.event_order=NEW.operation_order)
+ OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND (m.clock_start_order=NEW.operation_order OR m.clock_end_event_order=NEW.operation_order))`;
+ const common=boundedMixedReleaseReview().map(s=>{
+  if(['review_v3_receipt_admission','review_mixed_v2_admission','review_mixed_free_agent_admission','review_mixed_release_admission'].some(n=>s.startsWith('CREATE TRIGGER '+n+' ')))s=exact(s,oldHistory,history);
+  if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,"NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release')","NEW.kind IN ('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer')");
+  if(s.startsWith('CREATE TRIGGER review_v3_signature_insert ')){
+   s=exact(s,'OR NEW.clock_start_order<>0','OR (NEW.clock_start_order<>0 AND NEW.clock_start_order IS NOT NEW.clock_signed_order)');
+   s=exact(s,"AND o.kind='renewal'","AND o.kind='renewal' AND NEW.clock_start_order=0");
+   return exact(s,"o.kind='free_agent_sign' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'","o.kind IN ('free_agent_sign','transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'");
+  }
+  if(s.startsWith('CREATE TRIGGER review_v3_signature_update ')){
+   s=exact(s,"o.kind='mutual_release' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'","o.kind IN ('mutual_release','transfer') AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'");
+   return exact(s,"NEW.clock_end_kind='release'","NEW.clock_end_kind=CASE WHEN o.kind='transfer' THEN 'transfer' ELSE 'release' END");
+  }
+  if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_')){
+   const marker='OR (CASE WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o';
+   return exact(s,marker,'OR (CASE WHEN '+transferPair+' THEN ('+pairInvalid+') WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o');
+  }
+  return s;
+ });
+ // Reuse the complete independently reviewed release and signing admission
+ // predicates, changing only operation-specific shape, time and predecessor.
+ const find=(name:string)=>{const a=common.filter(s=>s.startsWith('CREATE TRIGGER '+name+' '));if(a.length!==1)throw Error('transfer missing source '+name);return a[0]};
+ let close=find('review_mixed_release_admission');
+ close=exact(close,'review_mixed_release_admission','review_mixed_transfer_close_admission');
+ close=exact(close,v2+" AND NEW.kind='mutual_release' BEGIN",transfer+' BEGIN');
+ for(const k of ['newTerm','signingKey'])close=exact(close," OR json_type(NEW.result_json,'$."+k+"') IS NOT 'null'","");
+ close=exact(close,`${p('termClosure.kind')} IS NOT 'release'`,`${p('termClosure.kind')} IS NOT 'transfer'`);
+ close=exact(close,`AND c.start_tick<=NEW.observed_tick`,`AND c.club_key IS NOT ${nt(1)} AND c.start_tick<=NEW.observed_tick`);
+ close=exact(close,'AND w.day BETWEEN 1 AND 55','AND (w.day BETWEEN 1 AND 12 OR w.day BETWEEN 32 AND 34)');
+ let sign=find('review_mixed_free_agent_admission');
+ sign=exact(sign,'review_mixed_free_agent_admission','review_mixed_transfer_sign_admission');
+ sign=exact(sign,v2+" AND NEW.kind='free_agent_sign' BEGIN",transfer+' BEGIN');
+ for(const k of ['oldContractId','termClosure'])sign=exact(sign," OR json_type(NEW.result_json,'$."+k+"') IS NOT 'null'","");
+ sign=exact(sign,`${nt(2)} IS NOT NEW.observed_tick+1 OR ${nt(3)} IS NOT 0`,`${nt(2)} IS NOT NEW.observed_tick OR ${nt(3)} IS NOT NEW.operation_order`);
+ const from=sign.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
+ const to=sign.indexOf(' OR EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND (o.operation_key=',from);
+ if(from<0||to<=from)throw Error('transfer predecessor scope');
+ sign=sign.slice(0,from)+sign.slice(to);
+ const writer=`CREATE TRIGGER review_mixed_transfer_writer AFTER INSERT ON player_contract_clock_operations WHEN ${transfer} BEGIN
+ UPDATE player_signed_contracts SET clock_end_tick=NEW.observed_tick,clock_end_order=NEW.operation_order,clock_end_event_order=NEW.operation_order,clock_end_kind='transfer' WHERE id=${p('oldContractId')} AND world_generation=NEW.generation AND player_id=${p('playerId')};
+ INSERT INTO player_signed_contracts(${columns.join(',')},world_generation,signed_at_ms,signing_key,clock_signed_order)
+ VALUES(${columns.map((_,i)=>nt(i)).join(',')},NEW.generation,NEW.recorded_at_ms,${p('signingKey')},NEW.operation_order);
+ INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+ INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+ END`;
+ return [...common,close,sign,writer];
+}

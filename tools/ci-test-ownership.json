@@ -22,6 +22,7 @@
     "backend/tests/ordered-contract-v3-mandate-transfer-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-v3-free-agent-runtime.test.ts": "backend-runtime",
     "backend/tests/ordered-contract-v3-release-runtime.test.ts": "backend-runtime",
+    "backend/tests/ordered-contract-v3-club-transfer-runtime.test.ts": "backend-runtime",
     "backend/tests/fixtures/v3-writer-review.ts": "support",
     "backend/tests/fixtures/v3-writer-runtime-review.ts": "support",
     "backend/tests/fixtures/ordinary-writer-runtime-review.ts": "support",
