@@ -12,10 +12,11 @@ CAL-IMP-03–05 remain deferred.
 
 `assets/world-calendar-model.js` is a pure, dependency-free library, following
 the repository's browser-global/CommonJS model pattern. It exposes
-`faWorldCalendarModel` in a browser and `module.exports` in Node. It is not
+`fcWorldCalendarModel` in a browser and `module.exports` in Node. It is not
 loaded by any HTML or publication-allowlisted in CAL-IMP-01. CAL-IMP-02 loads it
 only on `/calendar`, together with the presentation runtime; both assets are
-explicitly required and allowlisted. No live data source is added.
+explicitly required and allowlisted. No live data source is added. Earlier
+releases used the browser global `faWorldCalendarModel`.
 
 The library constructs season-day and round/stage markers, **not individual
 club fixtures**. It does not read a clock, network, storage, database, DOM,

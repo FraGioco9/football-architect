@@ -11,7 +11,7 @@
 Explicitly excluded: Competition Spotlight, Top Players, league/club-specific tables, role actions, Following, economic widgets, world news or fabricated gameplay. The world view is general and uncluttered. World News can be a future module based on authoritative events.
 
 ## Existing contracts
-Shared faWorldState only; no independent `/api/world` read. At most two previous and two current/future official days via public `GET /api/matches?season=N&day=D`; verify published receipts, IDs, scores, world generation/revision/phase. The bounded match preview is *not* a complete global results query. Preserve honest empty/partial/unpublished/stale/error, retry, BFCache, keyboard, EN/DE/ES/FR/IT, light/dark and iPhone Safari compatibility. Clear stale world counters on unavailable state.
+Use the shared `window.fcWorldState` as the sole source for Dashboard world reads. The original implementation record called this global `faWorldState`. At most two previous and two current/future official days via public `GET /api/matches?season=N&day=D`; verify published receipts, IDs, scores, world generation/revision/phase. The bounded match preview is *not* a complete global results query. Preserve honest empty/partial/unpublished/stale/error, retry, BFCache, keyboard, EN/DE/ES/FR/IT, light/dark and iPhone Safari compatibility. Clear stale world counters on unavailable state.
 
 Source `templates/dashboard-overview.html` → generated `dashboard/index.html`; controller `assets/dashboard-overview.mjs`; styles `assets/dashboard-overview.css`; tests `tests/app-home.test.mjs`. Final targeted/generated CI and manual device checks remain required.
 
