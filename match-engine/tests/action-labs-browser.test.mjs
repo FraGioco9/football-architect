@@ -146,7 +146,7 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   }
   await send('Emulation.setDeviceMetricsOverride',{width:1440,height:900,deviceScaleFactor:1,mobile:false});
   const activePage=await evalJs("(()=>{const el=id=>document.getElementById(id),menu=el('preset-options');return {groups:[...menu.querySelectorAll('.me-scenario-group-label')].map(x=>x.textContent),choices:menu.querySelectorAll('[role=option]').length,selected:el('preset-value').textContent,visibleComboboxes:[...document.querySelectorAll('.me-toolbar [role=combobox]')].filter(x=>x.getClientRects().length>0).length,attributesHidden:el('me-inline-rating-control').hidden,diagnosticsClosed:!el('me-observation-details').open,legacyAbsent:!menu.querySelector('[data-value=drop]'),nestedMenus:el('me-observation-details').querySelectorAll('details,select,[role=combobox]').length,legacyTextHidden:el('me-inline-observation').hidden};})()");
-  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:45,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
+  assert.deepEqual(activePage,{groups:['Movement','Carry phases','Passing','Shooting','Goalkeeping','Dribbling & defending','Collective situations'],choices:48,selected:'Carry · Moderate',visibleComboboxes:3,attributesHidden:true,diagnosticsClosed:true,legacyAbsent:true,nestedMenus:0,legacyTextHidden:true});
   const movementUI=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    select('movement:running-sprint');el('step').click();
@@ -164,18 +164,27 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
    const sample=()=>({tick:el('tick').textContent,values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),summary:el('me-inline-summary').textContent});
    const result=[];
-   for(const id of ['brake']){
-    select('action:carry-solo:'+id);el('step').click();const first=sample();el('reset').click();el('step').click();
-    result.push({id,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
+   for(const id of ['brake','turn','turn-moderate','turn-sprint','brake']){
+    select('action:carry-solo:'+id);
+    const initial=sample(),selected=el('preset-value').textContent;
+    const nodes=[...el('me-active-metrics').children];
+    el('step').click();const first=sample();
+    const reused=nodes.every((node,i)=>el('me-active-metrics').children[i]===node);
+    el('reset').click();const reset=sample();el('step').click();
+    result.push({id,selected,initial,reset,reused,label:el('preset-value').textContent,first,replay:sample(),metrics:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),attributesHidden:el('me-inline-rating-control').hidden});
    }
    select('action:carry-solo:moderate');return result;})()`);
-  assert.equal(carryMovementUI.length,1);
-  assert.equal(await evalJs("!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
+  assert.equal(carryMovementUI.length,5);
+  assert.equal(await evalJs("!!document.querySelector('#preset-options [data-value=\"action:carry-solo:turn\"]')&&!document.querySelector('#preset-options [data-value=\"action:carry-solo:change-pace\"]')"),true);
   for(const sample of carryMovementUI){
+    assert.equal(sample.selected,sample.label);
+    assert.match(sample.initial.tick,/Tick 0\b/);
+    assert.deepEqual(sample.initial,sample.reset);
+    assert.equal(sample.reused,true);
    assert.deepEqual(sample.first,sample.replay);assert.match(sample.first.tick,/Tick 1\b/);
    assert.equal(sample.attributesHidden,true);
-   assert.deepEqual(sample.metrics,['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']);
-   assert.equal(sample.label,'Carry · Brake');
+   assert.deepEqual(sample.metrics,sample.id==='brake'?['Player speed','Ball speed','Ball gap / peak','Peak braking','Longest joint rest','Effective touches']:['Player speed','Ball speed','Ball gap / peak','Body / ball error','Entry / minimum speed','Old-line player drift','Old-line ball drift','First redirection']);
+   assert.equal(sample.label,{'brake':'Carry · Brake','turn':'Carry · Turn · Control','turn-moderate':'Carry · Turn · Moderate','turn-sprint':'Carry · Turn · Sprint'}[sample.id]);
   }
   const visibleBrake=await evalJs(`(()=>{const el=id=>document.getElementById(id);
    const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
@@ -193,6 +202,14 @@ test('small-sided 1v1–3v3 menu and archived 17 Action LABs retain real DEV Chr
   assert.ok(arrestRows[0].tick>180&&arrestRows[0].tick<300,'real sole START must improve on the previous 5.00s absolute time');
   assert.ok(!visibleBrake.actions.some(e=>e.kind==='carry'&&e.tick>180));
   process.stdout.write('ME_893_VISIBLE_BRAKE '+JSON.stringify(visibleBrake)+'\n');
+  const visibleTurn=await evalJs(`(()=>{const el=id=>document.getElementById(id);
+   const select=value=>{el('preset-trigger').click();[...el('preset-options').querySelectorAll('[data-value]')].find(o=>o.dataset.value===value).click();};
+   select('action:carry-solo:turn');const states=new Set();for(let i=0;i<420;i++){el('step').click();states.add(el('me-inline-summary').textContent);}
+   const result={tick:el('tick').textContent,states:[...states],values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent)};
+   select('action:carry-solo:moderate');return result;})()`);
+  assert.match(visibleTurn.tick,/Tick 420\b/);assert.ok(visibleTurn.states.includes('Turn · Repositioning'));
+  assert.ok(visibleTurn.states.includes('Turn · Redirection observed'));
+  process.stdout.write('ME_893_VISIBLE_TURN '+JSON.stringify(visibleTurn)+'\n');
   const toggled=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-inline-side-trigger').click();el('me-inline-side-options').querySelector('[data-value=away]').click();el('speed-trigger').click();el('speed-opt-2').click();return {side:el('me-inline-side').value,speed:el('speed').value,sideLabel:el('me-inline-side-value').textContent,speedLabel:el('speed-value').textContent,tick:el('tick').textContent};})()");
   assert.deepEqual(toggled,{side:'away',speed:'2',sideLabel:'AWAY',speedLabel:'2×',tick:'Tick 0 · 0.00 s'});
   const flat=await evalJs("(()=>{const el=id=>document.getElementById(id);el('me-observation-details').open=true;for(let i=0;i<60;i++)el('step').click();return {open:el('me-observation-details').open,labels:[...el('me-active-metrics').querySelectorAll('dt')].map(x=>x.textContent),values:[...el('me-active-metrics').querySelectorAll('dd')].map(x=>x.textContent),nested:el('me-observation-details').querySelectorAll('details').length};})()");

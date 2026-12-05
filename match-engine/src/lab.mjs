@@ -12,7 +12,7 @@ import {runSpinDecayDiagnostics} from '/__fc_match_engine__/spin-decay-qa.mjs';
 import {reviewSpinRetentionEvidence} from '/__fc_match_engine__/spin-retention-evidence.mjs';
 import {reviewLiftInputContributions} from '/__fc_match_engine__/lift-input-qa.mjs';
 import {runContactImpactDiagnostics} from '/__fc_match_engine__/contact-impact-qa.mjs';
-import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished,CARRY_MOVEMENT_LABS,carryMovementLabIntent} from '/__fc_match_engine__/action-labs.mjs';
+import {mountControlledActionLabs,createControlledActionLab,projectActiveLabDecisions,projectPerformedLabActions,resolveInlineActionLabOptions,carryRunwayFinished,CARRY_MOVEMENT_LABS,carryMovementLabIntent,isCarryTurnLab} from '/__fc_match_engine__/action-labs.mjs';
 import {mountControlledMovementLabs,createControlledMovementLab} from '/__fc_match_engine__/movement-labs.mjs';
 import {SMALL_SIDED_VARIANT_COUNT} from '/__fc_match_engine__/small-sided-lab-scenarios.mjs';
 import {LAB_SHOT_PROFILES,LAB_SHOT_LABELS} from '/__fc_match_engine__/lab-shot-calibration.mjs';
@@ -716,7 +716,9 @@ function render() {
      sole?.stage==='brake'&&sole.verticalWitnessTick!==null?'Brake · Sole contact':
      sole?.jointStopWitnessTick!=null?'Brake · Releasing sole':
      sole?.dispatched?'Brake · Preparing sole':null;
-    const summary=brakeSummary??(activeScene.carryMovementLab?(o?(o.requested.stop?'Stop requested':o.requested.phase[0].toUpperCase()+o.requested.phase.slice(1))+' · '+(o.accepted?'Carry intent':'Reacquiring'):'Waiting for movement'):f.ballFree?(f.readout.stopped?'Stopped':f.readout.intensity):['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
+    const turn=isCarryTurnLab(activeScene.carryMovementLab)?f.carryTurnEpisode:null;
+    const turnSummary=isCarryTurnLab(activeScene.carryMovementLab)?(turn?(turn.firstRedirectTick!==null?'Turn · Redirection observed':turn.firstTouchTick!==null?'Turn · Touch observed':'Turn · Repositioning'):'Turn · Approach'):null;
+    const summary=brakeSummary??turnSummary??(activeScene.carryMovementLab?(o?(o.requested.stop?'Stop requested':o.requested.phase[0].toUpperCase()+o.requested.phase.slice(1))+' · '+(o.accepted?'Carry intent':'Reacquiring'):'Waiting for movement'):f.ballFree?(f.readout.stopped?'Stopped':f.readout.intensity):['keeper-high-cross','keeper-high-intercept'].includes(activeScene.id)?(f.highClaimAudit?.punchTick!=null?'Punch observed':f.highClaimAudit?.confirmedTick!==null&&f.highClaimAudit?.confirmedTick!==undefined?'Catch confirmed':f.highClaimAudit?.contactTick!=null?(f.keeperDive?.catchState?.active?'Securing ball':'Hand contact'):f.highClaimAudit?'High claim attempt':f.headerCrossAudit?'Cross in flight':'Waiting for cross'):activeScene.id==='volley-solo'?(f.volleyAudit?'Volley observed':f.headerCrossAudit?'Waiting for volley':'Waiting for cross'):['lofted-pass','lofted-short','lofted-switch'].includes(activeScene.id)?(f.loftedPassAudit?.receiverContact?'Receiver contact':f.loftedPassAudit?'Lofted pass in flight':'Waiting for lofted pass'):activeScene.id==='aerial-duel'?(f.aerialDuelAudit?(f.aerialDuelAudit.kind==='exclusive-header'?(f.aerialDuelAudit.team==='home'?'HOME':'AWAY')+' · Header':f.aerialDuelAudit.kind==='ambiguous-contact'?'Simultaneous contact':'Contested contact'):'Waiting for aerial duel'):f.aerialControlAudit?(f.aerialControlAudit.surface==='chest'?'Chest control':'Aerial foot control'):activeScene.id==='chest-control'?(f.headerCrossAudit?'Waiting for chest control':'Waiting for cross'):activeScene.id==='aerial-foot-control'?'Waiting for aerial foot control':f.headerAudit?'Header · '+f.headerAudit.action:activeScene.id==='header-pair'?(f.headerCrossAudit?'Waiting for header':'Waiting for cross'):f.blockAudit?(f.blockAudit.blocked?'Shot blocked':f.blockAudit.contactTick!==null?'Defender contact':f.blockAudit.phase==='flight'?'Shot in flight':'Waiting for shot'):f.interceptionAudit?({ready:'Waiting for pass',flight:'Pass in flight',intercepted:'Interception contact',collected:'Ball recovered',received:'Pass reached receiver'})[f.interceptionAudit.phase]:keeper?
       (keeper.crossing?(keeper.crossing.kind==='goal'?'Goal observed':'Ball out'):
        f.keeperDive?.catchState?.active&&f.keeperDive.catchState.confirmedTick!==null?'Ball held':
        f.keeperDive?.catchState?.active?'Securing ball':
@@ -772,7 +774,14 @@ function renderActiveMetrics(f){
   entries=[['Player speed',speed(o?.playerSpeedMps??(actor?Math.hypot(actor.vx,actor.vy):null))],
    ['Ball speed',speed(o?.ballSpeedMps??Math.hypot(f.ball.velocity.x,f.ball.velocity.y))],
    ['Ball gap / peak',pair(o?.gapM,m?.peakGapM,' m')]];
-  entries.push(['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
+  if(isCarryTurnLab(activeScene.carryMovementLab)){
+   const t=f.carryTurnEpisode;
+   entries.push(['Body / ball error',pair(t?.facingErrorDeg,t?.ballErrorDeg,'°')],
+    ['Entry / minimum speed',Number.isFinite(t?.entryPlayerSpeedMps)&&Number.isFinite(t?.minPlayerSpeedMps)?fmtKmh(t.entryPlayerSpeedMps)+' / '+fmtKmh(t.minPlayerSpeedMps)+' km/h':'—'],
+     ['Old-line player drift',n(t?.peakOldLinePlayerM,' m')],
+     ['Old-line ball drift',n(t?.peakOldLineBallM,' m')],
+    ['First redirection',n(t?.firstRedirectTick!=null?(t.firstRedirectTick-t.requestTick+1)*FIXED_DT:null,' s')]);
+  }else entries.push(['Peak braking',n(m?.peakDecelerationMps2,' m/s²')],
    ['Longest joint rest',n(m?m.longestJointRestTicks*FIXED_DT:null,' s')],
    ['Effective touches',count(m?.effectiveTouches)]);
  }else if(activeScene.id==='carry-solo'){
@@ -833,6 +842,16 @@ function renderActiveMetrics(f){
   entries=[['Player speed',speed(phase?.playerSpeedMps)],['Ball gap',n(phase?.ballGapM,' m')],
    ['Touches',count(m?.effectiveCarryTouches)],['Distance',n(m?.ballForwardM,' m')],
    ['Peak speed',speed(m?.peakBallSpeedMps)],['Mean touch gap',n(m?.meanEffectiveTouchGapS,' s')]];
+ }
+ // Reconcile the active exercise's readout shape, then reuse the
+ // same nodes on every physical tick. No fixed six-slot assumption.
+ const metrics=byId('me-active-metrics');
+ while(metrics.children.length>entries.length)metrics.lastElementChild.remove();
+ while(metrics.children.length<entries.length){
+  const i=metrics.children.length,slot=document.createElement('div');
+  const label=document.createElement('dt'),value=document.createElement('dd');
+  label.id='me-metric-label-'+i;value.id='me-metric-value-'+i;
+  slot.append(label,value);metrics.append(slot);
  }
  entries.forEach(([label,value],i)=>{
   byId('me-metric-label-'+i).textContent=label;
