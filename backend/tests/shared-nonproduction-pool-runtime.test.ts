@@ -38,3 +38,13 @@ it('both guard names reject invalid or duplicate values and non-Preview pools be
   expect(await res.json()).toEqual({error:{code:'environment_unavailable'}});
  }
 });
+
+it('combined duplicate pool headers cannot bypass the guard on a real login route',async()=>{
+ for(const name of ['X-FA-Expected-Pool','X-FC-Expected-Pool']){
+  const headers=new Headers({'Content-Type':'application/json'});headers.append(name,'dev-preview');headers.append(name,'dev-preview');
+  let reads=0;
+  const poison={...binding,PLAYER_MODE:'preview',get DB(){reads++;throw Error('guard dispatched')}};
+  const res=await worker.fetch(new Request('https://preview.example.invalid/api/account/login',{method:'POST',headers,body:'{}'}),poison);
+  expect(res.status).toBe(503);expect(await res.json()).toEqual({error:{code:'environment_unavailable'}});expect(reads).toBe(0);
+ }
+});

@@ -347,3 +347,19 @@ it('session cookie and digest-bound CSRF bridges preserve legacy login and fail 
  expect(logout.headers.get('set-cookie')).toContain('fc_player_local=;');
  expect((await request('/api/account/session',undefined,{Cookie:legacy})).status).toBe(401);
 });
+
+it('canonical digest sessions recover only their persisted CSRF and reject legacy mutation tokens',async()=>{
+ const signed=await login(),legacy=cookie(signed),token=legacy.split('=')[1],canonical='fc_player_local='+token;
+ const {hashText}=await import('../src/auth.ts'),{digestOpaqueToken}=await import('../src/session-tokens.ts');
+ const old=(await signed.json() as any).csrfToken,next=await hashText('fc-player-csrf-v2:'+token);
+ await db.prepare('UPDATE player_sessions SET csrf_digest=? WHERE token_digest=?').bind(await digestOpaqueToken(next),await digestOpaqueToken(token)).run();
+ for(const Cookie of [legacy,canonical]){
+  const read=await request('/api/account/session',undefined,{Cookie});
+  expect(read.status).toBe(200);expect((await read.json() as any).csrfToken).toBe(next);
+ }
+ expect((await request('/api/account/logout',{}, {Cookie:canonical,'X-CSRF-Token':old})).status).toBe(403);
+ expect((await request('/api/account/logout',{}, {Cookie:canonical,'X-CSRF-Token':next,Origin:'https://evil.invalid'})).status).toBe(403);
+ const logout=await request('/api/account/logout',{}, {Cookie:canonical,'X-CSRF-Token':next});
+ expect(logout.status).toBe(200);expect(logout.headers.get('set-cookie')).toContain('fc_player_local=;');
+ expect((await request('/api/account/session',undefined,{Cookie:legacy})).status).toBe(401);
+});

@@ -403,3 +403,24 @@ test('shared bridge preserves canonical cookie name and rejects ambiguous aliase
   assert.equal(blocked.status,403);assert.equal(calls,0);
  }
 });
+
+test('reader-first bridge never accepts a switched upstream cookie alias or multiple Set-Cookie values',async()=>{
+ const fa='__Host-fa_player=',fc='__Host-fc_player=',flags='; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0';
+ for(const [cookie,values] of [
+  [undefined,[fc+flags]],['fa_player_local='+token,[fc+flags]],['fc_player_local='+token,[fa+flags]],
+  ['fa_player_local='+token,[fa+flags,fc+flags]],['fc_player_local='+token,[fc+flags,fc+flags]]
+ ]){
+  let n=0;const res=await run(req({headers:cookie===undefined?{}:{cookie}}),async()=>++n===1?context():{status:200,headers:{'set-cookie':values},body:Buffer.from('{}')});
+  assert.equal(res.status,503);assert.equal(res.headers['set-cookie'],undefined);
+ }
+});
+test('target rejection after handshake never drops the legacy pool marker or retries the command',async()=>{
+ let n=0;
+ const res=await run(req({path:'/api/account/logout',method:'POST',headers:{origin:'http://app.localhost:2000',cookie:'fa_player_local='+token,'content-type':'application/json','x-csrf-token':'fixture'},body:'{}'}),async(url,options)=>{
+  n++;assert.equal(options.headers['x-fa-expected-pool'],'dev-preview');
+  if(n===1){assert.equal(options.headers.cookie,undefined);return context()}
+  assert.equal(url.pathname,'/api/account/logout');
+  return {status:503,headers:{},body:Buffer.from('{"error":{"code":"environment_unavailable"}}')};
+ });
+ assert.equal(res.status,503);assert.equal(n,2);assert.equal(res.headers['set-cookie'],undefined);
+});
