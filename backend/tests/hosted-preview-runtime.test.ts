@@ -30,6 +30,27 @@ it('routes canonical pages to shared physical HTML without forwarding credential
   expect(r.headers.get('set-cookie')).toBeNull();expect(r.headers.get('cache-control')).toContain('no-store');expect(r.headers.get('referrer-policy')).toBe('no-referrer');
  }
 });
+it('emits only configured canonical build provenance on static and fallback responses',async()=>{
+ const sha='a'.repeat(40);
+ for(const configured of [sha,undefined,'bad-sha']){
+  const env:PreviewEnv={...config,PREVIEW_SOURCE_SHA:configured,ASSETS:{fetch:async input=>{
+   const request=new Request(input);seen.push(request);
+   const path=new URL(request.url).pathname;
+   return new Response('fixture',{status:path==='/missing/index.html'?404:200,headers:{
+    'Content-Type':'text/html','X-FC-Source-SHA':'b'.repeat(40),'X-FA-Source-SHA':'c'.repeat(40)
+   }});
+  }}};
+  for(const [path,status] of [['/account/login',200],['/missing',404]] as const)for(const method of ['GET','HEAD']){
+   const response=await call(path,{method,headers:{'X-FC-Source-SHA':'d'.repeat(40),'X-FA-Source-SHA':'e'.repeat(40)}},env);
+   expect(response.status).toBe(status);
+   expect(response.headers.get('X-FC-Source-SHA')).toBe(configured===sha?sha:null);
+   expect(response.headers.get('X-FA-Source-SHA')).toBeNull();
+   expect(seen.at(-1)?.headers.get('X-FC-Source-SHA')).toBeNull();
+   expect(seen.at(-1)?.headers.get('X-FA-Source-SHA')).toBeNull();
+   if(method==='HEAD')expect(await response.text()).toBe('');
+  }
+ }
+});
 it('canonical redirects preserve approved season/query state and remove legacy view/matchday aliases',async()=>{
  for(const [path,target] of [['/account/login/','/account/login'],['/account/register/index.html?lang=it','/account/register?lang=it'],['/competitions/it-1?view=history&season=2&matchday=7','/competitions/it-1/history?season=2'],['/clubs/it/3?view=history&season=2&matchday=7','/clubs/it/3/history'],['/competitions/int-1','/competitions/int-1/standings'],['/competitions/it-1/fixtures/?season=2','/competitions/it-1/fixtures?season=2'],['/players/44/','/players/44'],['/players/44/index.html','/players/44']]){
   const r=await call(path);expect(r.status).toBe(308);expect(r.headers.get('location')).toBe(target);
