@@ -367,3 +367,24 @@ test('D13 private Training bridge preserves CSRF, exact path and 256 KiB request
   assert.ok([0,403,404].includes(result.status));assert.equal(calls,0);
  }
 });
+
+
+test('#1007 shared proxy preserves valid denomination headers only on detail reads',async()=>{
+ for(const [headers,canonical,legacy] of [
+  [{},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2'},true,false],
+  [{'x-fa-cc-denomination':'cc-denomination-v2'},false,true],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'cc-denomination-v2'},true,true],
+  [{'x-fc-cc-denomination':'bad','x-fa-cc-denomination':'cc-denomination-v2'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2','x-fa-cc-denomination':'bad'},false,false],
+  [{'x-fc-cc-denomination':'cc-denomination-v2, cc-denomination-v2'},false,false],
+ ]){
+  for(const path of ['/api/players/42','/api/players/42/stats']){
+   let n=0;
+   const res=await run(req({path}),async()=>++n===1?context():{status:200,headers,body:Buffer.from('{}')});
+   assert.equal(res.status,200,path);
+   assert.equal(res.headers['X-FC-CC-Denomination'],canonical&&path.endsWith('/42')?'cc-denomination-v2':undefined);
+   assert.equal(res.headers['X-FA-CC-Denomination'],legacy&&path.endsWith('/42')?'cc-denomination-v2':undefined);
+  }
+ }
+});
