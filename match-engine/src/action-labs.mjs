@@ -69,7 +69,9 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    const keepers=engine.nativeKeeperSnapshots();
    const evidence=engine.nativeMatchRefereeSnapshot();
    let timeline=ledger.observe({physics,refereeEvidence:evidence});
-   if(engine.nativePlayedTicksSnapshot()!==playedTicks)throw new Error('Native physical and session clocks disagree');
+   if(engine.nativePlayedTicksSnapshot()!==playedTicks||playedTicks>physics.tick||
+      latest&&(physics.tick!==latest.tick+1||playedTicks<latest.playedTicks||playedTicks-latest.playedTicks>1))
+    throw new Error('Native physical and session clocks disagree');
    if(restartTake){
     if(restartTake.periodRestart==='second-half'){
      timeline=ledger.recordNativeHalfTake({physicsTick:physics.tick,playedTicks,take:restartTake,foot,solver:engine.footContactSolverSnapshot()});
@@ -77,6 +79,8 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     }else timeline=ledger.recordSetPiece({physicsTick:physics.tick,take:restartTake});
     phase=secondHalfStarted?'second-half':'first-half';
    }
+   if((phase==='dead-ball-placed-awaiting-native-take')!==(timeline.nativeRestartAwaitingTake||timeline.nativeHalfAwaitingTake))
+    throw new Error('Native session and ledger disagree on pending physical take');
    if(playedTicks===2*researchHalfTicks&&secondHalfStarted){
     timeline=ledger.recordNativeFullTime({physicsTick:physics.tick,playedTicks});phase='full-time';
    }else if(timeline.outstandingDeadBall)phase='dead-ball-awaiting-native-restart';
@@ -92,7 +96,8 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     movementFundamentals:mover.nativeFundamentalsSnapshot(),
     permittedAerialSurfaces:engine.nativeAerialSurfacesSnapshot(),
     clock:Object.freeze({...basicMatchClockB06(playedTicks),phase,
-     originalPhysicsSourceTick:physics.tick,abbreviatedResearchRun:researchHalfTicks!==B06_HALF_TICKS,
+     originalPhysicsSourceTick:physics.tick,pausedPhysicsTicks:physics.tick-playedTicks,
+     abbreviatedResearchRun:researchHalfTicks!==B06_HALF_TICKS,
      halfTimeRestartVerified:secondHalfStarted,completedMatchVerified:false}),
     referee:evidence,timeline,provisionalScore:timeline.provisionalScore,
     pendingRestart:phase==='full-time'?null:phase==='dead-ball-placed-awaiting-native-take'&&placement?.periodRestart==='second-half'?null:

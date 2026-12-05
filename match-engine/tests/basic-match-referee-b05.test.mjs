@@ -191,7 +191,7 @@ test('ME-01-QA U-02d6: referee distinguishes exclusive, ongoing and competing ph
   assert.equal(resolveNativeRefereeTouch({...base,aerialEvidence:[{...head,contactStarted:false}]}),undefined);
   assert.equal(resolveNativeRefereeTouch({...base,keeperDive:glove}).nativeGloveContact,true);
   assert.equal(resolveNativeRefereeTouch({...base,keeperDive:{...glove,contactStarted:false}}),undefined);
-  for(const patch of [{foot,bodyStarts:[id],bodyActive:[id]},{foot,aerialEvidence:[head]},{foot,keeperDive:glove},{aerialEvidence:[head,chest]},{aerialEvidence:[head],bodyActive:[id]},{aerialEvidence:[head],aerialConflict:true},{keeperDive:glove,bodyActive:[keeperId]},{keeperContactConflict:true}])assert.equal(resolveNativeRefereeTouch({...base,...patch}),null);
+  for(const patch of [{foot,bodyStarts:[other],bodyActive:[other]},{foot,aerialEvidence:[{...head,actorId:other,team:other.split('-')[0]}]},{foot,keeperDive:glove},{aerialEvidence:[head,chest]},{aerialEvidence:[head],bodyActive:[id]},{aerialEvidence:[head],aerialConflict:true},{keeperDive:glove,bodyActive:[keeperId]},{keeperContactConflict:true}])assert.equal(resolveNativeRefereeTouch({...base,...patch}),null);
   assert.equal(nativeRefereeKeeperEvidence([glove,{keeperId:other,contact:true,contactStarted:false}]).keeperContactConflict,true);
  }
 });
@@ -216,5 +216,66 @@ test('ME-01-QA U-02d7: authorized keeper release has common provenance and is no
   const passive={keeperId,boundedRelease:{tick,actualPhysicsImpulseApplied:false},catchState:{active:false,released:true}};
   assert.equal(nativeRefereeKeeperEvidence([passive]).keeperDive,passive);
   assert.equal(resolveNativeRefereeTouch({tick,foot,keeperDive:passive}),undefined);
+ }
+});
+
+
+test('ME02-A1 P5: mirrored same-actor native surfaces attribute touch without exclusive action evidence',()=>{
+ for(const team of ['home','away']){
+  const id=team+'-9',other=(team==='home'?'away':'home')+'-6',mate=team+'-6',tick=876;
+  const empty={started:[],active:[]},foot={started:[id],active:[id]};
+  const base={tick,foot:empty};
+  const chest={tick,actorId:id,team,version:'me-628-native-aerial-control-v1',surface:'chest',
+   contact:true,contactStarted:true,actualNativeSolverContact:true,sameOriginalRapierWorld:true};
+  const head={...chest,version:'me-628-native-aerial-head-v1',surface:'head'};
+  const positive=[
+   [{foot:{started:[],active:[id]},bodyStarts:[id],bodyActive:[id]},['lower-leg','shoe'],['lower-leg']],
+   [{foot,bodyActive:[id]},['lower-leg','shoe'],['shoe']],
+   [{foot,bodyStarts:[id],bodyActive:[id]},['lower-leg','shoe'],['lower-leg','shoe']],
+   [{aerialEvidence:[chest],bodyActive:[id],aerialConflict:true},['aerial-chest','lower-leg'],['aerial-chest']],
+   [{foot,aerialEvidence:[head]},['head','shoe'],['head','shoe']],
+   [{aerialEvidence:[head,chest]},['aerial-chest','head'],['aerial-chest','head']]
+  ];
+  for(const [patch,surfaces,starts] of positive){
+   const touch=resolveNativeRefereeTouch({...base,...patch});
+   assert.deepEqual(touch,{tick,playerId:id,team,nativeSameActorMultiSurfaceContact:true,
+    nativeContactSurfaces:surfaces,nativeContactStarts:starts});
+   assert.ok(Object.isFrozen(touch)&&Object.isFrozen(touch.nativeContactSurfaces)&&Object.isFrozen(touch.nativeContactStarts));
+   for(const flag of ['nativeExclusiveShoeStart','nativeHeadContact','nativeAerialControlContact','nativeKeeperDistribution'])
+    assert.equal(touch[flag],undefined);
+  }
+  assert.equal(resolveNativeRefereeTouch({...base,bodyActive:[id],aerialConflict:true,
+   aerialEvidence:[{...chest,contactStarted:false}]}),undefined,'ongoing overlap must not invent a fresh touch');
+  for(const patch of [
+   {aerialEvidence:[chest,{...chest,actorId:other,team:other.split('-')[0],surface:'foot'}]},
+   {aerialEvidence:[chest,{...chest,actorId:mate,surface:'foot'}]},
+   {foot,bodyActive:[other]}, {foot,bodyActive:[mate]},
+   {bodyActive:[id],aerialConflict:true,aerialEvidence:[{...chest,tick:tick-1}]},
+   {bodyActive:[id],aerialConflict:true,aerialEvidence:[{...chest,team:other.split('-')[0]}]},
+   {bodyActive:[id],aerialConflict:true,aerialEvidence:[{...chest,actualNativeSolverContact:false}]},
+   {bodyActive:[id],aerialConflict:true,aerialEvidence:[{...chest,sameOriginalRapierWorld:false}]},
+   {bodyActive:[id],aerialConflict:true,aerialEvidence:[{...chest,surface:'unknown'}]},
+   {aerialEvidence:[head,head]},
+   {foot,aerialEvidence:[head],aerialConflict:true},
+   {foot,bodyActive:[id],bodyStarts:[other]},
+   {foot:{started:[id],active:[id],nativePairedFeet:{[id]:{actorId:id,independentColliders:2,exclusivePhysicalStart:false,started:['left','right'],active:['left','right']}}},bodyActive:[id]},
+   {foot:{started:['unknown'],active:['unknown']},bodyActive:['unknown']},
+   {bodyActive:[id],aerialEvidence:[chest],keeperContactConflict:true}
+  ])assert.equal(resolveNativeRefereeTouch({...base,...patch}),null);
+ }
+});
+
+test('ME02-A1 P5: same-keeper contact is not a keeper release or an exclusive glove action',()=>{
+ for(const team of ['home','away']){
+  const keeperId=team+'-1',tick=20,foot={started:[],active:[]};
+  const glove={keeperId,tick,version:'me-628-native-keeper-dive-v1',source:'native-rapier-solver-manifold',
+   contact:true,contactStarted:true};
+  const base={tick,foot,bodyActive:[keeperId],keeperDive:glove};
+  assert.deepEqual(resolveNativeRefereeTouch(base),{tick,playerId:keeperId,team,nativeSameActorMultiSurfaceContact:true,
+   nativeContactSurfaces:['glove','lower-leg'],nativeContactStarts:['glove']});
+  assert.equal(resolveNativeRefereeTouch({...base,keeperDive:{...glove,contactStarted:false}}),undefined);
+  assert.equal(resolveNativeRefereeTouch({...base,keeperDive:{...glove,source:'unknown'}}),null);
+  assert.equal(resolveNativeRefereeTouch({...base,keeperRelease:{keeperId,tick,team}}),null);
+  assert.equal(resolveNativeRefereeTouch({...base,keeperDive:{...glove,distribution:{tick}}}),null);
  }
 });
