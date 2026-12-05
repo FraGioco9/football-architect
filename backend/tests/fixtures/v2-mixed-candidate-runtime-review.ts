@@ -20,6 +20,7 @@ import {installDurableCheckpointReview,readDurableCheckpointPlayer,recoverDurabl
 import {createReviewTrustRegistry} from './ordered-checkpoint-trust-registry.ts';
 import {createReviewReconciler} from './ordered-checkpoint-reconciliation.ts';
 import {prepareOrderedMixedAdmission,type MixedAdmissionIdentity} from '../../src/ordered-mixed-admission.ts';
+import {prepareOrderedRenewalReceipt} from '../../src/ordered-renewal-receipt.ts';
 import {buildOrderedPlayerIndex,type PlayerIndexProof} from '../../src/ordered-checkpoint-player-index.ts';
 import type {Checkpoint} from '../../src/ordered-checkpoint-protocol.ts';
 
@@ -118,6 +119,40 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   }
   console.log('PC_F1_CHECKPOINT_ADMISSION '+JSON.stringify({kind:indexed.kind,version:i.version,watermark:s.watermark,previous:prior.checkpoint.scope.watermark,playerId:i.playerId,fullReads,indexedReads,guards:indexed.guards.length}));
  };
+ // Real V3 replay receipts, not invented structural operation keys.
+ const indexedV3History:unknown[]=[];
+ const compareIndexedV3Replays=async(session:NonNullable<typeof checkpoints>,s:typeof scope)=>{
+  const prior=session.current();if(!prior)throw Error('missing V3 replay checkpoint');
+  for(const request of indexedV3History){
+   const encoded=await prepareOrderedRenewalReceipt(db,request),r=encoded.receipt,q=r.request;
+   if(r.operationOrder>s.watermark)throw Error('uncommitted V3 replay fixture');
+   const identity:MixedAdmissionIdentity={generation:q.generation,playerId:q.playerId,operationKey:q.operationKey,requestHash:encoded.requestHash,version:'v3',kind:q.kind};
+   const proof=JSON.parse(JSON.stringify(session.playerProof(q.playerId))) as PlayerIndexProof;
+   const fullProfile=profileReviewDatabase(db),full=await prepareOrderedMixedAdmission(fullProfile.db,baseline.manifest,s,identity);
+   const fullReads=fullProfile.snapshot().readCalls,start=checkpointProfile.snapshot().readCalls;
+   const indexed=await session.admit(s,identity,proof),indexedReads=checkpointProfile.snapshot().readCalls-start;
+   const actualCandidate=await v3(db,baseline.manifest,s,request);
+   if(full.kind!=='replay'||full.version!=='v3'||indexed.kind!=='replay'||indexed.version!=='v3'||actualCandidate.kind!=='replay')throw Error('V3 replay required');
+   expect(indexed.receipt).toEqual(r);expect(full.receipt).toEqual(r);expect(actualCandidate.result).toEqual(r);
+   expect(indexed.guards.length).toBe(full.guards.length);expect(actualCandidate.statements.length).toBe(full.guards.length);
+   if(prior.checkpoint.scope.watermark>0)expect(indexedReads).toBeLessThan(fullReads);else expect(indexedReads).toBe(fullReads);
+   const before=await facts();await db.batch(actualCandidate.statements);await fullProfile.db.batch(full.guards);await checkpointProfile.db.batch(indexed.guards);
+   expect(await facts()).toEqual(before);
+   await reject(()=>session.admit(s,{...identity,requestHash:'f'.repeat(64)},proof));
+   await reject(()=>session.admit(s,{...identity,kind:q.kind==='renewal'?'renewal_cancel':'renewal'},proof));
+   await reject(()=>session.admit(s,identity,{...proof,evidence:{...proof.evidence,careerStatus:'retired'}}));
+   // A historical signature cannot be silently rewritten after a valid later
+   // mandate, retraction, replacement or release. Corrupt within the batch
+   // and require all historical receipt/fact guards to roll back the mutation.
+   if(prior.checkpoint.scope.watermark>0){
+    checkpointFaultTriggers=(await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results;
+    expect(checkpointFaultTriggers.length).toBeGreaterThan(0);
+    checkpointFault=true;try{await reject(()=>checkpointProfile.db.batch(indexed.guards));}finally{checkpointFault=false;}
+    expect(await facts()).toEqual(before);
+   }
+   console.log('PC_F1_CHECKPOINT_V3_REPLAY '+JSON.stringify({kind:q.kind,order:r.operationOrder,watermark:s.watermark,previous:prior.checkpoint.scope.watermark,fullReads,indexedReads,guards:indexed.guards.length}));
+  }
+ };
  const checkpointAt=async(s:typeof scope)=>{
   const session=checkpoints;
   if(!session)throw Error('checkpoint fixture disabled');
@@ -126,6 +161,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    await compareIndexedAdmission(session,s,{generation:gen,playerId:2,operationKey:'indexed-fresh-v3-'+s.watermark,requestHash:h,version:'v3',kind:'renewal'});
    const request=acquire(1,'canonical-before-v3'),requestHash=await canonicalHash(['contract-structural-request-v2',request]);
    await compareIndexedAdmission(session,s,{generation:gen,playerId:1,operationKey:request.operationKey,requestHash,version:'v2',kind:'mandate_acquire'});
+   await compareIndexedV3Replays(session,s);
   }
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
   const initialReads=checkpointProfile.snapshot().readCalls,preview=await session.prepare(s),incrementalReads=checkpointProfile.snapshot().readCalls-initialReads;
@@ -284,6 +320,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   }
   if(admissionProbe){
    await compareIndexedAdmission(session,s,{generation:gen,playerId:1,operationKey:'indexed-exact-'+s.watermark,requestHash:h,version:'v2',kind:'mutual_release'});
+   await compareIndexedV3Replays(session,s);
    if(s.watermark>0)await reject(()=>session.admit({...s,watermark:s.watermark-1},{generation:gen,playerId:1,operationKey:'indexed-stale',requestHash:h,version:'v2',kind:'mutual_release'},session.playerProof(1)));
   }
   await reject(()=>session.accept(preview));expect(session.current()).toEqual(accepted);
@@ -302,6 +339,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const renewal={schema:'contract-renewal-facts-v3' as const,operationOrder:2,observedTick:0,worldRevision:6402,recordedAtMs:now*1000+2,successorContractId:old+1,
   request:{generation:gen,playerId:1,clubKey:'IT-1',operationKey:'canonical-v3-renew',consentDigest:h,oldContractId:old,kind:'renewal' as const,terms:{durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',signedMandateId:first.acquiredMandateId}}};
  const renew=await v3(db,baseline.manifest,{...scope,watermark:1},renewal);expect(renew.kind).toBe('fresh');await db.batch(renew.statements);
+ if(admissionProbe)indexedV3History.push(renewal);
  const q=acquire(2,'canonical-after-v3');
  const next=await make(q,2,3),race=await make(q,2,3);expect(next.kind).toBe('fresh');if(next.kind!=='fresh')throw Error('fresh required');
  const expected={schema:'contract-facts-v2',generation:gen,playerId:2,kind:'mandate_acquire',operationOrder:3,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:[2,agent,0],signingKey:null,acquisitionKey:'pc-clock:'+gen+':3:mandate'};
@@ -873,6 +911,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent2);await reject(()=>planV3(next,4));await reject(()=>db.batch(nextPlan.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent2);
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy renewal fault'); END"),...nextPlan.statements]));
   await db.batch(nextPlan.statements);await reject(()=>db.batch(nextRace.statements));
+  if(admissionProbe)indexedV3History.push(next);
   if(checkpoints&&staleCheckpoint){
    const session=checkpoints,prior=session.current();await reject(()=>session.accept(staleCheckpoint));expect(session.current()).toEqual(prior);
    if(reconciler){
@@ -903,6 +942,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const retractPlan=await planV3(retract,5);expect(retractPlan.kind).toBe('fresh');
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_genealogy_retract_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'genealogy retract fault'); END"),...retractPlan.statements]));
   await db.batch(retractPlan.statements);
+  if(admissionProbe)indexedV3History.push(retract);
   if(checkpoints)await checkpointAt({...day2,watermark:6});
   const retracted=await review(db,baseline.manifest,{...day2,watermark:6},[1,2]);await db.batch(retracted.guards);
   expect(retracted.players[0].current?.id).toBe(old+1);expect(retracted.players[0].current?.end).toEqual({tick:112,order:0});expect(retracted.players[0].future).toBeNull();expect(retracted.players[0].mandate?.id).toBe(newMandate);
@@ -911,6 +951,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   if(!genealogyAction){await reject(async()=>db.batch((await day2Make(close,6,8)).statements));await reject(async()=>db.batch((await day2Make(transferRequest,6,8)).statements));}
   const replacement={...next,operationOrder:7,recordedAtMs:now*1000+8,successorContractId:old+3,request:{...next.request,operationKey:'genealogy-replacement'}};
   const replacementPlan=await planV3(replacement,6);expect(replacementPlan.kind).toBe('fresh');await db.batch(replacementPlan.statements);
+  if(admissionProbe)indexedV3History.push(replacement);
   const cutoff=await review(db,baseline.manifest,{...day2,watermark:7},[1,2]);await db.batch(cutoff.guards);
   expect(cutoff.players[0].current?.id).toBe(old+1);expect(cutoff.players[0].future?.id).toBe(old+3);
   const frozenTerms=await rows('SELECT * FROM player_signed_contracts ORDER BY id'),frozenEdges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order'),frozenMandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
