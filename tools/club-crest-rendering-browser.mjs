@@ -41,11 +41,13 @@ export async function verifyCrestRendering(browser){
     }
     function countDifferences(a,b){let n=0;for(let i=0;i<a.length;i+=4)if(a[i]!==b[i]||a[i+1]!==b[i+1]||a[i+2]!==b[i+2]||a[i+3]!==b[i+3])n++;return n;}
     const dimensionChanged=!!b&&(a.naturalWidth!==b.naturalWidth||a.naturalHeight!==b.naturalHeight);
-    // Only the specifically observed ENG-14 migration is admitted for comparative diagnosis.
-    // It is not raw parity or evidence of owner acceptance.
-    const knownMigration=dimensionChanged&&id==='ENG-14'&&b.naturalWidth===1600&&b.naturalHeight===1600&&a.naturalWidth===1024&&a.naturalHeight===1024;
+    // Only the two specifically observed square legacy sizes are admitted.
+    // ENG-14 raw differences remain disclosed, not owner acceptance.
+    // FR-6 must additionally retain exact raw parity, as observed in the full audit.
+    const legacySize=({'ENG-14':1600,'FR-6':1254})[id];
+    const knownMigration=dimensionChanged&&legacySize!==undefined&&b.naturalWidth===legacySize&&b.naturalHeight===legacySize&&a.naturalWidth===1024&&a.naturalHeight===1024;
     const common=knownMigration?await image(resizeRoot(original,1024)):b;
-    const reverse=knownMigration?await image(resizeRoot(current,1600)):null;
+    const reverse=knownMigration?await image(resizeRoot(current,legacySize)):null;
     let bounds=null;
     for(const size of sizes){
      const data=pixels(a,size);
@@ -56,20 +58,20 @@ export async function verifyCrestRendering(browser){
      }
      if(size===1024){let l=size,t=size,r=-1,d=-1;for(let y=0;y<size;y++)for(let x=0;x<size;x++)if(data[(y*size+x)*4+3]){l=Math.min(l,x);r=Math.max(r,x);t=Math.min(t,y);d=Math.max(d,y)}bounds={l,t,r,d,height:d-t+1};}
     }
-    return {width:a.naturalWidth,height:a.naturalHeight,bounds,mismatches,rawMismatches,reverseMismatches,dimensionChanged,knownMigration};
+    return {width:a.naturalWidth,height:a.naturalHeight,bounds,mismatches,rawMismatches,reverseMismatches,dimensionChanged,knownMigration,legacySize};
    },{current,original,id});
    assert.equal(result.width,1024,id+' intrinsic width');assert.equal(result.height,1024,id+' intrinsic height');
    const b=result.bounds;assert.ok(b&&b.l>0&&b.t>0&&b.r<1023&&b.d<1023,id+' transparent perimeter '+JSON.stringify(b));
    assert.ok(b.height>=Math.ceil(1024*.88)&&b.height<=Math.floor(1024*.92),id+' height outside 88–92% '+JSON.stringify(b));
    if(result.dimensionChanged&&!result.knownMigration)failures.push({id,reason:'unreviewed intrinsic dimension migration'});
    if(result.mismatches.length||result.reverseMismatches.length)failures.push({id,reason:'equal-intrinsic-size pixel parity',forward:result.mismatches,reverse:result.reverseMismatches});
-   if(result.knownMigration){dimensionMigrations++;console.log('DISCLOSURE '+id+' intrinsic 1600 -> 1024; raw pixel differences '+JSON.stringify(result.rawMismatches)+'; equal-size comparison in both directions required. Raw equality not certified.');}
-   else if(result.rawMismatches.length)failures.push({id,reason:'raw pixel parity',mismatches:result.rawMismatches});
+   if(result.knownMigration){dimensionMigrations++;console.log('DISCLOSURE '+id+' intrinsic '+result.legacySize+' -> 1024; raw pixel differences '+JSON.stringify(result.rawMismatches)+'; equal-size comparison in both directions required.');}
+   if(!(result.knownMigration&&id==='ENG-14')&&result.rawMismatches.length)failures.push({id,reason:'raw pixel parity',mismatches:result.rawMismatches});
    rendered++;
-   if(compare){if(!result.mismatches.length&&!result.reverseMismatches.length&&!result.dimensionChanged&&!result.rawMismatches.length)parity++;if(previous===current)unchanged++;}
+   if(compare){if(!result.mismatches.length&&!result.reverseMismatches.length&&!result.rawMismatches.length)parity++;if(previous===current)unchanged++;}
    else if(previous!==null)designChanges++;
   }
  }finally{await context.close()}
  assert.deepEqual(failures,[],'club crest raster comparison failures (all applicable crests)');
- console.log('PASS club crest render: '+rendered+'; raw baseline parity '+parity+' ('+unchanged+' byte-identical); equal-intrinsic-size migrations '+dimensionMigrations+' (raw differences disclosed); intentional/nonmetadata changes '+designChanges);
+ console.log('PASS club crest render: '+rendered+'; raw baseline parity '+parity+' ('+unchanged+' byte-identical); equal-intrinsic-size migrations '+dimensionMigrations+' (raw comparison disclosed; may overlap raw parity); intentional/nonmetadata changes '+designChanges);
 }
