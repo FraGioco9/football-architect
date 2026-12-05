@@ -266,3 +266,34 @@ test('G08: all 320 canonical club identities supported, membership still require
  }
  assert.equal(f.grants.size,0);
 });
+
+test('G08: exact own hold consumption, foreign credit and manual release reconciliation',async()=>{
+ const hold={id:'own-commitment',amountBase:100,purpose:'COMMITMENT',sourceRef:'fixture',configVersion:'fixture-v1',createdAt:gNow};
+ const debit=gLeg(2,{amountBase:-30,holdRef:hold.id,purpose:'PAYROLL_HUMAN'});
+ const release={id:'post:'+debit.id,holdRef:hold.id,amountBase:30,transactionRef:debit.id,createdAt:debit.occurredAt};
+ const manual={id:'manual-release',holdRef:hold.id,amountBase:10,transactionRef:null,createdAt:gNow};
+ const credit=gLeg(3,{amountBase:20,holdRef:'foreign-hold'});
+ const opening=gLeg(1,{amountBase:1000,category:'other'});
+ const setup=async()=>{const f=await gFixture(0);f.setLegs([opening,debit,credit]);f.setHolds([hold],[release,manual]);return f};
+ const valid=await setup(),p=await valid.read();
+ assert.deepEqual(p.current,{balanceCc:'990000',heldCc:'60000',availableCc:'930000'});
+ assert.equal(valid.grants.size,0);
+ assert.equal(p.rows.find(r=>r.receiptRef===credit.id)?.amountCc,'20000');
+ for(const defect of ['wrong-amount','wrong-hold','credit-release','missing-release','wrong-config','wrong-purpose','wrong-time','wrong-id','duplicate-release'] as const){
+  const f=await setup();
+  if(defect==='wrong-amount')f.setHolds([hold],[{...release,amountBase:29},manual]);
+  if(defect==='wrong-hold')f.setLegs([opening,{...debit,holdRef:'different-hold'},credit]);
+  if(defect==='credit-release')f.setLegs([opening,{...debit,amountBase:30},credit]);
+  if(defect==='missing-release')f.setHolds([hold],[manual]);
+  if(defect==='wrong-config')f.setLegs([opening,{...debit,configVersion:'other-v1'},credit]);
+  if(defect==='wrong-purpose')f.setLegs([opening,{...debit,purpose:'COACH_PAYROLL'},credit]);
+  if(defect==='wrong-time')f.setHolds([hold],[{...release,createdAt:gNow+1},manual]);
+  if(defect==='wrong-id')f.setHolds([hold],[{...release,id:'not-post'},manual]);
+  if(defect==='duplicate-release')f.setHolds([hold],[release,release,manual]);
+  await assert.rejects(f.read(),gDown);assert.equal(f.counters.finalizations,0);assert.equal(f.grants.size,0);
+ }
+ const reward=await gFixture(0),budget={...hold,id:'reward-budget',purpose:'REWARD_BUDGET'};
+ const paid={...debit,holdRef:budget.id,purpose:'REWARD'};
+ reward.setLegs([opening,paid]);reward.setHolds([budget],[{...release,holdRef:budget.id}]);
+ assert.equal((await reward.read()).current.heldCc,'70000');
+});

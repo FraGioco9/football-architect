@@ -196,19 +196,31 @@ function canonicalSnapshot(s:G08Snapshot,c:G08Context,binding:string,bounds:G08B
   if(!h||!str(h.id,240)||!int(h.amountBase,1,LIMIT)||!str(h.purpose,64)||!str(h.sourceRef,240)||!str(h.configVersion,160)||!int(h.createdAt,1,Number.MAX_SAFE_INTEGER))throw down();
   return {id:h.id,amountBase:h.amountBase,purpose:h.purpose,sourceRef:h.sourceRef,configVersion:h.configVersion,createdAt:h.createdAt};
  }).sort((a,b)=>ascii(a.id,b.id));
+ const ownHolds=new Map(holds.map(h=>[h.id,h]));
+ const consumedByPosting=new Set<string>();
  const remaining=new Map(holds.map(h=>[h.id,BigInt(h.amountBase)]));
  if(remaining.size!==holds.length)throw down();
  const releases=s.releases.map(r=>{
   if(!r||!str(r.id,240)||!str(r.holdRef,240)||!int(r.amountBase,1,LIMIT)||!int(r.createdAt,1,Number.MAX_SAFE_INTEGER)||
      !(r.transactionRef===null||uuid(r.transactionRef)&&byId.has(r.transactionRef)))throw down();
   const prior=remaining.get(r.holdRef);if(prior===undefined||prior<BigInt(r.amountBase))throw down();
+  if(r.transactionRef!==null){
+   const leg=byId.get(r.transactionRef)!,hold=ownHolds.get(r.holdRef)!;
+   // Mirror the canonical ledger's own-account posting/release relationship.
+   // The actor proof remains the responsibility of the actual guarded source.
+   if(leg.holdRef!==hold.id||leg.amountBase!==-r.amountBase||leg.configVersion!==hold.configVersion||
+      r.id!=='post:'+leg.id||r.createdAt!==leg.occurredAt||consumedByPosting.has(leg.id)||
+      !(hold.purpose==='REWARD_BUDGET'?leg.purpose==='REWARD':hold.purpose==='COMMITMENT'&&['PAYROLL_AI','PAYROLL_HUMAN','SPORTING_TRANSFER'].includes(leg.purpose)))throw down();
+   consumedByPosting.add(leg.id);
+  }
   remaining.set(r.holdRef,prior-BigInt(r.amountBase));
   return {id:r.id,holdRef:r.holdRef,amountBase:r.amountBase,transactionRef:r.transactionRef,createdAt:r.createdAt};
  }).sort((a,b)=>ascii(a.id,b.id));
  if(new Set(releases.map(r=>r.id)).size!==releases.length||new Set(releases.filter(r=>r.transactionRef!==null).map(r=>r.transactionRef)).size!==releases.filter(r=>r.transactionRef!==null).length||
     [...remaining.values()].reduce((a,b)=>a+b,0n)!==BigInt(s.heldBase))throw down();
- // A credit may reference another account's hold: include only own hold
- // facts, never fetch the other account. Own release refs must be valid.
+ // Every posting referencing an OWN hold must have its exact automatic
+ // release; a credit may reference a foreign hold, which we must not fetch.
+ for(const leg of legs)if(leg.holdRef!==null&&ownHolds.has(leg.holdRef)&&!consumedByPosting.has(leg.id))throw down();
  const proofs=s.proofs.map(p=>{
   if(!Array.isArray(p)||p.length!==2||!str(p[0],160)||!str(p[1],512))throw down();
   return [p[0],p[1]] as const;
