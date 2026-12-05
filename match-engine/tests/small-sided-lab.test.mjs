@@ -3816,7 +3816,7 @@ test('ME02-A2 native opening placement and genuine kickoff close the live gate',
 test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native restart observation',{timeout:240000},async()=>{
  const R=await initializeRapier(rapier),reports=[];
  for(const config of [{side:'home',variantIndex:0,researchHalfTicks:120,requireComplete:true},
-  {side:'away',variantIndex:0,researchHalfTicks:120,requireComplete:false},
+  {side:'away',variantIndex:0,researchHalfTicks:120,requireComplete:true},
   {side:'home',variantIndex:0,researchHalfTicks:600,requireComplete:false}]){
   const {requireComplete,...options}=config;
   const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
@@ -3845,7 +3845,14 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
    else for(let i=0;i<x.players.length;i++){
     const p=x.players[i],q=before.players[i];
     assert.equal(p.id,q.id);assert.equal(p.team,q.team);
-    assert.ok(Math.hypot(p.x-q.x,p.y-q.y)<=7/60+1e-6);
+    // The restart approach retains the legacy 7 m/s duty; ordinary
+    // open play may use the approved reference sprint (8 m/s).
+    const speedCeiling=method==='step'?PLAYER_MAX_SPEED_MPS:7;
+    const displacement=Math.hypot(p.x-q.x,p.y-q.y);
+    assert.ok(displacement<=speedCeiling/60+1e-6,
+     JSON.stringify({method,tick:x.tick,player:p.id,displacement,speedCeiling}));
+    assert.ok(Math.hypot(p.vx,p.vy)<=speedCeiling+1e-5,
+     JSON.stringify({method,tick:x.tick,player:p.id,vx:p.vx,vy:p.vy,speedCeiling}));
    }
    return compare(x,y);
   }
