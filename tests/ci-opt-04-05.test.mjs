@@ -1,3 +1,5 @@
+// Historical pre-cutover workflow contracts use inert source fixtures, not active CI.
+// Live workflow topology and coverage are checked in ci-general-contract.test.mjs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -129,14 +131,14 @@ test('unknown paths fail closed and direct dependent contracts are selected',asy
 });
 
 test('stacked PRs skip FULL gate, but main-base verification remains strict on base edits',()=>{
- const source=readFileSync('.github/workflows/ci-opt-03-full-gate.yml','utf8');
+ const source=readFileSync('docs/ci/legacy-workflow-fixtures/ci-opt-03-full-gate.yml.txt','utf8');
  assert.match(source,/types: \[[^\]]*edited\]/);
  assert.match(source,/if: \$\{\{ github\.event_name == 'workflow_dispatch' \|\| github\.event\.pull_request\.base\.ref == 'main' \}\}/);
  assert.match(source,/pr\.base\.ref!=='main'/);
 });
 
 test('gate executes its tested observer inline, without evaluating candidate code',()=>{
- const source=readFileSync('.github/workflows/ci-opt-03-full-gate.yml','utf8');
+ const source=readFileSync('docs/ci/legacy-workflow-fixtures/ci-opt-03-full-gate.yml.txt','utf8');
  const observer=readFileSync('tools/ci-full-evidence.cjs','utf8').split('\n').filter(l=>!l.startsWith('module.exports=')).join('\n').trim();
  const embedded=source.split('      - name: Verify exact PR head and complete FULL workflow evidence')[1].split('          script: |\n')[1].split('\n').map(l=>l.startsWith('            ')?l.slice(12):l).join('\n');
  assert.ok(embedded.startsWith(observer));assert.doesNotMatch(embedded,/require\(/);
@@ -163,7 +165,7 @@ test('FULL Admin proof requires independently completed Chromium and WebKit acco
  assert.notEqual(evaluateRun(run(),incomplete,sha,'admin-world-checks.yml').state,'PASS');
 });
 test('account engine matrix is independent of Worker contracts and preserves both engines',()=>{
- const source=readFileSync('.github/workflows/admin-world-checks.yml','utf8');
+ const source=readFileSync('docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt','utf8');
  const matrix=source.split('\n  account-browser:')[1]?.split('\n  operator-final:')[0];
  assert.ok(matrix,'separate account job');assert.match(matrix,/needs: scope/);assert.doesNotMatch(matrix,/needs:.*password-policy/);
  assert.match(matrix,/fail-fast: false/);assert.match(matrix,/engine: \[chromium, webkit\]/);
@@ -208,10 +210,10 @@ function verifyMatchEngineActionLabGate(source){
 }
 
 test('ME-01 requires the five Action LAB journeys on every matching PR HEAD',()=>{
- verifyMatchEngineActionLabGate(readFileSync('.github/workflows/match-engine-01.yml','utf8'));
+ verifyMatchEngineActionLabGate(readFileSync('docs/ci/legacy-workflow-fixtures/match-engine-01.yml.txt','utf8'));
 });
 test('ME-01 workflow contract detects historical branch skips and silent coverage loss',()=>{
- const source=readFileSync('.github/workflows/match-engine-01.yml','utf8');
+ const source=readFileSync('docs/ci/legacy-workflow-fixtures/match-engine-01.yml.txt','utf8');
  const command='        run: node --test match-engine/tests/action-labs-browser.test.mjs';
  const marker='      - name: Five Action LABs clean-stack Chrome interaction';
  const altered=[
@@ -613,7 +615,7 @@ test('weekly FULL regression is self-contained and never PR evidence',()=>{
 test('reusable FULL workflows never share caller workflow concurrency keys',()=>{
  const prefixes=new Set();
  for(const file of ['landing-checks.yml','int24-browser-qa.yml','admin-world-checks.yml']){
-  const source=readFileSync('.github/workflows/'+file,'utf8');
+  const source=readFileSync('docs/ci/legacy-workflow-fixtures/'+file+'.txt','utf8');
   const group=source.split('\n').find(line=>/^  group: /.test(line));
   assert.ok(group,file);assert.doesNotMatch(group,/github\.workflow/);
   const prefix=group.split('group: ')[1].split('$')[0];
@@ -832,7 +834,7 @@ test('Admin scoped reuse requires current exact trusted plan and independent exe
  ready.conclusion=null;ready.status='in_progress';assert.equal(await findReusable(args),null);
 });
 test('Admin reuse passes only independently validated trusted plan outputs',()=>{
- const source=readFileSync('.github/workflows/admin-world-checks.yml','utf8');
+ const source=readFileSync('docs/ci/legacy-workflow-fixtures/admin-world-checks.yml.txt','utf8');
  assert.match(source,/TRUSTED_ONGOING: \$\{\{ steps\.active\.outputs\.ongoing \}\}/);
  assert.match(source,/TRUSTED_BACKEND: \$\{\{ steps\.active\.outputs\.backend \}\}/);
  assert.match(source,/ongoing:process\.env\.TRUSTED_ONGOING,backend:process\.env\.TRUSTED_BACKEND/);
@@ -853,7 +855,7 @@ test('ME-01 runs one complete outcome-independent suite and retains physical goa
  assert.match(source,/ME_628_UME06_OUTCOMES/);
  const referee=readFileSync('match-engine/tests/basic-match-referee-b05.test.mjs','utf8');
  assert.match(referee,/B05 HOME\/AWAY original physics verified full-ball exits and native same-world GOAL→KICKOFF/);
- const workflow=readFileSync('.github/workflows/match-engine-01.yml','utf8');
+ const workflow=readFileSync('docs/ci/legacy-workflow-fixtures/match-engine-01.yml.txt','utf8');
  assert.match(workflow,/- name: Focused core and route security tests\n        run: npm --prefix match-engine test/);
  assert.doesNotMatch(workflow,/engine_scope|test:locomotion|continue-on-error|test-skip-pattern/);
 });

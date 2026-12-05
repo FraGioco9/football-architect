@@ -20,10 +20,10 @@ const engine=walk('match-engine/tests').filter(path=>/\.test\.[cm]?[jt]s$/.test(
 // manifest. Prove each discovered test has a real workflow execution path.
 const engineScript=JSON.parse(read('match-engine/package.json')).scripts?.test;
 if(typeof engineScript!=='string')throw Error('Match Engine test script missing');
-const engineWorkflow=read('.github/workflows/match-engine-01.yml');
+const engineWorkflow=read('.github/workflows/ci-periodic-full.yml');
 const runCommands=[...engineWorkflow.matchAll(/^\s+run:\s*(.+)$/gm)].map(m=>m[1].trim());
 if(!runCommands.includes('npm --prefix match-engine test')){
- throw Error('Match Engine targeted workflow does not run its Node test script');
+ throw Error('Match Engine FULL workflow does not run its Node test script');
 }
 const configuredNode=new Set(engineScript.split(/\s+/)
  .filter(token=>/^tests\/.+\.test\.[cm]?[jt]s$/.test(token))
@@ -42,7 +42,7 @@ if(!engine.length||missingNode.length||missingBrowser.length||staleNode.length||
   '; missing-browser='+missingBrowser.join(',')+'; stale-node='+staleNode.join(',')+
   '; stale-browser='+staleBrowser.join(','));
 }
-const engineExecution={workflow:'match-engine-01.yml',
+const engineExecution={workflow:'ci-periodic-full.yml',
  nodeScript:'match-engine/package.json#scripts.test',
  nodeFiles,browserFiles};
 const clubs=JSON.parse(read('data/clubs.json'));
@@ -93,7 +93,7 @@ const roleCandidates=Object.freeze({
 // can need independent route/preview checks; inventory never disables them.
 const crossRunnerReview=[...new Set(runCommands.filter(command=>command.startsWith('node --test '))
  .flatMap(command=>command.split(/\s+/).slice(2).filter(path=>manifest.tests[path]==='site-node')))]
- .sort().map(path=>({path,primaryOwner:'site-node',additionalWorkflow:'match-engine-01.yml',
+ .sort().map(path=>({path,primaryOwner:'site-node',additionalWorkflow:'ci-periodic-full.yml',
   reason:'Literal targeted-workflow invocation of a site-owned Node file; verify independent contract before any deduplication'}));
 
 const rows=[...tracked.map(path=>({path,owner:manifest.tests[path]})),

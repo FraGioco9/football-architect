@@ -42,6 +42,15 @@
     "backend/tests/footballer-public-projection-runtime.test.ts",
     "backend/tests/private-progression-runtime.test.ts",
     "backend/tests/shared-nonproduction-runtime.test.ts",
-    "backend/tests/shared-nonproduction-pool-runtime.test.ts"
+    "backend/tests/shared-nonproduction-pool-runtime.test.ts",
+    "backend/tests/ordered-daily-event-admission-runtime.test.ts",
+    "backend/tests/ordered-contract-evidence-runtime.test.ts",
+    "backend/tests/ordered-contract-evidence-reverse-runtime.test.ts",
+    "backend/tests/ordered-contract-ordinary-review-runtime.test.ts",
+    "backend/tests/ordered-contract-ordinary-reverse-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-review-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-mixed-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-mandate-transfer-runtime.test.ts",
+    "backend/tests/ordered-contract-v3-free-agent-runtime.test.ts"
   ]
 }

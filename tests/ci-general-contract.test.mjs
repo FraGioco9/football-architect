@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {validateGeneral} from '../tools/ci-general.mjs';
 const workflow=readFileSync(new URL('../.github/workflows/ci-general.yml',import.meta.url),'utf8');
@@ -146,4 +147,47 @@ test('static app preview returns marked empty 404s only for absent Worker probes
    assert.equal(res.status,method==='POST'?405:404);
   }
  }finally{await new Promise(resolve=>server.close(resolve))}
+});
+
+test('CI-ARCH-02 active workflow inventory is exactly six; only General runs automatically on PR/push',()=>{
+ const root=new URL('../.github/workflows/',import.meta.url);
+ const names=readdirSync(root).filter(name=>/\.ya?ml$/.test(name)).sort();
+ assert.deepEqual(names,['ci-diagnostics.yml','ci-general.yml','ci-periodic-full.yml','manual-cloudflare-dev-preview.yml','manual-debug-manifest-hash.yml','manual-public-debug-audit.yml']);
+ for(const name of names){
+  const source=readFileSync(new URL(name,root),'utf8');
+  assert.match(source,/^  workflow_dispatch:$/m,name);
+  if(name!=='ci-general.yml')assert.doesNotMatch(source,/^  (?:pull_request|pull_request_target|push|workflow_run|workflow_call|repository_dispatch):/m,name);
+  if(name!=='ci-periodic-full.yml')assert.doesNotMatch(source,/^  schedule:/m,name);
+  assert.doesNotMatch(source,/uses: \.\/\.github\/workflows\//,name);
+ }
+ assert.match(workflow,/^  pull_request:$/m);
+ assert.match(workflow,/^  push:$/m);
+});
+test('CI-ARCH-02 actual FULL retains exhaustive local suites, fixed browser engines and explicit parity',()=>{
+ const full=readFileSync(new URL('../.github/workflows/ci-periodic-full.yml',import.meta.url),'utf8');
+ assert.match(full,/^  schedule:$/m);assert.match(full,/^  workflow_dispatch:$/m);
+ assert.doesNotMatch(full,/continue-on-error:\s*true|wrangler deploy|--remote|PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD|ci-full-evidence|ci-active-plan|ci-opt-01-impact/);
+ for(const command of ['tools/ci-opt-01-node-runner.mjs','Restore SURNAMES-01 provenance','npm --prefix backend run test:contracts','python3 -m unittest discover','npm --prefix backend run typecheck','backend/tests/import-graph.test.mjs','npm --prefix backend test -- --exclude tests/lineup-season56-e2e-runtime.test.ts','npm --prefix backend test -- tests/lineup-season56-e2e-runtime.test.ts','npm --prefix backend run test:operator','tests/admin-world-lifecycle-runner.mts','tests/admin-settings-browser.mjs','tests/player-safe-return-browser.mjs','tests/account-pages-browser.mjs','tests/account-feedback-browser.mjs','tests/account-usability-browser.mjs','tests/control-focus-browser.mjs','tests/profile-navigation-browser.mjs','tests/account-interaction-browser.mjs','tests/account-layout-browser.mjs','tests/competition-season-zero-club-links-browser.mjs','npm --prefix match-engine test','match-engine/tests/lab-viewport-browser.test.mjs','match-engine/tests/action-labs-browser.test.mjs','npm --prefix match-engine run bench','tests/int24-browser-qa.mjs','tests/fe-02-responsive-browser.mjs','tests/clean-ui-03-network-baseline.mjs','tests/clean-ui-03-webkit-iphone.mjs','tests/match-first-paint-browser.mjs','tests/clean-ui-03-css-parity.mjs','tests/fe-01-visual-parity.mjs','git merge-base --is-ancestor'])assert.ok(full.includes(command),command);
+ for(const name of ['account-browser','browser','parity']){
+  const block=full.split('\n  '+name+':')[1]?.split(/\n  [a-z][a-z-]*:/)[0];
+  assert.ok(block,name);assert.match(block,/image: mcr\.microsoft\.com\/playwright:v1\.58\.2-noble/);
+  assert.match(block,/PLAYWRIGHT_BROWSERS_PATH: \/ms-playwright/);
+  assert.match(block,/persist-credentials: false/);
+  assert.match(block,/git rev-parse HEAD/);
+ }
+ assert.match(full,/Full Regression Result/);
+});
+
+test('retired workflow source fixtures retain the exact historical Git blobs',()=>{
+ const fixtures={
+  'admin-world-checks.yml.txt':'28299e0bd47a3b1c77fdaa38ff66ccf553524711',
+  'ci-opt-03-full-gate.yml.txt':'08a249541803d0e45fd941abbc628ce4e82f7553',
+  'int24-browser-qa.yml.txt':'7ab77a73cf23d6fb469503d85463a30a40b88395',
+  'landing-checks.yml.txt':'912774e2638614589ea1de64d5637bbec51d24c4',
+  'match-engine-01.yml.txt':'b182ef1137651cd66d34a9c60b3f58f4a49366c2'
+ };
+ for(const [name,sha] of Object.entries(fixtures)){
+  const bytes=readFileSync(new URL('../docs/ci/legacy-workflow-fixtures/'+name,import.meta.url));
+  assert.equal(createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex'),sha,name);
+ }
 });

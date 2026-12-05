@@ -192,7 +192,7 @@ test("PUBLIC-03: no repository-controlled deployment bypasses the artifact gate"
    for(const required of [
     /GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,
     /inputs\.expected_sha/,/GITHUB_SHA/,/commits\/main/,
-    /landing-checks\.yml/,/int24-browser-qa\.yml/,
+    /ci-general\.yml/,/CI Result/,
     /persist-credentials: false/,/backend\/tools\/prepare-preview\.mts/,
     /verifyPreviewPackage/,/publicationAuthorized!==false/,
     /actions\/upload-artifact@v4/,/actions\/download-artifact@v4/,
@@ -232,7 +232,7 @@ test("PUBLIC-03: only Cloudflare manual Preview uses the canonical origin and Wo
  const source=readFileSync(join(dir,"manual-cloudflare-dev-preview.yml"),"utf8");
  assert.match(source,/^  workflow_dispatch:$/m);
  assert.doesNotMatch(source,/^  (?:push|pull_request|schedule|workflow_run|repository_dispatch):/m);
- for(const gate of [/GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,/commits\/main/,/landing-checks\.yml/,/int24-browser-qa\.yml/])
+ for(const gate of [/GITHUB_ACTOR/,/GITHUB_TRIGGERING_ACTOR/,/GITHUB_REF/,/commits\/main/,/ci-general\.yml/,/CI Result/])
   assert.match(source,gate);
  assert.match(source,/--origin "\$PREVIEW_ORIGIN"/);
   assert.match(source,/^\s*PREVIEW_ORIGIN: https:\/\/app\.preview\.footballconductor\.com$/m);
