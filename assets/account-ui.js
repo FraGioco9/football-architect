@@ -5,10 +5,10 @@
  if(root.document)root.fcAccountUI=api.mount(root);
 })(typeof window==='undefined'?globalThis:window,()=>{
  'use strict';
- const languages=['en','de','es','fr','it'],key='football-conductor:language',legacyKey='football-architect:language';
+ const languages=['en','de','es','fr','it'],key='football-conductor:language';
  const supported=value=>languages.includes(value);
- function saveLanguage(storage,value){try{storage.setItem(key,value);storage.removeItem(legacyKey)}catch{/* Current document still changes language. */}}
- function readSavedLanguage(storage){try{const current=storage.getItem(key);if(supported(current))return current;const legacy=storage.getItem(legacyKey);if(supported(legacy)){saveLanguage(storage,legacy);return legacy;}}catch{/* Storage is optional. */}return null;}
+ function saveLanguage(storage,value){try{storage.setItem(key,value)}catch{/* Current document still changes language. */}}
+ function readSavedLanguage(storage){try{const current=storage.getItem(key);if(supported(current))return current;}catch{/* Storage is optional. */}return null;}
  const resolveLanguage=(explicit,saved)=>supported(explicit)?explicit:supported(saved)?saved:'en';
  function accountTarget(href,language){
   const url=new URL(href);

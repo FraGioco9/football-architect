@@ -3820,13 +3820,13 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
   {side:'home',variantIndex:0,researchHalfTicks:600,requireComplete:true,requireObservedThrow:true},
   // Bounded exploratory probes: no mandated incidental goal/exit or
   // new physical input. The original fixture geometry remains unchanged.
-  {side:'away',variantIndex:0,researchHalfTicks:1200,requireComplete:false},
+  {side:'away',variantIndex:0,researchHalfTicks:1200,requireComplete:true,requireObservedCorner:true},
   {side:'home',variantIndex:2,researchHalfTicks:1200,requireComplete:false}]){
-  const {requireComplete,requireObservedThrow=false,...options}=config;
+  const {requireComplete,requireObservedThrow=false,requireObservedCorner=false,...options}=config;
   const a=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   const b=createNativeFullFieldSession(R,{...options,nativeOpeningRequired:true});
   let paused=0,opening=null,half=null,stop=null;
-  const takes=[],boundaries=[];
+  const takes=[],boundaries=[],openingDiagnostics=[];
   function compare(x,y){
    for(const field of ['tick','phase','playedTicks','ball','players','starts','action','contactEvidence',
     'nativeCarryContactEvents','control','keepers','reception','clock','referee','timeline','provisionalScore',
@@ -3867,13 +3867,35 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
     assert.equal(s.snapshot(),before);
    }
   }
+  function observeOpening(x){
+   const blockers=x.players.filter(p=>p.id!=='home-10'&&
+    ((p.team==='home'?p.x:-p.x)>-1||
+     p.role==='goalkeeper'&&(Math.abs(p.x)<36||Math.abs(p.y)>20.16)));
+   const actor=x.players.find(p=>p.id==='home-10');
+   const describe=p=>({id:p.id,team:p.team,role:p.role,x:p.x,y:p.y,vx:p.vx,vy:p.vy,
+    facingRad:p.facingRad,blockedBy:p.blockedBy??null,
+    target:x.decisions?.find(d=>d.id===p.id)?.target??null});
+   const foot=x.contactEvidence?.foot;
+   openingDiagnostics.push({tick:x.tick,playedTicks:x.playedTicks,
+    blockers:blockers.map(describe),actor:describe(actor),ball:x.ball.position,
+    foot:{started:foot?.started??[],active:foot?.active??[],
+     actorFeet:foot?.nativePairedFeet?.['home-10']??null},
+    solver:(x.contactEvidence?.solver?.pairs??[]).filter(p=>p.id==='home-10'),
+    opposingTorso:x.body?.nativeOpposingTorsoPairs??[],
+    lowerLeg:x.body?.lowerLegBallContacts??[],
+    playerCount:x.players.length,
+    nearby:x.players.filter(p=>p.id!=='home-10'&&Math.hypot(p.x-actor.x,p.y-actor.y)<3).map(describe)});
+  }
   function takePlaced(placement){
    reject('step',/paused pending authenticated restart/);
    reject('placeOpening',/original tick zero/);
    reject('placeRestart',/verified ready boundary ticket/);
    reject('placeSecondHalf',/exact half-time/);
+   const openingProbe=placement.physicalRestart.periodRestart==='opening'&&options.variantIndex!==0;
+   if(openingProbe)observeOpening(placement);
    for(let n=1;n<=3600;n++){
     const x=both('advanceRestart');
+    if(openingProbe&&(n===1||n%120===0||x.restartTake?.tick===x.tick))observeOpening(x);
     const take=x.restartTake;
     if(take?.tick===x.tick){
      const t=placement.physicalRestart;
@@ -3917,6 +3939,17 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
     if(placement.physicalRestart.kind!=='throw-in')assert.equal(Math.hypot(...Object.values(x.ball.velocity)),0);
    }
    reject('step',/paused pending authenticated restart/);
+   if(openingProbe){
+    const x=a.snapshot();
+    assert.equal(x.playedTicks,0);assert.equal(x.timeline.openingKickoffVerified,false);
+    assert.equal(x.timeline.nativeOpeningAwaitingTake,true);
+    assert.equal(x.referee.lastEvent,null);
+    assert.deepEqual(x.provisionalScore,{home:0,away:0});
+    assert.equal(x.restartTake,null);
+    reject('placeOpening',/original tick zero/);
+    reject('placeSecondHalf',/exact half-time/);
+    reject('placeRestart',/verified ready boundary ticket/);
+   }
    return null;
   }
   try{
@@ -3996,8 +4029,20 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
    const report={...options,stop,opening,half,takes,boundaries,playedTicks:end.playedTicks,
     physicsTicks:end.tick,pausedTicks:paused,score:end.provisionalScore};
    reports.push(report);
-   process.stdout.write('ME02_A2_P4_LIFECYCLE '+JSON.stringify(report)+'\n');
+   process.stdout.write('ME02_A2_P5_LIFECYCLE '+JSON.stringify(report)+'\n');
+   for(const sample of openingDiagnostics)
+    process.stdout.write('ME02_A2_P5_OPENING_PROBE '+JSON.stringify({side:options.side,variantIndex:options.variantIndex,...sample})+'\n');
    if(requireComplete)assert.equal(stop,'full-time','bounded baseline must physically complete both periods');
+   if(requireObservedCorner){
+    const t=takes.find(t=>t.kind==='corner'&&t.team==='away'&&t.actor==='away-8');
+    assert.ok(t,'measured extended native corner must remain authenticated');
+    const event=boundaries.find(e=>e.tick===t.eventTick);
+    assert.ok(event&&event.kind==='goal-line'&&event.restart==='corner'&&event.ready);
+    assert.equal(event.team,t.team);assert.equal(event.playedTicks,t.playedTicks);
+    assert.ok(t.playedTicks>options.researchHalfTicks);
+    assert.ok(takes.filter(t=>t.kind==='throw-in').length>=4);
+    assert.ok(takes.some(next=>next.kind==='throw-in'&&next.eventTick>t.takeTick));
+   }
    if(requireObservedThrow){
     // Lock the measured P3 extended lifecycle, including the original
     // boundary-to-hand-release chain and its paused clock accounting.
@@ -4015,7 +4060,7 @@ test('ME02-A2 deterministic authenticated-opening lifecycle and bounded native r
   }finally{a.dispose();b.dispose();}
  }
  const kinds=[...new Set(reports.flatMap(r=>[r.opening,r.half,...r.takes].filter(Boolean).map(t=>t.kind)))].sort();
- process.stdout.write('ME02_A2_P4_SUMMARY '+JSON.stringify({cases:reports.length,
+ process.stdout.write('ME02_A2_P5_SUMMARY '+JSON.stringify({cases:reports.length,
   completed:reports.filter(r=>r.stop==='full-time').length,observedKinds:kinds,
   missingKinds:['kickoff','throw-in','corner','goal-kick'].filter(k=>!kinds.includes(k)),
   postGoalKickoffs:reports.flatMap(r=>r.takes).filter(t=>t.kind==='kickoff').length,
