@@ -73,10 +73,59 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
   }
   return pairs.length;
  };
- const effectiveSiblings=async(originalId:number,clubKey:string,renewalOrder:number,renewalTick:number)=>{
-  const original=await db.prepare('SELECT start_tick,scheduled_end_tick FROM player_signed_contracts WHERE id=? AND world_generation=? AND player_id=? AND club_key=? AND clock_signed_order=0').bind(originalId,generation,playerId,clubKey).first<{start_tick:number;scheduled_end_tick:number}>();
-  if(!original)return invalid('renewed_scope');
-  return canceledProof({id:originalId,clubKey,start:original.start_tick,end:original.scheduled_end_tick},undefined,{order:renewalOrder,tick:renewalTick});
+ // The common admission independently verifies every operation receipt and
+ // every historical signing mandate at its signature coordinate. This
+ // additional scoped graph proof admits ONLY a single V3 renewal episode,
+ // one baseline root, canceled leaves and one effective terminal leaf.
+ // Eight terms is a disposable review bound, not a game rule.
+ const effectiveProof=async(leafId:number,release?:{tick:number;order:number})=>{
+  if(!mandate)return invalid('renewed_scope');
+  const termSql=`SELECT id,club_key,start_tick,scheduled_end_tick,clock_signed_order,clock_start_order,closed_tick,close_reason,clock_end_tick,clock_end_order,clock_end_event_order,clock_end_kind
+   FROM player_signed_contracts WHERE player_id=? AND world_generation=? ORDER BY id LIMIT 9`;
+  type Term={id:number;club_key:string;start_tick:number;scheduled_end_tick:number;clock_signed_order:number;clock_start_order:number;closed_tick:number|null;close_reason:string|null;clock_end_tick:number|null;clock_end_order:number|null;clock_end_event_order:number|null;clock_end_kind:string|null};
+  const terms=(await db.prepare(termSql).bind(playerId,generation).all<Term>()).results,byId=new Map(terms.map(t=>[t.id,t]));
+  const leaf=byId.get(leafId),roots=terms.filter(t=>t.clock_signed_order===0);
+  if(!leaf||leaf.clock_signed_order<=0||terms.length<2||terms.length>8||roots.length!==1||leaf.start_tick>(release?.tick??tick)||leaf.scheduled_end_tick<=(release?.tick??tick))return invalid('renewed_scope');
+  for(const t of terms){
+   if(t.club_key!==leaf.club_key||t.clock_start_order!==0||t.closed_tick!==null||t.close_reason!==null||t.clock_signed_order>=order)return invalid('renewed_scope');
+   const closed=release&&t.id===leafId;
+   if(t.clock_end_kind!==(closed?'release':null)||t.clock_end_tick!==(closed?release.tick:null)||t.clock_end_order!==(closed?release.order:null)||t.clock_end_event_order!==(closed?release.order:null))return invalid('renewed_scope');
+  }
+  guards.push(await guard('SELECT 1 WHERE (SELECT COUNT(*) FROM player_signed_contracts WHERE player_id=?)=? AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x JOIN player_signed_contracts c ON c.id=x.contract_id WHERE c.player_id=?)',[playerId,terms.length,playerId]));
+  const edgeSql=`SELECT e.operation_order,e.contract_id,e.kind,e.effective_tick,e.effective_order,e.successor_contract_id,e.retracts_renewal_order FROM pc_contract_term_events e
+   WHERE e.generation=? AND (e.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?) OR e.successor_contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?)) ORDER BY e.operation_order LIMIT 17`;
+  type Edge={operation_order:number;contract_id:number;kind:string;effective_tick:number;effective_order:number;successor_contract_id:number;retracts_renewal_order:number|null};
+  const events=(await db.prepare(edgeSql).bind(generation,playerId,playerId).all<Edge>()).results;
+  if(events.length>14||events.some(e=>e.operation_order>=(release?.order??order)))return invalid('renewed_scope');
+  const incoming=new Map<number,Edge>(),canceled=new Set<number>(),outgoing=new Map<number,Edge>();
+  for(const e of events){
+   const old=byId.get(e.contract_id),next=byId.get(e.successor_contract_id);
+   if(!old||!next||old.id===next.id||old.clock_signed_order>=e.operation_order)return invalid('renewed_scope');
+   if(e.kind==='renewal'){
+    if(incoming.has(next.id)||next.clock_signed_order!==e.operation_order||e.effective_order!==0||e.retracts_renewal_order!==null||next.start_tick!==e.effective_tick||next.scheduled_end_tick<=old.scheduled_end_tick||outgoing.has(old.id)||canceled.has(old.id))return invalid('renewed_scope');
+    const proof=await readOrderedRenewalReceipt(db,generation,e.operation_order),p=proof.receipt,q=p.request;
+    if(q.kind!=='renewal'||q.playerId!==playerId||q.clubKey!==leaf.club_key||q.oldContractId!==old.id||p.successorContractId!==next.id||p.observedTick+1!==next.start_tick)return invalid('renewed_scope');
+    // Do not compare the historical signing agent to the current agent.
+    // The independently pinned history proof already checks the former.
+    guards.push(...proof.guards);incoming.set(next.id,e);outgoing.set(old.id,e);
+   }else if(e.kind==='renewal_cancel'){
+    const prior=outgoing.get(old.id);
+    if(!prior||prior.successor_contract_id!==next.id||prior.operation_order!==e.retracts_renewal_order||e.effective_order!==e.operation_order||e.effective_tick+1!==next.start_tick||canceled.has(next.id)||outgoing.has(next.id))return invalid('renewed_scope');
+    const proof=await readOrderedRenewalReceipt(db,generation,e.operation_order),p=proof.receipt,q=p.request;
+    if(q.kind!=='renewal_cancel'||q.playerId!==playerId||q.clubKey!==leaf.club_key||q.oldContractId!==old.id||q.renewalOrder!==prior.operation_order||p.successorContractId!==next.id||p.observedTick!==e.effective_tick)return invalid('renewed_scope');
+    guards.push(...proof.guards);canceled.add(next.id);outgoing.delete(old.id);
+   }else return invalid('renewed_scope');
+  }
+  if(incoming.size!==terms.length-1||incoming.has(roots[0].id)||canceled.has(leafId)||outgoing.has(leafId))return invalid('renewed_scope');
+  const visited=new Set<number>();let cursor=roots[0].id;
+  while(true){if(visited.has(cursor)||canceled.has(cursor))return invalid('renewed_scope');visited.add(cursor);const e=outgoing.get(cursor);if(!e)break;cursor=e.successor_contract_id;}
+  if(cursor!==leafId||visited.size+canceled.size!==terms.length)return invalid('renewed_scope');
+  if(events.some(e=>e.effective_tick>(release?.tick??tick)+(e.kind==='renewal'?1:0)))return invalid('renewed_scope');
+  // Pin exact scoped rows, including primary closure columns not present in
+  // the projection's term snapshot. Each historical receipt is also pinned.
+  for(const t of terms)guards.push(await guard(`SELECT 1 FROM player_signed_contracts WHERE id=? AND player_id=? AND world_generation=? AND club_key=? AND start_tick=? AND scheduled_end_tick=? AND clock_signed_order=? AND clock_start_order=? AND closed_tick IS ? AND close_reason IS ? AND clock_end_tick IS ? AND clock_end_order IS ? AND clock_end_event_order IS ? AND clock_end_kind IS ?`,[t.id,playerId,generation,t.club_key,t.start_tick,t.scheduled_end_tick,t.clock_signed_order,t.clock_start_order,t.closed_tick,t.close_reason,t.clock_end_tick,t.clock_end_order,t.clock_end_event_order,t.clock_end_kind]));
+  guards.push(await guard(`SELECT 1 WHERE (SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=? AND (e.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?) OR e.successor_contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?)))=?`,[generation,playerId,playerId,events.length]));
+  return leaf;
  };
  if(action.kind==='precontract_dissolve'){
   const current=player.current,future=player.future;
@@ -112,23 +161,13 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
   if(mandate)guards.push(await guard(accountSql,[mandate.accountId]));
   else guards.push(await guard(vacantSql,[generation,playerId]));
   // Shared bounded source proof for release/transfer of a single effective
-  // V3 successor with up to two independently certified canceled siblings.
+  // V3 effective leaf of a bounded, receipt-certified renewal episode.
   const source=await db.prepare('SELECT clock_signed_order FROM player_signed_contracts WHERE id=? AND world_generation=? AND player_id=?').bind(current.id,generation,playerId).first<{clock_signed_order:number}>();
   if(!source)return invalid('stale_or_locked');
   if((action.kind==='mutual_release'||action.kind==='transfer')&&source.clock_signed_order>0){
-   if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid(action.kind==='transfer'?'renewed_transfer_scope':'renewed_release_scope');
-   const proof=await readOrderedRenewalReceipt(db,generation,source.clock_signed_order),p=proof.receipt,q=p.request;
-   if(q.kind!=='renewal'||q.playerId!==playerId||q.clubKey!==current.clubKey||p.successorContractId!==current.id||q.terms.signedMandateId!==mandate.id||p.observedTick+1!==current.start.tick||current.start.tick>tick||current.end.tick<=tick)return invalid(action.kind==='transfer'?'renewed_transfer_scope':'renewed_release_scope');
-   guards.push(...proof.guards);
-   const siblings=await effectiveSiblings(q.oldContractId,current.clubKey,source.clock_signed_order,p.observedTick);
-   guards.push(await guard(`SELECT 1 FROM player_signed_contracts c JOIN player_signed_contracts a ON a.world_generation=c.world_generation AND a.player_id=c.player_id AND a.id<>c.id
-    WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=? AND c.clock_signed_order=? AND c.clock_start_order=0 AND c.start_tick=? AND c.scheduled_end_tick=?
-    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL
-    AND a.id=? AND a.club_key=c.club_key AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.clock_end_tick IS NULL AND a.clock_end_order IS NULL AND a.clock_end_event_order IS NULL
-    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=?
-    AND (SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=c.world_generation AND (e.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id) OR e.successor_contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id)))=?
-    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id))`,
-    [current.id,generation,playerId,current.clubKey,source.clock_signed_order,current.start.tick,current.end.tick,q.oldContractId,2+siblings,1+2*siblings]));
+   if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid('renewed_scope');
+   const leaf=await effectiveProof(current.id);
+   if(leaf.club_key!==current.clubKey||leaf.start_tick!==current.start.tick||leaf.scheduled_end_tick!==current.end.tick)return invalid('renewed_scope');
   }else{
    const canceled=action.kind!=='precontract_sign'&&await canceledProof({id:current.id,clubKey:current.clubKey,start:current.start.tick,end:current.end.tick});
    if(!canceled)guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
@@ -152,22 +191,9 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  }else if(action.kind==='free_agent_sign'&&'terms' in action){
   if(player.current||player.future)return invalid('binding_term');
   // A vacant projection alone is never sufficient. Admit first signature or
-  // precisely one effective V3 successor with a completed V2 primary release.
-  // Up to two certified canceled siblings; changed mandates and arbitrary histories HOLD.
-  const sourceSql=`SELECT r.id AS released_id,a.id AS original_id,r.club_key,r.clock_signed_order AS renewal_order,r.clock_end_event_order AS release_order,r.start_tick,r.clock_end_tick AS release_tick
-   FROM player_signed_contracts r JOIN player_signed_contracts a ON a.world_generation=r.world_generation AND a.player_id=r.player_id AND a.id<>r.id
-   JOIN pc_contract_term_events e ON e.generation=r.world_generation AND e.contract_id=a.id AND e.successor_contract_id=r.id AND e.operation_order=r.clock_signed_order
-   WHERE r.world_generation=? AND r.player_id=? AND r.clock_end_tick<=? AND r.clock_end_event_order<?
-   AND r.clock_signed_order>0 AND r.clock_signed_order<r.clock_end_event_order AND r.clock_start_order=0
-   AND r.closed_tick IS NULL AND r.close_reason IS NULL AND r.clock_end_kind='release' AND r.clock_end_order=r.clock_end_event_order
-   AND r.start_tick<=r.clock_end_tick AND r.clock_end_tick<r.scheduled_end_tick
-   AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.club_key=r.club_key
-   AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL AND a.clock_end_tick IS NULL AND a.clock_end_order IS NULL AND a.clock_end_event_order IS NULL
-   AND e.kind='renewal' AND e.effective_tick=r.start_tick AND e.effective_order=0 AND e.retracts_renewal_order IS NULL
-   AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events z WHERE z.generation=r.world_generation AND z.kind='renewal_cancel' AND z.retracts_renewal_order=r.clock_signed_order)
-   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=r.world_generation AND x.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=r.player_id))`;
-  const sourceArgs=[generation,playerId,tick,order];
-  const source=await db.prepare(sourceSql).bind(...sourceArgs).first<{released_id:number;original_id:number;club_key:string;renewal_order:number;release_order:number;start_tick:number;release_tick:number}>();
+  // a bounded V3 effective leaf with a completed V2 primary release.
+  // Historical signing mandate and current representation are independent.
+  const source=await db.prepare(`SELECT id,clock_end_tick,clock_end_event_order FROM player_signed_contracts WHERE world_generation=? AND player_id=? AND clock_signed_order>0 AND clock_end_kind='release' AND clock_end_tick<=? AND clock_end_event_order<?`).bind(generation,playerId,tick,order).first<{id:number;clock_end_tick:number;clock_end_event_order:number}>();
   if(!source){
    const originalSql=`SELECT id,club_key,start_tick,scheduled_end_tick,clock_end_tick,clock_end_event_order FROM player_signed_contracts
     WHERE world_generation=? AND player_id=? AND clock_signed_order=0 AND clock_start_order=0 AND clock_end_kind='release'
@@ -183,15 +209,11 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
     guards.push(...release.guards,await guard('SELECT 1 FROM ('+originalSql+') WHERE id=? AND club_key=? AND start_tick=? AND scheduled_end_tick=? AND clock_end_tick=? AND clock_end_event_order=?',[...originalArgs,original.id,original.club_key,original.start_tick,original.scheduled_end_tick,original.clock_end_tick,original.clock_end_event_order]));
    }
   }else{
-   if(!mandate||!Number.isSafeInteger(source.renewal_order)||!Number.isSafeInteger(source.release_order))return invalid('resign_scope');
-   const renewal=await readOrderedRenewalReceipt(db,generation,source.renewal_order),p=renewal.receipt,q=p.request;
-   if(q.kind!=='renewal'||q.playerId!==playerId||q.oldContractId!==source.original_id||q.clubKey!==source.club_key||q.terms.signedMandateId!==mandate.id||p.successorContractId!==source.released_id||p.observedTick+1!==source.start_tick)return invalid('resign_scope');
-   const release=await prepareOrderedV2ReceiptEvidence(db,generation,source.release_order),c=release.receipt;
-   if(c.kind!=='mutual_release'||c.playerId!==playerId||c.oldContractId!==source.released_id||c.observedTick!==source.release_tick||c.termClosure?.id!==source.released_id||c.termClosure.kind!=='release'||c.termClosure.storage!=='primary'||c.termClosure.order!==source.release_order||c.termClosure.tick!==source.release_tick)return invalid('resign_scope');
-   const siblings=await effectiveSiblings(source.original_id,source.club_key,source.renewal_order,p.observedTick);
-   guards.push(...renewal.guards,...release.guards,await guard('SELECT 1 FROM ('+sourceSql+') WHERE released_id=? AND original_id=? AND club_key=? AND renewal_order=? AND release_order=? AND start_tick=? AND release_tick=?',[...sourceArgs,source.released_id,source.original_id,source.club_key,source.renewal_order,source.release_order,source.start_tick,source.release_tick]));
-   guards.push(await guard(`SELECT 1 WHERE (SELECT COUNT(*) FROM player_signed_contracts WHERE player_id=?)=?
-    AND (SELECT COUNT(*) FROM pc_contract_term_events e WHERE e.generation=? AND (e.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?) OR e.successor_contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=?)))=?`,[playerId,2+siblings,generation,playerId,playerId,1+2*siblings]));
+   if(!Number.isSafeInteger(source.clock_end_event_order)||!Number.isSafeInteger(source.clock_end_tick))return invalid('resign_scope');
+   await effectiveProof(source.id,{tick:source.clock_end_tick,order:source.clock_end_event_order});
+   const release=await prepareOrderedV2ReceiptEvidence(db,generation,source.clock_end_event_order),c=release.receipt;
+   if(c.kind!=='mutual_release'||c.playerId!==playerId||c.oldContractId!==source.id||c.observedTick!==source.clock_end_tick||c.termClosure?.id!==source.id||c.termClosure.kind!=='release'||c.termClosure.storage!=='primary'||c.termClosure.order!==source.clock_end_event_order||c.termClosure.tick!==source.clock_end_tick)return invalid('resign_scope');
+   guards.push(...release.guards);
   }
   const t=action.terms;
   if((mandate===null)!==(t.aiDemandCc!==null))return invalid('quote_representation');

@@ -9,10 +9,10 @@ import {prepareOrderedMixedV2WriteCandidate as candidate} from '../../src/ordere
 import {prepareOrderedV3WriteCandidate as v3} from '../../src/ordered-v3-write-candidate.ts';
 import {prepareOrderedV2ReceiptEvidence as verifyV2} from '../../src/ordered-contract-fact-plan.ts';
 import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-review.ts';
-import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview} from './v3-writer-review.ts';
+import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview,boundedMixedDeepGenealogyReview} from './v3-writer-review.ts';
 import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -71,7 +71,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();
- await db.batch((genealogyProbe?boundedMixedEffectiveRenewalResignReview():canceledAction==='resign'?boundedMixedCanceledRenewalResignReview():canceledAction?boundedMixedCanceledRenewalTransferReview():effectiveResign?boundedMixedEffectiveRenewalResignReview():effectiveTransfer?boundedMixedIntegratedRenewalTransferReview():effectiveRelease?boundedMixedIntegratedRenewalReleaseReview():dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
+ await db.batch((genealogyAction?boundedMixedDeepGenealogyReview():genealogyProbe?boundedMixedEffectiveRenewalResignReview():canceledAction==='resign'?boundedMixedCanceledRenewalResignReview():canceledAction?boundedMixedCanceledRenewalTransferReview():effectiveResign?boundedMixedEffectiveRenewalResignReview():effectiveTransfer?boundedMixedIntegratedRenewalTransferReview():effectiveRelease?boundedMixedIntegratedRenewalReleaseReview():dissolve?boundedMixedPrecontractDissolutionReview():precontract?boundedMixedPrecontractReview():clubTransfer?boundedMixedClubTransferReview():release?boundedMixedReleaseReview():signing?boundedMixedFreeAgentReview():transfer?boundedMixedMandateTransferReview():boundedMixedWriterReview()).map(s=>db.prepare(s)));
  expect(await facts()).toEqual(initial);
  await db.batch(seed.statements);
  const first=await verifyV2(db,gen,1);expect(first.acquiredMandateId).not.toBeNull();await db.batch(first.guards);
@@ -474,7 +474,7 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(retracted.players[0].current?.id).toBe(old+1);expect(retracted.players[0].current?.end).toEqual({tick:112,order:0});expect(retracted.players[0].future).toBeNull();expect(retracted.players[0].mandate?.id).toBe(newMandate);
   // A changed current mandate is not the historical signing mandate.
   // Terminal V2 operations must remain closed until independently certified.
-  await reject(()=>day2Make(close,6,8));await reject(()=>day2Make(transferRequest,6,8));
+  if(!genealogyAction){await reject(async()=>db.batch((await day2Make(close,6,8)).statements));await reject(async()=>db.batch((await day2Make(transferRequest,6,8)).statements));}
   const replacement={...next,operationOrder:7,recordedAtMs:now*1000+8,successorContractId:old+3,request:{...next.request,operationKey:'genealogy-replacement'}};
   const replacementPlan=await planV3(replacement,6);expect(replacementPlan.kind).toBe('fresh');await db.batch(replacementPlan.statements);
   const cutoff=await review(db,baseline.manifest,{...day2,watermark:7},[1,2]);await db.batch(cutoff.guards);
@@ -492,9 +492,52 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   const seal3=await review(db,baseline.manifest,day3,[1,2],{kind:'sealed',tick:2});await db.batch(seal3.guards);expect(seal3.players).toEqual(latest.players);
   for(const oldRequest of [renewal,next,retract,replacement]){const replay=await v3(db,baseline.manifest,day3,oldRequest);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(oldRequest);await db.batch(replay.statements);}
   const moveReplay=await candidate(db,baseline.manifest,day3,move,now*1000+10);expect(moveReplay.kind).toBe('replay');expect(moveReplay.result).toEqual(moved.receipt);await db.batch(moveReplay.statements);
-  for(const request of [close,transferRequest])await reject(()=>candidate(db,baseline.manifest,day3,request,now*1000+10));
+  if(!genealogyAction)for(const request of [close,transferRequest])await reject(async()=>db.batch((await candidate(db,baseline.manifest,day3,request,now*1000+10)).statements));
   await reject(()=>candidate(db,baseline.manifest,day3,{...close,operationKey:'genealogy-premature-resign',action:{kind:'free_agent_sign',terms:{clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null}}},now*1000+10));
   expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(frozenTerms);expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(frozenEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(frozenMandates);
+  if(genealogyAction){
+   // Transfer representation again AFTER the terminal term was signed.
+   // The historical signing mandate remains immutable; current mandate
+   // alone supplies the new signature/eligibility.
+   const back:StructuralRequest={...move,operationKey:'genealogy-third-mandate',action:{kind:'mandate_transfer',accountId:agent}};
+   const make3=(q:StructuralRequest,w:number,time:number)=>candidate(db,baseline.manifest,{...day3,watermark:w},q,now*1000+time);
+   const backPlan=await make3(back,7,10);expect(backPlan.kind).toBe('fresh');await db.batch(backPlan.statements);
+   const backProof=await verifyV2(db,gen,8);await db.batch(backProof.guards);const activeMandate=backProof.acquiredMandateId;
+   expect(activeMandate).not.toBeNull();expect(activeMandate).not.toBe(newMandate);
+   const active=await review(db,baseline.manifest,{...day3,watermark:8},[1,2]);expect(active.players[0].mandate?.id).toBe(activeMandate);expect(active.players[0].current?.id).toBe(old+3);await db.batch(active.guards);
+   const moving=genealogyAction==='transfer',request=moving?transferRequest:close;
+   const planned=await make3(request,8,11),race=await make3(request,8,11);if(planned.kind!=='fresh')throw Error('fresh deep closure');
+   const expected={schema:'contract-facts-v2',generation:gen,playerId:1,kind:moving?'transfer':'mutual_release',operationOrder:9,observedTick:2,worldRevision:6404,consentDigest:h,oldContractId:old+3,oldMandateId:null,termClosure:{id:old+3,tick:2,order:9,kind:moving?'transfer':'release',storage:'primary'},mandateClosure:null,newTerm:moving?[1,'IT-2',2,9,2,112,100,40,100,200,'contract-draft-v1',activeMandate,null]:null,newMandate:null,signingKey:moving?'pc-clock:'+gen+':9:term':null,acquisitionKey:null};
+   expect(planned.result).toEqual(expected);expect(planned.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',request]));expect(planned.resultDigest).toBe(await canonicalHash(expected));
+   await reject(()=>make3(request,7,11));await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>make3(request,8,11));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
+   await reject(()=>db.batch([db.prepare('DROP TRIGGER '+(moving?'review_mixed_transfer_writer':'review_mixed_release_writer')),...planned.statements]));
+   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_terminal_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'deep terminal fault'); END"),...planned.statements]));
+   if(moving)await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_terminal_signature_fault BEFORE INSERT ON player_signed_contracts BEGIN SELECT RAISE(FAIL,'deep signature fault'); END"),...planned.statements]));
+   const mandates3=await rows('SELECT * FROM player_agent_mandates ORDER BY id'),world3=await rows('SELECT * FROM world_state ORDER BY 1');
+   await db.batch(planned.statements);await reject(()=>db.batch(race.statements));
+   const done=await verifyV2(db,gen,9);expect(done.receipt).toEqual(expected);await db.batch(done.guards);
+   const after=await review(db,baseline.manifest,{...day3,watermark:9},[1,2]);await db.batch(after.guards);
+   expect(after.players[0].current?.id??null).toBe(moving?done.successorContractId:null);expect(after.players[0].future).toBeNull();expect(after.players[0].mandate?.id).toBe(activeMandate);
+   const prior=await rows('SELECT * FROM player_signed_contracts ORDER BY id');expect(prior.length).toBe(frozenTerms.length+(moving?1:0));expect(prior.filter(c=>c.id!==done.successorContractId)).toEqual(frozenTerms.map(c=>c.id===old+3?{...c,clock_end_tick:2,clock_end_order:9,clock_end_event_order:9,clock_end_kind:moving?'transfer':'release'}:c));
+   const replay=await make3(request,9,12);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(expected);await db.batch(replay.statements);
+   if(genealogyAction==='resign'){
+    const resign:StructuralRequest={...transferRequest,operationKey:'genealogy-resign',action:{kind:'free_agent_sign',terms:{clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null}}};
+    const sign=await make3(resign,9,12),signRace=await make3(resign,9,12);if(sign.kind!=='fresh')throw Error('fresh deep re-sign');
+    const expectedSign={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'free_agent_sign',operationOrder:10,observedTick:2,worldRevision:6404,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[1,'IT-2',3,0,2,112,100,40,100,200,'contract-draft-v1',activeMandate,null],newMandate:null,signingKey:'pc-clock:'+gen+':10:term',acquisitionKey:null};
+    expect(sign.result).toEqual(expectedSign);expect(sign.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',resign]));expect(sign.resultDigest).toBe(await canonicalHash(expectedSign));
+    await reject(()=>make3(resign,8,12));await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),...sign.statements]));await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_deep_resign_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'deep resign fault'); END"),...sign.statements]));
+    await db.batch(sign.statements);await reject(()=>db.batch(signRace.statements));
+    const signed=await verifyV2(db,gen,10);expect(signed.receipt).toEqual(expectedSign);await db.batch(signed.guards);
+    const latest=await review(db,baseline.manifest,{...day3,watermark:10},[1,2]);await db.batch(latest.guards);
+    expect(latest.players[0].current).toBeNull();expect(latest.players[0].future?.id).toBe(signed.successorContractId);expect(latest.players[0].future?.start).toEqual({tick:3,order:0});
+    const allTerms=await rows('SELECT * FROM player_signed_contracts ORDER BY id');expect(allTerms.length).toBe(prior.length+1);expect(allTerms.filter(c=>c.id!==signed.successorContractId)).toEqual(prior);
+    const again=await make3(resign,10,13);expect(again.kind).toBe('replay');expect(again.result).toEqual(expectedSign);await db.batch(again.statements);
+   }
+   const finalWatermark=genealogyAction==='resign'?10:9;
+   const historical=await review(db,baseline.manifest,{...day3,watermark:finalWatermark},[1,2],{kind:'sealed',tick:2});await db.batch(historical.guards);expect(historical.players).toEqual(latest.players);
+   for(const historicalRequest of [renewal,next,retract,replacement]){const past=await v3(db,baseline.manifest,{...day3,watermark:finalWatermark},historicalRequest);expect(past.kind).toBe('replay');expect(past.result).toEqual(historicalRequest);await db.batch(past.statements);}
+   expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(frozenEdges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates3);expect(await rows('SELECT * FROM world_state ORDER BY 1')).toEqual(world3);
+  }
  }
  let effectiveWatermark=3,effectiveId=old+1;
  let effectiveTerms=terms,effectiveEdges=edges;
