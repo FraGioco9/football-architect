@@ -1,5 +1,7 @@
 # #581 — World History MVP (Draft/HOLD)
 
+> **Current implementation references (5 December 2026).** World History uses the shared `fcBindCompetitionMenu` combobox binder. Loopback and protected Debug use `/__fc_dev__/debug-settings.mjs`. The sections below preserve the original #581 implementation record.
+
 ## Approved scope
 The canonical page `/history` appears as a **primary History item in the World sidebar**, with an 18 px archive icon and the same active/hover/focus styles as Competitions. It is an archive index, not a new competition or standalone game mode. Filters use the shared Clubs/Competitions accessible combobox (`language-control`, `language-menu`, `faBindCompetitionMenu`), including keyboard handling, focus restoration, viewport placement, five languages and responsive grid. Filters: completed Season, champion's Country, and Competition; country matches the champion's nationality for international cup winners. Filter choices live in URL `?season=N&country=IT&competition=IT-1`, are normalized, and support reload and Back/Forward. The page links to existing canonical club and competition History pages. Five locale strings (EN default, DE/ES/FR/IT), dark/light CSS tokens, keyboard-native selects, and a static skeleton preserve usability.
 

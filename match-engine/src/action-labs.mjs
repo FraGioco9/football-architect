@@ -45,23 +45,24 @@ import {ACTION_LAB_SCENARIOS,SHOT_LAB_STARTS,CROSS_LAB_STARTS,SAVE_LAB_STARTS,DE
 // policy. Existing B05/B06 independently observe the original ball.
 // A dead ball or half-time closes the live gate until physical restart
 // support is authenticated; this adapter never fabricates a restart.
-export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,researchHalfTicks=B06_HALF_TICKS}={}){
+export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,researchHalfTicks=B06_HALF_TICKS,nativeOpeningRequired=false}={}){
  if(!RAPIER||typeof RAPIER.World!=='function'||!Number.isSafeInteger(researchHalfTicks)||
-    researchHalfTicks<120||researchHalfTicks>B06_HALF_TICKS)
+    researchHalfTicks<120||researchHalfTicks>B06_HALF_TICKS||typeof nativeOpeningRequired!=='boolean')
   throw new TypeError('Native full-field session requires Rapier and bounded physical half');
  const id='full-field-native',fixture=smallSidedSetup(id,side,INITIAL_PLAYERS,{variantIndex});
  const engine=createEngine(RAPIER,fixture.ball,{
   diagnosticSmallSidedSituation:id,diagnosticSmallSidedSide:side,diagnosticSmallSidedVariantIndex:variantIndex,
   diagnosticPlayerFootContactsEnabled:true,diagnosticAutonomousFixtureActionEnabled:true,
   diagnosticSmallSidedBodyGuardEnabled:true,diagnosticSmallSidedBodyFeedbackEnabled:true,
-  diagnosticCollectiveActions:true,diagnosticLatestLabDynamics:true,diagnosticNativeHalfTicks:researchHalfTicks
+  diagnosticCollectiveActions:true,diagnosticLatestLabDynamics:true,diagnosticNativeHalfTicks:researchHalfTicks,
+  diagnosticNativeOpeningRequired:nativeOpeningRequired
  });
  try{
   const mover=createPlayerMovement({researchSmallSidedSituation:id,researchSmallSidedSide:side,
    researchSmallSidedVariantIndex:variantIndex,researchSmallSidedBodyFeedback:true,researchCollectiveApproaches:true,
    researchNativeFundamentals:engine.nativeFundamentalsSnapshot()});
-  const ledger=createBasicMatchTimelineB06({b06bRealHalftimePause:true,nativeHalfTicks:researchHalfTicks});
-  let disposed=false,phase='first-half',playedTicks=0,secondHalfStarted=false,latest;
+  const ledger=createBasicMatchTimelineB06({b06bRealHalftimePause:true,nativeHalfTicks:researchHalfTicks,nativeOpeningRequired});
+  let disposed=false,phase=nativeOpeningRequired?'opening-awaiting-native-placement':'first-half',playedTicks=0,secondHalfStarted=false,latest;
   function observe(physics,frame,restartTake=null){
    const placement=latest?.physicalRestart??null;
    const foot=engine.footContactSnapshot(),raw=engine.uniformAutonomousActionSnapshot();
@@ -69,14 +70,20 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    const keepers=engine.nativeKeeperSnapshots();
    const evidence=engine.nativeMatchRefereeSnapshot();
    let timeline=ledger.observe({physics,refereeEvidence:evidence});
-   if(engine.nativePlayedTicksSnapshot()!==playedTicks)throw new Error('Native physical and session clocks disagree');
+   if(engine.nativePlayedTicksSnapshot()!==playedTicks||playedTicks>physics.tick||
+      latest&&(physics.tick!==latest.tick+1||playedTicks<latest.playedTicks||playedTicks-latest.playedTicks>1))
+    throw new Error('Native physical and session clocks disagree');
    if(restartTake){
-    if(restartTake.periodRestart==='second-half'){
+    if(restartTake.periodRestart==='opening'){
+     timeline=ledger.recordNativeOpeningTake({physicsTick:physics.tick,playedTicks,take:restartTake,foot,solver:engine.footContactSolverSnapshot()});
+    }else if(restartTake.periodRestart==='second-half'){
      timeline=ledger.recordNativeHalfTake({physicsTick:physics.tick,playedTicks,take:restartTake,foot,solver:engine.footContactSolverSnapshot()});
      secondHalfStarted=true;
     }else timeline=ledger.recordSetPiece({physicsTick:physics.tick,take:restartTake});
     phase=secondHalfStarted?'second-half':'first-half';
    }
+   if((phase==='dead-ball-placed-awaiting-native-take')!==(timeline.nativeRestartAwaitingTake||timeline.nativeHalfAwaitingTake||timeline.nativeOpeningAwaitingTake===true))
+    throw new Error('Native session and ledger disagree on pending physical take');
    if(playedTicks===2*researchHalfTicks&&secondHalfStarted){
     timeline=ledger.recordNativeFullTime({physicsTick:physics.tick,playedTicks});phase='full-time';
    }else if(timeline.outstandingDeadBall)phase='dead-ball-awaiting-native-restart';
@@ -92,10 +99,11 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     movementFundamentals:mover.nativeFundamentalsSnapshot(),
     permittedAerialSurfaces:engine.nativeAerialSurfacesSnapshot(),
     clock:Object.freeze({...basicMatchClockB06(playedTicks),phase,
-     originalPhysicsSourceTick:physics.tick,abbreviatedResearchRun:researchHalfTicks!==B06_HALF_TICKS,
+     originalPhysicsSourceTick:physics.tick,pausedPhysicsTicks:physics.tick-playedTicks,
+     abbreviatedResearchRun:researchHalfTicks!==B06_HALF_TICKS,
      halfTimeRestartVerified:secondHalfStarted,completedMatchVerified:false}),
     referee:evidence,timeline,provisionalScore:timeline.provisionalScore,
-    pendingRestart:phase==='full-time'?null:phase==='dead-ball-placed-awaiting-native-take'&&placement?.periodRestart==='second-half'?null:
+    pendingRestart:phase==='full-time'?null:phase==='dead-ball-placed-awaiting-native-take'&&placement?.periodRestart?null:
      timeline.outstandingDeadBall||phase==='dead-ball-placed-awaiting-native-take'?evidence.lastEvent.restart:null,
     physicalRestart:placement,restartTake:restartTake??latest?.restartTake??null,throwHands:engine.nativeThrowHandsSnapshot(),
     matchAuthority:false,officialMatchResult:null,officialPossession:false,
@@ -135,6 +143,18 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
     pendingRestart:event.restart});
    return latest;
   }
+  function placeOpening(){
+   if(disposed)throw new Error('Native full-field session disposed');
+   if(!nativeOpeningRequired||phase!=='opening-awaiting-native-placement')throw new Error('Native opening placement requires original tick zero');
+   const placement=engine.placeNativeOpening(),timeline=ledger.recordNativeOpeningPlacement({physicsTick:latest.tick,playedTicks,placement});
+   phase='dead-ball-placed-awaiting-native-take';
+   latest=Object.freeze({...latest,ball:engine.snapshot().ball,
+    control:engine.collectiveControlSnapshot(),keepers:engine.nativeKeeperSnapshots(),
+    action:null,starts:Object.freeze([]),contactEvidence:null,nativeCarryContactEvents:Object.freeze([]),reception:null,phase,
+    clock:Object.freeze({...latest.clock,phase}),referee:engine.nativeMatchRefereeSnapshot(),timeline,
+    physicalRestart:placement,pendingRestart:null});
+   return latest;
+  }
   function placeSecondHalf(){
    if(disposed)throw new Error('Native full-field session disposed');
    if(phase!=='half-time-awaiting-native-restart')throw new Error('Native second-half placement requires exact half-time');
@@ -161,7 +181,8 @@ export function createNativeFullFieldSession(RAPIER,{side='home',variantIndex=0,
    return observe(physics,frame,take?.tick===physics.tick?take:null);
   }
   function dispose(){if(!disposed){disposed=true;engine.dispose();}}
-  return Object.freeze({snapshot,step,placeRestart,placeSecondHalf,advanceRestart,dispose});
+  return Object.freeze({snapshot,step,placeRestart,placeSecondHalf,advanceRestart,dispose,
+   ...(nativeOpeningRequired?{placeOpening}:{})});
  }catch(error){engine.dispose();throw error;}
 }
 

@@ -1,20 +1,17 @@
 // Reusable local-only Debug Settings. Loaded only by the loopback DEV server.
 const POSITION_KEY = "football-conductor:dev-debug-widget-position";
 const SECTIONS_KEY = "football-conductor:dev-debug-sections";
-const legacyKey = key => key.replace("football-conductor:", "football-architect:");
 const validPosition = value => Number.isFinite(value?.x)&&Number.isFinite(value?.y);
 const validSections = value => !!value&&typeof value==="object"&&!Array.isArray(value)&&Object.entries(value).every(([key,v])=>!["__proto__","constructor","prototype"].includes(key)&&typeof v==="boolean");
 export function readDebugWidgetState(storage,key,valid){
  const parse=name=>{try{const raw=storage.getItem(name);return raw===null?null:JSON.parse(raw)}catch{return null}};
- const current=parse(key);if(valid(current))return current;
- const old=parse(legacyKey(key));if(!valid(old))return null;
- writeDebugWidgetState(storage,key,old);return old;
+ const current=parse(key);return valid(current)?current:null;
 }
 function writeDebugWidgetState(storage,key,value){
- try{storage.setItem(key,JSON.stringify(value));storage.removeItem(legacyKey(key));return true}catch{return false}
+ try{storage.setItem(key,JSON.stringify(value));return true}catch{return false}
 }
 function clearDebugWidgetState(storage,key){
- let ok=true;for(const name of [key,legacyKey(key)]){try{storage.removeItem(name)}catch{ok=false}}return ok;
+ try{storage.removeItem(key);return true}catch{return false}
 }
 const REGISTRY = new Map();
 export function registerDebugControls(namespace, controls) {

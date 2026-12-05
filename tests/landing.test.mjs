@@ -40,7 +40,7 @@ function element(properties = {}) {
 function render(saved = null, deny = false, canonical = null, writeBlocked = false) {
   const stored = new Map();
   const navigation = [];
-  if (saved !== null) stored.set("football-architect:language", saved);
+  if (saved !== null) stored.set("football-conductor:language", saved);
   if (canonical !== null) stored.set("football-conductor:language", canonical);
   const options = optionMatches.map(match => element({ id: match[1], dataset: { language: match[2] }, textContent: match[3] }));
   const labels = [...html.matchAll(/data-i18n="([^"]+)"/g)].map(match => element({ dataset: { i18n: match[1] } }));
@@ -280,13 +280,8 @@ test("an app shell without the site language menu still gets its keyboard skip l
 });
 
 
-test("language preference moves to the canonical namespace, preserving validated legacy values",()=>{
-  const s=render("it");assert.equal(s.document.documentElement.lang,"it");
-  assert.equal(s.stored.get("football-conductor:language"),"it");
-  assert.equal(s.stored.has("football-architect:language"),false);
-  assert.equal(render("it",false,"de").document.documentElement.lang,"de");
-  assert.equal(render("it",false,"invalid").document.documentElement.lang,"it");
-  const denied=render("it",false,null,true);assert.equal(denied.document.documentElement.lang,"it");
-  assert.equal(denied.stored.get("football-architect:language"),"it");
-  assert.equal(denied.stored.has("football-conductor:language"),false);
+test("Landing uses the canonical language and defaults invalid values to English",()=>{
+ assert.equal(render("it").document.documentElement.lang,"it");
+ assert.equal(render("it",false,"de").document.documentElement.lang,"de");
+ assert.equal(render("it",false,"invalid").document.documentElement.lang,"en");
 });
