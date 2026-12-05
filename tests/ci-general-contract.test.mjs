@@ -66,3 +66,12 @@ test('standalone regression aggregate rejects missing or unsuccessful lanes and 
   const missing={...green};delete missing[lane];assert.notEqual(run({...missing,parity:{result:'skipped'}}).status,0,lane);
  }
 });
+
+test('standalone container regression uses Bash for Bash-only scripts',()=>{
+ const source=readFileSync(new URL('../.github/workflows/ci-periodic-full.yml',import.meta.url),'utf8');
+ for(const name of ['Execute full browser lane','Validate explicit ancestor and execute applicable parity']){
+  const step=source.split('      - name: '+name+'\n')[1]?.split('\n      - ')[0];
+  assert.ok(step,name);
+  assert.match(step,/^        shell: bash$/m,name);
+ }
+});
