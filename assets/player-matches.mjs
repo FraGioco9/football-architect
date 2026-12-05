@@ -2,35 +2,35 @@
 const copy={
  en:{headers:["Date","Competition","Club","Opponent","Venue","Result","Min","Gls","Ast","YC","RC","CS","Rat."],help:["Season and official matchday; calendar date not recorded","Competition played","Player's club in this match","Opposing club","Home, away or neutral venue","Final score from the player's perspective","Minutes played","Goals scored","Assists","Yellow cards","Red cards","Clean sheets","Rating"],
  season:'Season',day:'Day',allSeasons:'All seasons',allCompetitions:'All competitions',
- loading:'Loading verified appearances…',empty:'No official appearances recorded.',filteredEmpty:"No matches for these filters.",
+ loadingMore:'Loading...',empty:'No official appearances recorded.',filteredEmpty:"No matches for these filters.",
  unavailable:'Official match evidence is not available.',error:'Unable to load matches.',
  more:'Load more',details:'Match performance details',starter:'Started',sub:'Substitute',
  positions:'Position played',venue:['Home','Away','Neutral'],resolution:'Resolution',penalties:'Penalties',
  noRecord:'Not recorded'},
  it:{headers:["Data","Competizione","Club","Avversario","Sede","Risultato","Min","Gol","Assist","Gialli","Rossi","CS","Val."],help:["Stagione e giornata ufficiale; data di calendario non registrata","Competizione disputata","Club del giocatore nella partita","Club avversario","Casa, trasferta o campo neutro","Risultato dalla prospettiva del giocatore","Minuti giocati","Gol segnati","Assist","Cartellini gialli","Cartellini rossi","Clean sheet","Valutazione"],
  season:'Stagione',day:'Giornata',allSeasons:'Tutte le stagioni',allCompetitions:'Tutte le competizioni',
- loading:'Caricamento presenze verificate…',empty:'Nessuna presenza ufficiale registrata.',filteredEmpty:"Nessuna partita per questi filtri.",
+ loadingMore:'Caricamento...',empty:'Nessuna presenza ufficiale registrata.',filteredEmpty:"Nessuna partita per questi filtri.",
  unavailable:'Dati ufficiali delle partite non disponibili.',error:'Impossibile caricare le partite.',
  more:'Carica altre',details:'Dettagli prestazione',starter:'Titolare',sub:'Subentrato',
  positions:'Posizioni giocate',venue:['Casa','Trasferta','Neutro'],resolution:'Esito',penalties:'Rigori',
  noRecord:'Non registrato'},
  de:{headers:["Datum","Wettbewerb","Verein","Gegner","Ort","Ergebnis","Min","Tor.","Vor.","Gelb","Rot","CS","Bew."],help:["Saison und offizieller Spieltag; Kalenderdatum nicht erfasst","Gespielter Wettbewerb","Verein des Spielers in diesem Spiel","Gegnerischer Verein","Heim, auswärts oder neutral","Endstand aus Sicht des Spielers","Gespielte Minuten","Tore","Vorlagen","Gelbe Karten","Rote Karten","Spiele ohne Gegentor","Bewertung"],
  season:'Saison',day:'Spieltag',allSeasons:'Alle Saisons',allCompetitions:'Alle Wettbewerbe',
- loading:'Verifizierte Einsätze werden geladen…',empty:'Keine offiziellen Einsätze erfasst.',filteredEmpty:"Keine Spiele für diese Filter.",
+ loadingMore:'Lädt...',empty:'Keine offiziellen Einsätze erfasst.',filteredEmpty:"Keine Spiele für diese Filter.",
  unavailable:'Offizielle Spieldaten nicht verfügbar.',error:'Spiele können nicht geladen werden.',
  more:'Mehr laden',details:'Spieldetails',starter:'Startelf',sub:'Eingewechselt',
  positions:'Gespielte Positionen',venue:['Heim','Gast','Neutral'],resolution:'Entscheidung',penalties:'Elfmeterschießen',
  noRecord:'Nicht erfasst'},
  es:{headers:["Fecha","Competición","Club","Rival","Sede","Resultado","Min","Gol","Asist.","Amar.","Rojas","CS","Val."],help:["Temporada y jornada oficial; fecha de calendario no registrada","Competición disputada","Club del jugador en ese partido","Club rival","Local, visitante o neutral","Marcador desde la perspectiva del jugador","Minutos jugados","Goles","Asistencias","Tarjetas amarillas","Tarjetas rojas","Porterías a cero","Valoración"],
  season:'Temporada',day:'Jornada',allSeasons:'Todas las temporadas',allCompetitions:'Todas las competiciones',
- loading:'Cargando apariciones verificadas…',empty:'No hay apariciones oficiales registradas.',filteredEmpty:"No hay partidos con estos filtros.",
+ loadingMore:'Cargando...',empty:'No hay apariciones oficiales registradas.',filteredEmpty:"No hay partidos con estos filtros.",
  unavailable:'Datos oficiales de partidos no disponibles.',error:'No se pudieron cargar los partidos.',
  more:'Cargar más',details:'Detalles del partido',starter:'Titular',sub:'Suplente utilizado',
  positions:'Posiciones jugadas',venue:['Local','Visitante','Neutral'],resolution:'Resolución',penalties:'Penaltis',
  noRecord:'No registrado'},
  fr:{headers:["Date","Compétition","Club","Adversaire","Lieu","Résultat","Min","Bts","PdD","Jaunes","Rouges","CS","Not."],help:["Saison et journée officielle ; date calendaire non enregistrée","Compétition disputée","Club du joueur lors du match","Club adverse","Domicile, extérieur ou terrain neutre","Score final du point de vue du joueur","Minutes jouées","Buts marqués","Passes décisives","Cartons jaunes","Cartons rouges","Matches sans but encaissé","Note"],
  season:'Saison',day:'Journée',allSeasons:'Toutes les saisons',allCompetitions:'Toutes les compétitions',
- loading:'Chargement des apparitions vérifiées…',empty:'Aucune apparition officielle enregistrée.',filteredEmpty:"Aucun match pour ces filtres.",
+ loadingMore:'Chargement...',empty:'Aucune apparition officielle enregistrée.',filteredEmpty:"Aucun match pour ces filtres.",
  unavailable:'Données officielles indisponibles.',error:'Impossible de charger les matchs.',
  more:'Charger plus',details:'Détails du match',starter:'Titulaire',sub:'Remplaçant entré',
  positions:'Postes joués',venue:['Domicile','Extérieur','Neutre'],resolution:'Résolution',penalties:'Tirs au but',
@@ -79,7 +79,6 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
  const competitionControl=host.querySelector('[data-player-matches-competition-control]');
  const note=host.querySelector('[data-player-matches-note]');
  const more=host.querySelector('[data-player-matches-more]');
- const loadingMarkup=tbody.innerHTML;
  let status='loading',reading=null,items=[],available=null,revision=null,season='all',competition='all',visibleCount=20,ticket=0;
  let nextCursor=null,total=null,loadingMore=false,seenCursors=new Set();
  let tooltip=null,activeHeader=null,closeTimer=null;
@@ -313,8 +312,8 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
    tbody.replaceChildren();note.textContent=w.empty;note.hidden=false;return;
   }
   if(status==='loading'&&items.length===0){
-   if(tbody.querySelector('[data-player-matches-loading]')===null)tbody.innerHTML=loadingMarkup;
-   note.textContent=w.loading;return;
+   tbody.replaceChildren();
+   note.textContent='';return;
   }
   const filtered=filterPlayerMatches(items,season,competition);
   if(status==='error'||status==='unavailable'||filtered.length===0){
@@ -329,7 +328,7 @@ export function createPlayerMatchesView({host,id,locale,fetchMatches,clubName,cl
   const rows=filtered.slice(0,visibleCount).map(rowFor);tbody.replaceChildren(...rows);
   if(focusedRow)tbody.querySelector('[data-player-match-id="'+focusedRow+'"]')?.focus({preventScroll:true});
   more.hidden=filtered.length<=visibleCount&&nextCursor===null;
-  more.disabled=loadingMore;more.textContent=w.more;
+  more.disabled=loadingMore;more.textContent=loadingMore?w.loadingMore:w.more;
  }
  async function requestPage(append){
   if(signal.aborted)return Promise.resolve();

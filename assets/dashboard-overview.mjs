@@ -42,7 +42,7 @@ export function mountDashboard(root){
  {
   const lookup=(kind,name)=>root.querySelector('[data-dash-'+kind+'="'+name+'"]');
   const lists=Object.fromEntries(['recent','next','events'].map(k=>[k,lookup('list',k)]));
-  const skeletons=Object.fromEntries(Object.entries(lists).map(([k,el])=>[k,el.innerHTML]));
+  const clockSkeletons=Object.fromEntries(['season','day','phase'].map(k=>[k,lookup('value',k).innerHTML]));
   const retry=root.querySelector('[data-dash-retry]');
   const {clubs,clubCrests}=publicClubIdentityCatalog();
   const teams=new Map(clubs.map(c=>[c.countryId+'-'+c.clubId,c]));
@@ -58,9 +58,13 @@ export function mountDashboard(root){
   }
   function blank(){
    delete root.dataset.dashInauguralEmpty;
-   for(const [k,el] of Object.entries(lists)){el.innerHTML=skeletons[k];el.setAttribute('aria-busy','true')}
+   for(const el of Object.values(lists)){el.replaceChildren();el.setAttribute('aria-busy','true')}
    for(const name of ['recent','next','events'])write('note',name,'');
    retry.hidden=true;
+  }
+  function pendingClock(){
+   for(const [k,markup] of Object.entries(clockSkeletons))lookup('value',k).innerHTML=markup;
+   write('note','world','');
   }
   function clock(w,debug=false){
    write('value','season',w?String(w.seasonNumber):'—');
@@ -190,12 +194,12 @@ export function mountDashboard(root){
    }
    if(snapshot?.worldStatus!=='ready'||!window.fcWorldClockAdapter.validPublicWorld(snapshot.world)){
     stop();blank();world=null;
-    clock(null);
     if(snapshot?.worldStatus==='unavailable'){
+     clock(null);
      put('recent',[]);put('next',[]);
      write('note','recent',t('unavailable'));write('note','next',t('unavailable'));
      events();
-    }else write('note','world',t('loading'));
+    }else pendingClock();
     return;
    }
    const w=snapshot.world;
@@ -205,7 +209,7 @@ export function mountDashboard(root){
    else if(verified)show();
    else events();
   }
-  function invalidated(){if(disposed)return;stop();blank();write('note','world',t('loading'))}
+  function invalidated(){if(disposed)return;stop();blank();world=null;verified=null;pendingClock()}
   const onRetry=()=>{if(disposed)return;key='';update(state?.get?.())};
   const onPageShow=e=>{if(e.persisted)invalidated()};
   const observer=new MutationObserver(()=>update(state?.get?.()));

@@ -54,19 +54,20 @@ test('STATS-LABEL: goal contributions per 90 remains consistent across first pai
  ]);
  for(const d of definitions){
   const html=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
-  assert.ok(html.includes('Goal contributions per 90'),d.slug+' first-paint skeleton');
+  assert.ok(!html.includes('Goal contributions per 90'),d.slug+' no speculative metric card');
   assert.ok(!html.includes('Goals + assists per 90'),d.slug+' avoids stale label');
  }
 });
-test('STATS-PUBLIC: domestic and both cup contexts expose 3/7/9 empty cards with no fake zero values',()=>{
+test('STATS-PUBLIC: empty statistics retain neutral disabled navigation without fake zero values',()=>{
  for(const id of ['IT-1','int-1','int-2']){
   const r=fixture();assert.equal(typeof r.api?.mount,'function');
   r.api.mount(r.panel,context(id));
   assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fc-dev-stats-card').length,3);
   assert.equal(byClass(r,'app-competition-stat-value').length,0);
-  buttons(r)[1].emit('click');assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
+  assert.ok(buttons(r).every(b=>b.disabled&&b.getAttribute('aria-pressed')==='false'&&b.tabIndex===-1));
+  buttons(r)[1].emit('click');buttons(r)[2].emit('keydown',{key:'Home'});buttons(r)[2].emit('click');
+  assert.equal(byClass(r,'fc-dev-stats-card').length,3);assert.equal(r.panel.dataset.fcStatsSelectedView,'overview');
   assert.equal(byClass(r,'fc-dev-stats-top').length,0);
-  buttons(r)[2].emit('click');assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   assert.equal(byClass(r,'fc-dev-stats-expand').length,0);
  }
 });
@@ -77,9 +78,15 @@ test('QA-11: loading-shell Stats selection survives hydration and season changes
   assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
   assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   r.panel.emit('fc:stats-shell-selection',{detail:'teams'});
-  assert.equal(r.panel.dataset.fcStatsSelectedView,'teams');
-  assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
+  assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
+  assert.ok(buttons(r).every(b=>b.disabled));
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=2;mounted.update(ready);
+  assert.ok(buttons(r).every(b=>!b.disabled));
+  r.panel.setAttribute('aria-busy','true');r.panel.fcSyncStatsNavigation();
+  assert.ok(buttons(r).every(b=>b.disabled&&b.getAttribute('aria-pressed')==='false'));
+  buttons(r)[1].emit('click');assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
+  r.panel.setAttribute('aria-busy','false');r.panel.fcSyncStatsNavigation();
+  buttons(r)[1].emit('click');
   assert.equal(r.panel.dataset.fcStatsSelectedView,'teams');
   assert.equal(byClass(r,'fc-dev-stats-top').length,7);
   r.panel.emit('fc:stats-shell-selection',{detail:'players'});
@@ -87,6 +94,7 @@ test('QA-11: loading-shell Stats selection survives hydration and season changes
   mounted.update({...ready,revision:3,selectedSeason:2,seasonData:null});
   assert.equal(r.panel.dataset.fcStatsSelectedView,'players');
   assert.equal(byClass(r,'fc-dev-stats-top').length,0);
+  assert.ok(buttons(r).every(b=>b.disabled&&b.getAttribute('aria-pressed')==='false'));
  }
 });
 test('QA-11: Teams and Players loading crests match the Standings circular skeleton, not the missing-logo shield',()=>{
@@ -114,7 +122,8 @@ test('QA-11: Stats skeleton cards reserve Show all size before hydration in dome
    const page=readFileSync(new URL('../competitions/'+d.slug+'/index.html',import.meta.url),'utf8');
    const template=page.match(new RegExp('<template data-competition-skeleton="stats-'+view+'">([\\s\\S]*?)<\\/template>'))?.[1];
    assert.ok(template,d.slug+' includes '+view+' template');
-   assert.equal((template.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,count,d.slug+' '+view+' footer count');
+   assert.equal((template.match(/class="fc-dev-stats-expand app-view-skeleton-stats-expand"/g)||[]).length,0,d.slug+' no speculative footer');
+   assert.equal((template.match(/data-stats-view=/g)||[]).length,3);
   }
  }
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
@@ -197,13 +206,13 @@ test('STATS-FIRST-PAINT: all 18 generated routes contain the full empty Overview
   assert.ok(panel.includes('id="fc-dev-stats"'));
   assert.equal((panel.match(/<button[^>]*data-stats-view=/g)||[]).length,6,d.slug+' shell and runtime buttons');
   const [firstPaint,emptyView]=panel.split('id="fc-dev-stats"');
-  assert.equal((firstPaint.match(/<button[^>]*data-stats-view=/g)||[]).length,3,d.slug+' clickable prepaint buttons');
-  assert.equal((emptyView.match(/<button[^>]*data-stats-view=/g)||[]).length,3,d.slug+' runtime buttons');
+  assert.equal((firstPaint.match(/<button[^>]*data-stats-view=[^>]* disabled aria-pressed="false" tabindex="-1"/g)||[]).length,3,d.slug+' disabled prepaint buttons');
+  assert.equal((emptyView.match(/<button[^>]*data-stats-view=[^>]* disabled aria-pressed="false" tabindex="-1"/g)||[]).length,3,d.slug+' disabled empty buttons');
   const skeleton=html.match(/<template data-competition-skeleton="stats-overview">([\s\S]*?)<\/template>/)?.[1];
   assert.ok(emptyView&&skeleton,d.slug+' has static Overview and reusable skeleton');
-  assert.equal((firstPaint.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' first-paint cards');
+  assert.equal((firstPaint.match(/fc-dev-stats-card"/g)||[]).length,0,d.slug+' no first-paint cards');
   assert.equal((emptyView.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' empty Overview cards');
-  assert.equal((skeleton.match(/fc-dev-stats-card"/g)||[]).length,3,d.slug+' template cards');
+  assert.equal((skeleton.match(/fc-dev-stats-card"/g)||[]).length,0,d.slug+' no template cards');
  }
 });
 test('STATS-SEASON: mismatched season/rules and reused revision cannot restore old statistics',()=>{
@@ -255,7 +264,7 @@ test('STATS-ERROR: invalid supplied records differ from an ordinary empty season
  r.api.mount(r.panel,c);
  assert.ok(r.nodes().some(node=>node.dataset.appI18n==='statsDevUnavailable'));
  assert.equal(byClass(r,'app-competition-stat-value').length,0);
- buttons(r)[2].emit('click');assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
+ buttons(r)[2].emit('click');assert.equal(byClass(r,'fc-dev-stats-card').length,3);assert.ok(buttons(r).every(b=>b.disabled));
 });
 
 test('A03-04E2: supplied domestic and cup rankings link verified player IDs and recorded clubs',()=>{
@@ -570,7 +579,7 @@ test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-se
   r.window.fcCompetitionSeasonReadState.state='empty';mounted.refreshPresentation();
   assert.equal(compact().length,1);
   assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
-  assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fc-dev-stats-card').length,0);
+  assert.equal(buttons(r).length,3);assert.equal(byClass(r,'fc-dev-stats-card').length,0);assert.ok(buttons(r).every(b=>b.disabled));
   buttons(r)[1].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fc-dev-stats-team-card').length,0);
   buttons(r)[2].emit('click');assert.equal(compact().length,1);assert.equal(byClass(r,'fc-dev-stats-leader-card').length,0);
   assert.equal(compact()[0].textContent,'Statistics will be available once matches have been played.');
@@ -578,7 +587,7 @@ test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-se
   snapshot={...snapshot,world:{seasonNumber:1,day:0,phase:'preparing'}};
   mounted.refreshPresentation();assert.equal(compact().length,1);
   r.window.fcCompetitionSeasonReadState.state='unavailable';mounted.refreshPresentation();
-  assert.equal(compact().length,0);assert.equal(byClass(r,'fc-dev-stats-team-card').length,7);
+  assert.equal(compact().length,0);assert.equal(byClass(r,'fc-dev-stats-card').length,3);
   r.window.fcCompetitionSeasonReadState.state='partial';
   const zero=supplied(id,id==='IT-1'?16:24);zero.revision=2;
   zero.seasonData.provenance={kind:'authoritative'};
@@ -589,6 +598,7 @@ test('S0-08/S0-09: compact all Stats subviews only in confirmed inaugural pre-se
   r.window.fcDebugEnabled=false;snapshot={...snapshot,world:{seasonNumber:1,day:1,phase:'active'}};
   mounted.refreshPresentation();assert.equal(compact().length,0);
   const ready=supplied(id,id==='IT-1'?16:24);ready.revision=3;mounted.update(ready);
+  assert.ok(buttons(r).every(b=>!b.disabled));buttons(r)[1].emit('click');
   assert.equal(byClass(r,'fc-dev-stats-top').length,7);
   buttons(r)[2].emit('click');assert.equal(compact().length,0);assert.equal(byClass(r,'fc-dev-stats-leader-card').length,8);
   assert.ok(byClass(r,'fc-dev-stats-empty').every(n=>n.textContent==='No players'));
@@ -645,7 +655,8 @@ test('STATS-HISTORY-SHARED-NAMESPACE: portrait, selection and row height remain 
  const history=readFileSync(new URL('../assets/competition-history.js',import.meta.url),'utf8');
  const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
  const skeletons=readFileSync(new URL('../tools/competition-view-skeletons.mjs',import.meta.url),'utf8');
- for(const text of [source,history,css,skeletons]){
+ assert.doesNotMatch(skeletons,/fc-dev-stats-player-portrait/);
+ for(const text of [source,history,css]){
   assert.ok(text.includes('fc-dev-stats-player-portrait'));
   assert.doesNotMatch(text,/fa-dev-stats-player-portrait|faStatsSelectedView|--fa-stats-row-height/);
  }
@@ -668,4 +679,31 @@ test('SHELL-STATS-TOKENS: canonical CSS properties preserve theme and reserved s
   assert.doesNotMatch(source,/--fa-(?:shell-(?:border|accent)|stats-skeleton-(?:value-width|player-name|club-name))/);
   assert.match(source,/var\(--fc-shell-accent\)/);
  }
+});
+
+
+test('Stats loading observer converges: repeated navigation synchronization queues no attribute writes',()=>{
+ const r=fixture(),mounted=r.api.mount(r.panel,context());
+ let writes=0;
+ for(const button of buttons(r)){
+  const set=button.setAttribute.bind(button);
+  button.setAttribute=(key,value)=>{if(key==='aria-pressed')writes++;set(key,value)};
+ }
+ const stabilize=()=>{writes=0;for(let i=0;i<20;i++)r.panel.fcSyncStatsNavigation();assert.equal(writes,0,'unchanged aria-pressed must not retrigger MutationObserver');};
+ stabilize();
+ const ready=supplied('IT-1',16);ready.revision=2;mounted.update(ready);stabilize();
+ r.panel.setAttribute('aria-busy','true');r.panel.fcSyncStatsNavigation();assert.equal(writes,1);stabilize();
+ r.panel.setAttribute('aria-busy','false');r.panel.fcSyncStatsNavigation();assert.equal(writes,1);stabilize();
+ buttons(r)[1].emit('click');stabilize();
+ mounted.update({...ready,revision:3,seasonData:null});stabilize();
+});
+
+
+test('Stats and Records use shared enabled-only hover styling and neutral disabled paint',()=>{
+ const css=readFileSync(new URL('../assets/app.css',import.meta.url),'utf8');
+ const group='.app-body :is(.fc-dev-stats-nav,.app-history-record-controls) button';
+ const disabled=css.split(group+':is(:disabled,[aria-disabled="true"])')[1]?.split('}')[0];
+ assert.ok(disabled);for(const token of ['background:transparent','border-color:rgba(128,145,145,.25)','pointer-events:none','cursor:default','box-shadow:none','transition:none'])assert.ok(disabled.includes(token),token);
+ assert.ok(css.includes(group+':not(:disabled):not([aria-disabled="true"]):not([aria-pressed="true"]):hover{background:var(--fc-field-hover-bg);border-color:var(--fc-field-hover-border)}'));
+ assert.ok(css.includes(group+':not(:disabled):not([aria-disabled="true"])[aria-pressed="true"]:hover{background:#176d61;color:#fff;border-color:var(--fc-field-hover-border)}'));
 });

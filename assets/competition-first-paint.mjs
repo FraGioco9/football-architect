@@ -83,7 +83,7 @@ export function viewSkeletonFirstPaint(view){
    const subviews=['overview','teams','players'];
    const selected=event=>{
     const button=event.target?.closest?.('[data-stats-view]');
-    return button?.closest?.('[data-competition-skeleton-root]')?button:null;
+    return !button?.disabled&&button?.closest?.('[data-competition-skeleton-root]')?button:null;
    };
    const select=(value,focus)=>{
     if(!subviews.includes(value))return;
@@ -118,29 +118,6 @@ export function viewSkeletonFirstPaint(view){
   const template=document.querySelector('template[data-competition-skeleton="history-preview"]');
   const skeleton=panel.querySelector('[data-competition-skeleton-root]');
   if(template&&skeleton)skeleton.replaceWith(template.content.cloneNode(true));
- }
- if(view==='history'){
-  const progress=window.fcFixturesInitialProgress||{},skeleton=panel.querySelector('[data-competition-skeleton-root]');
-  const last=Number(skeleton?.dataset.skeletonLastLeagueDay),rounds=Number(skeleton?.dataset.skeletonLeagueRounds);
-  const devSeason=window.fcDebugEnabled!==false?document.documentElement.dataset.fcDevCurrentSeason:undefined;
-  const knownSeason=devSeason??progress.currentSeason;
-  const season=Number(knownSeason??1);
-  const day=window.fcDevWorldClockSnapshot?.current?.day??progress.day;
-  const knownCompleted=knownSeason!==undefined&&(day!==undefined||progress.matchdays!==undefined);
-  const completed=Math.max(0,season-1+((last>0&&day>=last)||(!day&&rounds>0&&progress.matchdays>=rounds)?1:0));
-  const archive=skeleton?.querySelector('.app-history-dev-archive');
-  if(archive){
-   // Unknown / zero completed-season count is still pending, not a verified empty.
-   const needed=knownCompleted?Math.max(1,completed):1;
-   const sample=archive.querySelector('[data-skeleton-archive-row]');
-   while(sample&&archive.children.length<needed){
-    const row=sample.cloneNode(true);
-    row.dataset.skeletonArchiveRow=String(archive.children.length);
-    archive.append(row);
-   }
-   for(const row of archive.querySelectorAll('[data-skeleton-archive-row]'))
-    row.hidden=Number(row.dataset.skeletonArchiveRow)>=needed;
-  }
  }
  if(document.documentElement.dataset.competitionView===view){panel.hidden=false;document.documentElement.removeAttribute('data-fc-competition-prepaint');}
 }
@@ -315,7 +292,7 @@ export function mountCompetitionFirstPaint(host,config){
   if(focus)stats.querySelector('[data-competition-skeleton-root] [data-stats-view="'+value+'"]')?.focus({preventScroll:true});
   stats.dispatchEvent(new CustomEvent('fc:stats-shell-selection',{detail:value}));
  };
- const statsButton=event=>{const b=event.target?.closest?.('[data-stats-view]');return b?.closest?.('[data-competition-skeleton-root]')?b:null};
+ const statsButton=event=>{const b=event.target?.closest?.('[data-stats-view]');return !b?.disabled&&b?.closest?.('[data-competition-skeleton-root]')?b:null};
  const click=event=>{const b=statsButton(event);if(b)selectStats(b.dataset.statsView,true)};
  const keydown=event=>{
   if(!active()||event.altKey||event.ctrlKey||event.metaKey)return;

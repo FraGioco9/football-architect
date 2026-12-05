@@ -77,8 +77,8 @@ test('#777 Admin Contracts aligns signed-term columns and read-only first paint'
   ['nationality','player','club','salary','duration','start','end','signed']);
  assert.doesNotMatch(section,/data-contracts-(all|check|save|trigger|select)|type="checkbox"/);
  const rows=section.match(/<tr class="admin-contracts-skeleton" aria-hidden="true">[^]*?<\/tr>/g)||[];
- assert.equal(rows.length,5);
- for(const row of rows)assert.equal((row.match(/<td\b/g)||[]).length,8);
+ assert.equal(rows.length,0,'no speculative contract rows');
+ assert.match(section,/<tbody data-contracts-rows aria-busy="true"><\/tbody>/);
  const js=read('assets/admin-contracts.js'),css=read('assets/admin-settings.css');
  assert.match(js,/const c=p\.contract/);
  assert.match(js,/c\.annualSalaryCc/);

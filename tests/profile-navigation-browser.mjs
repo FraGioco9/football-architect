@@ -757,7 +757,8 @@ try{
    try{
     await page.goto(origin+'/inbox?lang='+language);await entered;
     assert.equal(await page.locator('#inbox-layout').getAttribute('aria-busy'),'true');
-    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),4);
+    assert.equal(await page.locator('#inbox-list .inbox-placeholder').count(),0,'Unknown inbox rows are not constructed');
+    assert.equal(await page.locator('#inbox-detail .inbox-detail-placeholder').count(),0,'No speculative message detail');
     assert.equal(await page.locator('[data-inbox-page] .app-panel').count(),1);
     assert.equal(await page.locator('#inbox-status').isVisible(),false);
     assert.equal(await page.locator('#inbox-more').isVisible(),false);
@@ -925,6 +926,15 @@ try{
       assert.ok(expected.length===actual.length&&expected.every((v,k)=>Math.abs(v-actual[k])<=1),label+' '+key+' moved: '+JSON.stringify([expected,actual]));
     }
    };
+   const sessionPaint=()=>prepaint.evaluate(()=>{
+    const line=document.querySelector('#training-page .training-topline').getBoundingClientRect();
+    const label=document.querySelector('[data-training-label="next"]').getBoundingClientRect();
+    const value=document.querySelector('[data-training-session]');
+    const bar=value.querySelector('.training-placeholder');
+    const range=document.createRange();range.selectNodeContents(value);
+    const rect=bar?bar.getBoundingClientRect():range.getBoundingClientRect();
+    return {x:rect.left-line.left,y:rect.top+rect.height/2-line.top,labelX:label.left-line.left,labelY:label.top+label.height/2-line.top,width:rect.width,pending:!!bar};
+   });
    const cases=[...([320,375,480,481,720,721,1024,1440].map(width=>({language:'en',width}))),...['it','de','es','fr'].flatMap(language=>[375,1024].map(width=>({language,width})))];
    for(const {language,width} of cases){
     await prepaint.setViewportSize({width,height:900});
@@ -941,7 +951,12 @@ try{
        await prepaint.goto(url,{waitUntil:cold?'commit':'domcontentloaded'});
        let staticPaint=null;
        if(cold){
-        await prepaint.waitForFunction(()=>[...document.querySelectorAll('#training-page .training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed'));
+        await prepaint.waitForFunction(view=>{
+         const host=document.getElementById('training-page');
+         if(!host||host.querySelector('[data-training-view="'+view+'"]')?.getAttribute('aria-current')!=='page')return false;
+         if(view==='group')return getComputedStyle(host.querySelector('[data-training-grid]')).display==='none';
+         return [...host.querySelectorAll('.training-table')].some(n=>n.getClientRects().length&&getComputedStyle(n).tableLayout==='fixed');
+        },view);
         staticPaint=await geometry();
         releaseModule();
        }
@@ -951,14 +966,32 @@ try{
        await prepaint.evaluate(()=>document.fonts.ready);
        assert.equal(await prepaint.locator('[data-training-view="'+view+'"]').getAttribute('aria-current'),'page');
        const before=await geometry();
+       const pendingSession=await sessionPaint();
+       assert.ok(pendingSession.pending&&pendingSession.width>0,'Session bar is visible during the held GET');
        compare(beforeFonts,before,view+' '+language+' '+width+' font load',{glyphs:false});
        if(staticPaint)compare(staticPaint,before,view+' '+width+' static first paint',{glyphs:false});
-       assert.equal(before.length,view==='group'?4:1);
+       assert.equal(before.length,view==='group'?0:1,'Only guaranteed tables may paint during a read');
+       assert.equal(await prepaint.locator('[data-training-grid]').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-grid] > *').count(),0,'No speculative Group cards in DOM');
+       assert.equal(await prepaint.locator('[data-training-toolbar] > *').count(),0,'No speculative create-group control in DOM');
+       assert.equal(await prepaint.locator('[data-training-toolbar]').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-individual] tbody').isVisible(),false);
+       assert.equal(await prepaint.locator('[data-training-status]').evaluate(el=>el.getBoundingClientRect().width<=1),true,'pending status is visually clipped');
        for(const table of before){const flag=table.columns[view==='group'?1:0];assert.equal(flag[1]===0,width<=480,'Flag visibility at first paint '+view+' '+width);}
        releaseGet();
        await prepaint.locator('#training-page[data-training-phase=ready]').waitFor();
        await prepaint.locator(view==='group'?'[data-player-id="42"]':'[data-individual-player="42"]').waitFor();
-       const ready=await geometry();compare(before,ready,view+' '+language+' '+width+' editable='+editable);
+       const ready=await geometry();
+       const readySession=await sessionPaint();
+       assert.ok(!readySession.pending&&readySession.width>0,'Session text replaces the bar');
+       for(const key of ['x','labelX','labelY'])assert.ok(Math.abs(pendingSession[key]-readySession[key])<=1,'Session '+key+' moved '+view+' '+language+' '+width+' '+JSON.stringify([pendingSession,readySession]));
+       assert.ok(Math.abs(pendingSession.y-readySession.y)<=2,'Session bar/text line center differs '+view+' '+language+' '+width+' '+JSON.stringify([pendingSession,readySession]));
+       if(view==='individual')compare(before,ready,view+' '+language+' '+width+' editable='+editable);
+       else {
+        assert.equal(ready.length,4,'Four verified groups appear only after the read');
+        compare(ready,await geometry(),view+' '+language+' '+width+' ready geometry');
+        for(const table of ready){assert.ok(table.table[1]>0);assert.equal(table.columns[1][1]===0,width<=480,'Flag visibility after group hydration');}
+       }
        if(view==='individual'){
         const ageSort=prepaint.locator('[data-individual-sort="age"]');
         const assertAgeChevron=async(order)=>{

@@ -1,5 +1,6 @@
 /** #578: multi-season Player Stats from a single verified public read. */
 import {competitionLogoUrl} from './public-image-urls.mjs';
+import './world-calendar-model.js';
 export const statsWords={
  en:{headers:["Season","Competition","Club","Apps (Subs)","Min","Gls","Ast","YC","RC","MVP","Rat."],keeper:'CS',career:'Career',incomplete:'Incomplete coverage',total:'Total',season:'Season',empty:'No games played',unavailable:'Player statistics are unavailable.',unsupported:'Official statistics unavailable',unprepared:'Season not prepared',show:'Show competitions for',rated:'rated matches',missing:'Not recorded',help:[null,null,null,"Appearances (Substitute appearances)","Minutes played","Goals","Assists","Yellow cards","Red cards","Player of the match awards","Rating"],keeperHelp:"Clean sheets"},
  it:{headers:["Stagione","Competizione","Club","Pres. (Sub.)","Min","Gol","Assist","Gialli","Rossi","MVP","Val."],keeper:'CS',career:'Carriera',incomplete:'Copertura incompleta',total:'Totale',season:'Stagione',empty:'Nessuna partita giocata',unavailable:'Statistiche del giocatore non disponibili.',unsupported:'Statistiche ufficiali non disponibili',unprepared:'Stagione non preparata',show:'Mostra competizioni della',rated:'partite valutate',missing:'Non registrato',help:[null,null,null,"Presenze (da subentrato)","Minuti giocati","Gol segnati","Assist","Cartellini gialli","Cartellini rossi","Premi migliore in campo","Valutazione"],keeperHelp:"Clean sheet"},
@@ -14,11 +15,36 @@ export const formatRating=(average,rated)=>typeof average==='number'&&Number.isF
 /** Only explicitly unprepared seasons are known to have no official games.
  * Missing or unsupported sporting evidence must never become zero statistics. */
 function unpreparedSeasonTotal(season){
- if(season.status!=='empty'||!['season-not-prepared','calendar-unpublished'].includes(season.reason)||season.data!==null)return null;
+ if(season.status!=='empty'||!['season-not-prepared','calendar-unpublished','debug-preseason-no-games'].includes(season.reason)||season.data!==null)return null;
  return {appearances:0,starts:0,subAppearances:0,minutes:0,goals:0,assists:0,
   yellowCards:0,redCards:0,gkAppearances:0,cleanSheets:0,
   ratedAppearances:0,averageRating:null,mvpAwards:0,mvpCoveredAppearances:0};
 }
+/** The DEV clock has team fixtures but no simulated individual appearances.
+ * Use verified profile career boundaries; do not merge official statistics
+ * into a fictional timeline or treat unsupported player evidence as zero. */
+export function projectDebugPlayerStats(playerId,player,current,calendar=globalThis.fcWorldCalendarModel){
+ const season=current?.season,day=current?.day;
+ const base={playerId,providerId:'debug-preview',seasons:[]};
+ if(!Number.isSafeInteger(season)||season<0||!Number.isInteger(day)||day<0||day>56||
+    (season===0?day!==0:day<1))return {...base,status:'unavailable'};
+ if(season===0)return {...base,status:'empty',reason:'season-zero'};
+ const entry=player?.careerMilestones?.turnedPro?.season;
+ const retired=player?.career_status==='retired';
+ const last=retired?player?.careerMilestones?.retired?.season:season;
+ if(!Number.isSafeInteger(entry)||entry<0||!Number.isSafeInteger(last)||retired&&last<Math.max(1,entry)||
+    !['active','retired'].includes(player?.career_status))return {...base,status:'unavailable',reason:'career-boundary-unknown'};
+ const first=Math.max(1,entry),end=Math.min(last,season);
+ if(end<first)return {...base,status:'empty',reason:'outside-career'};
+ const noGames=calendar?.createSeason?.(season)?.days?.every(d=>d.day>day||!d.events.length)===true;
+ const seasons=Array.from({length:end-first+1},(_,i)=>{
+  const n=end-i;
+  return n===season&&noGames?{season:n,status:'empty',reason:'debug-preseason-no-games',data:null}:
+   {season:n,status:'unavailable',reason:'debug-player-statistics-unavailable',data:null};
+ });
+ return {...base,status:'available',seasons};
+}
+const debugStatsUnavailable={en:'Debug: player statistics unavailable',it:'Debug: statistiche individuali non disponibili',de:'Debug: Spielerstatistiken nicht verfügbar',es:'Debug: estadísticas individuales no disponibles',fr:'Debug : statistiques individuelles indisponibles'};
 /** Compute career values only from verified season totals already delivered by the
  * authoritative Stats read. Never use present club, future matches, partial
  * aggregates with missing seasons, or a naive average of per-season ratings. */
@@ -96,7 +122,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
  const note=host.querySelector('[data-detail-stats-note]');
  const expanded=new Set();
  let status='loading',payload=null,reading=null,activeHeader=null,tooltip=null,closeTimer=null;
- let lastRecordTarget=null;
+ let lastRecordTarget=null,readEpoch=0,readController=null;
  const words=()=>statsWords[locale()]||statsWords.en;
  const el=(tag,txt='',cls='')=>{
   const node=document.createElement(tag);node.textContent=txt===null?'':String(txt);
@@ -219,7 +245,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
   host.setAttribute('aria-busy',String(status==='loading'));
   // S0-32: collapse the table only for an explicitly confirmed empty career.
   host.setAttribute('data-player-stats-empty',String(status==='ready'&&payload?.status==='empty'&&payload.seasons.length===0));
-  if(status==='loading')return; // Preserve the exact parser-time History-style skeleton row.
+  if(status==='loading'){hideTooltip();note.hidden=true;return;} // The whole table is hidden by the busy gate.
   if(status==='error'||!payload||payload.status==='unavailable'){
    hideTooltip();tbody.replaceChildren();note.textContent=status==='error'?w.unavailable:w.unsupported;note.hidden=false;return;
   }
@@ -260,6 +286,7 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
    const totalCell=el('td','',
     total?'app-player-stats-competition app-player-stats-total-label':'app-player-stats-competition');
    totalCell.append(el('span',total?(hasTotal?w.total:w.empty):
+    season.reason==='debug-player-statistics-unavailable'?(debugStatsUnavailable[locale()]||debugStatsUnavailable.en):
     season.status==='unavailable'?w.unsupported:w.unprepared,'app-player-stats-total-value'));
    summary.append(heading,totalCell,el('td','','app-player-stats-club'));
    if(total)summary.append(...numericCells(total,w));
@@ -380,19 +407,26 @@ export function createPlayerStatsView({host,id,locale,position,fetchStats,clubNa
  window.addEventListener('hashchange',()=>{lastRecordTarget=null;if(status==='ready')render();},{signal});
  function dispose(){
   if(signal.aborted)return;
-  lifetime.abort();host.setAttribute('data-player-stats-empty','false');activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
+  lifetime.abort();readEpoch++;readController?.abort();host.setAttribute('data-player-stats-empty','false');activeHeader?.removeAttribute('aria-describedby');activeHeader=null;
   window.clearTimeout(closeTimer);tooltip?.remove();tooltip=null;closeTimer=null;payload=null;
  }
- return {render,dispose,load(){
+ function invalidate(){
+  if(signal.aborted)return;
+  readEpoch++;readController?.abort();readController=null;reading=null;payload=null;status='loading';
+  lastRecordTarget=null;expanded.clear();tbody.replaceChildren();render();
+ }
+ return {render,dispose,invalidate,load(){
   if(signal.aborted)return Promise.resolve();
   if(status==='ready'||reading)return reading??Promise.resolve();
-  render(); // Localize header + mobile skeleton labels while the read is pending.
-  reading=Promise.resolve().then(()=>signal.aborted?null:fetchStats(id)).then(value=>{
-   if(signal.aborted)return;
+  status='loading';render();
+  const ticket=++readEpoch,controller=new AbortController();readController=controller;
+  const live=()=>!signal.aborted&&!controller.signal.aborted&&ticket===readEpoch;
+  reading=Promise.resolve().then(()=>live()?fetchStats(id,controller.signal):null).then(value=>{
+   if(!live())return;
    if(!value||value.playerId!==id||!['available','empty','unavailable'].includes(value.status)||
       !Array.isArray(value.seasons))throw TypeError('Invalid player Stats contract');
    payload=value;status='ready';render();
-  }).catch(()=>{if(!signal.aborted){status='error';render()}}).finally(()=>{reading=null});
+  }).catch(()=>{if(live()){status='error';render()}}).finally(()=>{if(ticket===readEpoch){reading=null;readController=null}});
   return reading;
  }};
 }

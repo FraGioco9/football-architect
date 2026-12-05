@@ -2,7 +2,7 @@
 export function renderAdminLicenses(){
  return [
   '<section class="admin-licenses" data-admin-licenses aria-label="Club licenses">',
-   '<p data-licenses-gate role="status" aria-live="polite">Checking access…</p>',
+   '<p data-licenses-gate role="status" aria-live="polite" hidden></p>',
    '<div data-licenses-content hidden>',
     '<section class="app-panel admin-licenses-editor" aria-labelledby="licenses-manage-title">',
      '<h2 id="licenses-manage-title" data-licenses-copy="manage">Manage club licenses</h2>',

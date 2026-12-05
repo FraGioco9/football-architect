@@ -105,6 +105,8 @@ test('public rewards exposes only pool and season club table; admin retains sche
  }
  const admin=renderAdminRewards([],String);
  assert.match(admin,/data-admin-rewards-content hidden/);
+ assert.match(admin,/data-admin-rewards-status hidden><\/p>/);
+ assert.doesNotMatch(admin,/rewardChecking|Checking access/);
  assert.match(admin,/class="app-panel admin-rewards-summary"/);
  assert.match(admin,/class="language-trigger" data-admin-rewards-trigger role="combobox"/);
  assert.match(admin,/aria-controls="admin-reward-season-options"/);
@@ -617,6 +619,10 @@ test('#830 Rewards presentation scales only completed base calculations and pres
   assert.equal(refreshRewardAmounts(generated),generated,path+' first paint parity');
  }
  assert.match(renderAdminRewards([],String),/data-reward-amount="2400000">2\.4B \$CC/);
+ const legacyStatus='<p class="admin-rewards-message" role="status" aria-live="polite" data-admin-rewards-status data-app-i18n="rewardChecking">Checking access…</p>';
+ const pendingStatus='<p class="admin-rewards-message" role="status" aria-live="polite" data-admin-rewards-status hidden></p>';
+ assert.equal(refreshRewardAmounts(legacyStatus),pendingStatus);
+ assert.equal(refreshRewardAmounts(pendingStatus),pendingStatus);
  const original='<span data-reward-amount="160000">160,000 $CC</span>';
  assert.equal(refreshRewardAmounts(original),'<span data-reward-amount="160000">160M $CC</span>');
  assert.equal(refreshRewardAmounts(refreshRewardAmounts(original)),refreshRewardAmounts(original));
@@ -704,4 +710,19 @@ test('Rewards presentation selectors use only the canonical FC namespace',()=>{
   assert.match(css,new RegExp('\\.fc-reward-'+suffix+'(?![\\w-])'));
   assert.doesNotMatch(css,new RegExp('\\.fa-reward-'+suffix+'(?![\\w-])'));
  }
+});
+
+
+test('SL-05 Admin Rewards reads stay silent pending and retain genuine localized failures',()=>{
+ const source=readFileSync(new URL('../assets/rewards-ui.mjs',import.meta.url),'utf8');
+ const start=source.indexOf(' async function check(){'),end=source.indexOf(' void check();',start);
+ assert.ok(start>=0&&end>start);
+ const check=source.slice(start,end);
+ assert.match(check,/content\.hidden=true;status\.hidden=true;delete status\.dataset\.appI18n;status\.textContent=''/);
+ assert.doesNotMatch(check,/rewardChecking|Checking access/);
+ assert.match(check,/if\(id!==ticket\)return;/);
+ assert.match(check,/host\.dataset\.adminAccess='granted';content\.hidden=false;status\.hidden=true/);
+ assert.match(check,/host\.dataset\.adminAccess='denied';content\.hidden=true;status\.hidden=false/);
+ assert.match(check,/rewardForbidden':'rewardUnavailable/);
+ assert.match(check,/window\.fcAppRenderLanguage\?\.\(\)/);
 });

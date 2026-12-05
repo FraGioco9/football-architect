@@ -415,14 +415,12 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
    assert.equal(await page.locator('#fc-dev-stats [data-stats-view]').count(),3);
    assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),0);
-   await page.locator('#fc-dev-stats [data-stats-view="teams"]').click();
-   await compactStats.waitFor({state:'visible'});
-   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-team-card').count(),0);
-   await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
-   await compactStats.waitFor({state:'visible'});
+   const statsNav=page.locator('#fc-dev-stats [data-stats-view]');
+   assert.equal(await statsNav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false'&&n.tabIndex===-1)),true);
+   await statsNav.nth(1).evaluate(n=>n.click());
+   await statsNav.nth(2).dispatchEvent('keydown',{key:'End'});
    assert.equal(await compactStats.textContent(),'Statistics will be available once matches have been played.');
-   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-leader-card').count(),0,'no empty player leaderboard cards before kickoff');
-   await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-team-card,#fc-dev-stats .fc-dev-stats-leader-card').count(),0,'no leaderboard cards before kickoff');
    // S0-12/S0-13: retain awards, hide pending chips and omit empty pitch.
    await page.locator('#competition-tab-awards').click();
    const awardCards=page.locator('#competition-panel-awards [data-award-id]');
@@ -466,10 +464,9 @@ export async function verifyCanonicalStateBrowser(browser,engine){
    await page.locator('#fc-dev-stats .fc-dev-stats-card').first().waitFor({state:'visible'});
    assert.equal(await compactStats.count(),0,'active season uses ordinary statistics presentation');
    assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-card').count(),3);
-   await page.locator('#fc-dev-stats [data-stats-view="players"]').click();
-   assert.equal(await compactStats.count(),0);
-   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-leader-card').count(),8,'normal player metric cards return after kickoff');
-   await page.locator('#fc-dev-stats [data-stats-view="overview"]').click();
+   assert.equal(await statsNav.evaluateAll(nodes=>nodes.every(n=>n.disabled&&n.getAttribute('aria-pressed')==='false')),true,'kickoff without statistics does not enable navigation');
+   await statsNav.nth(2).evaluate(n=>n.click());
+   assert.equal(await page.locator('#fc-dev-stats .fc-dev-stats-leader-card').count(),0);
    await page.locator('#competition-tab-rewards').click();
    offline=true;
    await page.reload({waitUntil:'networkidle'});

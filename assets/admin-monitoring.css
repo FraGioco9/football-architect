@@ -13,3 +13,9 @@
 [data-admin-monitoring] [data-monitoring-refresh]{flex:none}
 @media(max-width:900px){[data-admin-monitoring] .monitoring-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){[data-admin-monitoring] .monitoring-row{height:76px;min-height:76px;gap:8px;font-size:var(--fc-text-control)}[data-admin-monitoring] .monitoring-metrics .inspection-metric{padding:9px}}
+
+/* #983: retain the known Monitoring values' geometry, no access-check copy. */
+[data-admin-monitoring][aria-busy="true"] [data-monitoring-status]{visibility:hidden}
+
+/* Empty pending values retain the established line box without fake text. */
+[data-admin-monitoring][aria-busy=true] [data-monitoring-value]{min-height:1.25em}
