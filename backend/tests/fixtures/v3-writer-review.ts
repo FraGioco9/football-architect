@@ -442,3 +442,83 @@ export function boundedMixedPrecontractReview(){
  writer=exact(writer,v2+" AND NEW.kind='free_agent_sign' BEGIN",v2+" AND NEW.kind='precontract_sign' BEGIN");
  return [...common,sign,writer];
 }
+
+
+ // Disposable increment: dissolve only an unstarted ordered V2 precontract
+ // against its exact completed signature, leaving its original current term.
+ // No future-renewal dissolution, later history or commercial cutover.
+ export function boundedMixedPrecontractDissolutionReview(){
+  const exact=(s:string,a:string,b:string)=>{if(s.split(a).length!==2)throw Error('dissolution SQL anchor '+a);return s.replace(a,b)};
+  const v2="json_extract(NEW.result_json,'$.schema') IS 'contract-facts-v2'";
+  const oldKinds="('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign')";
+  const kinds="('mandate_acquire','mandate_transfer','free_agent_sign','mutual_release','transfer','precontract_sign','precontract_dissolve')";
+  const isDissolve="o.kind='precontract_dissolve' AND json_extract(o.result_json,'$.schema') IS 'contract-facts-v2'";
+  const cols=['player_id','club_key','start_tick','clock_start_order','duration_seasons','scheduled_end_tick','annual_salary_cc','minimum_cc','reference_cc','maximum_cc','policy_version','signed_mandate_id','ai_demand_cc'];
+  const sr=(key:string)=>"json_extract(s.result_json,'$."+key+"')";
+  const source=(c:string,tick:string,order:string)=>`${c}.clock_signed_order>0 AND ${c}.clock_signed_order<${order} AND ${c}.clock_start_order=0 AND ${c}.start_tick>${tick}
+   AND ${c}.closed_tick IS NULL AND ${c}.close_reason IS NULL
+   AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=${c}.world_generation AND (e.contract_id=${c}.id OR e.successor_contract_id=${c}.id))
+   AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=${c}.world_generation AND x.contract_id=${c}.id)
+   AND EXISTS(SELECT 1 FROM player_contract_clock_operations s JOIN pc_clock_fact_completions f USING(generation,operation_order)
+    JOIN pc_clock_fact_obligations b USING(generation,operation_order)
+    WHERE s.generation=${c}.world_generation AND s.operation_order=${c}.clock_signed_order AND s.kind='precontract_sign' AND json_extract(s.result_json,'$.schema') IS 'contract-facts-v2'
+    AND s.observed_tick<=${tick} AND ${c}.signing_key=${sr('signingKey')} AND ${c}.signed_at_ms=s.recorded_at_ms AND ${c}.player_id=${sr('playerId')}
+    AND ${cols.map((col,i)=>c+'.'+col+' IS '+sr('newTerm['+i+']')).join(' AND ')})
+   AND EXISTS(SELECT 1 FROM player_signed_contracts a WHERE a.world_generation=${c}.world_generation AND a.player_id=${c}.player_id AND a.id<>${c}.id
+    AND a.club_key<>${c}.club_key AND a.clock_signed_order=0 AND a.clock_start_order=0 AND a.start_tick<=${tick} AND a.scheduled_end_tick=${c}.start_tick
+    AND a.closed_tick IS NULL AND a.close_reason IS NULL AND a.clock_end_kind IS NULL
+    AND NOT EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=a.world_generation AND (e.contract_id=a.id OR e.successor_contract_id=a.id))
+    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=a.world_generation AND x.contract_id=a.id))
+   AND (SELECT COUNT(*) FROM player_signed_contracts a WHERE a.player_id=${c}.player_id)=2`;
+  const pair=`EXISTS(SELECT 1 FROM player_contract_clock_operations o WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isDissolve})`;
+  const pairInvalid=`(SELECT COUNT(*) FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_end_event_order=NEW.operation_order)<>1
+   OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN player_contract_clock_operations o ON o.generation=c.world_generation AND o.operation_order=c.clock_end_event_order
+    WHERE o.generation=NEW.generation AND o.operation_order=NEW.operation_order AND ${isDissolve} AND c.id=${read('oldContractId')} AND c.player_id=${read('playerId')}
+    AND c.clock_end_kind='future_dissolution' AND c.clock_end_tick=o.observed_tick AND c.clock_end_order=o.operation_order AND ${source('c','o.observed_tick','o.operation_order')})
+   OR EXISTS(SELECT 1 FROM pc_contract_term_events e WHERE e.generation=NEW.generation AND e.operation_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_signed_contracts c WHERE c.world_generation=NEW.generation AND c.clock_signed_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=NEW.generation AND x.event_order=NEW.operation_order)
+   OR EXISTS(SELECT 1 FROM player_agent_mandates m WHERE m.world_generation=NEW.generation AND (m.clock_start_order=NEW.operation_order OR m.clock_end_event_order=NEW.operation_order))`;
+  const common=boundedMixedPrecontractReview().map(s=>{
+   if(s.startsWith('CREATE TRIGGER ')&&s.includes('o.kind IN '+oldKinds))s=exact(s,'o.kind IN '+oldKinds,'o.kind IN '+kinds);
+   if(s.startsWith('CREATE TRIGGER review_mixed_dispatch '))return exact(s,'NEW.kind IN '+oldKinds,'NEW.kind IN '+kinds);
+   if(s.startsWith('CREATE TRIGGER review_v3_signature_update ')){
+    // Retain every original immutable-field check and all original-release/transfer rules.
+    const from=s.indexOf(' OR OLD.clock_signed_order<>0'),to=s.lastIndexOf(';');
+    if(from<0||to<=from)throw Error('dissolution update source');
+    const original=s.slice(from+4,to);
+    return s.slice(0,from)+` OR ((${original}) AND NOT (
+     OLD.clock_end_kind IS NULL AND OLD.clock_end_tick IS NULL AND OLD.clock_end_order IS NULL AND OLD.clock_end_event_order IS NULL
+     AND EXISTS(SELECT 1 FROM player_contract_clock_operations d WHERE d.generation=OLD.world_generation AND d.operation_order=NEW.clock_end_event_order
+      AND d.kind='precontract_dissolve' AND json_extract(d.result_json,'$.schema') IS 'contract-facts-v2'
+      AND json_extract(d.result_json,'$.oldContractId')=OLD.id AND json_extract(d.result_json,'$.playerId')=OLD.player_id
+      AND NEW.clock_end_tick=d.observed_tick AND NEW.clock_end_order=d.operation_order AND NEW.clock_end_kind='future_dissolution'
+      AND ${source('OLD','d.observed_tick','d.operation_order')}
+      AND NOT EXISTS(SELECT 1 FROM pc_clock_fact_completions f WHERE f.generation=d.generation AND f.operation_order=d.operation_order))))`+s.slice(to);
+   }
+   if(s.startsWith('CREATE TRIGGER review_v3_pc_clock_fact_')){
+    const marker='OR (CASE WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o';
+    return exact(s,marker,'OR (CASE WHEN '+pair+' THEN ('+pairInvalid+') WHEN EXISTS(SELECT 1 FROM player_contract_clock_operations o');
+   }
+   return s;
+  });
+  const a=common.filter(s=>s.startsWith('CREATE TRIGGER review_mixed_release_admission '));
+  if(a.length!==1)throw Error('dissolution admission source');
+  let admission=exact(a[0],'review_mixed_release_admission','review_mixed_dissolution_admission');
+  admission=exact(admission,v2+" AND NEW.kind='mutual_release' BEGIN",v2+" AND NEW.kind='precontract_dissolve' BEGIN");
+  admission=exact(admission,`${p('termClosure.kind')} IS NOT 'release'`,`${p('termClosure.kind')} IS NOT 'future_dissolution'`);
+  const from=admission.indexOf(' OR (SELECT COUNT(*) FROM player_signed_contracts c WHERE c.player_id=');
+  const to=admission.indexOf(' OR EXISTS(SELECT 1 FROM player_agent_mandates m LEFT JOIN',from);
+  if(from<0||to<=from)throw Error('dissolution predecessor scope');
+  admission=admission.slice(0,from)+` OR NOT EXISTS(SELECT 1 FROM player_signed_contracts c JOIN generated_players g ON g.id=c.player_id AND g.world_generation=c.world_generation
+   WHERE c.id=${p('oldContractId')} AND c.player_id=${p('playerId')} AND c.world_generation=NEW.generation AND json_extract(g.payload_json,'$.career_status')='active'
+   AND c.clock_end_kind IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL
+   AND ${source('c','NEW.observed_tick','NEW.operation_order')})
+  `+admission.slice(to);
+  return [...common,admission,`CREATE TRIGGER review_mixed_dissolution_writer AFTER INSERT ON player_contract_clock_operations WHEN ${v2} AND NEW.kind='precontract_dissolve' BEGIN
+   UPDATE player_signed_contracts SET clock_end_tick=NEW.observed_tick,clock_end_order=NEW.operation_order,clock_end_event_order=NEW.operation_order,clock_end_kind='future_dissolution'
+    WHERE id=${p('oldContractId')} AND world_generation=NEW.generation AND player_id=${p('playerId')};
+   INSERT INTO pc_clock_fact_obligations VALUES(NEW.generation,NEW.operation_order);
+   INSERT INTO pc_clock_fact_completions VALUES(NEW.generation,NEW.operation_order);
+  END`];
+ }
