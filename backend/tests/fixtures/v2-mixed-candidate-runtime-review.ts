@@ -16,7 +16,7 @@ import {prepareOrderedOperationPrefix as readPrefix} from '../../src/ordered-ope
 import {prepareOrderedOrdinaryLineageEvidence as normalize} from '../../src/ordered-renewal-normalization.ts';
 import {createOrderedCheckpointReviewSession as checkpointSession} from '../../src/ordered-checkpoint-review.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false,resourceProbe=false,checkpointProbe=false,incrementalProbe=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -72,11 +72,15 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
  const tables=['player_signed_contracts','player_agent_mandates','player_contract_clock_operations','pc_contract_term_events','pc_clock_fact_obligations','pc_clock_fact_completions','player_contract_clock_renewal_overrides','economic_transactions','world_state'];
  const facts=()=>Promise.all(tables.map(t=>rows('SELECT * FROM '+t+' ORDER BY 1')));
  const reject=async(action:()=>Promise<unknown>)=>{const before=await facts();let error:unknown;try{await action()}catch(e){error=e}expect(error).toBeDefined();expect(String(error)).not.toMatch(/Expression tree is too large|SQLITE_ERROR: near|no such table|no such column/i);expect(await facts()).toEqual(before)};
- const checkpoints=checkpointProbe?checkpointSession(db,baseline.manifest):null;
+ let checkpointFaultTriggers:{name:string}[]=[];
+ let checkpointFault=false;
+ const checkpointDb:Database={prepare:sql=>db.prepare(sql),batch:statements=>checkpointFault?db.batch([...checkpointFaultTriggers.map(t=>db.prepare('DROP TRIGGER '+t.name)),db.prepare("UPDATE player_contract_clock_operations SET result_json=result_json||' ' WHERE generation=? AND operation_order=1").bind(gen),...statements]):db.batch(statements)};
+ const checkpointProfile=profileReviewDatabase(checkpointDb);
+ const checkpoints=checkpointProbe?checkpointSession(checkpointProfile.db,baseline.manifest,incrementalProbe?'retained':'full'):null;
  const checkpointAt=async(s:typeof scope)=>{
   if(!checkpoints)throw Error('checkpoint fixture disabled');
   const before=await facts(),reference=await review(db,baseline.manifest,s,[1,2]);await db.batch(reference.guards);
-  const preview=await checkpoints.prepare(s);
+  const initialReads=checkpointProfile.snapshot().readCalls,preview=await checkpoints.prepare(s),incrementalReads=checkpointProfile.snapshot().readCalls-initialReads;
   expect(preview.players).toEqual(reference.players);expect(preview.historyDigest).toBe(reference.digest);
   expect(preview.prefixDigest).toBe(reference.prefixDigest);expect(preview.cutoffDigest).toBe(reference.cutoffDigest);
   expect(preview.checkpoint.roots.population).toBe(reference.populationDigest);
@@ -86,18 +90,34 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(preview.checkpoint.previousDigest).toBe(prior?.digest??baseline.digest);
   expect(preview.checkpoint.sequence).toBe((prior?.checkpoint.sequence??0)+1);
   // Independently rebuild the exact full scope, not from checkpoint state.
-  const fresh=checkpointSession(db,baseline.manifest),full=await fresh.prepare(s);
+  const fullProfile=profileReviewDatabase(db),fresh=checkpointSession(fullProfile.db,baseline.manifest),full=await fresh.prepare(s),fullReads=fullProfile.snapshot().readCalls;
+  if(incrementalProbe){
+   if((prior?.checkpoint.scope.watermark??0)>0)expect(incrementalReads).toBeLessThan(fullReads);else expect(incrementalReads).toBe(fullReads);
+   console.log('PC_F1_CHECKPOINT_SUFFIX '+JSON.stringify({watermark:s.watermark,previous:prior?.checkpoint.scope.watermark??0,incrementalReads,fullReads}));
+  }
   expect(full.checkpoint.roots).toEqual(preview.checkpoint.roots);expect(full.players).toEqual(preview.players);
   expect(full.historyDigest).toBe(preview.historyDigest);await fresh.accept(full);
   await reject(()=>checkpoints.accept(full)); // foreign session object
   const corrupted=await checkpoints.prepare(s);corrupted.checkpoint={...corrupted.checkpoint,roots:{...corrupted.checkpoint.roots,terms:'f'.repeat(64)}};
   await reject(()=>checkpoints.accept(corrupted));expect(checkpoints.current()).toEqual(prior);
+  if(incrementalProbe&&(prior?.checkpoint.scope.watermark??0)>0){
+   // Tamper with a COVERED raw V2 receipt inside the same transaction.
+   // No order/revision change; retained exact guards detect the mutation.
+   checkpointFaultTriggers=(await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results;
+   expect(checkpointFaultTriggers.length).toBeGreaterThan(0);
+   expect(checkpointFaultTriggers.every(t=>/^[a-zA-Z0-9_]+$/.test(t.name))).toBe(true);
+   checkpointFault=true;
+   try{await reject(()=>checkpoints.accept(preview));}finally{checkpointFault=false;}
+   expect(checkpoints.current()).toEqual(prior);
+   expect((await db.prepare("SELECT name FROM sqlite_master WHERE type='trigger' AND tbl_name='player_contract_clock_operations' AND upper(sql) LIKE '%BEFORE UPDATE%' ORDER BY name").all<{name:string}>()).results).toEqual(checkpointFaultTriggers);
+  }
   const accepted=await checkpoints.accept(preview);expect(accepted.digest).toBe(preview.digest);
   await reject(()=>checkpoints.accept(preview));expect(checkpoints.current()).toEqual(accepted);
   expect(await facts()).toEqual(before);
   return accepted;
  };
  if(checkpoints)await checkpointAt(scope);
+ if(incrementalProbe){const p=await readPrefix(db,scope);await reject(()=>readPrefix(db,scope,{...p}));}
  const seed=await make(acquire(1,'canonical-before-v3'),0,1);expect(seed.kind).toBe('fresh');
  await reject(()=>db.batch(seed.statements)); // Installed HOLD must refuse.
  const initial=await facts();

@@ -6,7 +6,7 @@ import type {Database,Statement} from './database.ts';
 import {abortUnless} from './atomic-guard.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import {verifyOrderedBaseline,type BaselineManifest} from './ordered-epoch-baseline.ts';
-import {prepareOrderedOperationPrefix} from './ordered-operation-prefix.ts';
+import {prepareOrderedOperationPrefix,type OperationPrefix} from './ordered-operation-prefix.ts';
 import {prepareOrderedCutoffChain} from './ordered-cutoff-chain.ts';
 import {prepareOrderedPlayerHistory} from './ordered-player-history.ts';
 type Scope=Parameters<typeof prepareOrderedOperationPrefix>[1];
@@ -65,9 +65,9 @@ export async function prepareOrderedHistoryPopulation(db:Database,baseline:Basel
  return {byId,rows,batches,digest,count:rows.length,laterCount:rows.length-baseline.players.length,guards};
 }
 /** Full pinned shared evidence. Not an authenticated persisted checkpoint. */
-export async function prepareOrderedHistoryContext(db:Database,input:BaselineManifest,scopeInput:Scope){
+export async function prepareOrderedHistoryContext(db:Database,input:BaselineManifest,scopeInput:Scope,previous?:OperationPrefix){
  const manifest=structuredClone(input),scope={...scopeInput};
- const baseline=await verifyOrderedBaseline(db,manifest),prefix=await prepareOrderedOperationPrefix(db,scope);
+ const baseline=await verifyOrderedBaseline(db,manifest),prefix=await prepareOrderedOperationPrefix(db,scope,previous);
  if(baseline.source.generation!==prefix.scope.generation||baseline.source.revision!==prefix.epoch.baselineRevision||baseline.firstTick!==prefix.epoch.firstTick||baseline.digest!==prefix.epoch.baselineDigest)return invalid();
  const chain=await prepareOrderedCutoffChain(db,prefix),cohort=await prepareOrderedHistoryPopulation(db,manifest,prefix.scope);
  // All receipt participants must belong to the independently enumerated

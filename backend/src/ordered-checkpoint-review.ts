@@ -1,30 +1,32 @@
 /** REVIEW ONLY: in-memory full-evidence checkpoint producer.
- * Neither a durable trust root, incremental admission, nor live authority.
- * All existing full verifier limits remain. A session is disposable and
- * cannot import a caller-supplied checkpoint or skip any covered receipt.
+ * Neither a durable trust root, live admission, nor live authority.
+ * All full verifier limits remain. Retained mode reuses private normalized
+ * prefix evidence only; every historical predicate is rechecked atomically.
  */
 import type {Database,Statement} from './database.ts';
 import {canonicalHash} from './catalogue-snapshot.ts';
 import type {BaselineManifest} from './ordered-epoch-baseline.ts';
 import {prepareOrderedHistoryContext} from './ordered-history-review.ts';
+import type {OperationPrefix} from './ordered-operation-prefix.ts';
 import {prepareOrderedPlayerHistoryEvidence} from './ordered-player-history.ts';
 import {buildOrderedCheckpoint,type Header,type Seal} from './ordered-checkpoint-protocol.ts';
 type Scope=Parameters<typeof prepareOrderedHistoryContext>[2];
 type Built=Awaited<ReturnType<typeof buildOrderedCheckpoint>>;
 type Player=Awaited<ReturnType<typeof prepareOrderedPlayerHistoryEvidence>>['history']&{playerId:number;entrySeason:number};
 type Preview=Built&{players:Player[];historyDigest:string;prefixDigest:string;cutoffDigest:string;populationCount:number};
-type Accepted={artifact:Built;headers:Header[];seals:Seal[]};
+type Accepted={artifact:Built;headers:Header[];seals:Seal[];prefix:OperationPrefix};
 type Pending={previous:Accepted|null;next:Accepted;previewDigest:string;guards:Statement[]};
 const invalid=():never=>{throw Error('ordered_checkpoint_review_invalid')};
 // Deliberately bounded by the existing complete review cohort limit.
 // Scaling the full oracle and authenticated durable checkpoints is separate.
 const MAX_POPULATION=64;
-export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest){
+export function createOrderedCheckpointReviewSession(db:Database,input:BaselineManifest,mode:'full'|'retained'='full'){
+ if(mode!=='full'&&mode!=='retained')return invalid();
  const manifest=structuredClone(input),pending=new WeakMap<Preview,Pending>();
  let head:Accepted|null=null,accepting=false;
  const prepare=async(scopeInput:Scope):Promise<Preview>=>{
   const previous=head,scope={...scopeInput};
-  const context=await prepareOrderedHistoryContext(db,manifest,scope);
+  const context=await prepareOrderedHistoryContext(db,manifest,scope,mode==='retained'?previous?.prefix:undefined);
   const {baseline,prefix,chain,cohort}=context,g=prefix.scope.generation;
   if(cohort.count<1||cohort.count>MAX_POPULATION)return invalid();
   const guards=new Set<Statement>([...baseline.guards,...chain.guards,...cohort.guards]);
@@ -52,15 +54,16 @@ export function createOrderedCheckpointReviewSession(db:Database,input:BaselineM
   const headers:Header[]=prefix.headers.map(h=>[h[0],h[1],h[2],h[4],h[5],h[6],h[7],h[3]]);
   const seals:Seal[]=chain.cutoffs.map(c=>[...c]);
   const priorHeaders=previous?.headers??[],priorSeals=previous?.seals??[];
-  // A prior in-memory artifact can never authorize omitted history. Check
-  // its entire covered header and cutoff prefix against the fresh oracle.
+  // A prior artifact cannot authorize omitted history. Full mode compares
+  // fresh rows; retained mode rechecks all original raw/header/fact guards
+  // in accept(), while cutoff coverage is freshly read in both modes.
   if(JSON.stringify(headers.slice(0,priorHeaders.length))!==JSON.stringify(priorHeaders)||
     JSON.stringify(seals.slice(0,priorSeals.length))!==JSON.stringify(priorSeals))return invalid();
   const {generation,...nextScope}=prefix.scope,epoch={generation,...prefix.epoch};
   const artifact=await buildOrderedCheckpoint(epoch,previous?.artifact.digest??baseline.digest,previous?.artifact.checkpoint??null,nextScope,headers.slice(priorHeaders.length),seals.slice(priorSeals.length),roots);
   const historyDigest=await canonicalHash(['contract-history-review-v1',baseline.digest,prefix.digest,chain.digest,cohort.digest,{kind:'latest'},players]);
   const preview:Preview={...structuredClone(artifact),players:structuredClone(players),historyDigest,prefixDigest:prefix.digest,cutoffDigest:chain.digest,populationCount:cohort.count};
-  pending.set(preview,{previous,next:{artifact:structuredClone(artifact),headers:structuredClone(headers),seals:structuredClone(seals)},previewDigest:await canonicalHash(preview),guards:[...guards]});
+  pending.set(preview,{previous,next:{artifact:structuredClone(artifact),headers:structuredClone(headers),seals:structuredClone(seals),prefix},previewDigest:await canonicalHash(preview),guards:[...guards]});
   return preview;
  };
  const accept=async(preview:Preview):Promise<Built>=>{

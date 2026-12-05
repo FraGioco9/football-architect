@@ -46,7 +46,14 @@ const columns='operation_order,observed_tick,world_revision,recorded_at_ms,kind,
  // The ordinary receipt verifier still independently re-reads its full row
  // and owns all exact fact guards. This only removes a redundant read.
 const pageSql=`SELECT ${columns},CASE WHEN kind='season_boundary' THEN NULL ELSE result_json END AS ordinary_result_json FROM player_contract_clock_operations WHERE generation=? AND operation_order>? ORDER BY operation_order LIMIT ${PAGE}`;
-export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
+type HeaderTuple=readonly [number,number,number,number,string,string,string,string];
+type Epoch=Readonly<{firstTick:number;baselineRevision:number;baselineDigest:string}>;
+export type OperationPrefix={scope:Scope;epoch:Epoch;operations:(Ordinary|Boundary)[];headers:HeaderTuple[];digest:string;guards:Statement[]};
+type Retained={db:Database;scope:Scope;epoch:Epoch;operations:(Ordinary|Boundary)[];headers:HeaderTuple[];historicalGuards:Statement[]};
+// Weak identity is an internal review capability, not a durable trust root.
+// Private copies and every retained exact guard remain mandatory.
+const retained=new WeakMap<OperationPrefix,Retained>();
+export async function prepareOrderedOperationPrefix(db:Database,input:Scope,previous?:OperationPrefix):Promise<OperationPrefix>{
  if(!input||typeof input.generation!=='string'||!/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(input.generation)||!whole(input.revision)||!whole(input.seasonNumber,1)||input.seasonNumber>1000000000||!whole(input.day,1)||input.day>56||!(input.phase==='active'||input.phase==='closed'&&input.day===56)||!whole(input.watermark)||input.watermark>MAX_OPERATIONS)return invalid();
  const scope={generation:input.generation,revision:input.revision,seasonNumber:input.seasonNumber,day:input.day,phase:input.phase,watermark:input.watermark};
  const g=scope.generation,tick=(scope.seasonNumber-1)*56+scope.day-1;
@@ -55,9 +62,15 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
  if(!pin||!whole(pin.first_tick)||pin.first_tick%56!==0||!whole(pin.baseline_revision)||!hex(pin.baseline_digest))return invalid();
  const epoch={firstTick:pin.first_tick,baselineRevision:pin.baseline_revision,baselineDigest:pin.baseline_digest};
  const guards:Statement[]=[abortUnless(db,`SELECT 1 FROM (${pinSql}) WHERE first_tick=? AND baseline_revision=? AND baseline_digest=?`,[...args,epoch.firstTick,epoch.baselineRevision,epoch.baselineDigest])];
- const operations:(Ordinary|Boundary)[]=[],headers:(readonly [number,number,number,number,string,string,string,string])[]=[];
- let order=0,previousTick=epoch.firstTick,previousRevision=epoch.baselineRevision;
- const keys=new Set<string>(),boundaryTicks=new Set<number>();
+ const prior=previous===undefined?undefined:retained.get(previous);
+ if(previous!==undefined&&(!prior||prior.db!==db||prior.scope.generation!==g||prior.epoch.firstTick!==epoch.firstTick||prior.epoch.baselineRevision!==epoch.baselineRevision||prior.epoch.baselineDigest!==epoch.baselineDigest||prior.scope.watermark>scope.watermark||prior.scope.revision>scope.revision||(prior.scope.seasonNumber-1)*56+prior.scope.day-1>tick))return invalid();
+ const operations:(Ordinary|Boundary)[]=prior?structuredClone(prior.operations):[],headers:HeaderTuple[]=prior?structuredClone(prior.headers):[];
+ // Replace only the old live-scope pin. Preserve all exact receipt, fact,
+ // header and raw dispatch predicates under the NEW global scope pin.
+ if(prior)guards.push(...prior.historicalGuards);
+ const last=headers[headers.length-1];
+ let order=headers.length,previousTick=last?.[1]??epoch.firstTick,previousRevision=last?.[2]??epoch.baselineRevision;
+ const keys=new Set(headers.map(h=>h[5])),boundaryTicks=new Set(headers.filter(h=>h[4]==='season_boundary').map(h=>h[1]));
  while(order<scope.watermark){
   const rows=(await db.prepare(pageSql).bind(g,order).all<Header>()).results;
   if(!rows.length||rows.length>PAGE)return invalid();
@@ -91,5 +104,7 @@ export async function prepareOrderedOperationPrefix(db:Database,input:Scope){
  // The final guard batch rechecks all receipts; this digest is an anchor for
  // the verified prefix, not an independently authenticated epoch baseline.
  const digest=await canonicalHash(['contract-operation-prefix-v1',scope,epoch,headers]);
- return {scope,epoch,operations,headers,digest,guards};
+ const result:OperationPrefix={scope,epoch,operations,headers,digest,guards};
+ retained.set(result,{db,scope:{...scope},epoch:{...epoch},operations:structuredClone(operations),headers:structuredClone(headers),historicalGuards:guards.slice(1)});
+ return result;
 }
