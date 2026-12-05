@@ -152,3 +152,58 @@ Exact HEAD `e3f22e2`, General 47526983188 completed FAIL; Worker 166/167 in 37 f
 ## R2 native free-agent re-sign after effective V3 renewal release — HOLD
 
 Exact HEAD `d02b521`: General 47527673898 6/6 PASS; 167/167 Worker in 37 files, original release/re-sign after retractions 5479 ms. Add independent bounded effective-renewal re-sign admission alongside existing historical signer, with separate shallow checks for unique baseline, completed primary release, immutable renewal lineage, exact earlier canceled pairs and no intervening term/override. Test signing before release is rejected; after release order 19 and unrelated mandate order 20, sign order 21 starts tick 32/order 0. Check current/future/sealed history, wrong mandate/start, disabled account, missing writer, injected completion failure, duplicates, replay and unchanged prior facts/trigger definitions. No general historical admission, compound operations, commercial authority/finance or production cutover. Test-only SQL, no local D1 execution, fresh exact-head native CI required.
+
+
+## R2 consolidated native structural review checkpoint — PASS / activation HOLD
+
+Evidence frozen at exact HEAD `2825c4941565d7060d516def1ecb87ddffd1ddcb`, main `507012ec9e54520acd00f3f22626a343edd3b1cf`. General run [47528429503](https://github.com/FraGioco9/football-conductor/actions/runs/47528429503) completed all six jobs SUCCESS; aggregate job 145701360013. Backend contracts/migrations job 145700047199: 643 Node tests, 3 auxiliary tests, 155 SQLite tests PASS. Native Worker job 145700047224: 168/168 tests, 38/38 files. The following **22 ordered native scenarios** are the exact intersection of fixed General runtime inventory and successful log entries, not a claim that the entire PC-F1 or PLAN-03 is complete. Timing is observed per file under concurrent CI, not a production latency benchmark.
+
+| # | Native test file | Result | CI ms |
+|---:|---|---|---:|
+| 1 | `ordered-daily-event-admission-runtime.test.ts` | PASS | 2115 |
+| 2 | `ordered-contract-evidence-runtime.test.ts` | PASS | 659 |
+| 3 | `ordered-contract-evidence-reverse-runtime.test.ts` | PASS | 703 |
+| 4 | `ordered-contract-ordinary-review-runtime.test.ts` | PASS | 1313 |
+| 5 | `ordered-contract-ordinary-reverse-runtime.test.ts` | PASS | 1512 |
+| 6 | `ordered-contract-v3-review-runtime.test.ts` | PASS | 830 |
+| 7 | `ordered-contract-v3-mixed-runtime.test.ts` | PASS | 1611 |
+| 8 | `ordered-contract-v3-mandate-transfer-runtime.test.ts` | PASS | 2321 |
+| 9 | `ordered-contract-v3-free-agent-runtime.test.ts` | PASS | 3211 |
+| 10 | `ordered-contract-v3-release-runtime.test.ts` | PASS | 4125 |
+| 11 | `ordered-contract-v3-club-transfer-runtime.test.ts` | PASS | 4751 |
+| 12 | `ordered-contract-v3-precontract-runtime.test.ts` | PASS | 6862 |
+| 13 | `ordered-contract-v3-dissolution-runtime.test.ts` | PASS | 12326 |
+| 14 | `ordered-contract-v3-human-precontract-runtime.test.ts` | PASS | 10791 |
+| 15 | `ordered-contract-v3-renewed-release-runtime.test.ts` | PASS | 17260 |
+| 16 | `ordered-contract-v3-integrated-renewed-release-runtime.test.ts` | PASS | 16479 |
+| 17 | `ordered-contract-v3-integrated-renewed-transfer-runtime.test.ts` | PASS | 9834 |
+| 18 | `ordered-contract-v3-pending-renewal-runtime.test.ts` | PASS | 5476 |
+| 19 | `ordered-contract-v3-canceled-renewal-release-runtime.test.ts` | PASS | 4896 |
+| 20 | `ordered-contract-v3-canceled-renewal-transfer-runtime.test.ts` | PASS | 5111 |
+| 21 | `ordered-contract-v3-canceled-renewal-resign-runtime.test.ts` | PASS | 8070 |
+| 22 | `ordered-contract-v3-effective-renewal-resign-runtime.test.ts` | PASS | 13270 |
+
+### Consolidated operation coverage
+
+| Operation / history | Evidence boundary |
+|---|---|
+| Mandate acquisition and transfer | V2-only and mixed V2/V3 bounded cases; exact prior/next mandates, receipt replay; general mandate history not certified. |
+| Renewal / retraction | V3 immutable successor and explicit same-day cancellation, mixed history and re-renewal; no implicit downgrade. |
+| First free-agent signature | AI and human representation; next-day term start. |
+| Original-term release / transfer | Primary closure and exact receipt-owned facts, immediate transfer; re-sign after completed release. |
+| Precontract / dissolution | Future V2 term at natural expiry; both AI and human cases; no acceleration or generic V3 cancellation via dissolution. |
+| Effective V3 successor release / transfer | Independent terminal release control and integrated simultaneous dispatch; primary closure, same verified mandate, bounded prior canceled edges. |
+| Pending V3 renewal | Direct V2 release/transfer/dissolution fail closed; explicit V3 retraction. This is a technical boundary, not a new business rule. |
+| Original release / transfer after retractions | All prior renewals explicitly retracted, separate committed orders; no compound cancellation. |
+| Free-agent re-sign after historical release | Original released after retractions, and effective V3 successor released; new term next day; prior signed bytes preserved. |
+| Daily and reverse evidence | Dedicated ordered daily admission, evidence and ordinary review/reverse tests; not an integrated F4 production transition. |
+
+### Residual source audit and next implementation block
+
+- **R3.1 — private version-aware V2 candidate parity (next):** `backend/src/ordered-contract-fact-plan.ts` still calls `prepareOrderedOperationAdmission` from `ordered-contract-operation-fence.ts`; the fresh path still uses `readOrderedContractEvidence` (legacy direct-column ordered evidence). By contrast `ordered-v3-write-candidate.ts` calls `prepareOrderedMixedAdmission` in `ordered-mixed-admission.ts`. Mixed native tests construct canonical raw receipt proposals; replay uses the existing canonical V2 verifier. Do not equate these positive storage tests with an authenticated fresh mixed V2 planner. Design a private, bounded version-aware structural V2 adapter using common prefix/history and manifest evidence, preserving exact V2 request/receipt bytes, all fresh-order/F4/account guards, replay and negative tests; do not wire callers or remove deployed HOLDs. Start with one bounded operation and independent parity/negative tests before extending.
+- **R3.2 — generality and resources:** `ordered-operation-prefix.ts` explicitly sets MAX_OPERATIONS=128. The fixture trigger graph has repeatedly hit D1 expression depth 100; use independent shallow predicates, not unbounded nested SQL. Arbitrary multi-term histories, changed signing mandates, broader overrides and unsupported combinations remain fail closed. Need indexed/scoped history and actual D1 resource budgets before a real world.
+- **R3.3 — authority and settlement:** separately authenticated President/Agent consent, policy quotes and affordability, ledger/Coach/payroll integration and actual historical baseline/conversion are not established by synthetic receipt digests. PC-F2/PC-F3 dependencies remain distinct.
+- **R3.4 — lifecycle and cutoff:** D0/D56, F4 destination pin persistence, match/training input, promotion/expiry/retirement and ordered payroll/arrears parity require integrated native proof. The 6,400 synthetic opening-term proof is not the manual canonical opening operator rehearsal.
+- **R3.5 — exact T02-B cutover proposal:** consolidate replacement DDL/reader/writer parity, rollback/reset/restore, complete acceptance evidence and explicit owner approval. Do not activate, migrate remote DB, deploy, or merge into main based on R2.
+
+This checkpoint changes documentation only; existing tests, schema, runtime routes and production guards remain byte-identical to the certified parent. Fresh exact-head CI for the documentation commit is distinct from the parent PASS. No execution of production actions.
