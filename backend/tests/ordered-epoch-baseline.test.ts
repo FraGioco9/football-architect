@@ -466,8 +466,10 @@ scenario('checkpoint fences preserve a real V3 renewal and admit a complete new 
 });
 
 import {prepareOrderedV3WriteCandidate as v3Candidate} from '../src/ordered-v3-write-candidate.ts';
+import {prepareOrderedMixedAdmission as mixedAdmission} from '../src/ordered-mixed-admission.ts';
+import {canonicalHash} from '../src/catalogue-snapshot.ts';
 scenario('bounded V3 candidate atomically renews and retracts through a disposable writer, pins F4 and preserves replay',async f=>{
- f.add(1);f.term(1,1);
+ f.add(1);f.add(2);f.term(1,1);
  f.run("INSERT INTO player_agent_mandates VALUES(1,1,?,'agent',0,NULL,1000,'mandate-1',0,NULL)",generation);
  f.run('UPDATE player_signed_contracts SET signed_mandate_id=1,ai_demand_cc=NULL WHERE id=1');
  const a=await capture(f.db,source,hash);f.install(a.digest);installReviewSchema(f);
@@ -489,7 +491,7 @@ scenario('bounded V3 candidate atomically renews and retracts through a disposab
  // activation SQL, independent authority and financial guards remain HOLD.
  const j=(key:string)=>"json_extract(NEW.result_json,'$."+key+"')";
  const field=(key:string)=>j('request.'+key),term=(key:string)=>field('terms.'+key);
- f.s.exec(`CREATE TRIGGER review_v3_writer AFTER INSERT ON player_contract_clock_operations BEGIN
+ f.s.exec(`CREATE TRIGGER review_v3_writer AFTER INSERT ON player_contract_clock_operations WHEN json_extract(NEW.result_json,'$.schema')='contract-renewal-facts-v3' BEGIN
  INSERT INTO player_signed_contracts(id,player_id,world_generation,club_key,signed_at_ms,start_tick,duration_seasons,scheduled_end_tick,annual_salary_cc,minimum_cc,reference_cc,maximum_cc,policy_version,signed_mandate_id,ai_demand_cc,signing_key,closed_tick,close_reason,clock_start_order,clock_signed_order,clock_end_event_order)
  SELECT ${j('successorContractId')},${field('playerId')},NEW.generation,${field('clubKey')},NEW.recorded_at_ms,NEW.observed_tick+1,${term('durationSeasons')},((NEW.observed_tick+1)/56+${term('durationSeasons')})*56,${term('annualSalaryCc')},${term('minimumCc')},${term('referenceCc')},${term('maximumCc')},${term('policyVersion')},${term('signedMandateId')},NULL,'pc-clock:'||NEW.generation||':'||NEW.operation_order||':term',NULL,NULL,0,NEW.operation_order,NULL WHERE NEW.kind='renewal';
  INSERT INTO pc_contract_term_events VALUES(NEW.generation,NEW.operation_order,${field('oldContractId')},NEW.kind,CASE WHEN NEW.kind='renewal' THEN NEW.observed_tick+1 ELSE NEW.observed_tick END,CASE WHEN NEW.kind='renewal' THEN 0 ELSE NEW.operation_order END,${j('successorContractId')},${field('renewalOrder')});
@@ -519,5 +521,40 @@ scenario('bounded V3 candidate atomically renews and retracts through a disposab
  assert.equal(count(),2);
  const next=await make({...p,operationOrder:3,successorContractId:3,recordedAtMs:2000003,request:{...q,operationKey:'v3-renew-3'}},scope2);
  await f.db.batch(next.statements);assert.equal(count(),3);
- assert.equal((await review(f.db,a.manifest,{...scope2,watermark:3},[1])).players[0].future?.id,3);
+ const scope3={...scope2,watermark:3};
+ assert.equal((await review(f.db,a.manifest,scope3,[1])).players[0].future?.id,3);
+ // Common admission recognizes both receipt versions without reopening the
+ // legacy V2 direct-column reader. A second player's V2 mandate is used
+ // as a reduced, independently canonical historical receipt fixture.
+ const v2Request={generation,playerId:2,operationKey:'mixed-v2-mandate',consentDigest:hash,action:{kind:'mandate_acquire' as const,accountId:'agent'}};
+ const requestHash=await canonicalHash(['contract-structural-request-v2',v2Request]);
+ const identity={generation,playerId:2,operationKey:v2Request.operationKey,requestHash,version:'v2' as const,kind:'mandate_acquire' as const};
+ const admit=(scope=scope3,input:Parameters<typeof mixedAdmission>[3]=identity)=>mixedAdmission(f.db,a.manifest,scope,input);
+ const fresh=await admit();assert.equal(fresh.kind,'fresh');if(fresh.kind!=='fresh')throw Error('expected fresh mixed admission');
+ assert.equal(fresh.operationOrder,4);assert.equal(fresh.observedTick,56);assert.equal(fresh.history.players[0].mandate,null);
+ await f.db.batch(fresh.guards);assert.equal(count(),3);
+ f.run("INSERT INTO progression_daily_events VALUES(?,'Pending',2,2)",generation);
+ await assert.rejects(admit());await assert.rejects(f.db.batch(fresh.guards));f.run('DELETE FROM progression_daily_events');
+ f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"retired\"}' WHERE id=2");
+ await assert.rejects(admit());await assert.rejects(f.db.batch(fresh.guards));f.run("UPDATE generated_players SET payload_json='{\"career_status\":\"active\"}' WHERE id=2");
+ const r={schema:'contract-facts-v2',generation,playerId:2,kind:'mandate_acquire',operationOrder:4,observedTick:56,worldRevision:6501,consentDigest:hash,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:[2,'agent',56],signingKey:null,acquisitionKey:'pc-clock:'+generation+':4:mandate'};
+ // Test-only storage materialization. No production V2 writer is enabled.
+ await f.db.batch([...fresh.guards,
+  f.db.prepare('INSERT INTO player_contract_clock_operations(generation,operation_order,observed_tick,world_revision,recorded_at_ms,kind,operation_key,request_hash,result_digest,result_json) VALUES(?,?,?,?,?,?,?,?,?,?)').bind(generation,4,56,6501,2000004,r.kind,identity.operationKey,requestHash,await canonicalHash(r),JSON.stringify(r)),
+  f.db.prepare('INSERT INTO player_agent_mandates(id,player_id,world_generation,account_id,start_tick,end_tick,acquired_at_ms,acquisition_key,clock_start_order,clock_end_event_order) VALUES(2,2,?,\'agent\',56,NULL,2000004,?,4,NULL)').bind(generation,r.acquisitionKey),
+  f.db.prepare('INSERT INTO pc_clock_fact_completions VALUES(?,4)').bind(generation),f.db.prepare('INSERT INTO pc_clock_fact_obligations VALUES(?,4)').bind(generation)]);
+ assert.equal(count(),4);await assert.rejects(f.db.batch(fresh.guards));
+ const scope4={...scope3,watermark:4};
+ const replayV2=await admit(scope4);assert.equal(replayV2.kind,'replay');if(replayV2.kind!=='replay')throw Error('expected V2 replay');
+ assert.equal(replayV2.version,'v2');assert.deepEqual(replayV2.receipt,r);await f.db.batch(replayV2.guards);
+ const replayV3=await make(p,scope4);assert.equal(replayV3.kind,'replay');await f.db.batch(replayV3.statements);
+ assert.equal(count(),4);
+ await assert.rejects(admit(scope4,{...identity,playerId:1}));
+ await assert.rejects(admit(scope4,{...identity,requestHash:'c'.repeat(64)}));
+ await assert.rejects(admit(scope4,{...identity,version:'v3',kind:'renewal'}));
+ const originalHash=(await f.s.prepare('SELECT request_hash FROM player_contract_clock_operations WHERE operation_order=1').get()!).request_hash as string;
+ await assert.rejects(admit(scope4,{version:'v2',generation,playerId:1,kind:'renewal',operationKey:q.operationKey,requestHash:originalHash}));
+ const projection=await review(f.db,a.manifest,scope4,[1,2]);assert.equal(projection.players[0].future?.id,3);assert.equal(projection.players[1].mandate?.id,2);await f.db.batch(projection.guards);
+ const sealedMixed=await review(f.db,a.manifest,scope4,[1,2],{kind:'sealed',tick:56});assert.equal(sealedMixed.players[0].future,null);assert.equal(sealedMixed.players[1].mandate,null);await f.db.batch(sealedMixed.guards);
+ assert.equal(count(),4);
 });
