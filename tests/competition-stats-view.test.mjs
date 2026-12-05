@@ -680,3 +680,20 @@ test('SHELL-STATS-TOKENS: canonical CSS properties preserve theme and reserved s
   assert.match(source,/var\(--fc-shell-accent\)/);
  }
 });
+
+
+test('Stats loading observer converges: repeated navigation synchronization queues no attribute writes',()=>{
+ const r=fixture(),mounted=r.api.mount(r.panel,context());
+ let writes=0;
+ for(const button of buttons(r)){
+  const set=button.setAttribute.bind(button);
+  button.setAttribute=(key,value)=>{if(key==='aria-pressed')writes++;set(key,value)};
+ }
+ const stabilize=()=>{writes=0;for(let i=0;i<20;i++)r.panel.fcSyncStatsNavigation();assert.equal(writes,0,'unchanged aria-pressed must not retrigger MutationObserver');};
+ stabilize();
+ const ready=supplied('IT-1',16);ready.revision=2;mounted.update(ready);stabilize();
+ r.panel.setAttribute('aria-busy','true');r.panel.fcSyncStatsNavigation();assert.equal(writes,1);stabilize();
+ r.panel.setAttribute('aria-busy','false');r.panel.fcSyncStatsNavigation();assert.equal(writes,1);stabilize();
+ buttons(r)[1].emit('click');stabilize();
+ mounted.update({...ready,revision:3,seasonData:null});stabilize();
+});
