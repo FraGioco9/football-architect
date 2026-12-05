@@ -203,7 +203,8 @@ export const CARRY_MOVEMENT_LABS=Object.freeze([
  Object.freeze({id:'brake',title:'Brake',durationTicks:540}),
  Object.freeze({id:'turn',title:'Turn · Control',phase:'control',durationTicks:420}),
  Object.freeze({id:'turn-moderate',title:'Turn · Moderate',phase:'moderate',durationTicks:420}),
- Object.freeze({id:'turn-sprint',title:'Turn · Sprint',phase:'sprint',durationTicks:420})
+ Object.freeze({id:'turn-sprint',title:'Turn · Sprint',phase:'sprint',durationTicks:420}),
+ Object.freeze({id:'change-pace',title:'Change pace',durationTicks:900})
 ]);
 export function isCarryTurnLab(id){
  return CARRY_MOVEMENT_LABS.some(s=>s.id===id&&s.phase!==undefined);
@@ -217,6 +218,7 @@ export function carryTurnLabIntent(side,tick,phase='control'){
 }
 export function carryMovementLabIntent(id,side,tick){
  if(id==='brake')return carryBrakeLabIntent(side,tick);
+ if(id==='change-pace')return carryPaceLabIntent(side,tick);
  const exercise=CARRY_MOVEMENT_LABS.find(s=>s.id===id&&s.phase!==undefined);
  if(exercise)return carryTurnLabIntent(side,tick,exercise.phase);
  throw new TypeError('Known Carry movement LAB required');
