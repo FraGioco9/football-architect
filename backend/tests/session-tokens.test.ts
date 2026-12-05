@@ -401,6 +401,7 @@ test('D01 DTO club period and unassigned groups remain distinct',()=>{
 });
 
 test('D01 finance intents remain unpublished through both DEV proxy modes',async()=>{
+ // @ts-expect-error The Node-only DEV proxy has no TypeScript declaration.
  const {proxyAdminApi}=await import('../../tools/dev-admin-api-proxy.mjs');
  const wallet='/api/account/wallet/cc/transactions';
  const club='/api/clubs/IT-1/finances/overview';
