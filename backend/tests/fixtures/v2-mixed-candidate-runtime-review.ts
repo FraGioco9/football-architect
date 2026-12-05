@@ -12,7 +12,7 @@ import {prepareOrderedHistoryReview as review} from '../../src/ordered-history-r
 import {boundedMixedWriterReview,boundedMixedMandateTransferReview,boundedMixedFreeAgentReview,boundedMixedReleaseReview,boundedMixedClubTransferReview,boundedMixedPrecontractReview,boundedMixedPrecontractDissolutionReview,boundedMixedIntegratedRenewalReleaseReview,boundedMixedIntegratedRenewalTransferReview,boundedMixedEffectiveRenewalResignReview,boundedMixedCanceledRenewalTransferReview,boundedMixedCanceledRenewalResignReview,boundedMixedDeepGenealogyReview} from './v3-writer-review.ts';
 import type {StructuralRequest} from '../../src/ordered-contract-fact-plan.ts';
 
-export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null){
+export async function runMixedCandidate(transfer:boolean,signing=false,release=false,clubTransfer=false,precontract=false,dissolve=false,effectiveRelease=false,effectiveTransfer=false,effectiveResign=false,canceledAction:'release'|'transfer'|'resign'|null=null,canceledMultiple=false,effectiveCanceled=false,genealogyProbe=false,genealogyAction:'release'|'transfer'|'resign'|null=null,rootChanged=false,soleResign=false){
  if(effectiveCanceled&&!effectiveRelease&&!effectiveTransfer)throw Error('effective canceled fixture requires closure');
  if(effectiveResign&&!effectiveRelease)throw Error('re-sign fixture requires effective release');
  if(dissolve&&!precontract)throw Error('dissolution fixture requires precontract');
@@ -116,22 +116,40 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
    const secondCancel=await v3(db,baseline.manifest,{...scope,watermark:5},secondRetract);expect(secondCancel.kind).toBe('fresh');await db.batch(secondCancel.statements);
    historyRequests.push(second,secondRetract);watermark=6;
   }
+  let terminalAgent:string=agent,terminalMandate=first.acquiredMandateId;
+  if(rootChanged){
+   if(!canceledMultiple)throw Error('root change requires multiple cancellations');
+   terminalAgent=crypto.randomUUID();
+   await run("INSERT INTO player_accounts(id,email_normalized,password_verifier,credential_version,email_verified_at,status,created_at,updated_at) VALUES(?,?,?,1,?,'active',?,?)",terminalAgent,terminalAgent+'@example.invalid','fixture',now,now,now);
+   const change:StructuralRequest={generation:gen,playerId:1,operationKey:'canonical-root-change-agent',consentDigest:h,action:{kind:'mandate_transfer',accountId:terminalAgent}};
+   const changed=await make(change,watermark,watermark+1);expect(changed.kind).toBe('fresh');await db.batch(changed.statements);watermark++;
+   const changeProof=await verifyV2(db,gen,watermark);await db.batch(changeProof.guards);terminalMandate=changeProof.acquiredMandateId;
+   expect(terminalMandate).not.toBeNull();expect(terminalMandate).not.toBe(first.acquiredMandateId);
+   const third={...renewal,operationOrder:watermark+1,recordedAtMs:now*1000+watermark+1,successorContractId:old+3,request:{...renewal.request,operationKey:'canonical-v3-renew-third',terms:{...renewal.request.terms,signedMandateId:terminalMandate!}}};
+   const thirdPlan=await v3(db,baseline.manifest,{...scope,watermark},third);expect(thirdPlan.kind).toBe('fresh');await db.batch(thirdPlan.statements);watermark++;
+   await reject(()=>make(close,watermark,watermark+1));await reject(()=>make(resign,watermark,watermark+1));
+   const thirdRetract={...retract,operationOrder:watermark+1,recordedAtMs:now*1000+watermark+1,successorContractId:old+3,request:{...retract.request,operationKey:'canonical-v3-retract-third',renewalOrder:watermark,successorContractId:old+3}};
+   const thirdCancel=await v3(db,baseline.manifest,{...scope,watermark},thirdRetract);expect(thirdCancel.kind).toBe('fresh');await db.batch(thirdCancel.statements);watermark++;
+   historyRequests.push(third,thirdRetract);
+   const replay=await make(change,watermark,watermark+1);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(changeProof.receipt);await db.batch(replay.statements);
+   expect(await rows('SELECT id,signed_mandate_id FROM player_signed_contracts WHERE id IN (?,?,?) ORDER BY id',old+1,old+2,old+3)).toEqual([{id:old+1,signed_mandate_id:first.acquiredMandateId},{id:old+2,signed_mandate_id:first.acquiredMandateId},{id:old+3,signed_mandate_id:terminalMandate}]);
+  }
   const closeOrder=watermark+1;
   const canceled=await review(db,baseline.manifest,{...scope,watermark},[1,2]);await db.batch(canceled.guards);
   expect(canceled.players[0].current?.id).toBe(old);expect(canceled.players[0].current?.end).toEqual({tick:56,order:0});expect(canceled.players[0].future).toBeNull();
   const priorTerms=await rows('SELECT * FROM player_signed_contracts ORDER BY id'),priorEdges=await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order'),mandates=await rows('SELECT * FROM player_agent_mandates ORDER BY id');
-  expect(priorTerms.filter(c=>c.id!==old+2)).toEqual(terms);expect(priorTerms.length).toBe(canceledMultiple?3:2);expect(priorEdges.length).toBe(canceledMultiple?4:2);
+  expect(priorTerms.filter(c=>c.id!==old+2&&c.id!==old+3)).toEqual(terms);expect(priorTerms.length).toBe(rootChanged?4:canceledMultiple?3:2);expect(priorEdges.length).toBe(rootChanged?6:canceledMultiple?4:2);expect(canceled.players[0].mandate?.id).toBe(terminalMandate);
   if(canceledAction==='resign')await reject(()=>make(resign,watermark,closeOrder));
   const planned=await make(close,watermark,closeOrder),race=await make(close,watermark,closeOrder);if(planned.kind!=='fresh')throw Error('fresh canceled-history closure required');
-  const expectedClose={schema:'contract-facts-v2',generation:gen,playerId:1,kind:move?'transfer':'mutual_release',operationOrder:closeOrder,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:old,oldMandateId:null,termClosure:{id:old,tick:0,order:closeOrder,kind:move?'transfer':'release',storage:'primary'},mandateClosure:null,newTerm:move?[1,'IT-2',0,closeOrder,2,112,100,40,100,200,'contract-draft-v1',first.acquiredMandateId,null]:null,newMandate:null,signingKey:move?'pc-clock:'+gen+':'+closeOrder+':term':null,acquisitionKey:null};
+  const expectedClose={schema:'contract-facts-v2',generation:gen,playerId:1,kind:move?'transfer':'mutual_release',operationOrder:closeOrder,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:old,oldMandateId:null,termClosure:{id:old,tick:0,order:closeOrder,kind:move?'transfer':'release',storage:'primary'},mandateClosure:null,newTerm:move?[1,'IT-2',0,closeOrder,2,112,100,40,100,200,'contract-draft-v1',terminalMandate,null]:null,newMandate:null,signingKey:move?'pc-clock:'+gen+':'+closeOrder+':term':null,acquisitionKey:null};
   expect(planned.result).toEqual(expectedClose);expect(planned.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',close]));expect(planned.resultDigest).toBe(await canonicalHash(expectedClose));
   await reject(()=>make(close,watermark-1,closeOrder));await reject(()=>make({...close,playerId:2},watermark,closeOrder));
   if(move){
    await reject(()=>make({...close,action:{kind:'transfer',terms:{...moveTerms,clubKey:'IT-1'}}},watermark,closeOrder));
    await reject(()=>make({...close,action:{kind:'transfer',terms:{...moveTerms,annualSalaryCc:125,aiDemandCc:125}}},watermark,closeOrder));
   }
-  await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>make(close,watermark,closeOrder));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
-  await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",agent);await reject(()=>make(close,watermark,closeOrder));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,agent);
+  await run("UPDATE player_accounts SET status='disabled' WHERE id=?",terminalAgent);await reject(()=>make(close,watermark,closeOrder));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",terminalAgent);
+  await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",terminalAgent);await reject(()=>make(close,watermark,closeOrder));await reject(()=>db.batch(planned.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,terminalAgent);
   await reject(()=>db.batch([db.prepare('DROP TRIGGER '+(move?'review_mixed_transfer_writer':'review_mixed_release_writer')),...planned.statements]));
   await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_canceled_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled closure completion fault'); END"),...planned.statements]));
   if(move)await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_candidate_canceled_sign_fault BEFORE INSERT ON player_signed_contracts BEGIN SELECT RAISE(FAIL,'canceled closure signature fault'); END"),...planned.statements]));
@@ -150,11 +168,11 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   if(canceledAction==='resign'){
    const signOrder=closeOrder+1;
    const sign=await make(resign,closeOrder,signOrder),signRace=await make(resign,closeOrder,signOrder);if(sign.kind!=='fresh')throw Error('fresh canceled-history re-sign required');
-   const expectedSign={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'free_agent_sign',operationOrder:signOrder,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[1,'IT-2',1,0,2,112,100,40,100,200,'contract-draft-v1',first.acquiredMandateId,null],newMandate:null,signingKey:'pc-clock:'+gen+':'+signOrder+':term',acquisitionKey:null};
+   const expectedSign={schema:'contract-facts-v2',generation:gen,playerId:1,kind:'free_agent_sign',operationOrder:signOrder,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[1,'IT-2',1,0,2,112,100,40,100,200,'contract-draft-v1',terminalMandate,null],newMandate:null,signingKey:'pc-clock:'+gen+':'+signOrder+':term',acquisitionKey:null};
    expect(sign.result).toEqual(expectedSign);expect(sign.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',resign]));expect(sign.resultDigest).toBe(await canonicalHash(expectedSign));
    await reject(()=>make(resign,closeOrder-1,signOrder));await reject(()=>make({...resign,action:{kind:'free_agent_sign',terms:{...signTerms,annualSalaryCc:125,aiDemandCc:125}}},closeOrder,signOrder));
-   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",agent);await reject(()=>make(resign,closeOrder,signOrder));await reject(()=>db.batch(sign.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",agent);
-   await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",agent);await reject(()=>make(resign,closeOrder,signOrder));await reject(()=>db.batch(sign.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,agent);
+   await run("UPDATE player_accounts SET status='disabled' WHERE id=?",terminalAgent);await reject(()=>make(resign,closeOrder,signOrder));await reject(()=>db.batch(sign.statements));await run("UPDATE player_accounts SET status='active' WHERE id=?",terminalAgent);
+   await run("UPDATE player_accounts SET email_verified_at=NULL WHERE id=?",terminalAgent);await reject(()=>make(resign,closeOrder,signOrder));await reject(()=>db.batch(sign.statements));await run("UPDATE player_accounts SET email_verified_at=? WHERE id=?",now,terminalAgent);
    await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),...sign.statements]));
    await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_canceled_resign_candidate_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'canceled re-sign fault'); END"),...sign.statements]));
    await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_canceled_resign_signature_fault BEFORE INSERT ON player_signed_contracts BEGIN SELECT RAISE(FAIL,'canceled re-sign signature fault'); END"),...sign.statements]));
@@ -291,6 +309,32 @@ export async function runMixedCandidate(transfer:boolean,signing=false,release=f
   expect(sealed6.players.slice(0,2)).toEqual(sealed.players);expect(sealed6.players[2].current?.id).toBe(1004);expect(sealed6.players[3].current?.id).toBe(1005);expect(sealed6.players[2].mandate).toBeNull();
   expect(await rows('SELECT * FROM player_signed_contracts ORDER BY id')).toEqual(terms.map(c=>c.id===1004||c.id===1005?{...c,clock_end_tick:0,clock_end_order:c.id===1004?5:6,clock_end_event_order:c.id===1004?5:6,clock_end_kind:'release'}:c));
   expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);
+  if(soleResign){
+   const prior=await rows('SELECT * FROM player_signed_contracts ORDER BY id');
+   const humanTerms={clubKey:'IT-2',durationSeasons:2,annualSalaryCc:100,minimumCc:40,referenceCc:100,maximumCc:200,policyVersion:'contract-draft-v1',aiDemandCc:null};
+   const aiTerms={...humanTerms,clubKey:'IT-3',annualSalaryCc:125,aiDemandCc:125};
+   const humanSign:StructuralRequest={...human,operationKey:'canonical-sole-human-resign',action:{kind:'free_agent_sign',terms:humanTerms}};
+   const aiSign:StructuralRequest={...ai,operationKey:'canonical-sole-ai-resign',action:{kind:'free_agent_sign',terms:aiTerms}};
+   const cases=[[humanSign,humanTerms,assignedProof.acquiredMandateId],[aiSign,aiTerms,null]] as const;
+   let w=6;
+   for(const [request,t,m] of cases){
+    const order=w+1,sign=await make(request,w,order),race=await make(request,w,order);if(sign.kind!=='fresh')throw Error('fresh sole re-sign required');
+    const expected={schema:'contract-facts-v2',generation:gen,playerId:request.playerId,kind:'free_agent_sign',operationOrder:order,observedTick:0,worldRevision:6402,consentDigest:h,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:[request.playerId,t.clubKey,1,0,2,112,t.annualSalaryCc,t.minimumCc,t.referenceCc,t.maximumCc,t.policyVersion,m,t.aiDemandCc],newMandate:null,signingKey:'pc-clock:'+gen+':'+order+':term',acquisitionKey:null};
+    expect(sign.result).toEqual(expected);expect(sign.requestHash).toBe(await canonicalHash(['contract-structural-request-v2',request]));expect(sign.resultDigest).toBe(await canonicalHash(expected));
+    await reject(()=>make(request,w-1,order));
+    await reject(()=>db.batch([db.prepare('DROP TRIGGER review_mixed_free_agent_writer'),...sign.statements]));
+    await reject(()=>db.batch([db.prepare("CREATE TRIGGER review_sole_resign_fault BEFORE INSERT ON pc_clock_fact_completions BEGIN SELECT RAISE(FAIL,'sole resign fault'); END"),...sign.statements]));
+    await db.batch(sign.statements);await reject(()=>db.batch(race.statements));w=order;
+    const proof=await verifyV2(db,gen,w);expect(proof.receipt).toEqual(expected);await db.batch(proof.guards);
+    const latest=await review(db,baseline.manifest,{...scope,watermark:w},[request.playerId]);await db.batch(latest.guards);
+    expect(latest.players[0].current).toBeNull();expect(latest.players[0].future?.id).toBe(proof.successorContractId);expect(latest.players[0].future?.start).toEqual({tick:1,order:0});
+    const replay=await make(request,w,w+1);expect(replay.kind).toBe('replay');expect(replay.result).toEqual(expected);await db.batch(replay.statements);
+    await reject(()=>make({...request,operationKey:request.operationKey+'-again'},w,w+1));
+   }
+   const all=await rows('SELECT * FROM player_signed_contracts ORDER BY id');expect(all.length).toBe(prior.length+2);expect(all.filter(c=>prior.some(p=>p.id===c.id))).toEqual(prior);
+   const history=await review(db,baseline.manifest,{...scope,watermark:w},[1,2,4,5],{kind:'sealed',tick:0});await db.batch(history.guards);expect(history.players).toEqual(sealed6.players);
+   expect(await rows('SELECT * FROM pc_contract_term_events ORDER BY operation_order')).toEqual(edges);expect(await rows('SELECT * FROM player_agent_mandates ORDER BY id')).toEqual(mandates);
+  }
  }
  if(clubTransfer){
   const assigned=await make(acquire(4,'canonical-club-transfer-agent'),3,4);expect(assigned.kind).toBe('fresh');await db.batch(assigned.statements);

@@ -42,50 +42,18 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  const order=admission.operationOrder,tick=admission.observedTick;
  const guards=[...admission.guards];
  const result:StructuralReceipt={schema:'contract-facts-v2',generation,playerId,kind:action.kind,operationOrder:order,observedTick:tick,worldRevision:scope.revision,consentDigest,oldContractId:null,oldMandateId:null,termClosure:null,mandateClosure:null,newTerm:null,newMandate:null,signingKey:null,acquisitionKey:null};
- // Verify complete bounded original-term retraction lineage, including
- // exact global cardinality for this player's terms/edges. Two pairs is a
- // review resource bound, not a commercial rule or an unrestricted writer.
- const canceledProof=async(original:{id:number;clubKey:string;start:number;end:number},closed?:{tick:number;order:number},effective?:{order:number;tick:number})=>{
-  const canceledSql=`SELECT n.id AS successor_id,e.operation_order AS renewal_order,z.operation_order AS cancel_order,e.effective_tick AS start_tick,
-    (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id) AS term_count,
-    (SELECT COUNT(*) FROM pc_contract_term_events x WHERE x.generation=c.world_generation AND (x.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id) OR x.successor_contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id))) AS edge_count
-    FROM player_signed_contracts c JOIN player_signed_contracts n ON n.world_generation=c.world_generation AND n.player_id=c.player_id AND n.id<>c.id
-    JOIN pc_contract_term_events e ON e.generation=c.world_generation AND e.contract_id=c.id AND e.successor_contract_id=n.id AND e.operation_order=n.clock_signed_order
-    JOIN pc_contract_term_events z ON z.generation=e.generation AND z.retracts_renewal_order=e.operation_order AND z.contract_id=c.id AND z.successor_contract_id=n.id
-    WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
-    AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.closed_tick IS NULL AND c.close_reason IS NULL
-    AND ${closed?'c.clock_end_kind=\'release\' AND c.clock_end_tick=? AND c.clock_end_order=? AND c.clock_end_event_order=?':(effective?'1=1':'c.scheduled_end_tick>?')+' AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL'}
-    AND n.clock_signed_order>0 AND n.clock_start_order=0 AND n.club_key=c.club_key AND n.start_tick=e.effective_tick
-    AND n.closed_tick IS NULL AND n.close_reason IS NULL AND n.clock_end_tick IS NULL AND n.clock_end_order IS NULL AND n.clock_end_event_order IS NULL AND n.clock_end_kind IS NULL
-    AND e.kind='renewal' AND e.effective_order=0 AND e.retracts_renewal_order IS NULL
-    AND z.kind='renewal_cancel' AND z.operation_order>e.operation_order AND z.operation_order<? AND z.effective_order=z.operation_order AND z.effective_tick<=?
-    AND NOT EXISTS(SELECT 1 FROM player_contract_clock_renewal_overrides x WHERE x.generation=c.world_generation AND x.contract_id IN (SELECT id FROM player_signed_contracts WHERE player_id=c.player_id))`;
-  const args=[original.id,generation,playerId,original.clubKey,original.start,tick,original.end,...(closed?[closed.tick,closed.order,closed.order]:effective?[]:[tick]),effective?.order??closed?.order??order,effective?.tick??tick];
-  const pairs=(await db.prepare(canceledSql+' ORDER BY renewal_order').bind(...args).all<{successor_id:number;renewal_order:number;cancel_order:number;start_tick:number;term_count:number;edge_count:number}>()).results;
-  if(!pairs.length)return 0;
-  if(!mandate||pairs.length>2||new Set(pairs.map(p=>p.successor_id)).size!==pairs.length||pairs.some(p=>p.term_count!==pairs.length+1+(effective?1:0)||p.edge_count!==pairs.length*2+(effective?1:0)))return invalid('canceled_scope');
-  for(const pair of pairs){
-   if(!Number.isSafeInteger(pair.renewal_order)||!Number.isSafeInteger(pair.cancel_order))return invalid('canceled_scope');
-   const origin=await readOrderedRenewalReceipt(db,generation,pair.renewal_order),p=origin.receipt,q=p.request;
-   const retract=await readOrderedRenewalReceipt(db,generation,pair.cancel_order),v=retract.receipt,w=v.request;
-   if(q.kind!=='renewal'||w.kind!=='renewal_cancel'||q.playerId!==playerId||w.playerId!==playerId||q.oldContractId!==original.id||w.oldContractId!==original.id||q.clubKey!==original.clubKey||w.clubKey!==original.clubKey||q.terms.signedMandateId!==mandate.id||p.successorContractId!==pair.successor_id||v.successorContractId!==pair.successor_id||w.renewalOrder!==pair.renewal_order||p.observedTick+1!==pair.start_tick||v.observedTick!==p.observedTick||v.observedTick>tick||(closed&&v.observedTick>closed.tick))return invalid('canceled_scope');
-   guards.push(...origin.guards,...retract.guards,await guard('SELECT 1 FROM ('+canceledSql+') WHERE successor_id=? AND renewal_order=? AND cancel_order=? AND start_tick=? AND term_count=? AND edge_count=?',[...args,pair.successor_id,pair.renewal_order,pair.cancel_order,pair.start_tick,pair.term_count,pair.edge_count]));
-  }
-  return pairs.length;
- };
  // The common admission independently verifies every operation receipt and
  // every historical signing mandate at its signature coordinate. This
  // additional scoped graph proof admits ONLY a single V3 renewal episode,
- // one baseline root, canceled leaves and one effective terminal leaf.
+ // one baseline root, canceled leaves and one effective terminal leaf (or the root).
  // Eight terms is a disposable review bound, not a game rule.
- const effectiveProof=async(leafId:number,release?:{tick:number;order:number})=>{
-  if(!mandate)return invalid('renewed_scope');
+ const episodeProof=async(leafId:number,release?:{tick:number;order:number})=>{
   const termSql=`SELECT id,club_key,start_tick,scheduled_end_tick,clock_signed_order,clock_start_order,closed_tick,close_reason,clock_end_tick,clock_end_order,clock_end_event_order,clock_end_kind
    FROM player_signed_contracts WHERE player_id=? AND world_generation=? ORDER BY id LIMIT 9`;
   type Term={id:number;club_key:string;start_tick:number;scheduled_end_tick:number;clock_signed_order:number;clock_start_order:number;closed_tick:number|null;close_reason:string|null;clock_end_tick:number|null;clock_end_order:number|null;clock_end_event_order:number|null;clock_end_kind:string|null};
   const terms=(await db.prepare(termSql).bind(playerId,generation).all<Term>()).results,byId=new Map(terms.map(t=>[t.id,t]));
   const leaf=byId.get(leafId),roots=terms.filter(t=>t.clock_signed_order===0);
-  if(!leaf||leaf.clock_signed_order<=0||terms.length<2||terms.length>8||roots.length!==1||leaf.start_tick>(release?.tick??tick)||leaf.scheduled_end_tick<=(release?.tick??tick))return invalid('renewed_scope');
+  if(!leaf||terms.length<1||terms.length>8||(terms.length>1&&!mandate)||roots.length!==1||leaf.start_tick>(release?.tick??tick)||leaf.scheduled_end_tick<=(release?.tick??tick))return invalid('renewed_scope');
   for(const t of terms){
    if(t.club_key!==leaf.club_key||t.clock_start_order!==0||t.closed_tick!==null||t.close_reason!==null||t.clock_signed_order>=order)return invalid('renewed_scope');
    const closed=release&&t.id===leafId;
@@ -166,11 +134,13 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
   if(!source)return invalid('stale_or_locked');
   if((action.kind==='mutual_release'||action.kind==='transfer')&&source.clock_signed_order>0){
    if(!mandate||current.start.order!==0||current.end.order!==0||source.clock_signed_order>=order)return invalid('renewed_scope');
-   const leaf=await effectiveProof(current.id);
+   const leaf=await episodeProof(current.id);
    if(leaf.club_key!==current.clubKey||leaf.start_tick!==current.start.tick||leaf.scheduled_end_tick!==current.end.tick)return invalid('renewed_scope');
+  }else if(action.kind!=='precontract_sign'){
+   const leaf=await episodeProof(current.id);
+   if(leaf.club_key!==current.clubKey||leaf.start_tick!==current.start.tick||leaf.scheduled_end_tick!==current.end.tick||current.start.order!==0||current.end.order!==0)return invalid('release_scope');
   }else{
-   const canceled=action.kind!=='precontract_sign'&&await canceledProof({id:current.id,clubKey:current.clubKey,start:current.start.tick,end:current.end.tick});
-   if(!canceled)guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
+   guards.push(await guard(`SELECT 1 FROM player_signed_contracts c WHERE c.id=? AND c.world_generation=? AND c.player_id=? AND c.club_key=?
    AND c.clock_signed_order=0 AND c.clock_start_order=0 AND c.start_tick=? AND c.start_tick<=? AND c.scheduled_end_tick=? AND c.scheduled_end_tick>?
    AND c.closed_tick IS NULL AND c.close_reason IS NULL AND c.clock_end_tick IS NULL AND c.clock_end_order IS NULL AND c.clock_end_event_order IS NULL AND c.clock_end_kind IS NULL
    AND (SELECT COUNT(*) FROM player_signed_contracts x WHERE x.player_id=c.player_id)=1
@@ -191,7 +161,7 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
  }else if(action.kind==='free_agent_sign'&&'terms' in action){
   if(player.current||player.future)return invalid('binding_term');
   // A vacant projection alone is never sufficient. Admit first signature or
-  // a bounded V3 effective leaf with a completed V2 primary release.
+  // a bounded original/V3 effective leaf with a completed V2 primary release.
   // Historical signing mandate and current representation are independent.
   const source=await db.prepare(`SELECT id,clock_end_tick,clock_end_event_order FROM player_signed_contracts WHERE world_generation=? AND player_id=? AND clock_signed_order>0 AND clock_end_kind='release' AND clock_end_tick<=? AND clock_end_event_order<?`).bind(generation,playerId,tick,order).first<{id:number;clock_end_tick:number;clock_end_event_order:number}>();
   if(!source){
@@ -205,12 +175,12 @@ export async function prepareOrderedMixedV2WriteCandidate(db:Database,manifest:M
    else{
     const release=await prepareOrderedV2ReceiptEvidence(db,generation,original.clock_end_event_order),c=release.receipt;
     if(c.kind!=='mutual_release'||c.playerId!==playerId||c.oldContractId!==original.id||c.observedTick!==original.clock_end_tick||c.termClosure?.id!==original.id||c.termClosure.kind!=='release'||c.termClosure.storage!=='primary'||c.termClosure.order!==original.clock_end_event_order||c.termClosure.tick!==original.clock_end_tick)return invalid('resign_scope');
-    if(!await canceledProof({id:original.id,clubKey:original.club_key,start:original.start_tick,end:original.scheduled_end_tick},{tick:original.clock_end_tick,order:original.clock_end_event_order}))return invalid('resign_scope');
+    await episodeProof(original.id,{tick:original.clock_end_tick,order:original.clock_end_event_order});
     guards.push(...release.guards,await guard('SELECT 1 FROM ('+originalSql+') WHERE id=? AND club_key=? AND start_tick=? AND scheduled_end_tick=? AND clock_end_tick=? AND clock_end_event_order=?',[...originalArgs,original.id,original.club_key,original.start_tick,original.scheduled_end_tick,original.clock_end_tick,original.clock_end_event_order]));
    }
   }else{
    if(!Number.isSafeInteger(source.clock_end_event_order)||!Number.isSafeInteger(source.clock_end_tick))return invalid('resign_scope');
-   await effectiveProof(source.id,{tick:source.clock_end_tick,order:source.clock_end_event_order});
+   await episodeProof(source.id,{tick:source.clock_end_tick,order:source.clock_end_event_order});
    const release=await prepareOrderedV2ReceiptEvidence(db,generation,source.clock_end_event_order),c=release.receipt;
    if(c.kind!=='mutual_release'||c.playerId!==playerId||c.oldContractId!==source.id||c.observedTick!==source.clock_end_tick||c.termClosure?.id!==source.id||c.termClosure.kind!=='release'||c.termClosure.storage!=='primary'||c.termClosure.order!==source.clock_end_event_order||c.termClosure.tick!==source.clock_end_tick)return invalid('resign_scope');
    guards.push(...release.guards);
